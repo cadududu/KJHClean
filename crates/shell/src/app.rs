@@ -1506,6 +1506,7 @@ impl App {
         });
         let island = match &what {
             What::Widget(i) => *i,
+            What::Weather if self.screen(monitor).is_some_and(|s| s.island(Island::Weather).is_some()) => Island::Weather,
             What::Weather | What::Quick(_) => Island::Status,
             What::Windows(_) | What::Folder(_) => Island::Apps,
             _ => Island::Pill,

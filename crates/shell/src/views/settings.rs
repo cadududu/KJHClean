@@ -184,6 +184,7 @@ pub fn island_name(i: Island) -> &'static str {
         Island::Clocks => tr("World clock"),
         Island::Battery => tr("Battery"),
         Island::Volume => tr("Volume"),
+        Island::Weather => tr("Weather"),
     }
 }
 
@@ -448,6 +449,24 @@ fn rows(l: &mut List, p: Page) {
                     for t in st.towns.iter().take(6) {
                         l.button(&t.name, &t.region, tr("Choose"), Act::Town(t.clone()));
                     }
+                }
+            }
+            let on = cfg.bar.order.contains(&Island::Weather);
+            l.switch(tr("Show on the bar"), "", on, Act::Set(Rc::new(move |c| if on { c.bar.order.retain(|x| *x != Island::Weather) } else { c.bar.order.insert(0, Island::Weather) })));
+            l.pick(tr("What it shows"), "", picks!(cfg.weather.detail, weather.detail; tr("Minimal") => Detailed::Simple, tr("Detailed") => Detailed::Full, tr("My choice") => Detailed::Own));
+            if cfg.weather.detail == Detailed::Own {
+                for p in Part::ALL.iter().copied() {
+                    let name = match p {
+                        Part::Town => tr("Town"),
+                        Part::Sky => tr("Sky"),
+                        Part::Feels => tr("Feels like"),
+                        Part::Range => tr("Lowest and highest"),
+                        Part::Rain => tr("Chance of rain"),
+                        Part::Wind => tr("Wind"),
+                        Part::Humidity => tr("Humidity"),
+                    };
+                    let on = cfg.weather.parts.contains(&p);
+                    l.switch(name, "", on, Act::Set(Rc::new(move |c| if on { c.weather.parts.retain(|x| *x != p) } else { c.weather.parts.push(p) })));
                 }
             }
             l.pick(tr("Units"), "", picks!(cfg.weather.units, weather.units; "°C" => Units::Celsius, "°F" => Units::Fahrenheit));

@@ -3,6 +3,7 @@ use crate::search;
 use crate::state::*;
 use crate::ui::*;
 use smooth_compose::painter::Shared;
+use smooth_core::config::Island;
 use smooth_core::i18n::tr;
 use smooth_core::rect;
 use smooth_core::removal::{self, Remove};
@@ -93,16 +94,25 @@ fn items(st: &State, m: &Menu) -> Vec<Option<Item>> {
         Menu::File(path) => {
             vec![i(g::WINDOW, tr("Open"), Act::Url(path.clone())), i(g::FOLDER, tr("Show in folder"), Act::Reveal(path.clone())), i(g::COPY, tr("Copy the path"), Act::Copy(path.clone()))]
         }
-        Menu::Bar => {
-            vec![
+        Menu::Bar(of) => {
+            let mut v = vec![];
+            if let Some(x) = of.filter(|x| !x.fixed()) {
+                v.push(i(g::CLOSE, &tr("Take {} off the bar").replace("{}", super::settings::island_name(x)), Act::TakeOff(x)));
+                if x == Island::Weather {
+                    v.push(i(g::GLOBE, tr("Weather options"), Act::Open(What::Settings(Page::Feeds))));
+                }
+                v.push(None);
+            }
+            v.extend([
                 i(g::SETTINGS, tr("Settings"), Act::Open(What::Settings(Page::General))),
                 i(g::APPS, tr("What is on the bar"), Act::Open(What::Settings(Page::Bar))),
                 None,
                 i(g::SPEED, tr("Task Manager"), Act::Url(smooth_platform::util::windows_file("taskmgr.exe"))),
                 i(g::RESTART, tr("Restart Explorer"), Act::RestartExplorer),
                 None,
-                i(g::CLOSE, tr("Quit"), Act::Quit),
-            ]
+                i(g::POWER, tr("Quit"), Act::Quit),
+            ]);
+            v
         }
         Menu::Power => vec![
             i(g::LOCK, tr("Lock"), Act::Session(Session::Lock)),

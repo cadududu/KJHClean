@@ -65,7 +65,8 @@ pub enum Menu {
     /// Asks first: many uninstallers do not.
     Uninstall(String),
     File(String),
-    Bar,
+    /// Of one island, or of the bar as a whole.
+    Bar(Option<smooth_core::config::Island>),
     Power,
     Stash(u64),
     /// A program that may have nothing but its icon in the notification area.
@@ -170,6 +171,8 @@ pub enum Act {
     Window(isize),
     CloseWindow(isize),
     Media(os::media::Cmd),
+    /// Off the bar with an island, on that screen.
+    TakeOff(smooth_core::config::Island),
     /// Look for a newer version, or install the one that was found.
     Update,
     /// Bring the program that plays to the front.

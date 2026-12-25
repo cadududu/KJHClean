@@ -173,6 +173,7 @@ pub enum Island {
     Clocks,
     Battery,
     Volume,
+    Weather,
 }
 
 impl Island {
@@ -186,6 +187,7 @@ impl Island {
         Island::Timer,
         Island::Clocks,
         Island::Volume,
+        Island::Weather,
         Island::Battery,
         Island::Memory,
         Island::Cpu,
@@ -333,9 +335,21 @@ pub struct Home {
     pub focus_minutes: i64,
 }
 
+choice!(
+    /// How much of the weather its island tells.
+    Detailed { Simple, Full, Own }
+);
+choice!(
+    /// What can stand next to the temperature.
+    Part { Town, Sky, Feels, Range, Rain, Wind, Humidity }
+);
+
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct WeatherCfg {
+    pub detail: Detailed,
+    /// With `Detailed::Own`.
+    pub parts: Vec<Part>,
     pub town: Option<Town>,
     pub units: Units,
 }
@@ -486,7 +500,7 @@ impl Default for Home {
 }
 impl Default for WeatherCfg {
     fn default() -> Self {
-        Self { town: None, units: Units::Celsius }
+        Self { detail: Detailed::Simple, parts: vec![Part::Range, Part::Rain], town: None, units: Units::Celsius }
     }
 }
 impl Default for SearchCfg {

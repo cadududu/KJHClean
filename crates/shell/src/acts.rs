@@ -138,6 +138,10 @@ impl App {
                 self.after(Tick::Windows, 200);
             }
 
+            Act::TakeOff(i) => {
+                let other = self.screens.iter().any(|s| s.m.id == at.monitor && s.ctx.other);
+                self.set(|c| c.bar.islands_mut(other).retain(|x| *x != i));
+            }
             Act::Update => self.update_now(),
             Act::Player => {
                 let Some(id) = self.st.player() else { return };

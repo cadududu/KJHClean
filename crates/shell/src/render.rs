@@ -7,7 +7,7 @@ use smooth_compose::glass::shade;
 use smooth_compose::{Bitmap, Gfx, Painter};
 use smooth_core::agents::{Agent, Phase};
 use smooth_core::color::{rgb, Color, Palette};
-use smooth_core::config::{Agents, Config, Folder, Island};
+use smooth_core::config::{Agents, Config, Detailed, Folder, Island};
 use smooth_core::date::Date;
 use smooth_core::edit::TextBox;
 use smooth_core::feeds::{Sky, Town, Weather};
@@ -26,7 +26,7 @@ use std::time::{Duration, Instant};
 use windows::core::Result;
 use windows::Win32::System::WinRT::*;
 
-/// `what out.png [light] [scale=1.5] [wall=picture.jpg] [accent=#rrggbb] [start=windows] [pill=400]`.
+/// `what out.png [light] [scale=1.5] [wall=picture.jpg] [accent=#rrggbb] [start=windows] [weather=full] [pill=400]`.
 pub fn run(args: &[String]) -> Result<()> {
     unsafe {
         RoInitialize(RO_INIT_SINGLETHREADED)?;
@@ -38,6 +38,14 @@ pub fn run(args: &[String]) -> Result<()> {
         let mut st = demo(!has("light"), val("wall"), val("accent").and_then(Color::parse));
         if let Some(s) = val("start") {
             st.cfg.bar.icons.insert(crate::views::bar::START.into(), s.into());
+        }
+        if let Some(d) = val("weather") {
+            st.cfg.bar.order.insert(0, Island::Weather);
+            st.cfg.weather.detail = match d {
+                "full" => Detailed::Full,
+                "own" => Detailed::Own,
+                _ => Detailed::Simple,
+            };
         }
         if let Some(w) = val("pill").and_then(|w| w.parse().ok()) {
             st.cfg.bar.pill_width = w;

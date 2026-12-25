@@ -11,6 +11,8 @@
 - Puxe a borda da pílula do meio para deixá-la mais larga ou estreita. Puxar a borda dos aplicativos muda o espaço entre eles.
 - Botão Iniciar do seu jeito: o original, igual ao do Windows ou uma imagem sua (PNG, ICO, JPG…). Fica em *Configurações → Barra*, ou no
   clique direito do botão.
+- Ilha de clima na barra: minimalista, avançada ou só com o que você escolher. Fica em *Configurações → Clima e contas*.
+- Clique direito em uma ilha para tirá-la da barra na hora.
 - Clicar em qualquer lugar do cartão da música abre o programa que está tocando, como o Spotify.
 
 ### Melhor

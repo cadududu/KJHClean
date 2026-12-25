@@ -5,7 +5,7 @@ use smooth_compose::painter::Shared;
 use smooth_compose::Align;
 use smooth_core::agents::Phase;
 use smooth_core::color::{Color, Palette};
-use smooth_core::config::{Ai, City, Count, Detail, Island};
+use smooth_core::config::{Ai, City, Count, Detail, Detailed, Island, Part};
 use smooth_core::date::{countdown, minutes, span, Date};
 use smooth_core::feeds::Sky;
 use smooth_core::i18n::{plural, tr, weekday_short};
@@ -75,7 +75,7 @@ pub fn draw(ui: &mut Ui, i: Island) {
     if let Some(whole) = whole(st, i) {
         let a = ui.p.area();
         let s = ui.spot(a, &whole.0, a.h / 2.0, whole.1);
-        s.alt = Act::Open(What::Menu(Menu::Bar));
+        s.alt = Act::Open(What::Menu(Menu::Bar(Some(i))));
         s.detail = detail(st, i);
         s.take = st.shot.map(|s| s.id).filter(|_| i == Island::Pill && st.pill() == Pill::Shot);
         // Without words on it, it says them when pointed at.
@@ -103,6 +103,10 @@ fn detail(st: &State, i: Island) -> String {
         Island::Clocks => st.cfg.bar.clocks.iter().filter_map(|k| Some(format!("{}: {}", tr(k.zone().0), st.clock(minutes(there(st, *k)?))))).collect::<Vec<_>>().join(", "),
         Island::Battery => st.battery.as_ref().map_or(String::new(), |b| format!("{}%", b.percent)),
         Island::Volume => percent(st.sound.volume),
+        Island::Weather => st.weather.as_ref().map_or(String::new(), |w| {
+            let all = [Part::Sky, Part::Feels, Part::Range, Part::Rain, Part::Wind, Part::Humidity];
+            format!("{}, {}", degrees(st, w.temp), all.into_iter().filter_map(|p| part(st, w, p)).collect::<Vec<_>>().join(", "))
+        }),
         _ => String::new(),
     }
 }
@@ -175,6 +179,9 @@ fn whole(st: &State, i: Island) -> Option<(String, Act)> {
         }),
         Island::Battery => Some((tr("Battery").into(), Act::Toggle(What::Quick(Quick::Power)))),
         Island::Volume => Some((tr("Volume").into(), Act::Toggle(What::Quick(Quick::Sound)))),
+        // Without a town there is nothing to open but the place to choose one.
+        Island::Weather if st.cfg.weather.town.is_none() => Some((tr("Choose your town").into(), Act::Open(What::Settings(Page::Feeds)))),
+        Island::Weather => Some((tr("Weather").into(), if st.weather.is_some() { Act::Toggle(What::Weather) } else { Act::Open(What::Settings(Page::Feeds)) })),
         Island::Status | Island::Apps | Island::Tray => None,
     }
 }
@@ -241,6 +248,51 @@ pub fn degrees(st: &State, t: f32) -> String {
     let t = if st.cfg.weather.units == smooth_core::config::Units::Fahrenheit { t * 1.8 + 32.0 } else { t };
     format!("{}°", t.round() as i32)
 }
+/// One thing about the weather in a few letters.
+fn part(st: &State, w: &smooth_core::feeds::Weather, p: Part) -> Option<String> {
+    Some(match p {
+        Part::Town => st.cfg.weather.town.as_ref()?.name.clone(),
+        Part::Sky => super::widgets::sky_name(w.sky).into(),
+        Part::Feels => tr("feels {}").replace("{}", &degrees(st, w.feels)),
+        Part::Range => w.days.first().map(|d| format!("{} / {}", degrees(st, d.1), degrees(st, d.2)))?,
+        // Of the hours to come, not of a whole day that may be over already.
+        Part::Rain => tr("rain {}").replace("{}", &format!("{:.0}%", w.hours.iter().take(6).map(|h| h.3).fold(0.0, f32::max))),
+        Part::Wind => format!("{:.0} km/h", w.wind),
+        Part::Humidity => tr("humidity {}").replace("{}", &format!("{:.0}%", w.humidity)),
+    })
+}
+fn weather(f: &mut Flow, st: &State) {
+    let c = f.c;
+    let Some(w) = &st.weather else {
+        f.text(sky_glyph(smooth_core::feeds::Sky::Partly, true), 14.0, 400, c.text);
+        f.gap(6.0);
+        return f.text(if st.cfg.weather.town.is_none() { tr("Choose your town") } else { "…" }, 12.5, 400, c.dim);
+    };
+    let full = st.cfg.weather.detail == Detailed::Full;
+    f.text(sky_glyph(w.sky, w.day), if full { 19.0 } else { 15.0 }, 400, c.text);
+    f.gap(6.0);
+    f.text(&degrees(st, w.temp), if full { 16.0 } else { 13.0 }, 600, c.text);
+    match st.cfg.weather.detail {
+        Detailed::Simple => {}
+        Detailed::Full => {
+            let join = |v: &[Part]| v.iter().filter_map(|p| part(st, w, *p)).collect::<Vec<_>>().join(" · ");
+            let (above, below) = (join(&[Part::Sky, Part::Range]), join(&[Part::Rain, Part::Wind, Part::Humidity]));
+            let wide = f.sh.measure(&above, 12.0, 600, None).0.max(f.sh.measure(&below, 11.0, 400, None).0).ceil() + 1.0;
+            f.gap(10.0);
+            f.add(wide, |ui, r| {
+                ui.text(&above, rect(r.x, r.cy() - 16.0, r.w, 17.0), 12.0, 600, c.text);
+                ui.text(&below, rect(r.x, r.cy(), r.w, 15.0), 11.0, 400, c.dim);
+            });
+        }
+        Detailed::Own => {
+            // Always in the same order, whatever was switched on first.
+            for s in Part::ALL.iter().filter(|p| st.cfg.weather.parts.contains(p)).filter_map(|p| part(st, w, *p)) {
+                f.gap(9.0);
+                f.text(&s, 12.5, 400, c.dim);
+            }
+        }
+    }
+}
 pub fn net_glyph(st: &State) -> char {
     let n = &st.net;
     if n.name.is_empty() {
@@ -287,11 +339,12 @@ fn island(f: &mut Flow, st: &State, ctx: Ctx, i: Island) {
                 let r = rect(from, 4.0, f.x - from, f.h - 8.0);
                 if let Some(ui) = &mut f.ui {
                     let s = ui.spot(r, label, 16.0, act);
-                    s.alt = Act::Open(What::Menu(Menu::Bar));
+                    s.alt = Act::Open(What::Menu(Menu::Bar(None)));
                     s.detail = detail;
                 }
             };
-            if let Some(w) = &st.weather {
+            // Once is enough.
+            if let Some(w) = st.weather.as_ref().filter(|_| !st.cfg.bar.islands(ctx.other).contains(&Island::Weather)) {
                 chunk(f, tr("Weather"), degrees(st, w.temp), Act::Toggle(What::Weather), &mut |f| {
                     f.text(sky_glyph(w.sky, w.day), 14.0, 400, c.text);
                     f.gap(5.0);
@@ -536,6 +589,7 @@ fn island(f: &mut Flow, st: &State, ctx: Ctx, i: Island) {
                 f.sized(&format!("{}%", b.percent), "88%", 13.0, 600, c.text);
             }
         }
+        Island::Weather => weather(f, st),
         Island::Volume => {
             let v = if st.sound.muted { 0.0 } else { st.sound.volume };
             f.icon(volume_glyph(st), 15.0, if st.sound.muted { c.dim } else { c.text });

@@ -86,6 +86,7 @@ pub fn topics(w: &What) -> u32 {
         What::Island(I::Clocks) | What::Widget(I::Clocks) => CLOCK | VIEW,
         What::Island(I::Battery) => POWER,
         What::Island(I::Volume) => SOUND,
+        What::Island(I::Weather) => WEATHER | VIEW,
         What::Island(I::Custom) | What::Widget(I::Custom) => VIEW,
         What::Widget(_) => VIEW,
         What::Home => MEDIA | TIMER | NOTES | ICONS | AGENDA | CLOCK | LISTS | EDIT | VIEW,
