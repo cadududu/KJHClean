@@ -39,27 +39,34 @@ pub enum Backdrop {
 
 pub struct GlassStyle {
     pub backdrop: Backdrop,
-    pub shadow: CompositionNineGridBrush,
-    pub shadow_reach: f32,
+    /// Under panels, which float high.
+    pub shadow: (CompositionNineGridBrush, f32),
+    /// Under the islands of the bar. It ends before the next island: a shadow on a neighbour is dirt.
+    pub low: (CompositionNineGridBrush, f32),
+    scale: f32,
 }
 
 impl GlassStyle {
     pub fn new(gfx: &Rc<Gfx>, backdrop: Backdrop, scale: f32, strength: f32) -> Result<GlassStyle> {
-        let (reach, corner) = ((34.0 * scale).round(), (22.0 * scale).round());
+        let high = Self::shadow(gfx, (32.0 * scale).round(), (22.0 * scale).round(), 0.30 * strength, 0.10 * strength)?;
+        let low = Self::shadow(gfx, (9.0 * scale).round(), (20.0 * scale).round(), 0.16 * strength, 0.06 * strength)?;
+        Ok(GlassStyle { backdrop, shadow: high, low, scale })
+    }
+    fn shadow(gfx: &Rc<Gfx>, reach: f32, corner: f32, soft: f32, tight: f32) -> Result<(CompositionNineGridBrush, f32)> {
         let inset = reach + corner;
         let n = (inset * 2.0) as u32 + 2;
-        let px = shadow_pixels(n, reach, corner, strength);
+        let px = shadow_pixels(n, reach, corner, soft, tight);
         let layer = gfx.layer()?;
         layer.paint(n as f32, n as f32, 1.0, |p| p.raw(n, n, &px))?;
         layer.stretch()?;
         let nine = gfx.compositor.CreateNineGridBrush()?;
         nine.SetInsets(inset)?;
         nine.SetSource(layer.brush())?;
-        Ok(GlassStyle { backdrop, shadow: nine, shadow_reach: reach })
+        Ok((nine, reach))
     }
 }
 
-fn shadow_pixels(n: u32, reach: f32, corner: f32, strength: f32) -> Vec<u8> {
+fn shadow_pixels(n: u32, reach: f32, corner: f32, soft: f32, tight: f32) -> Vec<u8> {
     let half = n as f32 / 2.0;
     let edge = half - reach;
     let mut out = Vec::with_capacity((n * n * 4) as usize);
@@ -68,14 +75,18 @@ fn shadow_pixels(n: u32, reach: f32, corner: f32, strength: f32) -> Vec<u8> {
             let (px, py) = ((x as f32 + 0.5 - half).abs(), (y as f32 + 0.5 - half).abs());
             let (qx, qy) = (px - edge + corner, py - edge + corner);
             let d = qx.max(0.0).hypot(qy.max(0.0)) + qx.max(qy).min(0.0) - corner;
-            // A wide soft fall-off plus a tight contact shadow.
-            let soft = (1.0 - (d / reach + 0.12).clamp(0.0, 1.0)).powi(3) * 0.62;
-            let tight = (1.0 - (d / (reach * 0.22)).clamp(0.0, 1.0)).powi(2) * 0.30;
-            let a = ((soft + tight) * strength).clamp(0.0, 1.0);
+            let a = shade(d, reach, soft, tight);
             out.extend_from_slice(&[0, 0, 0, (a * 255.0).round() as u8]);
         }
     }
     out
+}
+
+/// How dark a shadow is `d` away from the edge: a wide soft fall-off plus a tight contact shadow.
+pub fn shade(d: f32, reach: f32, soft: f32, tight: f32) -> f32 {
+    let wide = (1.0 - (d / reach).clamp(0.0, 1.0)).powi(3) * soft;
+    let near = (1.0 - (d / (reach * 0.25)).clamp(0.0, 1.0)).powi(2) * tight;
+    (wide + near).clamp(0.0, 1.0)
 }
 
 /// Where a piece of glass is, in physical pixels of its overlay. `ax`/`ay` say which point of it
@@ -219,7 +230,7 @@ impl Glass {
             let live = matches!(s.backdrop, Backdrop::Live);
             if live {
                 let src = CompositionEffectSourceParameter::Create(h!("below"))?;
-                let brush = c.CreateEffectFactory(&Effect::blur(src.cast::<IGraphicsEffectSource>()?, s.shadow_reach * 0.6))?.CreateBrush()?;
+                let brush = c.CreateEffectFactory(&Effect::blur(src.cast::<IGraphicsEffectSource>()?, 20.0 * s.scale))?.CreateBrush()?;
                 brush.SetSourceParameter(h!("below"), &c.CreateBackdropBrush()?)?;
                 f.SetBrush(&brush)?;
             }
@@ -250,9 +261,15 @@ impl Glass {
         rim.ColorStops()?.Append(&c.CreateColorGradientStopWithOffsetAndColor(1.0, ui_color(p.rim.alpha(p.rim.a * 0.3)))?)?;
         self.rim.Shapes()?.GetAt(0)?.cast::<CompositionSpriteShape>()?.SetStrokeBrush(&rim)?;
 
-        self.shadow.SetBrush(&s.shadow)?;
-        let r = s.shadow_reach;
-        self.shadow.StartAnimation(h!("Offset"), &expr(&HSTRING::from(format!("Vector3(g.px - g.w * g.ax - {r}, g.py - g.h * g.ay - {r} + {}, 0)", (r * 0.18).round())))?)?;
+        self.shade(s, false)
+    }
+    /// The shadow of an island that lies `flat` in the bar, or of a panel above everything.
+    pub fn shade(&self, s: &GlassStyle, flat: bool) -> Result<()> {
+        let (brush, r) = if flat { &s.low } else { &s.shadow };
+        let r = *r;
+        let expr = |e: &HSTRING| self.expr(e);
+        self.shadow.SetBrush(brush)?;
+        self.shadow.StartAnimation(h!("Offset"), &expr(&HSTRING::from(format!("Vector3(g.px - g.w * g.ax - {r}, g.py - g.h * g.ay - {r} + {}, 0)", (r * 0.2).round())))?)?;
         self.shadow.StartAnimation(h!("Size"), &expr(&HSTRING::from(format!("Vector2(g.w + {}, g.h + {})", r * 2.0, r * 2.0)))?)
     }
 

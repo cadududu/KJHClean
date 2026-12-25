@@ -41,6 +41,18 @@ choice!(
     Seat { Bar, Panel, Hidden }
 );
 choice!(Glass { Live, Wallpaper, Solid });
+choice!(
+    /// How much shadow the glass throws.
+    Shadow { Soft, Off, Strong }
+);
+choice!(
+    /// How much air there is between islands and between apps.
+    Spacing { Normal, Compact, Wide }
+);
+choice!(
+    /// Where along the edge of the screen the islands gather.
+    Along { Middle, Left, Right }
+);
 choice!(Theme { Dark, Light, Auto });
 choice!(MotionStyle { Springy, Calm });
 choice!(MotionSpeed { Normal, Relaxed, Snappy });
@@ -56,6 +68,35 @@ impl Size {
             Size::Normal => 1.0,
             Size::Large => 1.14,
             Size::Larger => 1.3,
+        }
+    }
+}
+
+impl Spacing {
+    /// Between two islands.
+    pub fn gap(self) -> f32 {
+        match self {
+            Spacing::Compact => 6.0,
+            Spacing::Normal => 10.0,
+            Spacing::Wide => 16.0,
+        }
+    }
+    /// The place one app takes.
+    pub fn slot(self) -> f32 {
+        match self {
+            Spacing::Compact => 38.0,
+            Spacing::Normal => 42.0,
+            Spacing::Wide => 48.0,
+        }
+    }
+}
+impl Along {
+    /// The share of the free room that is left of the islands.
+    pub fn share(self) -> f32 {
+        match self {
+            Along::Left => 0.0,
+            Along::Middle => 0.5,
+            Along::Right => 1.0,
         }
     }
 }
@@ -148,6 +189,7 @@ pub struct Look {
     pub tint: f32,
     /// `#rrggbb`; empty follows the wallpaper.
     pub accent: String,
+    pub shadow: Shadow,
     pub font: String,
     pub style: MotionStyle,
     pub speed: MotionSpeed,
@@ -159,6 +201,8 @@ pub struct Look {
 #[serde(default)]
 pub struct Bar {
     pub edge: Edge,
+    pub along: Along,
+    pub spacing: Spacing,
     pub order: Vec<Island>,
     pub all_screens: bool,
     pub hide: Hide,
@@ -297,6 +341,7 @@ impl Default for Look {
             glass: Glass::Live,
             tint: 0.62,
             accent: String::new(),
+            shadow: Shadow::Soft,
             font: String::new(),
             style: MotionStyle::Springy,
             speed: MotionSpeed::Normal,
@@ -310,6 +355,8 @@ impl Default for Bar {
         use Island::*;
         Self {
             edge: Edge::Bottom,
+            along: Along::Middle,
+            spacing: Spacing::Normal,
             order: vec![Disk, Memory, Cpu, Status, Pill, Apps, Ai],
             all_screens: true,
             hide: Hide::Never,

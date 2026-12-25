@@ -9,7 +9,7 @@ use crate::win;
 use smooth_compose::parts::{Frame, Lens};
 use smooth_compose::play::{Away, Carrier, Held, Touch};
 use smooth_compose::{Backdrop, Bitmap, Gfx, GlassStyle, Layer, Thumbs};
-use smooth_core::config::{Edge, Island};
+use smooth_core::config::{Edge, Island, Shadow};
 use smooth_core::{rect, Rect};
 use smooth_motion::Motion;
 use smooth_platform::taskbar::Strip;
@@ -222,11 +222,12 @@ impl Overlay {
         Ok(o)
     }
     fn shadow(st: &State) -> f32 {
-        if st.pal.dark {
-            1.0
-        } else {
-            0.55
-        }
+        let much = match st.cfg.look.shadow {
+            Shadow::Off => return 0.0,
+            Shadow::Soft => 1.0,
+            Shadow::Strong => 1.9,
+        };
+        much * if st.pal.dark { 1.0 } else { 0.6 }
     }
     /// Pixels of the window as units of the interface.
     pub fn point(&self, x: i32, y: i32) -> (f32, f32) {
@@ -251,6 +252,9 @@ impl Overlay {
         let cx = Cx { gfx: &self.gfx, st, motion, ctx: self.ctx, scale: self.scale, lens: &self.lens };
         for s in self.bar.iter_mut().map(|b| &mut b.1).chain([&mut self.pop, &mut self.sheet, &mut self.menu, &mut self.tip, &mut self.cargo].into_iter().flatten()) {
             s.redo(&cx, &self.style)?;
+        }
+        for (_, s) in &self.bar {
+            s.glass.shade(&self.style, matches!(s.what, What::Island(_)))?;
         }
         self.target = None;
         Ok(())
@@ -286,7 +290,7 @@ impl Overlay {
         let mut places = layout::islands(st, &sh, &mut self.ctx, grown);
         if self.alone {
             if let Some(p) = places.iter_mut().find(|p| p.0 == Island::Pill) {
-                p.1.x = ((self.ctx.w - p.1.w) / 2.0).round();
+                p.1.x = (layout::MARGIN + (self.ctx.w - layout::MARGIN * 2.0 - p.1.w) * st.cfg.bar.along.share()).round();
             }
         }
         if let Some((i, x)) = shown.held {
@@ -315,7 +319,11 @@ impl Overlay {
                         None if r.w <= s.rect.w && r.h <= s.rect.h => motion.retreat(),
                         _ => motion.panel(),
                     };
+                    let (was, flat) = (matches!(s.what, What::Island(_)), matches!(what, What::Island(_)));
                     s.update(&cx, &what, *r, dirty, spring)?;
+                    if was != flat {
+                        s.glass.shade(&self.style, flat)?;
+                    }
                     if opens || held {
                         s.glass.lift(0.0, motion.feedback())?;
                         // Panels lie above the other islands.
@@ -331,6 +339,7 @@ impl Overlay {
                 }
                 None => {
                     let s = Surface::new(&cx, &self.style, size, &what, *r, edge)?;
+                    s.glass.shade(&self.style, matches!(what, What::Island(_)))?;
                     let c = Carrier::new(&self.gfx, &s.glass)?;
                     self.bars.Children()?.InsertAtTop(&c.visual)?;
                     if first || !self.side.shows(*i) {

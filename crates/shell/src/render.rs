@@ -3,6 +3,7 @@
 use crate::state::*;
 use crate::ui::*;
 use crate::{layout, views};
+use smooth_compose::glass::shade;
 use smooth_compose::{Bitmap, Gfx, Painter};
 use smooth_core::agents::{Agent, Phase};
 use smooth_core::color::{rgb, Color, Palette};
@@ -303,10 +304,16 @@ fn agent(title: &str, phase: Phase) -> Agent {
     Agent { id: title.into(), title: title.into(), project: "Notes".into(), run: String::new(), phase }
 }
 
-fn glass(p: &mut Painter, st: &State, r: Rect, radius: f32) {
-    for i in (1..=14).rev() {
-        let g = i as f32 * 1.6;
-        p.fill(rect(r.x - g, r.y - g + 5.0, r.w + 2.0 * g, r.h + 2.0 * g), radius + g, Color::BLACK.alpha(if st.pal.dark { 0.018 } else { 0.007 }));
+fn glass(p: &mut Painter, st: &State, r: Rect, radius: f32, flat: bool) {
+    // The same fall-off as `GlassStyle`, built from rings.
+    let (reach, soft, tight) = if flat { (9.0f32, 0.16, 0.06) } else { (32.0, 0.30, 0.10) };
+    let much = if st.pal.dark { 1.0 } else { 0.6 };
+    let mut under = 0.0;
+    for g in (0..reach as i32).rev().map(|g| g as f32) {
+        let want = shade(g, reach, soft * much, tight * much);
+        let a = 1.0 - (1.0 - want) / (1.0 - under);
+        p.fill(rect(r.x - g, r.y - g + (reach * 0.2).round(), r.w + 2.0 * g, r.h + 2.0 * g), radius + g, Color::BLACK.alpha(a));
+        under = want;
     }
     p.fill_gradient(r, radius, &[(0.0, st.pal.tint.0), (1.0, st.pal.tint.1)], false);
     p.stroke(r, radius, 1.0, st.pal.rim);
@@ -380,13 +387,13 @@ fn paint(gfx: &Rc<Gfx>, st: &State, list: &[What], scale: f32) -> Result<(u32, u
                 for (i, r) in all {
                     let r = r.offset(0.0, h - ctx.h);
                     let what = What::Island(i);
-                    glass(p, st, r, views::radius(&what, r.h));
+                    glass(p, st, r, views::radius(&what, r.h), true);
                     view(p, st, ctx, &what, r);
                 }
             }
             Some(x) => {
                 let r = rect(40.0, 40.0, w - 80.0, h - 80.0);
-                glass(p, st, r, views::radius(x, r.h));
+                glass(p, st, r, views::radius(x, r.h), false);
                 view(p, st, ctx, x, r);
             }
         }
