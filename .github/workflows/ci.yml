@@ -11,12 +11,12 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
-env:
-  RUSTFLAGS: -Dwarnings
-
 jobs:
   check:
     runs-on: windows-latest
+    # Only here: it takes the place of the flags in .cargo/config.toml, which the program itself needs.
+    env:
+      RUSTFLAGS: -Dwarnings
     steps:
       - uses: actions/checkout@v4
       - run: rustup update stable --no-self-update && rustup default stable && rustup component add rustfmt clippy
