@@ -58,6 +58,10 @@ fn calendars() {
 
 #[test]
 fn network_answers() {
+    feed(&[r#"{"syncedLyrics":"[00:01.50] Um\n[00:03.00][01:10.2] Dois\n[ar:x]","plainLyrics":"Um"}"#], |t| _ = lyrics::from_lrclib(t).map(|l| l.at(2.0).map(str::len)));
+    feed(&["[00:01.50] Um\n[00:03.00][01:10.2] Dois"], |t| assert!(lyrics::parse_lrc(t).iter().all(|l| l.0.is_finite())));
+    feed(&[r#"{"a":{"b":[1,{"c":"R$ 12,50"}]}}"#], |t| drop(widgets::extract(t, "a.b.1.c")));
+    feed(&["a.b.1.c"], |t| drop(widgets::extract(r#"{"a":{"b":[1,{"c":2}]}}"#, t)));
     feed(&[r#"{"results":[{"name":"London","latitude":51.5,"longitude":-0.1,"country":"UK","admin1":"England"}]}"#], |t| drop(feeds::towns(t)));
     feed(
         &[
@@ -99,16 +103,22 @@ fn plan_limits() {
 #[test]
 fn typed_text() {
     let today = Date::new(2026, 12, 24);
-    feed(&["Dentist at 3 pm tomorrow", "Dentysta jutro o 15:30", "Obiad w czwartek 12.00", "1h 30m"], |t| {
+    feed(&["Dentist at 3 pm tomorrow", "Dentista amanhã às 15h30", "Almoço na quinta 12:00", "Reunião depois de amanhã ao meio-dia", "1h 30m", "uma hora e meia"], |t| {
         let _ = (quickadd::parse(t, today), quickadd::duration(t));
     });
-    feed(&["2*(3+4)^2/sqrt(2)", "15% of 80", "-2^-3^2"], |t| drop(calc::eval(t).map(calc::show)));
-    feed(&["Your code is 482 913", "Kod: 4829-13, ważny 5 minut", "G-482913 is your verification code"], |t| drop(codes::find(t)));
-    feed(&["yt lo fi", "github.com/x?a=b", "wiki Łódź"], |t| {
+    feed(&["2*(3+4)^2/sqrt(2)", "15% of 80", "15% de 1.250,50", "-2^-3^2"], |t| drop(calc::eval(t).map(calc::show)));
+    feed(&["Your code is 482 913", "Seu código é 4829-13, válido por 5 minutos", "G-482913 is your verification code"], |t| drop(codes::find(t)));
+    feed(&["yt lo fi", "github.com/x?a=b", "wiki São Paulo"], |t| {
         let _ = (search::score(t, "Visual Studio Code"), search::score("code", t), search::shortcut(t), search::as_url(t), search::encode(t));
     });
+    feed(&["10 km em milhas", "32,5 °F para °C", "2 xícaras em ml"], |t| drop(convert::convert(t)));
+    let mut c = config::Config::default();
+    c.bar.group("a", "b", "Pasta");
+    c.bar.group("c", "folder:1", "");
+    c.widgets.push(Default::default());
+    let filled = toml::to_string_pretty(&c).unwrap();
     let text = toml_of(&config::Config::default());
-    feed(&[&text], |t| {
+    feed(&[&text, &filled], |t| {
         let c = config::Config::parse(t);
         assert!(c.bar.order.contains(&config::Island::Apps) && (0.3..=0.95).contains(&c.look.tint));
     });
@@ -139,5 +149,56 @@ fn text_fields() {
         let (a, b) = t.selection();
         assert!(a <= b && b <= t.len());
         let _ = (t.selected(), t.before(b));
+    }
+}
+
+/// Whatever is dragged where, no app gets lost or appears twice, and the file reads back the same.
+#[test]
+fn folders_never_lose_an_app() {
+    use config::Config;
+    use tasks::{entries, reorder, Task};
+    let mut d = Dice(0x5DEE_CE66_D1CE_4E5B);
+    let ids: Vec<String> = (0..9).map(|n| format!("app{n}")).collect();
+    for _ in 0..300 {
+        let (mut c, mut order) = (Config::default(), ids.clone());
+        for _ in 0..40 {
+            let tasks: Vec<Task> = order.iter().map(|id| Task { id: id.clone(), ..Default::default() }).collect();
+            let folders = c.bar.folders.clone();
+            let list = entries(&tasks, &folders);
+            let (a, b) = (d.roll(list.len()), d.roll(list.len()));
+            match d.roll(4) {
+                0 | 1 => {
+                    order = reorder(&order, &list, a, b);
+                }
+                2 => c.bar.group(list[a].id(), list[b].id(), "Pasta"),
+                _ => c.bar.ungroup(&ids[d.roll(ids.len())]),
+            }
+            c.repair();
+            let tasks: Vec<Task> = order.iter().map(|id| Task { id: id.clone(), ..Default::default() }).collect();
+            let mut all: Vec<&str> =
+                entries(&tasks, &c.bar.folders).iter().flat_map(|e| e.tasks.iter().map(|t| t.id.as_str()).collect::<Vec<_>>()).map(|t| ids.iter().find(|i| *i == t).unwrap().as_str()).collect();
+            all.sort();
+            assert_eq!(all, ids);
+            assert!(c.bar.folders.iter().all(|f| f.apps.len() > 1));
+        }
+        assert_eq!(Config::parse(&toml::to_string_pretty(&c).unwrap()), c);
+    }
+}
+/// However many islands there are and wherever they gather, they keep their distance and stay on the screen if they fit.
+#[test]
+fn islands_never_overlap() {
+    use layout::{row, Item};
+    let mut d = Dice(77);
+    for _ in 0..3000 {
+        let items: Vec<Item<usize>> = (0..1 + d.roll(12)).map(|kind| Item { kind, w: 36.0 + d.roll(260) as f32 }).collect();
+        let (gap, width) = ([6.0, 10.0, 16.0][d.roll(3)], 800.0 + d.roll(3000) as f32);
+        let total = items.iter().map(|i| i.w).sum::<f32>() + gap * (items.len() - 1) as f32;
+        for share in [0.0, 0.5, 1.0] {
+            let p = row(&items, width, gap, share, 8.0);
+            assert!(p.windows(2).all(|w| (w[1].x - w[0].x - w[0].w - gap).abs() < 0.01));
+            if total <= width - 16.0 {
+                assert!(p[0].x >= 7.0 && p.last().unwrap().x + p.last().unwrap().w <= width - 7.0);
+            }
+        }
     }
 }

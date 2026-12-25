@@ -61,10 +61,19 @@ fn pick(st: &mut State, name: &str) -> Option<Vec<What>> {
     let island = |s: &str| Island::ALL.iter().copied().find(|i| format!("{i:?}").to_lowercase() == s);
     Some(vec![match name {
         "bar" => return Some(vec![]),
+        // The picture at the top of the README: several panels over the bar.
+        "cover" => {
+            st.code = None;
+            // There is no picture for this one here.
+            st.cfg.bar.order.retain(|i| *i != Island::Wallpaper);
+            return Some(vec![What::Quick(Quick::Main), What::Start, What::Folder("folder:1".into()), What::Weather]);
+        }
         "bar-more" => {
             use Island::*;
             st.cfg.bar.order = vec![Volume, Battery, Clocks, Status, Pill, Apps, Tray, Agenda, Todo, Timer];
             st.code = None;
+            // There is no picture for this one here.
+            st.cfg.bar.order.retain(|i| *i != Island::Wallpaper);
             st.tray = (0..4)
                 .map(|i| {
                     let c = [rgb(0x5865f2), rgb(0x1db954), rgb(0xff7043), rgb(0x26c6da)][i];
@@ -157,6 +166,8 @@ fn pick(st: &mut State, name: &str) -> Option<Vec<What>> {
                 st.cfg.alerts.agents = Agents::All;
                 if mode != "code" {
                     st.code = None;
+                    // There is no picture for this one here.
+                    st.cfg.bar.order.retain(|i| *i != Island::Wallpaper);
                 }
                 if mode == "next" {
                     st.events[0].start = st.now + 720;
@@ -276,7 +287,14 @@ pub fn view(p: &mut Painter, st: &State, ctx: Ctx, w: &What, r: Rect) -> Out {
 fn paint(gfx: &Rc<Gfx>, st: &State, list: &[What], scale: f32) -> Result<(u32, u32, Vec<u8>)> {
     let sh = &gfx.shared;
     let mut ctx = Ctx { apps: 10, monitor: 1, w: 1920.0, h: 1080.0 };
+    const GAP: f32 = 28.0;
+    let many = list.len() > 1;
+    let sizes: Vec<(f32, f32)> = list.iter().map(|x| views::size(st, sh, ctx, x)).collect();
     let (w, h) = match list.first() {
+        Some(_) if many => {
+            let w = sizes.iter().map(|s| s.0 + GAP).sum::<f32>() + 80.0 - GAP;
+            (w.max(1600.0), sizes.iter().fold(0.0, |a: f32, s| a.max(s.1)) + 160.0)
+        }
         None => (1920.0, 130.0),
         Some(x) => {
             let s = views::size(st, sh, ctx, x);
@@ -289,7 +307,17 @@ fn paint(gfx: &Rc<Gfx>, st: &State, list: &[What], scale: f32) -> Result<(u32, u
             Some(b) => p.image(b, p.area(), 0.0, 1.0),
             None => p.fill_gradient(p.area(), 0.0, &[(0.0, rgb(0x3a4a7a)), (1.0, rgb(0xb0688c))], true),
         }
-        match list.first() {
+        if many {
+            ctx.w = w;
+            let mut x = (w - sizes.iter().map(|s| s.0 + GAP).sum::<f32>() + GAP) / 2.0;
+            for (what, s) in list.iter().zip(&sizes) {
+                let r = rect(x.round(), h - 90.0 - s.1, s.0, s.1);
+                glass(p, st, r, views::radius(what, r.h), false);
+                view(p, st, ctx, what, r);
+                x += s.0 + GAP;
+            }
+        }
+        match list.first().filter(|_| !many) {
             None => {
                 let all = layout::islands(st, sh, &mut ctx, None);
                 for (i, r) in all {
@@ -345,14 +373,14 @@ fn demo(dark: bool, wall: Option<&str>, accent: Option<Color>) -> State {
     st.pal = Palette::new(dark, st.accent, st.cfg.look.tint);
     let app = |id: &str, name: &str, t: &str| os::apps::App { id: id.into(), name: name.into(), target: t.into(), ..Default::default() };
     st.apps = vec![
-        app("Microsoft.Windows.Explorer", "Explorer", ""),
-        app("Microsoft.WindowsNotepad_8wekyb3d8bbwe!App", "Notepad", ""),
+        app("Microsoft.Windows.Explorer", "Explorador", ""),
+        app("Microsoft.WindowsNotepad_8wekyb3d8bbwe!App", "Bloco de Notas", ""),
         app("Microsoft.WindowsCalculator_8wekyb3d8bbwe!App", "Calculadora", ""),
         app("Microsoft.Paint_8wekyb3d8bbwe!App", "Paint", ""),
         app("Microsoft.WindowsTerminal_8wekyb3d8bbwe!App", "Terminal", ""),
         app("MSEdge", "Microsoft Edge", ""),
         app("Notes", "Notes", ""),
-        app("windows.immersivecontrolpanel_cw5n1h2txyewy!microsoft.windows.immersivecontrolpanel", "Settings", ""),
+        app("windows.immersivecontrolpanel_cw5n1h2txyewy!microsoft.windows.immersivecontrolpanel", "Configurações", ""),
     ];
     let notes = &mut st.apps[6];
     (notes.target, notes.remove) = (r"C:\Program Files\Notes\notes.exe".into(), Remove::Entry(Entry { name: "Notes".into(), ..Default::default() }));

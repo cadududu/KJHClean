@@ -1,0 +1,57 @@
+name: verificação
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  testes:
+    name: Testes
+    runs-on: windows-latest
+    # Só aqui: isto substitui as opções de .cargo/config.toml, de que o programa final precisa.
+    env:
+      RUSTFLAGS: -Dwarnings
+    steps:
+      - name: Baixar o código
+        uses: actions/checkout@v4
+      - name: Preparar o Rust
+        run: rustup update stable --no-self-update && rustup default stable && rustup component add rustfmt clippy
+      - name: Reaproveitar compilações
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            target
+          key: testes-${{ hashFiles('Cargo.lock') }}
+      - name: Conferir a formatação
+        run: cargo fmt --all --check
+      - name: Analisar o código
+        run: cargo clippy --workspace --all-targets --locked --keep-going
+      - name: Rodar os testes
+        run: cargo test --workspace --locked
+
+  programa:
+    name: Programa
+    runs-on: windows-latest
+    steps:
+      - name: Baixar o código
+        uses: actions/checkout@v4
+      - name: Preparar o Rust
+        run: rustup update stable --no-self-update && rustup default stable
+      - name: Compilar o programa
+        run: cargo build --release --locked -p smooth-shell
+      - name: Conferir se abre
+        run: target\release\kjh-clean.exe --version
+      - name: Guardar o programa
+        uses: actions/upload-artifact@v4
+        with:
+          name: kjh-clean-x64
+          path: target/release/kjh-clean.exe

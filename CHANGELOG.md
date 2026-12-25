@@ -1,5 +1,18 @@
 # Mudanças
 
+## KJH Clean 0.5.1
+
+### Corrigido
+
+- Se o Windows interromper o arraste de um aplicativo, ele não vai mais parar em uma pasta sem querer.
+- Se as telas mudarem durante o arraste, nenhum ícone fica destacado para sempre.
+- Textos cortados em Notificações e no timer, e o painel de widgets próprios sem espaço quando vazio.
+
+### Melhor
+
+- Novos testes: milhares de combinações de pastas e de ilhas, e textos quebrados em português.
+- Documentação toda em português, com imagens novas.
+
 ## KJH Clean 0.5.0
 
 ### Novo
@@ -30,86 +43,59 @@
 
 # Histórico do Smooth
 
-O que segue é o histórico do projeto original.
+O que segue é o histórico do projeto original, traduzido.
 
-## 0.4.1
+## Smooth, depois da 0.4.1
 
-### Fixed
+- Letras sincronizadas opcionais na pílula e no player, do LRCLIB. Desligadas por padrão.
+- Um aparelho Bluetooth recém-conectado aparece na pílula com a bateria.
+- Widgets em JSON: até doze valores de arquivos ou endereços HTTPS, em uma ilha e um painel próprios.
+- A pesquisa entende `focus 25` e conversões como `10 km to miles`.
 
-- Maximized windows end where the bar begins. The space for the bar was not kept before, so it covered their edge.
-- Pinned programs like Steam and Proton VPN have their icon back, and open with a click.
-- Icons of programs in the background stay in the list. Some of them, Proton VPN for one, were gone after a moment.
-- Windows of programs that run as administrator come back when you click them on the bar.
-- Pins keep the order they have on the Windows taskbar, also when some of the programs are open already.
-- Smooth no longer closes right after its start on some versions of Windows when there are a few notifications.
-- The bar no longer waits for the Windows taskbar to answer. That could make it hang, most of all on older versions of Windows 11.
-- Events that repeat every month show all their dates, and "the second Tuesday" or "the last working day" are understood.
+## Smooth 0.4.1
 
-### Better
+### Corrigido
 
-- Win+B goes to the icons of programs in the background. The arrow keys move between them, and Shift+F10 or the menu key opens their
-  menu.
+- Janelas maximizadas terminam onde a barra começa. Antes a barra cobria a borda delas.
+- Programas fixados como Steam e Proton VPN voltaram a ter ícone e a abrir com um clique.
+- Ícones de programas em segundo plano continuam na lista. Alguns sumiam depois de um momento.
+- Janelas de programas executados como administrador voltam ao clicar nelas na barra.
+- Os fixados mantêm a ordem da barra do Windows, mesmo com alguns já abertos.
+- O programa não fecha mais logo ao iniciar em algumas versões do Windows quando há notificações.
+- A barra não espera mais a resposta da barra do Windows, o que podia travá-la.
+- Compromissos mensais mostram todas as datas, e "segunda terça-feira" ou "último dia útil" são entendidos.
 
-Most of this comes from people who found the cause or sent the fix. Thank you @sakazux, @sh-ayu, @pyrosensei, @pabloescobar-reborn,
-@sivasaiboggu and @MortezaFp!
-## Unreleased
+### Melhor
 
-### New
+- Win+B vai para os ícones em segundo plano. As setas andam entre eles, e Shift+F10 ou a tecla de menu abre o menu.
 
-- Optional synced lyrics in the pill and player, from LRCLIB. Off by default.
-- A Bluetooth device that has just connected shows in the pill with its battery.
-- Custom JSON metric widgets: up to twelve readings from files or HTTPS addresses, on their own island and panel.
-- Search understands `focus 25` and unit conversions such as `10 km to miles`.
+Agradecimentos do projeto original a sakazux, sh-ayu, pyrosensei, pabloescobar-reborn, sivasaiboggu e MortezaFp.
 
-## 0.4.0
+## Smooth 0.4.0
 
-### New
+### Novo
 
-- Win+V opens what you copied: texts, links, colours, files, and pictures large enough to see. Type to search, and Enter puts it
-  right where you were typing. What you need often can be kept for good.
-- A screenshot flies into the pill and waits there for a few seconds. Drag it into a chat or a folder, or point at it for a closer
-  look and draw on it. It goes away by itself and stays in the list. If you would rather not see it, there is a switch under
-  *Settings → Notifications*.
-- Everything in the list can be dragged out into any program.
+- Win+V abre o que você copiou: textos, links, cores, arquivos e imagens. Digite para pesquisar; Enter cola onde você estava. Dá para fixar itens.
+- Uma captura de tela voa para a pílula e espera alguns segundos. Arraste-a para um chat ou pasta, ou aponte para ver de perto e desenhar nela.
+- Tudo na lista pode ser arrastado para qualquer programa.
 
-### Better
+### Melhor
 
-- The bar no longer comes out over a game or a video in full screen when the pointer gets to the edge of the screen.
+- A barra não aparece mais sobre um jogo ou vídeo em tela cheia quando o mouse chega à borda.
 
-## 0.3.1
+## Smooth 0.3.1
 
-### Better
+- Um programa aberto pelo Iniciar, pela pesquisa ou pela barra recebe o teclado na hora.
 
-- A program started from Start, from search or from the bar has the keyboard at once. Before, you often had to click into it first,
-  most of all with browsers.
+## Smooth 0.3.0
 
-## 0.3.0
+- O menu de um aplicativo abre o local do arquivo e, no Iniciar, também desinstala depois de perguntar.
+- Menus sobre um painel são foscos, e o texto de baixo não aparece mais através deles.
 
-### New
+## Smooth 0.2.0
 
-- The menu of an app in Start and in search opens the location of its file, and uninstalls it after a question. Apps from the Store
-  also have a way to their settings there.
-- The menu of an app on the bar opens the location of its file too.
-
-### Better
-
-- Menus over a panel are frosted, so that the text under them no longer shines through.
-
-## 0.2.0
-
-The first version to download, and the first that can replace itself with the next one.
-
-### New
-
-- Smooth looks for new versions. The pill says when there is one, a click shows what is new, and one more click brings it. If the
-  new version does not start, the old one takes its place again.
-- Windows can be moved by dragging their preview out of the bar, also to another screen.
-- The agents of T3 Code can speak up in the pill when they need an answer. It is off until you switch it on under Notifications.
-- Apps found by searching can be pinned to Start.
-
-### Better
-
-- Alt+Tab lays windows out wider than tall, so two or three of them are next to each other.
-- A bar that hides comes back faster, and spreads out from where the pointer is.
-- AI limits take less room: small rings on the bar, everything else after a click.
-
+- Primeira versão para baixar, com atualizador próprio (removido no KJH Clean).
+- Janelas podem ser movidas arrastando a miniatura para fora da barra, até para outra tela.
+- Os agentes do T3 Code podem avisar na pílula. Desligado por padrão.
+- Aplicativos encontrados na pesquisa podem ser fixados no Iniciar.
+- O Alt+Tab organiza melhor as janelas, a barra oculta volta mais rápido e os limites de IA ocupam menos espaço.

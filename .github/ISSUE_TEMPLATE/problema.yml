@@ -1,0 +1,35 @@
+name: 🐞 Relatar um problema
+description: Algo não funcionou como deveria
+labels: [bug]
+body:
+  - type: textarea
+    id: descricao
+    attributes:
+      label: O que aconteceu?
+      description: Conte o que você fez, o que esperava e o que apareceu. Imagens ajudam, mas confira antes se não mostram nada pessoal.
+    validations:
+      required: true
+  - type: input
+    id: versao
+    attributes:
+      label: Versão do KJH Clean
+      placeholder: "0.5.1 (Configurações → Sobre)"
+    validations:
+      required: true
+  - type: input
+    id: windows
+    attributes:
+      label: Versão do Windows
+      description: Aperte Win+R e digite winver.
+    validations:
+      required: true
+  - type: input
+    id: telas
+    attributes:
+      label: Telas e escala
+      placeholder: "2 telas, 100% e 150%"
+  - type: dropdown
+    id: teste
+    attributes:
+      label: Acontece também com --try?
+      options: [Não sei, Sim, Não]

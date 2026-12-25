@@ -36,7 +36,7 @@ pub fn size(st: &State, ctx: Ctx, w: &What) -> (f32, f32) {
             Island::Github => (400.0, 260.0),
             Island::ScreenTime => (350.0, PAD * 2.0 + 40.0 + 60.0 + 118.0 + 8.0 + 6.0 * 38.0),
             Island::Wallpaper => (440.0, 460.0f32.min(max)),
-            Island::Custom => (380.0, (PAD * 2.0 + 34.0 + st.cfg.widgets.len().max(1) as f32 * 58.0).min(max)),
+            Island::Custom => (380.0, (PAD * 2.0 + 34.0 + if st.cfg.widgets.is_empty() { 96.0 } else { st.cfg.widgets.len() as f32 * 58.0 }).min(max)),
             Island::Clocks => (320.0, (PAD * 2.0 + 30.0 + City::ALL.len() as f32 * 40.0).min(max)),
             Island::Apps => {
                 let n = st.entries().len().saturating_sub(ctx.apps).max(1);

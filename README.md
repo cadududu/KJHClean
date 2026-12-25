@@ -1,6 +1,23 @@
-<p align="center"><img src="docs/images/barra.png" width="100%" alt="A barra do KJH Clean: ilhas de vidro com clima, relógio, processador, memória, aplicativos e uma pasta"></p>
 <h1 align="center">KJH Clean</h1>
-<p align="center">Uma barra de tarefas nova para o Windows 11: ilhas de vidro, pastas de aplicativos, widgets e tudo em português.</p>
+<p align="center"><b>Uma barra de tarefas nova para o Windows 11: ilhas de vidro, pastas de aplicativos, widgets e tudo em português.</b></p>
+
+<p align="center">
+  <a href="https://github.com/carlosealmeida-byte/KJHClean/actions/workflows/verificacao.yml"><img src="https://github.com/carlosealmeida-byte/KJHClean/actions/workflows/verificacao.yml/badge.svg" alt="Situação dos testes"></a>
+  <img src="https://img.shields.io/badge/Windows-11-4c8dff" alt="Windows 11">
+  <img src="https://img.shields.io/badge/idioma-português_do_Brasil-3fbf7f" alt="Idioma: português do Brasil">
+  <a href="LICENSE"><img src="https://img.shields.io/badge/licença-GPL_3.0-b0688c" alt="Licença GPL 3.0"></a>
+</p>
+
+<p align="center"><img src="docs/images/capa.png" width="100%" alt="KJH Clean: configurações rápidas, Iniciar, uma pasta de aplicativos e o clima acima da barra"></p>
+
+<p align="center">
+  <a href="#o-que-muda-em-relação-ao-smooth">Novidades</a> ·
+  <a href="#telas">Telas</a> ·
+  <a href="#como-usar">Como usar</a> ·
+  <a href="#privacidade-e-segurança">Segurança</a> ·
+  <a href="#compilar">Compilar</a> ·
+  <a href="docs/COMO-FUNCIONA.md">Como funciona</a>
+</p>
 
 O KJH Clean é uma versão modificada do **[Smooth](https://github.com/fursonek/smooth)**, criado por fursonek e colaboradores
 e distribuído sob a GPL 3.0. Ele substitui a barra de tarefas, o menu Iniciar, o Alt+Tab e as configurações rápidas.
@@ -23,7 +40,17 @@ e distribuído sob a GPL 3.0. Ele substitui a barra de tarefas, o menu Iniciar, 
 
 A lista completa está em [CHANGELOG.md](CHANGELOG.md).
 
-<p align="center"><img src="docs/images/inicio.png" width="48%" alt="Painel principal com música, foco, itens copiados e agenda"> <img src="docs/images/pasta.png" width="40%" alt="Uma pasta de aplicativos aberta"></p>
+## Telas
+
+| Painel principal | Pasta de aplicativos | Relógio mundial |
+|:-:|:-:|:-:|
+| <img src="docs/images/inicio.png" width="270" alt="Painel principal com música, foco, itens copiados e agenda"> | <img src="docs/images/pasta.png" width="270" alt="Uma pasta de aplicativos aberta"> | <img src="docs/images/relogio.png" width="270" alt="Cidades do relógio mundial"> |
+
+| Tema escuro | Tema claro |
+|:-:|:-:|
+| <img src="docs/images/ajustes-escuro.png" alt="Configurações de aparência no tema escuro"> | <img src="docs/images/ajustes-claro.png" alt="Configurações da barra no tema claro"> |
+
+<sub>Imagens geradas pelo próprio programa, com dados inventados.</sub>
 
 ## Como usar
 
@@ -73,6 +100,8 @@ O que essa proteção **não** cobre:
 - as **imagens** copiadas e as configurações ficam em arquivos comuns, sem criptografia;
 - o executável não tem assinatura digital, então o Windows pode avisar na primeira vez.
 
+Encontrou uma falha? Veja [SECURITY.md](SECURITY.md).
+
 ## Compilar
 
 São necessários o [Rust](https://rustup.rs) e as ferramentas C++ do Visual Studio.
@@ -81,7 +110,7 @@ São necessários o [Rust](https://rustup.rs) e as ferramentas C++ do Visual Stu
 cargo build --release -p smooth-shell
 ```
 
-O programa fica em `target\release\kjh-clean.exe`. O funcionamento interno está em [docs/DESIGN.md](docs/DESIGN.md) (em inglês, do projeto original).
+O programa fica em `target\release\kjh-clean.exe`. O funcionamento interno está em [docs/COMO-FUNCIONA.md](docs/COMO-FUNCIONA.md), e as regras para contribuir em [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Licença
 

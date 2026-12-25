@@ -1,0 +1,186 @@
+# Como o KJH Clean funciona
+
+Este é o mapa do projeto: quais são as partes, que regras as mantêm juntas e os motivos que não dá para descobrir só lendo o código.
+Quase tudo aqui vem do [Smooth](https://github.com/fursonek/smooth), o projeto original; o texto foi traduzido e atualizado com as mudanças desta versão.
+
+- [Regras](#regras) · [Módulos](#módulos) · [Uma tela](#uma-tela) · [Vidro](#vidro) · [Movimento](#movimento) · [Desenho](#desenho)
+- [O ciclo principal](#o-ciclo-principal) · [Teclado](#teclado) · [O que foi copiado](#o-que-foi-copiado) · [Barra do Windows](#barra-do-windows)
+- [Ocultar a barra](#ocultar-a-barra) · [Pastas](#pastas) · [Bandeja](#bandeja) · [Limites de IA](#limites-de-ia-e-notificações) · [Arquivos](#arquivos) · [Para testar](#para-testar)
+
+## Regras
+
+1. **A barra do Windows sempre pode voltar.** Tudo que mexe com ela é escrito supondo que o programa pode morrer na linha seguinte.
+2. **Nada roda quando nada acontece.** O programa dorme em `GetMessageW`. O que precisa ser consultado de tempos em tempos, como o uso do
+   processador, só é consultado enquanto está na tela.
+3. **Quem move é o compositor.** O programa diz onde as coisas devem parar; o compositor do Windows as leva até lá, na taxa de atualização de cada tela.
+4. **O que dá para decidir sem o Windows fica em `core`**, com testes.
+5. **Nenhum código dentro de outros programas.** Sem injeção, sem ganchos em outros processos e sem arquivos do sistema alterados.
+
+## Módulos
+
+```
+motion   molas; sem dependências                  ┐
+shapes   cores, paletas, retângulos               ├ MIT ou Apache-2.0, podem ser usados sozinhos
+compose  vidro, texto, pequenas partes móveis     ┘
+core     configurações, datas, pesquisa, leitores, qual botão é de qual janela
+platform janelas, teclas, som, mídia, rede, notificações, barra de tarefas, bandeja
+shell    estado, telas, entrada e o ciclo que une tudo
+```
+
+`compose` não sabe nada sobre a barra, `platform` não desenha nada e `core` não depende do Windows.
+
+## Uma tela
+
+Cada monitor tem duas janelas que o cobrem por inteiro:
+
+- a janela **visível** guarda a árvore de imagens e deixa todos os cliques passarem;
+- a janela de **entrada** é invisível e recortada no formato das ilhas e painéis, então um clique fora delas chega ao que está embaixo.
+
+É esse par único por tela que permite à pílula virar um painel sem redimensionar janela nenhuma. Nenhuma das duas aparece no Alt+Tab.
+
+## Vidro
+
+Um `Glass` é um fundo, um tom, uma borda, uma sombra e o conteúdo. Tudo está ligado por expressões a **cinco números**: x, y, largura, altura e
+raio dos cantos. As molas agem nesses números, por isso as partes nunca se separam enquanto a forma muda.
+
+Há três fundos: *ao vivo* (as janelas de trás, desfocadas), *papel de parede* (uma imagem desfocada pintada uma vez, o mais leve) e *sólido*
+(também usado quando o Windows está com a transparência desligada).
+
+A sombra tem duas camadas, uma larga e fraca e outra curta. Uma ilha parada usa a versão rasa, com alcance menor que o espaço até a vizinha:
+assim nenhuma escurece a outra. Quando a ilha vira painel, a sombra passa para a versão completa.
+
+## Movimento
+
+`motion` descreve molas por frequência e amortecimento e guarda um modelo exato de cada uma em andamento. Se um movimento é interrompido, a próxima
+mola começa na posição e na velocidade daquele instante.
+
+Medido na prática, porque a documentação diz outra coisa: o que a animação do Windows chama de `Period` é `1/ω`, e não o tempo de uma oscilação.
+
+- Cada ilha fica em um *transportador* (`compose/play.rs`), que a leva para fora da tela e a traz de volta a partir de onde está o mouse.
+- O ícone de um aplicativo são duas imagens: a de fora desliza e cresce sob o mouse, a de dentro reage ao clique e pula.
+- Para colocar um valor em algum lugar *na hora*, inicie uma animação de um milissegundo (`glass::put`). Parar a antiga e definir o valor falha de vez em quando.
+
+Se o Windows estiver sem animações, os valores mudam direto e só restam transições curtas.
+
+## Desenho
+
+Uma tela é uma função `fn(&mut Ui)`. Ela se desenha e, na mesma passada, anota do que é feita: áreas clicáveis com ação e nome acessível, e as
+partes que se movem. Essa anotação serve para os cliques, o foco do teclado e os leitores de tela. Não existe uma segunda árvore que possa
+discordar da imagem.
+
+Tudo que muda tem um tópico (um bit). Uma mensagem marca bits, e uma superfície só é repintada se um deles interessa a ela.
+
+O Direct2D desenha com o WARP, o rasterizador por software do Windows: as imagens são pequenas e mudam pouco, e só o driver de vídeo levaria o programa de
+31 para 110 MB. O desfoque e as molas continuam na placa de vídeo.
+
+## O ciclo principal
+
+```
+esperar → as janelas anotam eventos em uma fila → eventos e mensagens das threads
+mudam o estado e marcam tópicos → repintar o que interessa → publicar os nomes
+para leitores de tela → esperar
+```
+
+O procedimento de uma janela só anota o que aconteceu. Nada volta a entrar no programa no meio de uma mudança, e por isso basta um único `App`, sem travas.
+O trabalho lento (arquivos, rede, ícones, som) fica em outras threads e responde com mensagens.
+
+## Teclado
+
+O gancho de teclado tem uma thread só para ele e executa apenas uma pequena máquina de estados (`platform/keys.rs`, testada tecla por tecla). Ele só
+reconhece os atalhos: nada do que você digita é guardado. Soltar uma tecla sempre vai para quem a recebeu, senão o Ctrl ficaria preso em todos os programas.
+
+Ao abrir algo pelo Iniciar, a primeira janela nova é trazida para a frente (`App::expect`). Se o teclado já foi para outro lugar, nada acontece.
+
+## O que foi copiado
+
+`core/stash.rs` guarda a lista e `shell/clips.rs` cuida do resto. Cabem 60 imagens e 150 outros itens, sem contar os que você fixou. Itens não fixados
+expiram, e códigos de login nunca vão para o disco. O que um gerenciador de senhas marca como privado é ignorado.
+
+Colar é uma espera curta: o item vai para a área de transferência, a janela anterior recebe o teclado de volta e o Ctrl+V só é enviado quando
+*todas as teclas estão soltas*. Um Enter ainda pressionado enviaria a mensagem em um chat.
+
+Arrastar um item para fora usa uma thread própria (`shell/take.rs`). Só a cópia é oferecida, então nenhum programa consegue tirar o arquivo da lista.
+
+## Barra do Windows
+
+1. `hide` grava o estado atual em `taskbar.txt` e só então esconde a barra. Enquanto esse arquivo existe, há algo a devolver.
+2. Um processo guardião espera o principal terminar, por qualquer motivo, e devolve a barra. Ele não pertence à árvore do principal, então
+   "Finalizar árvore de processos" não o alcança. Se o Explorer estiver fora do ar, ele insiste por dez minutos.
+3. Se os dois morrerem, a próxima abertura (ou `kjh-clean --restore`) encontra o arquivo.
+4. Se o Explorer reiniciar, a barra nova é escondida de novo.
+
+Os pedidos ao Explorer saem por uma thread separada: a interface nunca espera por ele.
+
+## Ocultar a barra
+
+Uma tela mostra uma de quatro coisas (`Side` em `shell/overlay.rs`): a barra inteira, só a pílula, só um painel ou nada. Uma função pura decide isso.
+
+- As ilhas formam uma fila no centro, à esquerda ou à direita. A pílula sozinha fica no mesmo alinhamento.
+- Uma faixa fina na borda chama a barra. Ela acompanha a escala da tela e fica acima das outras janelas.
+- Em tela cheia a borda é toda do outro programa, sem essa faixa. Janelas transparentes que deixam o clique passar não contam como tela cheia.
+- Para perceber janelas que se aproximam, o programa ouve o fim de cada movimento e confere tudo a cada dois segundos.
+
+## Mover janelas
+
+Uma miniatura arrastada para fora da barra vira um cartão que segue o mouse. O contorno mostra onde a janela vai parar; sem contorno, soltar não muda nada.
+Os pedidos são postados, nunca enviados, então um programa travado não leva a barra junto.
+
+## Pastas
+
+Uma pasta é só uma lista de aplicativos nas configurações (`bar.folders`). A barra é montada a cada vez: `entries`, em `core/tasks.rs`, transforma os
+aplicativos abertos e fixados em lugares, e a pasta fica onde estaria o primeiro dos seus aplicativos. Assim existe uma única ordem.
+
+- O aplicativo arrastado entra na pasta se descansar 180 ms sobre o meio de outro. Só depois do meio os dois trocam de lugar.
+- Se o Windows interromper o arraste, nada é agrupado.
+- Uma pasta com um aplicativo só volta a ser esse aplicativo (`Config::repair`).
+
+## Bandeja
+
+Os programas mandam seus ícones para a janela de classe `Shell_TrayWnd`. O KJH Clean cria uma com o mesmo nome na frente da do Explorer, lê cada pedido e
+o repassa sem alterar, então o Explorer continua em dia. O formato não é documentado pela Microsoft; a fonte foram as anotações do projeto
+[ManagedShell](https://github.com/cairoshell/ManagedShell) (Apache-2.0). O leitor aceita quaisquer bytes sem quebrar.
+
+## Limites de IA e notificações
+
+Os limites são lidos de arquivos locais, nunca pedidos com a sua conta, e **vêm desligados**. `core/usage.rs` transforma cada fonte no mesmo formato: T3 Code,
+Codex, a linha de status do Claude Code e arquivos ou endereços seus. O banco do T3 Code é aberto somente para leitura, e a consulta pede títulos e
+estados, nunca as mensagens.
+
+O Windows entrega o texto de uma notificação, mas não a imagem. Ela vem de `wpndatabase.db`, também aberto somente para leitura.
+
+## Desinstalar programas
+
+O Windows não liga a lista de aplicativos à de desinstaladores. `core/removal.rs` faz essa ligação pelo nome, pelo programa e pela pasta; em caso de dúvida,
+o menu leva a *Aplicativos instalados*. O KJH Clean sempre pergunta antes, e o aplicativo só é dado como removido quando o registro dele some.
+
+## Arquivos
+
+Em `%LOCALAPPDATA%\KJH Clean` (ou na pasta indicada em `KJH_HOME`):
+
+| Arquivo | O que guarda | Criptografado |
+|---|---|:-:|
+| `config.toml` | configurações; um valor errado volta ao padrão sozinho | não |
+| `todos.json`, `events.json`, `stash.json`, `screen.json` | tarefas, compromissos, itens copiados e tempo de tela | sim |
+| `stash\` | imagens copiadas | não |
+| `timer.json` | o timer em andamento, só durante um reinício | sim |
+| `taskbar.txt` | existe só enquanto a barra do Windows está oculta | não |
+| `claude.json` | os últimos limites informados pelo Claude Code, se conectado | não |
+| `crash.txt` | a última falha, se houve; não é enviada a lugar nenhum | não |
+
+A criptografia é a proteção de dados do Windows, ligada ao seu usuário (`platform/vault.rs`). Todo arquivo é gravado ao lado do antigo e só então trocado,
+então uma queda de energia deixa a versão antiga ou a nova, nunca metade.
+
+## Para testar
+
+- `kjh-clean --try` abre ao lado da barra do Windows, sem pegar atalhos.
+- `kjh-clean --render <tela> saida.png [light] [scale=1.5] [wall=foto.jpg]` desenha uma tela com dados inventados, sem abrir janela: `cover`, `bar`,
+  `bar-more`, `home`, `month`, `notes`, `start`, `search`, `clips`, `shot`, `quick`, `wifi`, `sound`, `weather`, `switcher`, `folder`, `settings-look`,
+  `widget-clocks`, `pill-timer`…
+- `KJH_HOME` define a pasta de dados. Duas cópias com pastas diferentes podem rodar juntas.
+- `KJH_SCREEN=1` usa só aquele monitor, contando do 0. `KJH_TEST=1` é para testes automáticos: o programa não pega o foco nem a área de transferência.
+
+## Deixado de fora de propósito
+
+- **Atualizador**: um programa que se substitui pela internet é uma porta de entrada para outros. Versões novas são compiladas a partir do código.
+- **Assistente de conversa**: exigiria chaves de acesso e um bom motivo para estar em uma barra.
+- **Win+Tab e áreas de trabalho virtuais**: o Windows não oferece uma interface pública para isso.

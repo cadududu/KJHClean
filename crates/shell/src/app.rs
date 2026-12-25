@@ -1143,6 +1143,8 @@ impl App {
     pub fn start_over(&mut self) {
         (self.shown, self.hover, self.pointer, self.focus) = (Shown::default(), None, None, None);
         self.grab = crate::input::Grab::None;
+        self.cancel(Tick::Merge);
+        (self.over, self.st.merge) = (None, None);
         self.gfx.recover();
         if self.build().is_ok() {
             if self.failed >= GIVE_BACK {

@@ -475,6 +475,8 @@ impl App {
     }
     /// The button was released where we could not see it.
     pub fn let_go(&mut self) {
+        // Nobody let it go on purpose, so nothing goes into a folder.
+        self.st.merge = None;
         match std::mem::replace(&mut self.grab, Grab::None) {
             Grab::None => {}
             Grab::Press { win, slot, place, .. } => {
