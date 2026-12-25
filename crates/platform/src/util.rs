@@ -240,6 +240,10 @@ pub fn open(target: &str) -> bool {
     run(target, "", false)
 }
 pub fn run(target: &str, args: &str, admin: bool) -> bool {
+    // Windows would read only up to the zero, and so something else than what was looked at here.
+    if target.trim().is_empty() || target.contains('\0') || args.contains('\0') {
+        return false;
+    }
     let dir = std::path::Path::new(target).parent().filter(|p| p.is_dir()).map(|p| p.to_string_lossy().into_owned()).unwrap_or_default();
     unsafe {
         let r = ShellExecuteW(None, if admin { w!("runas") } else { w!("open") }, &HSTRING::from(target), &HSTRING::from(args), &HSTRING::from(dir), SW_SHOWNORMAL);
@@ -262,11 +266,17 @@ pub fn windows_file(name: &str) -> String {
     } as usize;
     match buf.get(..n) {
         Some(dir) if n > 0 => format!("{}\\{name}", String::from_utf16_lossy(dir)),
-        _ => name.into(),
+        // A bare name would be looked for in other folders too.
+        _ if name == "explorer.exe" => format!("C:\\Windows\\{name}"),
+        _ => format!("C:\\Windows\\System32\\{name}"),
     }
 }
 /// Show a file selected in its folder.
 pub fn reveal(path: &str) {
+    // No path has one. In a made-up one it would end the quotes and begin other options.
+    if path.contains('"') {
+        return;
+    }
     run(&windows_file("explorer.exe"), &format!("/select,\"{path}\""), false);
 }
 
@@ -345,9 +355,10 @@ pub mod session {
             let mut t = HANDLE::default();
             OpenProcessToken(GetCurrentProcess(), TOKEN_ADJUST_PRIVILEGES | TOKEN_QUERY, &mut t)?;
             let mut p = TOKEN_PRIVILEGES { PrivilegeCount: 1, ..Default::default() };
-            LookupPrivilegeValueW(None, SE_SHUTDOWN_NAME, &mut p.Privileges[0].Luid)?;
-            p.Privileges[0].Attributes = SE_PRIVILEGE_ENABLED;
-            let r = AdjustTokenPrivileges(t, false, Some(&p), 0, None, None);
+            let r = LookupPrivilegeValueW(None, SE_SHUTDOWN_NAME, &mut p.Privileges[0].Luid).and_then(|_| {
+                p.Privileges[0].Attributes = SE_PRIVILEGE_ENABLED;
+                AdjustTokenPrivileges(t, false, Some(&p), 0, None, None)
+            });
             let _ = CloseHandle(t);
             r
         }

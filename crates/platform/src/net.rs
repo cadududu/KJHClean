@@ -45,7 +45,8 @@ pub struct Net {
     pub failed: Option<String>,
     pub devices: Vec<Bluetooth>,
 }
-#[derive(Clone, Debug)]
+// No `Debug`: one of them carries a password.
+#[derive(Clone)]
 pub enum Cmd {
     Refresh,
     /// Look around for networks and devices.

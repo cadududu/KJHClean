@@ -579,7 +579,7 @@ impl Config {
         let Some(t) = crate::store::read(path) else { return Config::default() };
         if t.parse::<toml::Table>().is_err() {
             // A slip made by hand would otherwise be lost for good with the next change.
-            let _ = std::fs::copy(path, path.with_extension("broken.toml"));
+            crate::store::put_aside(path, "broken.toml", false);
         }
         Config::parse(&t)
     }

@@ -6,3 +6,4 @@ edition.workspace = true
 rust-version.workspace = true
 authors.workspace = true
 license = "MIT OR Apache-2.0"
+publish = false

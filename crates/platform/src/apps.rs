@@ -3,6 +3,7 @@ use crate::image::{self, Pixels};
 use crate::util::{reg_bytes, reg_keys, reg_text, reg_u32, take};
 use crate::Post;
 use smooth_core::removal::{self, Entries, Entry, Remove};
+use smooth_core::store;
 use std::path::{Path, PathBuf};
 use windows::core::*;
 use windows::Win32::Foundation::*;
@@ -179,7 +180,7 @@ fn steam_libs() -> Vec<PathBuf> {
     use smooth_core::feeds::vdf;
     let Some(root) = reg_text(HKEY_CURRENT_USER, r"Software\Valve\Steam", "SteamPath") else { return vec![] };
     let mut libs = vec![PathBuf::from(&root)];
-    if let Ok(t) = std::fs::read_to_string(PathBuf::from(&root).join("steamapps/libraryfolders.vdf")) {
+    if let Ok(t) = store::text_limited(&PathBuf::from(&root).join("steamapps/libraryfolders.vdf"), 4 << 20) {
         libs.extend(vdf(&t, "path").into_iter().map(|p| PathBuf::from(p.replace("\\\\", "\\"))));
     }
     let mut seen = std::collections::HashSet::new();
@@ -196,7 +197,7 @@ pub fn steam() -> Vec<App> {
             if !(n.starts_with("appmanifest_") && n.ends_with(".acf")) {
                 continue;
             }
-            let Ok(t) = std::fs::read_to_string(f.path()) else { continue };
+            let Ok(t) = store::text_limited(&f.path(), 4 << 20) else { continue };
             if let (Some(id), Some(name)) = (vdf(&t, "appid").first(), vdf(&t, "name").first()) {
                 let place = vdf(&t, "installdir").first().map(|d| l.join("steamapps/common").join(d).to_string_lossy().replace('/', "\\")).unwrap_or_default();
                 let remove = Remove::Steam(id.to_string());

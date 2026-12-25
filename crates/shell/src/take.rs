@@ -130,6 +130,7 @@ unsafe fn text(t: &str) -> Result<IDataObject> {
         let g = GlobalAlloc(GMEM_MOVEABLE, b.len() * 2)?;
         let p = GlobalLock(g) as *mut u16;
         if p.is_null() {
+            let _ = GlobalFree(Some(g));
             return Err(E_OUTOFMEMORY.into());
         }
         std::ptr::copy_nonoverlapping(b.as_ptr(), p, b.len());
@@ -137,7 +138,10 @@ unsafe fn text(t: &str) -> Result<IDataObject> {
         let format = FORMATETC { cfFormat: CF_UNICODETEXT.0, ptd: std::ptr::null_mut(), dwAspect: DVASPECT_CONTENT.0, lindex: -1, tymed: TYMED_HGLOBAL.0 as u32 };
         let medium = STGMEDIUM { tymed: TYMED_HGLOBAL.0 as u32, u: STGMEDIUM_0 { hGlobal: g }, ..Default::default() };
         // The object owns the memory from here on.
-        data.SetData(&format, &medium, true)?;
+        data.SetData(&format, &medium, true).inspect_err(|_| {
+            // Not in this case.
+            let _ = GlobalFree(Some(g));
+        })?;
         Ok(data)
     }
 }

@@ -9,6 +9,7 @@ use smooth_core::ics::{self, Event};
 use smooth_core::lyrics::{self, Lyrics};
 use smooth_core::removal::Remove;
 use smooth_core::stash::{is_shot, Picture, StashKind};
+use smooth_core::store::text_limited;
 use smooth_core::usage::{self, Plan};
 use smooth_core::widgets::{self, Reading};
 use smooth_platform as os;
@@ -299,6 +300,10 @@ pub fn towns(link: &Link, name: &str) {
     let link = link.clone();
     thread("towns", move || link.send(Msg::Towns(os::web::get(&url).map(|j| feeds::towns(&j)).unwrap_or_default())));
 }
+/// More addresses or files than this are not looked at.
+const FEEDS: usize = 64;
+/// What another program on this computer has written.
+const FILE: u64 = 8 << 20;
 /// Calendars from last year to next year; a calendar that cannot be fetched keeps its last copy.
 pub fn calendars(link: &Link, urls: Vec<String>) {
     let link = link.clone();
@@ -307,9 +312,9 @@ pub fn calendars(link: &Link, urls: Vec<String>) {
         let dir = data_dir().join("calendars");
         let _ = std::fs::create_dir_all(&dir);
         let mut all = vec![];
-        for u in &urls {
+        for u in urls.iter().take(FEEDS) {
             let copy = dir.join(format!("{:016x}.ics", hash(u)));
-            let text = match os::web::get(u) {
+            let text = match os::web::calendar(u) {
                 Ok(t) if t.contains("BEGIN:VCALENDAR") => {
                     let _ = os::vault::write(&copy, t.as_bytes());
                     t
@@ -373,12 +378,12 @@ pub fn limits(link: &Link, cfg: &smooth_core::config::Ai) {
     let (link, cfg) = (link.clone(), cfg.clone());
     thread("limits", move || {
         let f = claude_file();
-        let mut all: Vec<Plan> = std::fs::read_to_string(&f).ok().and_then(|t| usage::claude(&t, age(&f)?)).into_iter().collect();
+        let mut all: Vec<Plan> = text_limited(&f, FILE).ok().and_then(|t| usage::claude(&t, age(&f)?)).into_iter().collect();
         if cfg.codex {
             all.extend(codex());
         }
         let files = t3_files();
-        let mut t3: Vec<Plan> = files.iter().flatten().filter_map(|f| usage::t3(&std::fs::read_to_string(f).ok()?)).collect();
+        let mut t3: Vec<Plan> = files.iter().flatten().filter_map(|f| usage::t3(&text_limited(f, FILE).ok()?)).collect();
         // It reads all accounts together, so one that stayed behind was removed there.
         let newest = t3.iter().map(|p| p.seen).max().unwrap_or(0);
         t3.retain(|p| p.seen > newest - 86400);
@@ -386,10 +391,10 @@ pub fn limits(link: &Link, cfg: &smooth_core::config::Ai) {
         if cfg.t3 {
             all.extend(t3);
         }
-        for s in &cfg.sources {
+        for s in cfg.sources.iter().take(FEEDS) {
             let own = match s.starts_with("https://") {
                 true => usage::own(&fetched(s), s, os::util::now()),
-                false => std::fs::read_to_string(s).map(|t| usage::own(&t, s, age(s.as_ref()).unwrap_or(0))).unwrap_or_default(),
+                false => text_limited(s.as_ref(), FILE).map(|t| usage::own(&t, s, age(s.as_ref()).unwrap_or(0))).unwrap_or_default(),
             };
             found.own.push(own.len());
             all.extend(own);
@@ -436,7 +441,8 @@ fn codex() -> Option<Plan> {
         let len = f.metadata().ok()?.len();
         f.seek(SeekFrom::Start(len.saturating_sub(512 << 10))).ok()?;
         let mut b = vec![];
-        f.read_to_end(&mut b).ok()?;
+        // It may be written to at this moment.
+        f.take(1 << 20).read_to_end(&mut b).ok()?;
         usage::codex(&String::from_utf8_lossy(&b), *at)
     })
 }
@@ -488,19 +494,11 @@ pub fn widgets(link: &Link, cfgs: Vec<WidgetCfg>) {
         let readings = cfgs
             .iter()
             .map(|c| {
-                let text = if c.source.starts_with("https://") { os::web::get_limited(&c.source, 1 << 20).unwrap_or_default() } else { read_capped(&c.source, 1 << 20) };
+                let text = if c.source.starts_with("https://") { os::web::get_limited(&c.source, 1 << 20).unwrap_or_default() } else { text_limited(c.source.as_ref(), 1 << 20).unwrap_or_default() };
                 let value = widgets::extract(&text, &c.path);
                 Reading { name: c.name.clone(), value: value.clone().unwrap_or_default(), unit: c.unit.clone(), link: c.link.clone(), at, ok: value.is_some() }
             })
             .collect();
         link.send(Msg::Readings(readings));
     });
-}
-
-fn read_capped(path: &str, limit: u64) -> String {
-    use std::io::Read;
-    let Ok(mut f) = std::fs::File::open(path) else { return String::new() };
-    let mut b = Vec::new();
-    let _ = f.by_ref().take(limit).read_to_end(&mut b);
-    String::from_utf8_lossy(&b).into_owned()
 }

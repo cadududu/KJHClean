@@ -136,7 +136,7 @@ pub fn give_back(time: Duration) {
 }
 /// Put everything back. Safe to call at any time, from any process, but it waits for Explorer.
 pub fn restore() {
-    let Ok(t) = std::fs::read_to_string(note()) else { return };
+    let Ok(t) = smooth_core::store::text_limited(&note(), 64) else { return };
     let bars = explorer_bars();
     if bars.is_empty() {
         // Explorer is not running; it will start with a visible taskbar and the note stays for later.
@@ -151,7 +151,8 @@ pub fn restore() {
         }
     };
     show();
-    set_state(t.trim().parse().unwrap_or(ABS_ALWAYSONTOP));
+    // There are only two switches, whatever the file says.
+    set_state(t.trim().parse().map_or(ABS_ALWAYSONTOP, |s: u32| s & (ABS_AUTOHIDE | ABS_ALWAYSONTOP)));
     // Not before Explorer has answered. If it never does, there still is something for the guard to go by.
     let _ = std::fs::remove_file(note());
     // Another copy that is still running may have hidden it in the meantime.

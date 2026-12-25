@@ -89,6 +89,8 @@ fn parse(b: &[u8]) -> Option<Request> {
     })
 }
 
+/// More icons than this are no programs of the user's, but one that wants to fill the memory.
+const MOST: usize = 512;
 const ADD: u32 = 0;
 const MODIFY: u32 = 1;
 const DELETE: u32 = 2;
@@ -109,6 +111,9 @@ fn apply(list: &mut Vec<Icon>, r: &Request, image: impl Fn(isize) -> Option<Pixe
         }),
         ADD | MODIFY => {
             if r.what == MODIFY && at.is_none() {
+                return None;
+            }
+            if at.is_none() && list.len() >= MOST {
                 return None;
             }
             let i = at.unwrap_or_else(|| {
@@ -169,6 +174,9 @@ unsafe extern "system" fn proc(h: HWND, m: u32, w: WPARAM, l: LPARAM) -> LRESULT
     unsafe {
         match m {
             WM_COPYDATA => {
+                if l.0 == 0 {
+                    return LRESULT(0);
+                }
                 let c = &*(l.0 as *const COPYDATASTRUCT);
                 let through = forward(m, w, l);
                 if c.dwData != 1 || c.lpData.is_null() {
@@ -283,7 +291,9 @@ pub enum Click {
 /// Tell the icon's owner it was clicked at a point on screen.
 pub fn click(i: &Icon, c: Click, x: i32, y: i32) {
     unsafe {
-        if i.callback == 0 || !IsWindow(Some(hwnd(i.hwnd))).as_bool() {
+        // What is below belongs to Windows itself: "close", for example. An icon must not make us say that to
+        // the window of another program.
+        if i.callback < WM_USER || !IsWindow(Some(hwnd(i.hwnd))).as_bool() {
             return;
         }
         let mut pid = 0;
@@ -375,6 +385,16 @@ mod tests {
         assert_eq!(go(&mut l, named(ADD, 67296, NIS_HIDDEN.0)), Some(true));
         assert_eq!(go(&mut l, named(MODIFY, 0, 0)), Some(true), "it comes out of hiding");
         assert_eq!((l.len(), l[0].hwnd, l[0].hidden), (1, 67296, false));
+    }
+    #[test]
+    fn nobody_fills_the_tray() {
+        let mut l = vec![];
+        for uid in 0..2000 {
+            apply(&mut l, &parse(&wire(ADD, uid, 5, "x")).unwrap(), |_| None);
+        }
+        assert_eq!(l.len(), MOST);
+        // The ones that are there still work.
+        assert_eq!(apply(&mut l, &parse(&wire(MODIFY, 3, 4, "y")).unwrap(), |_| None), Some(true));
     }
     #[test]
     fn rubbish_is_refused() {

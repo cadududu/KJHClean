@@ -3,7 +3,11 @@ on:
   push:
     branches: [main]
   pull_request:
+  # Uma falha pode ser descoberta depois, em algo que já usamos.
+  schedule:
+    - cron: "17 9 * * 1"
 
+# Nenhuma etapa pode mudar nada no repositório. Só a análise estática ganha uma permissão a mais, logo abaixo.
 permissions:
   contents: read
 
@@ -11,20 +15,24 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
+# As ações são fixadas pelo código exato (SHA), e não pelo nome da versão, que o autor pode trocar depois.
 jobs:
   testes:
     name: Testes
     runs-on: windows-latest
+    timeout-minutes: 45
     # Só aqui: isto substitui as opções de .cargo/config.toml, de que o programa final precisa.
     env:
       RUSTFLAGS: -Dwarnings
     steps:
       - name: Baixar o código
-        uses: actions/checkout@v4
+        uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+        with:
+          persist-credentials: false
       - name: Preparar o Rust
         run: rustup update stable --no-self-update && rustup default stable && rustup component add rustfmt clippy
       - name: Reaproveitar compilações
-        uses: actions/cache@v4
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
           path: |
             ~/.cargo/registry
@@ -38,12 +46,84 @@ jobs:
       - name: Rodar os testes
         run: cargo test --workspace --locked
 
+  dependencias:
+    name: Dependências
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Baixar o código
+        uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+        with:
+          persist-credentials: false
+      - name: Preparar o Rust
+        run: rustup update stable --no-self-update && rustup default stable
+      - name: Reaproveitar as ferramentas
+        id: ferramentas
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: ~/ferramentas
+          key: ferramentas-audit-0.23.0-deny-0.22.3
+      - name: Compilar as ferramentas
+        if: steps.ferramentas.outputs.cache-hit != 'true'
+        run: cargo install --locked --root ~/ferramentas cargo-audit@0.23.0 cargo-deny@0.22.3
+      - name: Procurar falhas conhecidas
+        run: ~/ferramentas/bin/cargo-audit audit --deny warnings
+      - name: Conferir licenças, origens e versões
+        run: ~/ferramentas/bin/cargo-deny --locked check
+
+  segredos:
+    name: Segredos
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Baixar o código e o histórico
+        uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Procurar senhas e chaves esquecidas
+        env:
+          VERSAO: 8.30.1
+          SOMA: 551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb
+        run: |
+          curl -sSfL -o "$RUNNER_TEMP/gitleaks.tar.gz" "https://github.com/gitleaks/gitleaks/releases/download/v$VERSAO/gitleaks_${VERSAO}_linux_x64.tar.gz"
+          echo "$SOMA  $RUNNER_TEMP/gitleaks.tar.gz" | sha256sum --check --strict
+          tar -xzf "$RUNNER_TEMP/gitleaks.tar.gz" -C "$RUNNER_TEMP" gitleaks
+          "$RUNNER_TEMP/gitleaks" git --redact --no-banner --verbose .
+
+  analise:
+    name: Análise estática
+    runs-on: windows-latest
+    timeout-minutes: 45
+    permissions:
+      contents: read
+      # Para mostrar o resultado na aba Security do repositório.
+      security-events: write
+    steps:
+      - name: Baixar o código
+        uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+        with:
+          persist-credentials: false
+      - name: Preparar o Rust
+        run: rustup update stable --no-self-update && rustup default stable && rustup component add rust-src
+      - name: Preparar a análise
+        uses: github/codeql-action/init@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
+        with:
+          languages: rust, actions
+          build-mode: none
+          queries: security-extended
+      - name: Analisar
+        uses: github/codeql-action/analyze@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
+
   programa:
     name: Programa
     runs-on: windows-latest
+    timeout-minutes: 45
     steps:
       - name: Baixar o código
-        uses: actions/checkout@v4
+        uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+        with:
+          persist-credentials: false
       - name: Preparar o Rust
         run: rustup update stable --no-self-update && rustup default stable
       - name: Compilar o programa
@@ -51,7 +131,8 @@ jobs:
       - name: Conferir se abre
         run: target\release\kjh-clean.exe --version
       - name: Guardar o programa
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: kjh-clean-x64
           path: target/release/kjh-clean.exe
+          if-no-files-found: error

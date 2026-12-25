@@ -18,6 +18,9 @@ extern "system" {
 const READONLY: c_int = 1;
 const ROW: c_int = 100;
 const DONE: c_int = 101;
+/// The longest value that is taken over, and how many rows. It is the database of another program.
+const LONGEST: c_int = 4 << 20;
+const MOST: usize = 10_000;
 
 /// Open only as long as it is needed: a program may want to replace its file.
 pub struct Db(*mut c_void);
@@ -43,6 +46,7 @@ impl Db {
             sqlite3_bind_int64(st, 1, arg);
             let end = loop {
                 match sqlite3_step(st) {
+                    ROW if out.len() >= MOST => break DONE,
                     ROW => out.push((0..sqlite3_column_count(st)).map(|i| text(st, i)).collect()),
                     end => break end,
                 }
@@ -60,7 +64,7 @@ impl Drop for Db {
 
 unsafe fn text(st: *mut c_void, i: c_int) -> String {
     let (p, n) = (sqlite3_column_blob(st, i) as *const u8, sqlite3_column_bytes(st, i));
-    if p.is_null() || n <= 0 {
+    if p.is_null() || n <= 0 || n > LONGEST {
         return String::new();
     }
     String::from_utf8_lossy(std::slice::from_raw_parts(p, n as usize)).into_owned()

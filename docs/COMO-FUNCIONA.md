@@ -165,10 +165,20 @@ Em `%LOCALAPPDATA%\KJH Clean` (ou na pasta indicada em `KJH_HOME`):
 | `timer.json` | o timer em andamento, só durante um reinício | sim |
 | `taskbar.txt` | existe só enquanto a barra do Windows está oculta | não |
 | `claude.json` | os últimos limites informados pelo Claude Code, se conectado | não |
+| `*.bad` | cópia de um arquivo que não pôde ser lido; nada é apagado | como o original |
+| `avisos.txt` | quais arquivos foram postos de lado, só os nomes | não |
 | `crash.txt` | a última falha, se houve; não é enviada a lugar nenhum | não |
 
 A criptografia é a proteção de dados do Windows, ligada ao seu usuário (`platform/vault.rs`). Todo arquivo é gravado ao lado do antigo e só então trocado,
 então uma queda de energia deixa a versão antiga ou a nova, nunca metade.
+
+## O que vem de fora
+
+- **Outra cópia do programa** (`shell/calls.rs`): "apareça" e "feche" chegam por um *named pipe* que só aceita o mesmo usuário, com a mesma confiança do
+  Windows. Mensagens de janela nunca são obedecidas.
+- **Internet** (`platform/web.rs`): só `https://`, no máximo cinco redirecionamentos, cada um conferido, e nenhum endereço local. Há limite de tamanho e de tempo.
+- **Itens copiados e imagens** (`platform/clipboard.rs`, `platform/image.rs`): tamanhos são conferidos antes de qualquer leitura ou reserva de memória.
+- **Arquivos** (`core/store.rs`): há um limite, e o que não pôde ser lido nem guardado nunca é sobrescrito.
 
 ## Para testar
 

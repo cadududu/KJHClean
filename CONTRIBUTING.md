@@ -11,6 +11,8 @@ Antes de enviar uma mudança:
 cargo fmt --all
 cargo clippy --workspace --all-targets
 cargo test --workspace
+cargo audit
+cargo deny check
 ```
 
 - A lógica fica em `core`, com teste.

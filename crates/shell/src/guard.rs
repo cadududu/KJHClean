@@ -50,7 +50,7 @@ pub fn watch(pid: u32) {
     taskbar::settle();
     // Come back after a crash, but not in circles, and not when somebody ended it on purpose.
     let (code, lived) = code;
-    if (code == PANIC || code >= 0xC000_0000) && lived > 60 {
+    if comes_back(code, lived) {
         if let Ok(exe) = std::env::current_exe() {
             let _ = Command::new(exe).spawn();
         }
@@ -71,10 +71,18 @@ pub fn watch(pid: u32) {
     }
 }
 
+/// Whether a program that ended with this code after so many seconds is started again.
+fn comes_back(code: u32, lived: i64) -> bool {
+    (code == PANIC || code >= 0xC000_0000) && lived > 60
+}
+
+/// Stands for a data folder, however its name is written.
+pub fn number(data: &std::path::Path) -> u64 {
+    data.to_string_lossy().to_lowercase().bytes().fold(0xcbf2_9ce4_8422_2325u64, |h, b| (h ^ b as u64).wrapping_mul(0x100_0000_01b3))
+}
 /// Each data folder has its own instance.
 fn name() -> HSTRING {
-    let id = util::data_dir().to_string_lossy().to_lowercase().bytes().fold(0xcbf2_9ce4_8422_2325u64, |h, b| (h ^ b as u64).wrapping_mul(0x100_0000_01b3));
-    HSTRING::from(format!("Local\\KjhClean-{id:016x}"))
+    HSTRING::from(format!("Local\\KjhClean-{:016x}", number(&util::data_dir())))
 }
 fn running() -> bool {
     unsafe { OpenMutexW(SYNCHRONIZATION_SYNCHRONIZE, false, &name()).map(|m| CloseHandle(m)).is_ok() }
@@ -98,5 +106,25 @@ pub fn ended(pid: u32, time: Duration) -> bool {
         let gone = WaitForSingleObject(p, time.as_millis() as u32) == WAIT_OBJECT_0;
         let _ = CloseHandle(p);
         gone
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn only_a_crash_brings_it_back() {
+        let hour = 3600;
+        for (code, lived, back) in [(0, hour, false), (1, hour, false), (PANIC, hour, true), (0xC000_0005, hour, true), (0xC000_0409, hour, true), (PANIC, 60, false), (0xC000_0005, 5, false)] {
+            assert_eq!(comes_back(code, lived), back, "{code:x} after {lived} s");
+        }
+    }
+    #[test]
+    fn notices_a_process_that_is_ended() {
+        let mut child = Command::new(util::windows_file("ping.exe")).args(["-n", "30", "127.0.0.1"]).stdout(std::process::Stdio::null()).creation_flags(CREATE_NO_WINDOW.0).spawn().unwrap();
+        assert!(!ended(child.id(), Duration::from_millis(50)));
+        child.kill().unwrap();
+        assert!(ended(child.id(), Duration::from_secs(5)));
+        child.wait().unwrap();
     }
 }

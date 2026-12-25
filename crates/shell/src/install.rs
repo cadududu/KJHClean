@@ -2,7 +2,7 @@
 //! the connection to Claude Code. All of it belongs to the current user and can be undone.
 use crate::win::{call, Call};
 use smooth_core::i18n::tr;
-use smooth_core::store::write_atomic;
+use smooth_core::store::{read_limited, write_atomic};
 use smooth_core::APP;
 use smooth_platform::{apps, taskbar, util};
 use std::io::Read;
@@ -161,9 +161,13 @@ const FLAG: &str = "--claude-statusline";
 fn claude_settings() -> PathBuf {
     std::env::var_os("CLAUDE_CONFIG_DIR").map(PathBuf::from).unwrap_or_else(|| folder("USERPROFILE", ".claude")).join("settings.json")
 }
+/// Not repaired where it is broken: it is written back later.
+fn settings_text(p: &Path) -> std::io::Result<String> {
+    String::from_utf8(read_limited(p, 16 << 20)?).map_err(std::io::Error::other)
+}
 fn read_settings() -> Result<serde_json::Map<String, serde_json::Value>, String> {
     let p = claude_settings();
-    match std::fs::read_to_string(&p) {
+    match settings_text(&p) {
         Ok(t) if t.trim().is_empty() => Ok(Default::default()),
         Ok(t) => match serde_json::from_str(t.trim_start_matches('\u{feff}')) {
             Ok(serde_json::Value::Object(m)) => Ok(m),
@@ -222,7 +226,8 @@ fn claude_undo() -> Result<(), String> {
 /// The status line itself: remember the limits and print them. It starts no other program.
 pub fn claude_line() {
     let mut json = String::new();
-    let _ = std::io::stdin().read_to_string(&mut json);
+    // A few kilobytes, as a rule.
+    let _ = std::io::stdin().take(4 << 20).read_to_string(&mut json);
     let plan = smooth_core::usage::claude(&json, util::now());
     if plan.is_some() {
         let _ = write_atomic(&crate::jobs::claude_file(), json.as_bytes());

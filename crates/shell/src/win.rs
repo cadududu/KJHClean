@@ -1,8 +1,10 @@
 //! Windows and their messages. A window procedure only writes down what happened; the program
 //! reads it later, so nothing is ever called back in the middle of something else.
+use crate::calls::Ear;
 use smooth_platform::util::{hwnd, id};
 use std::cell::{Cell, RefCell};
 use std::collections::VecDeque;
+use std::sync::atomic::{AtomicBool, Ordering::SeqCst};
 use windows::core::*;
 use windows::Win32::Foundation::*;
 use windows::Win32::Graphics::Gdi::*;
@@ -67,12 +69,15 @@ thread_local! {
     static HIGH: Cell<u16> = const { Cell::new(0) };
     static CALLED: Cell<bool> = const { Cell::new(false) };
     static WATCHED: Cell<isize> = const { Cell::new(0) };
-    static IDS: Cell<[u32; 3]> = const { Cell::new([0; 3]) };
+    static IDS: Cell<[u32; 2]> = const { Cell::new([0; 2]) };
 }
 
 pub const WAKE: u32 = WM_APP + 1;
 /// Callback of the reserved strips.
 pub const STRIP: u32 = WM_APP + 2;
+/// The screen went on or off; which of the two stands in `LIT`.
+const SCREEN: u32 = WM_APP + 4;
+static LIT: AtomicBool = AtomicBool::new(true);
 
 pub fn push(e: Ev) {
     QUEUE.with_borrow_mut(|q| {
@@ -109,15 +114,26 @@ pub fn text_cursor(on: bool) {
     }
 }
 
-fn call_message() -> u32 {
-    unsafe { RegisterWindowMessageW(w!("KjhCleanCall")) }
+/// Windows calls this when the screen goes on or off. As a window message the same thing would come with an address in
+/// it, and a window cannot tell who sent a message: any program could make us read from anywhere.
+unsafe extern "system" fn screen(host: *const core::ffi::c_void, kind: u32, setting: *const core::ffi::c_void) -> u32 {
+    unsafe {
+        if kind == PBT_POWERSETTINGCHANGE && !setting.is_null() {
+            let s = &*(setting as *const POWERBROADCAST_SETTING);
+            if s.PowerSetting == windows::Win32::System::SystemServices::GUID_CONSOLE_DISPLAY_STATE && s.DataLength > 0 {
+                LIT.store(s.Data[0] != 0, SeqCst);
+                let _ = PostMessageW(Some(HWND(host as _)), SCREEN, WPARAM(0), LPARAM(0));
+            }
+        }
+        0
+    }
 }
 
 unsafe extern "system" fn proc(h: HWND, m: u32, w: WPARAM, l: LPARAM) -> LRESULT {
     unsafe {
         let me = id(h);
         let (x, y) = ((l.0 & 0xffff) as i16 as i32, (l.0 >> 16 & 0xffff) as i16 as i32);
-        let [shell, explorer, call] = IDS.get();
+        let [shell, explorer] = IDS.get();
         match m {
             WM_MOUSEMOVE => {
                 if WATCHED.replace(me) != me {
@@ -180,12 +196,8 @@ unsafe extern "system" fn proc(h: HWND, m: u32, w: WPARAM, l: LPARAM) -> LRESULT
             WM_DISPLAYCHANGE | WM_DPICHANGED => push(Ev::Display),
             WM_POWERBROADCAST => match w.0 as u32 {
                 PBT_APMRESUMEAUTOMATIC => push(Ev::Resumed),
-                PBT_POWERSETTINGCHANGE => {
-                    let s = &*(l.0 as *const POWERBROADCAST_SETTING);
-                    if s.PowerSetting == windows::Win32::System::SystemServices::GUID_CONSOLE_DISPLAY_STATE {
-                        push(Ev::Visible(s.Data[0] != 0));
-                    }
-                }
+                // Comes through `screen`.
+                PBT_POWERSETTINGCHANGE => {}
                 _ => push(Ev::Power),
             },
             WM_WTSSESSION_CHANGE => match w.0 as u32 {
@@ -204,11 +216,12 @@ unsafe extern "system" fn proc(h: HWND, m: u32, w: WPARAM, l: LPARAM) -> LRESULT
                 }
                 return DefWindowProcW(h, m, w, l);
             }
+            SCREEN => push(Ev::Visible(LIT.load(SeqCst))),
+            crate::calls::LOOK => crate::calls::look(),
             // ABN_FULLSCREENAPP and friends: look at the windows again.
             STRIP => push(Ev::Shell(4, 0)),
             _ if m == shell && shell != 0 => push(Ev::Shell(w.0 as u32, l.0)),
             _ if m == explorer && explorer != 0 => push(Ev::Explorer),
-            _ if m == call && call != 0 => push(Ev::Call(if w.0 == Call::Quit as usize { Call::Quit } else { Call::Show })),
             _ => return DefWindowProcW(h, m, w, l),
         }
         LRESULT(0)
@@ -216,12 +229,14 @@ unsafe extern "system" fn proc(h: HWND, m: u32, w: WPARAM, l: LPARAM) -> LRESULT
 }
 
 pub const CLASS: PCWSTR = w!("KjhClean");
-const HOST: PCWSTR = w!("KjhCleanHost");
+/// Versions up to 0.5.1 look for `KjhCleanHost` and send it messages, which this one does not take.
+const HOST: PCWSTR = w!("KjhCleanHost2");
+const OLD_HOST: PCWSTR = w!("KjhCleanHost");
 
 pub fn register() -> Result<()> {
     unsafe {
         let hi = GetModuleHandleW(None)?;
-        IDS.set([RegisterWindowMessageW(w!("SHELLHOOK")), RegisterWindowMessageW(w!("TaskbarCreated")), call_message()]);
+        IDS.set([RegisterWindowMessageW(w!("SHELLHOOK")), RegisterWindowMessageW(w!("TaskbarCreated"))]);
         for name in [CLASS, HOST] {
             let wc = WNDCLASSW { style: CS_DBLCLKS, lpfnWndProc: Some(proc), hInstance: hi.into(), lpszClassName: name, hCursor: LoadCursorW(None, IDC_ARROW)?, ..Default::default() };
             if RegisterClassW(&wc) == 0 {
@@ -239,13 +254,20 @@ fn home() -> HSTRING {
 /// The window that hears about the system. Never shown.
 pub fn host() -> Result<isize> {
     unsafe {
+        // Before the window, so that whoever finds one finds the other.
+        let ear = Ear::new(&crate::calls::name(&smooth_platform::util::data_dir()));
         let hi = GetModuleHandleW(None)?;
         let h = CreateWindowExW(WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE, HOST, &home(), WS_POPUP, 0, 0, 0, 0, None, None, Some(hi.into()), None)?;
         let _ = RegisterShellHookWindow(h);
-        let _ = RegisterPowerSettingNotification(h.into(), &windows::Win32::System::SystemServices::GUID_CONSOLE_DISPLAY_STATE, DEVICE_NOTIFY_WINDOW_HANDLE);
+        let how = DEVICE_NOTIFY_SUBSCRIBE_PARAMETERS { Callback: Some(screen), Context: h.0 };
+        let mut kept = std::ptr::null_mut();
+        // Until the process ends, like the window.
+        let _ = PowerSettingRegisterNotification(&windows::Win32::System::SystemServices::GUID_CONSOLE_DISPLAY_STATE, DEVICE_NOTIFY_CALLBACK, HANDLE(&how as *const _ as _), &mut kept);
         let _ = WTSRegisterSessionNotification(h, NOTIFY_FOR_THIS_SESSION);
-        // Another instance may run without our rights, or with more.
-        let _ = ChangeWindowMessageFilterEx(h, call_message(), MSGFLT_ALLOW, None);
+        // Without it everything works, except that a second copy cannot reach this one.
+        if let Ok(ear) = ear {
+            crate::calls::listen(ear, id(h));
+        }
         smooth_platform::clipboard::watch(id(h));
         Ok(id(h))
     }
@@ -280,7 +302,10 @@ pub fn region(input: isize, boxes: &[(i32, i32, i32, i32, i32)]) {
             CombineRgn(Some(all), Some(all), Some(one), RGN_OR);
             let _ = DeleteObject(one.into());
         }
-        SetWindowRgn(hwnd(input), Some(all), false);
+        if SetWindowRgn(hwnd(input), Some(all), false) == 0 {
+            // Windows has not taken it over, so it is still ours.
+            let _ = DeleteObject(all.into());
+        }
     }
 }
 pub fn visible(h: isize, on: bool) {
@@ -347,11 +372,15 @@ pub fn caret(h: isize, x: i32, y: i32, height: i32) {
 
 /// Send a request to the instance that is already running.
 pub fn call(c: Call) -> Option<u32> {
+    crate::calls::send(&crate::calls::name(&smooth_platform::util::data_dir()), c).or_else(|| call_old(c))
+}
+/// One of a version that knows only messages, which is about to be replaced by this one.
+fn call_old(c: Call) -> Option<u32> {
     unsafe {
-        let h = FindWindowW(HOST, &home()).ok()?;
-        let _ = AllowSetForegroundWindow(ASFW_ANY);
+        let h = FindWindowW(OLD_HOST, &home()).ok()?;
         let mut pid = 0;
         GetWindowThreadProcessId(h, Some(&mut pid));
-        PostMessageW(Some(h), call_message(), WPARAM(c as usize), LPARAM(0)).ok().map(|_| pid)
+        let _ = AllowSetForegroundWindow(pid);
+        PostMessageW(Some(h), RegisterWindowMessageW(w!("KjhCleanCall")), WPARAM(c as usize), LPARAM(0)).ok().map(|_| pid)
     }
 }

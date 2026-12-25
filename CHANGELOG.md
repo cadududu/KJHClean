@@ -1,5 +1,25 @@
 # Mudanças
 
+## KJH Clean 0.5.2
+
+Uma versão só de segurança: nada muda no visual nem no jeito de usar.
+
+### Segurança
+
+- Outro programa não consegue mais mandar o KJH Clean fechar ou aparecer com uma mensagem forjada. Os pedidos entre cópias passam por um canal
+  que só aceita o seu usuário.
+- Textos, imagens e listas de arquivos copiados são conferidos antes de serem lidos, e têm limite de tamanho.
+- Imagens defeituosas ou que mentem o próprio tamanho são recusadas antes de ocupar memória.
+- A internet é usada só com `https://`, também depois de um redirecionamento. Endereços da rede local são recusados, e respostas têm limite de tamanho e de tempo.
+- Um arquivo de dados danificado é sempre guardado como `.bad`, sem apagar a cópia anterior, e o motivo aparece em `avisos.txt`.
+- As verificações automáticas procuram falhas conhecidas nas dependências, senhas esquecidas e erros no código.
+
+### Pode mudar para você
+
+- Calendários e widgets em endereços da rede local (`https://192.168…`, `localhost`, Tailscale) deixam de carregar.
+- Imagens copiadas com mais de 100 milhões de pontos não entram no histórico.
+- Para fechar esta versão pela linha de comando, use o `--quit` dela mesma, e não o de uma versão anterior.
+
 ## KJH Clean 0.5.1
 
 ### Corrigido

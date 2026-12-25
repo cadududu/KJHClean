@@ -19,31 +19,55 @@ impl std::fmt::Debug for Pixels {
     }
 }
 
+/// More pixels than this are not taken into memory as they are: 400 MB, more than nine 4K screens side by side.
+pub const MOST: u64 = 100_000_000;
+/// The same for a picture that is only read to make a small one of it.
+const MOST_SCALED: u64 = 500_000_000;
+/// A file with a picture that comes from another program.
+pub const LONGEST: usize = 256 << 20;
+
+/// How many bytes such a picture takes, if it is one and not too big.
+pub(crate) fn room(w: u32, h: u32) -> Option<usize> {
+    let n = w as u64 * h as u64;
+    (n > 0 && n <= MOST).then(|| n as usize * 4)
+}
+fn too_big() -> Error {
+    Error::new(E_INVALIDARG, "the picture is too big")
+}
+
 impl Pixels {
+    /// As many bytes as its size says, and not too many.
+    pub(crate) fn sound(&self) -> bool {
+        room(self.w, self.h) == Some(self.bgra.len())
+    }
     pub fn rgba(&self) -> Vec<u8> {
         self.bgra.as_chunks::<4>().0.iter().flat_map(|p| [p[2], p[1], p[0], p[3]]).collect()
     }
     /// Shrink by averaging; used for colour extraction and blurring.
     pub fn shrink(&self, w: u32, h: u32) -> Pixels {
-        let (w, h) = (w.clamp(1, self.w.max(1)), h.clamp(1, self.h.max(1)));
-        let mut out = Vec::with_capacity((w * h * 4) as usize);
+        let (w, h) = (w.clamp(1, self.w.max(1)) as usize, h.clamp(1, self.h.max(1)) as usize);
+        let (from_w, from_h) = (self.w as usize, self.h as usize);
+        if self.bgra.len() != from_w * from_h * 4 || self.bgra.is_empty() {
+            return Pixels { w: 1, h: 1, bgra: vec![0; 4] };
+        }
+        let mut out = Vec::with_capacity(w * h * 4);
         for y in 0..h {
-            let (y0, y1) = (y * self.h / h, ((y + 1) * self.h / h).max(y * self.h / h + 1));
+            let (y0, y1) = (y * from_h / h, ((y + 1) * from_h / h).max(y * from_h / h + 1));
             for x in 0..w {
-                let (x0, x1) = (x * self.w / w, ((x + 1) * self.w / w).max(x * self.w / w + 1));
-                let mut s = [0u32; 4];
+                let (x0, x1) = (x * from_w / w, ((x + 1) * from_w / w).max(x * from_w / w + 1));
+                let mut s = [0u64; 4];
                 for yy in y0..y1 {
-                    for p in self.bgra[((yy * self.w + x0) * 4) as usize..((yy * self.w + x1) * 4) as usize].as_chunks::<4>().0 {
+                    for p in self.bgra[(yy * from_w + x0) * 4..(yy * from_w + x1) * 4].as_chunks::<4>().0 {
                         for i in 0..4 {
-                            s[i] += p[i] as u32;
+                            s[i] += p[i] as u64;
                         }
                     }
                 }
-                let n = (y1 - y0) * (x1 - x0);
+                let n = ((y1 - y0) * (x1 - x0)) as u64;
                 out.extend(s.map(|v| (v / n) as u8));
             }
         }
-        Pixels { w, h, bgra: out }
+        Pixels { w: w as u32, h: h as u32, bgra: out }
     }
     /// Three box passes: close to a Gaussian and fast.
     pub fn blur(&mut self, radius: usize) {
@@ -82,6 +106,10 @@ fn copy_out(f: &IWICImagingFactory, src: &IWICBitmapSource, max: u32) -> Result<
         if w == 0 || h == 0 {
             return Err(E_FAIL.into());
         }
+        // What the file says about itself may be a lie, so it is asked before anything is made for it.
+        if w as u64 * h as u64 > MOST_SCALED {
+            return Err(too_big());
+        }
         let mut src = src.clone();
         if max > 0 && w.max(h) > max {
             let k = max as f64 / w.max(h) as f64;
@@ -90,9 +118,10 @@ fn copy_out(f: &IWICImagingFactory, src: &IWICBitmapSource, max: u32) -> Result<
             s.Initialize(&src, w, h, WICBitmapInterpolationModeFant)?;
             src = s.cast()?;
         }
+        let size = room(w, h).ok_or_else(too_big)?;
         let c = f.CreateFormatConverter()?;
         c.Initialize(&src, &GUID_WICPixelFormat32bppPBGRA, WICBitmapDitherTypeNone, None, 0.0, WICBitmapPaletteTypeCustom)?;
-        let mut bgra = vec![0u8; w as usize * h as usize * 4];
+        let mut bgra = vec![0u8; size];
         c.CopyPixels(std::ptr::null(), w * 4, &mut bgra)?;
         Ok(Pixels { w, h, bgra })
     }
@@ -117,6 +146,9 @@ pub fn load(path: &str, max: u32) -> Result<Pixels> {
     }
 }
 pub fn decode(bytes: &[u8], max: u32) -> Result<Pixels> {
+    if bytes.len() > LONGEST {
+        return Err(too_big());
+    }
     unsafe {
         let f = wic()?;
         let s = f.CreateStream()?;
@@ -126,6 +158,15 @@ pub fn decode(bytes: &[u8], max: u32) -> Result<Pixels> {
     }
 }
 pub fn save_png(path: &std::path::Path, p: &Pixels) -> Result<()> {
+    if !p.sound() {
+        return Err(E_INVALIDARG.into());
+    }
+    // Half a picture must not be taken for a whole one later.
+    encode(path, p).inspect_err(|_| {
+        let _ = std::fs::remove_file(path);
+    })
+}
+fn encode(path: &std::path::Path, p: &Pixels) -> Result<()> {
     unsafe {
         let f = wic()?;
         let bmp = f.CreateBitmapFromMemory(p.w, p.h, &GUID_WICPixelFormat32bppPBGRA, p.w * 4, &p.bgra)?;
@@ -152,15 +193,16 @@ pub fn save_png(path: &std::path::Path, p: &Pixels) -> Result<()> {
 pub fn from_hbitmap(b: HBITMAP) -> Option<Pixels> {
     unsafe {
         let mut m = BITMAP::default();
-        if GetObjectW(b.into(), size_of::<BITMAP>() as i32, Some(&mut m as *mut _ as _)) == 0 || m.bmWidth <= 0 || m.bmHeight == 0 {
+        if GetObjectW(b.into(), size_of::<BITMAP>() as i32, Some(&mut m as *mut _ as _)) == 0 || m.bmWidth <= 0 || m.bmHeight == 0 || m.bmHeight == i32::MIN {
             return None;
         }
         let (w, h) = (m.bmWidth, m.bmHeight.abs());
+        let size = room(w as u32, h as u32)?;
         let mut bi = BITMAPINFO {
             bmiHeader: BITMAPINFOHEADER { biSize: size_of::<BITMAPINFOHEADER>() as u32, biWidth: w, biHeight: -h, biPlanes: 1, biBitCount: 32, ..Default::default() },
             ..Default::default()
         };
-        let mut bgra = vec![0u8; w as usize * h as usize * 4];
+        let mut bgra = vec![0u8; size];
         let dc = GetDC(None);
         let n = GetDIBits(dc, b, 0, h as u32, Some(bgra.as_mut_ptr() as _), &mut bi, DIB_RGB_COLORS);
         ReleaseDC(None, dc);
@@ -233,6 +275,73 @@ pub fn trim(p: Pixels) -> Pixels {
 #[cfg(test)]
 mod tests {
     use super::*;
+    fn com() {
+        let _ = unsafe { CoInitializeEx(None, COINIT_MULTITHREADED) };
+    }
+    fn png(w: u32, h: u32) -> Vec<u8> {
+        let p = std::env::temp_dir().join(format!("kjh-{}-{w}x{h}-{:?}.png", std::process::id(), std::thread::current().id()));
+        save_png(&p, &Pixels { w, h, bgra: (0..w * h * 4).map(|i| if i % 4 == 3 { 255 } else { (i * 7) as u8 }).collect() }).unwrap();
+        let b = std::fs::read(&p).unwrap();
+        std::fs::remove_file(&p).unwrap();
+        b
+    }
+    /// The same picture that says it has another size.
+    fn claims(b: &[u8], w: u32, h: u32) -> Vec<u8> {
+        let mut b = b.to_vec();
+        b[16..20].copy_from_slice(&w.to_be_bytes());
+        b[20..24].copy_from_slice(&h.to_be_bytes());
+        let crc = !b[12..29].iter().fold(!0u32, |c, x| (0..8).fold(c ^ *x as u32, |c, _| if c & 1 != 0 { c >> 1 ^ 0xEDB8_8320 } else { c >> 1 }));
+        b[29..33].copy_from_slice(&crc.to_be_bytes());
+        b
+    }
+    #[test]
+    fn enormous_pictures_are_refused_before_they_are_read() {
+        com();
+        let b = png(20, 10);
+        assert_eq!(decode(&claims(&b, 20, 10), 0).map(|p| (p.w, p.h)).unwrap(), (20, 10));
+        let since = std::time::Instant::now();
+        for (w, h) in [(60_000, 60_000), (0x7fff_ffff, 0x7fff_ffff), (0x4000_0000, 1), (0, 0), (100_000, 100_000)] {
+            assert!(decode(&claims(&b, w, h), 0).is_err() && decode(&claims(&b, w, h), 96).is_err(), "{w}x{h}");
+        }
+        assert!(since.elapsed().as_secs() < 5);
+        assert!(room(10_000, 10_000).is_some() && room(10_001, 10_000).is_none() && room(u32::MAX, u32::MAX).is_none() && room(0, 5).is_none());
+    }
+    #[test]
+    fn broken_pictures_do_no_harm() {
+        com();
+        let b = png(20, 10);
+        let mut seed = 0x9E37_79B9u32;
+        let mut roll = |n: usize| {
+            seed ^= seed << 13;
+            seed ^= seed >> 17;
+            seed ^= seed << 5;
+            seed as usize % n
+        };
+        for n in 0..1500 {
+            let mut c = b.clone();
+            for _ in 0..1 + n % 4 {
+                let at = roll(c.len());
+                c[at] = roll(256) as u8;
+            }
+            c.truncate(if n % 3 == 0 { roll(c.len()) } else { c.len() });
+            if let Ok(p) = decode(&c, [0, 8][n % 2]) {
+                assert!(p.sound());
+            }
+        }
+        for bad in [&b""[..], b"\x89PNG\r\n\x1a\n", b"BM", &[0; 100]] {
+            assert!(decode(bad, 0).is_err());
+        }
+    }
+    #[test]
+    fn sizes_that_do_not_fit_the_pixels() {
+        com();
+        let bad = Pixels { w: 100_000, h: 100_000, bgra: vec![0; 16] };
+        assert_eq!(bad.shrink(4, 4).bgra.len(), 4);
+        assert_eq!(Pixels { w: 0, h: 0, bgra: vec![] }.shrink(4, 4).bgra.len(), 4);
+        let p = std::env::temp_dir().join(format!("kjh-never-{}.png", std::process::id()));
+        assert!(save_png(&p, &bad).is_err() && !p.exists());
+        assert!(from_hbitmap(HBITMAP::default()).is_none() && from_hicon(HICON::default()).is_none());
+    }
     #[test]
     fn trimming_keeps_the_drawing() {
         let mut p = Pixels { w: 32, h: 32, bgra: vec![0; 32 * 32 * 4] };

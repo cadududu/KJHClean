@@ -12,7 +12,12 @@ pub struct Hit {
 
 /// Files and folders under the user's profile whose name contains every word of `query`.
 pub fn search(query: &str, max: u32) -> Result<Vec<Hit>> {
-    let words: Vec<String> = query.split_whitespace().map(|w| w.replace(['"', '*', '(', ')', ':'], "")).filter(|w| !w.is_empty()).collect();
+    let words: Vec<String> = query
+        .split_whitespace()
+        .take(32)
+        .map(|w| w.replace(|c: char| c.is_control() || matches!(c, '"' | '*' | '(' | ')' | ':'), "").chars().take(255).collect::<String>())
+        .filter(|w| !w.is_empty())
+        .collect();
     let Some(home) = std::env::var_os("USERPROFILE").filter(|_| !words.is_empty()) else { return Ok(vec![]) };
     let filter = words.iter().map(|w| format!("System.FileName:~=\"{w}\"")).collect::<Vec<_>>().join(" AND ");
     let o = QueryOptions::new()?;
