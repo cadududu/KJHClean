@@ -1,5 +1,14 @@
 # Mudanças
 
+## KJH Clean 0.5.5
+
+### Novo
+
+- Iniciar sem mostrar a barra antiga, em *Configurações → Geral*: o Windows já entra com esta barra. Vem desligado, porque pode deixar a
+  inicialização mais lenta.
+- Modo leve em *Configurações → Aparência*: desliga animações, desfoque e sombras de uma vez e mede o PC com menos frequência. Ao desligar, tudo
+  volta como você tinha deixado.
+
 ## KJH Clean 0.5.4
 
 ### Novo
@@ -12,10 +21,6 @@
 - Botão Iniciar do seu jeito: o original, igual ao do Windows ou uma imagem sua (PNG, ICO, JPG…). Fica em *Configurações → Barra*, ou no
   clique direito do botão.
 - Ilha de clima na barra: minimalista, avançada ou só com o que você escolher. Fica em *Configurações → Clima e contas*.
-- Iniciar sem mostrar a barra antiga, em *Configurações → Geral*: o Windows já entra com esta barra. Vem desligado, porque pode deixar a
-  inicialização mais lenta.
-- Modo leve em *Configurações → Aparência*: desliga animações, desfoque e sombras de uma vez e mede o PC com menos frequência. Ao desligar, tudo
-  volta como você tinha deixado.
 - Relógio com segundos: ligue em *Configurações → Geral*.
 - Alt+Tab: arraste a prévia de uma janela para fora e solte onde quiser, também em outro monitor.
 - Clique direito em uma ilha para tirá-la da barra na hora.
