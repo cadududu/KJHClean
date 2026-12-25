@@ -8,9 +8,12 @@
 
 ### Melhor
 
+- Alt+Tab e barra: janelas minimizadas também mostram a prévia, e o ícone aparece quando o Windows não tem uma.
+- Aplicativos que apareciam duas vezes na barra, um fixado e outro aberto, agora são um só (o TeamSpeak, por exemplo).
 - Se algo interromper a instalação, a versão que já estava instalada continua inteira.
 - O Windows não pergunta de novo se o programa é confiável a cada vez que ele abre.
-- Cada versão é compilada, testada e instalada de verdade em uma máquina do GitHub antes de ir para a página de downloads.
+- Cada versão é testada em um Windows de verdade do GitHub antes de ir para a página de downloads: antivírus, instalação, Alt+Tab, travamentos e a volta
+  da barra do Windows.
 
 ## KJH Clean 0.5.2
 

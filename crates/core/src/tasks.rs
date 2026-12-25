@@ -102,6 +102,8 @@ pub fn match_app(aumid: &str, exe: &str, apps: &[(&str, &str)]) -> Option<usize>
     let split = |p: &str| p.rfind('\\').map(|i| (p[..=i].to_lowercase(), p[i + 1..].to_lowercase()));
     let (dir, name) = split(exe)?;
     let same_name = apps.iter().position(|a| split(a.1).is_some_and(|(d, n)| (n == "update.exe" || n == name) && dir.starts_with(&d)));
+    // Of some only the name of the program is known.
+    let same_name = same_name.or_else(|| apps.iter().position(|a| a.1.len() > 4 && !a.1.contains(['\\', ':']) && same(a.1, &name)));
     // Games are below the folder of Steam, but they are not Steam.
     if same_name.is_some() || dir.contains("\\steamapps\\") {
         return same_name;
@@ -179,6 +181,13 @@ mod tests {
         assert_eq!(match_app("", r"C:\Steam\steamapps\common\World\steamworld.exe", &apps), None, "a game is not Steam");
         assert_eq!(match_app("", r"C:\Steam\steamreport.exe", &apps), None, "next to the app, not below it");
         assert_eq!(match_app("", r"C:\P\Other\gopher.exe", &apps), None, "too short a name to go by");
+    }
+    #[test]
+    fn a_program_known_only_by_name() {
+        let apps = [("Team", "TeamSpeak.exe"), ("Empty", ""), ("Folder", r"C:\X\TeamSpeak.exe")];
+        assert_eq!(match_app("", r"C:\L\TeamSpeak\TeamSpeak.exe", &apps), Some(0));
+        assert_eq!(match_app("", r"C:\X\TeamSpeak.exe", &apps), Some(2), "the whole path is better");
+        assert_eq!(match_app("", r"C:\L\TeamSpeak\patcher.exe", &apps), None);
     }
     #[test]
     fn pins_that_cannot_be_started_are_exchanged() {

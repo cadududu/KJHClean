@@ -58,7 +58,8 @@ fn own_targets(v: Vec<(App, bool)>) -> Vec<App> {
 }
 
 /// Some installers write shortcuts that name a part of a product instead of a program. Without knowing the
-/// program its windows would belong to nobody, and stand on the bar next to their own pin.
+/// program its windows would belong to nobody, and stand on the bar next to their own pin. Where the part is not
+/// named either, looking it up takes seconds: then it is a program called like the shortcut, without a folder.
 fn installer_target(lnk: &Path) -> Option<String> {
     let (mut product, mut feature, mut part) = ([0u16; 39], [0u16; 39], [0u16; 39]);
     unsafe {
@@ -69,7 +70,10 @@ fn installer_target(lnk: &Path) -> Option<String> {
         let (mut path, mut n) = ([0u16; 1024], 1024);
         let state = MsiGetComponentPathW(PCWSTR(product.as_ptr()), PCWSTR(part.as_ptr()), Some(PWSTR(path.as_mut_ptr())), Some(&mut n));
         let path = crate::util::text(&path);
-        (state == INSTALLSTATE_LOCAL && path.to_lowercase().ends_with(".exe")).then_some(path)
+        if state == INSTALLSTATE_LOCAL && path.to_lowercase().ends_with(".exe") {
+            return Some(path);
+        }
+        Some(format!("{}.exe", lnk.file_stem()?.to_string_lossy()))
     }
 }
 /// The shortcuts in the Start menu by their name.
