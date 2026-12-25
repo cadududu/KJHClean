@@ -28,7 +28,13 @@ pub struct Cx<'a> {
     pub lens: &'a Lens,
 }
 
+/// About how tall a strip is.
 const TILE: f32 = 480.0;
+/// Exactly how tall, so that it ends where a pixel does. Strips that share a row of pixels show it as a line,
+/// because what they paint is translucent.
+fn tile(k: f32) -> f32 {
+    (TILE * k).round() / k
+}
 /// How much an icon grows right under the pointer.
 const GROWTH: f32 = 1.4;
 
@@ -82,9 +88,10 @@ impl Body {
     }
     fn paint(&mut self, cx: &Cx, w: &What, again: bool) -> Result<()> {
         let k = cx.scale;
-        let last = ((self.total / TILE).ceil() as i32 - 1).max(0);
-        let from = (((self.scroll - TILE * 0.5) / TILE).floor() as i32).clamp(0, last);
-        let to = (((self.scroll + self.area.h + TILE * 0.5) / TILE).floor() as i32).clamp(0, last);
+        let tile = tile(k);
+        let last = ((self.total / tile).ceil() as i32 - 1).max(0);
+        let from = (((self.scroll - tile * 0.5) / tile).floor() as i32).clamp(0, last);
+        let to = (((self.scroll + self.area.h + tile * 0.5) / tile).floor() as i32).clamp(0, last);
         let kids = self.scroller.Children()?;
         self.strips.retain(|i, l| {
             let keep = (from - !again as i32..=to + !again as i32).contains(i);
@@ -97,8 +104,8 @@ impl Body {
             if self.strips.contains_key(&i) && !again {
                 continue;
             }
-            let y = i as f32 * TILE;
-            let h = TILE.min(self.total - y).max(1.0);
+            let y = i as f32 * tile;
+            let h = tile.min(self.total - y).max(1.0);
             let fresh = !self.strips.contains_key(&i);
             if fresh {
                 self.strips.insert(i, cx.gfx.layer()?);
@@ -872,5 +879,21 @@ impl Surface {
         let a = self.glass.tick(now).ok().flatten();
         let b = self.page.tick(now);
         self.old.iter().map(|o| o.1).chain(a).chain(b).min()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn strips_meet_without_sharing_a_row_or_leaving_one_out() {
+        for percent in 50..=400 {
+            let k = percent as f32 / 100.0;
+            let one = smooth_compose::gfx::pixels(tile(k), k);
+            for i in 0..12 {
+                let top = |i: i32| (i as f32 * tile(k) * k).round() as i32;
+                assert_eq!(top(i) + one, top(i + 1), "strip {i} at {percent} %");
+            }
+        }
     }
 }

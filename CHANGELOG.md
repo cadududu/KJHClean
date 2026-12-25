@@ -14,6 +14,10 @@
 
 - Ícone novo do KJH Clean, no instalador, no menu Iniciar e na lista de aplicativos do Windows.
 
+### Corrigido
+
+- Uma linha fina que aparecia cortando um item da lista, nas configurações e em outras telas que rolam.
+
 ## KJH Clean 0.5.4
 
 ### Novo

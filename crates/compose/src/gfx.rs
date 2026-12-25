@@ -130,6 +130,11 @@ impl Gfx {
     }
 }
 
+/// How many pixels a length needs. What is whole but for a rounding error stays that.
+pub fn pixels(len: f32, scale: f32) -> i32 {
+    (len * scale - 0.01).ceil().max(1.0) as i32
+}
+
 /// A piece of painted content: one visual, one surface.
 pub struct Layer {
     pub visual: SpriteVisual,
@@ -143,7 +148,7 @@ pub struct Layer {
 impl Layer {
     /// Paint `w`×`h` DIPs at `scale`. The surface is reused while the size stays the same.
     pub fn paint(&self, w: f32, h: f32, scale: f32, draw: impl FnOnce(&mut Painter)) -> Result<()> {
-        let px = ((w * scale).ceil().max(1.0) as i32, (h * scale).ceil().max(1.0) as i32);
+        let px = (pixels(w, scale), pixels(h, scale));
         unsafe {
             let mut slot = self.surface.borrow_mut();
             if slot.is_none() {
