@@ -22,7 +22,7 @@ Conferir 'sem erro' ($p.ExitCode -eq 0)
 $fim = (Get-Date).AddSeconds(60)
 while ((Versao) -eq 'KJH Clean 0.0.1' -and (Get-Date) -lt $fim) { Start-Sleep 1 }
 Start-Sleep 8
-$lista = (Invoke-WebRequest 'https://github.com/carlosealmeida-byte/KJHClean/releases/latest/download/SHA256.txt' -UseBasicParsing).Content
+$lista = (Invoke-WebRequest 'https://github.com/cadududu/KJHClean/releases/latest/download/SHA256.txt' -UseBasicParsing).Content
 if ($lista -is [byte[]]) { $lista = [Text.Encoding]::UTF8.GetString($lista) }
 Conferir "agora é $(Versao), igual à publicada" ($lista.ToLower().Contains((Get-FileHash $destino).Hash.ToLower()))
 Conferir 'a versão nova está aberta' (Get-Process kjh-clean -ErrorAction SilentlyContinue | Where-Object Path -eq $destino)

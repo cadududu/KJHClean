@@ -5,7 +5,7 @@ fn main() {
     r.set_icon("res/kjh-clean.ico").set_manifest_file("res/kjh-clean.manifest");
     for (k, v) in [
         ("ProductName", "KJH Clean"),
-        ("CompanyName", "KJH Clean (github.com/carlosealmeida-byte/KJHClean)"),
+        ("CompanyName", "KJH Clean (github.com/cadududu/KJHClean)"),
         ("FileDescription", "KJH Clean - barra para Windows 11"),
         ("InternalName", "kjh-clean"),
         ("OriginalFilename", "kjh-clean.exe"),

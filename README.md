@@ -2,7 +2,7 @@
 <p align="center"><b>Uma barra de tarefas nova para o Windows 11: ilhas de vidro, pastas de aplicativos, widgets e tudo em português.</b></p>
 
 <p align="center">
-  <a href="https://github.com/carlosealmeida-byte/KJHClean/actions/workflows/verificacao.yml"><img src="https://github.com/carlosealmeida-byte/KJHClean/actions/workflows/verificacao.yml/badge.svg" alt="Situação dos testes"></a>
+  <a href="https://github.com/cadududu/KJHClean/actions/workflows/verificacao.yml"><img src="https://github.com/cadududu/KJHClean/actions/workflows/verificacao.yml/badge.svg" alt="Situação dos testes"></a>
   <img src="https://img.shields.io/badge/Windows-11-4c8dff" alt="Windows 11">
   <img src="https://img.shields.io/badge/idioma-português_do_Brasil-3fbf7f" alt="Idioma: português do Brasil">
   <a href="LICENSE"><img src="https://img.shields.io/badge/licença-GPL_3.0-b0688c" alt="Licença GPL 3.0"></a>
@@ -11,7 +11,7 @@
 <p align="center"><img src="docs/images/capa.png" width="100%" alt="KJH Clean: configurações rápidas, Iniciar, uma pasta de aplicativos e o clima acima da barra"></p>
 
 <p align="center">
-  <a href="https://github.com/carlosealmeida-byte/KJHClean/releases/latest/download/KJH-Clean-Instalar.exe"><img src="https://img.shields.io/badge/Baixar_para_Windows_11-4c8dff?style=for-the-badge" alt="Baixar para Windows 11"></a>
+  <a href="https://github.com/cadududu/KJHClean/releases/latest/download/KJH-Clean-Instalar.exe"><img src="https://img.shields.io/badge/Baixar_para_Windows_11-4c8dff?style=for-the-badge" alt="Baixar para Windows 11"></a>
 </p>
 
 <p align="center">
@@ -30,7 +30,7 @@ e distribuído sob a GPL 3.0. Ele substitui a barra de tarefas, o menu Iniciar, 
 
 ## Instalar
 
-1. Baixe o **[KJH-Clean-Instalar.exe](https://github.com/carlosealmeida-byte/KJHClean/releases/latest/download/KJH-Clean-Instalar.exe)**.
+1. Baixe o **[KJH-Clean-Instalar.exe](https://github.com/cadududu/KJHClean/releases/latest/download/KJH-Clean-Instalar.exe)**.
 2. Abra o arquivo. Ele se instala e a barra nova já aparece. Não precisa de administrador.
 
 O programa ainda não tem assinatura digital, então o Windows pode avisar na primeira vez: clique em **Mais informações → Executar assim mesmo**.

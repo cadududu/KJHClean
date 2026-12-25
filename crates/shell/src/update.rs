@@ -6,8 +6,8 @@ use smooth_platform::{util, web};
 use std::path::PathBuf;
 use std::process::Command;
 
-pub const PAGE: &str = "https://github.com/carlosealmeida-byte/KJHClean/releases/latest";
-const FILES: &str = "https://github.com/carlosealmeida-byte/KJHClean/releases/download";
+pub const PAGE: &str = "https://github.com/cadududu/KJHClean/releases/latest";
+const FILES: &str = "https://github.com/cadududu/KJHClean/releases/download";
 const NAME: &str = "KJH-Clean-Instalar.exe";
 /// Many times what it needs today.
 const LARGEST: usize = 64 << 20;
