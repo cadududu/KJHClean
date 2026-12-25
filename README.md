@@ -47,7 +47,9 @@ O programa ainda não tem assinatura digital, então o Windows pode avisar na pr
 
 ## O que muda em relação ao Smooth
 
-- **Tudo em português do Brasil**, inclusive o que você digita: `timer 10`, `15% de 80`, `10 km em milhas`, `dentista amanhã às 15h`.
+- **Sete idiomas**: português do Brasil, inglês, espanhol, francês, japonês, chinês simplificado e chinês tradicional. No automático, segue o
+  Windows; para trocar, *Configurações → Geral → Idioma*. As traduções foram feitas com ajuda de IA: se algo soar estranho, avise.
+- **Entende o que você digita**, em português e em inglês: `timer 10`, `15% de 80`, `10 km em milhas`, `dentista amanhã às 15h`.
 - **Pastas na barra**: arraste um aplicativo sobre outro e segure um instante, como no celular. Clique para abrir, digite para renomear
   e arraste para fora para tirar.
 - **Bandeja do sistema na barra**: os ícones dos programas em segundo plano, com o clique direito de cada um.

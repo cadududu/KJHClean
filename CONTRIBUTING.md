@@ -19,7 +19,8 @@ cargo deny check
 - Uma mudança visual vem com imagem: `kjh-clean --render home out.png`, no tema escuro e no claro (`light`).
 - Nada pode rodar quando nada acontece.
 - O que mexe com a barra do Windows precisa sobreviver a um `taskkill /F` a qualquer momento.
-- Os textos passam por `tr("…")`: a chave é o inglês e a tradução fica em `crates/core/src/pt.txt`, uma por linha.
+- Os textos passam por `tr("…")`: a chave é o inglês e as traduções ficam em `crates/core/src/` (`pt.txt`, `es.txt`, `fr.txt`,
+  `ja.txt`, `zh-hans.txt` e `zh-hant.txt`), uma por linha, com as mesmas chaves na mesma ordem. Um teste confere.
 - Dependências novas precisam de um bom motivo.
 
 Ao relatar um problema, diga a versão do Windows (`winver`), quantas telas usa e se acontece também com `--try`. Se o programa fechou
