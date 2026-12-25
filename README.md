@@ -1,10 +1,10 @@
 <h1 align="center">KJH Clean</h1>
-<p align="center"><b>Uma barra de tarefas nova para o Windows 11: ilhas de vidro, pastas de aplicativos, widgets e tudo em português.</b></p>
+<p align="center"><b>Uma barra de tarefas nova para o Windows 11: ilhas de vidro, pastas de aplicativos, widgets e sete idiomas.</b></p>
 
 <p align="center">
   <a href="https://github.com/cadududu/KJHClean/actions/workflows/verificacao.yml"><img src="https://github.com/cadududu/KJHClean/actions/workflows/verificacao.yml/badge.svg" alt="Situação dos testes"></a>
   <img src="https://img.shields.io/badge/Windows-11-4c8dff" alt="Windows 11">
-  <img src="https://img.shields.io/badge/idioma-português_do_Brasil-3fbf7f" alt="Idioma: português do Brasil">
+  <img src="https://img.shields.io/badge/idiomas-7-3fbf7f" alt="Sete idiomas: português, inglês, espanhol, francês, japonês, chinês simplificado e tradicional">
   <a href="LICENSE"><img src="https://img.shields.io/badge/licença-GPL_3.0-b0688c" alt="Licença GPL 3.0"></a>
 </p>
 

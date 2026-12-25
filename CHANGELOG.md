@@ -1,5 +1,12 @@
 # Mudanças
 
+## KJH Clean 0.5.6
+
+### Novo
+
+- Sete idiomas: português, inglês, espanhol, francês, japonês, chinês simplificado e chinês tradicional. No automático, segue o idioma do
+  Windows; dá para trocar na hora em *Configurações → Geral → Idioma*.
+
 ## KJH Clean 0.5.5
 
 ### Novo
