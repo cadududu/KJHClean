@@ -48,6 +48,17 @@ public static class Mouse {
   public static string NaFrente() { return Classe(GetForegroundWindow()); }
   public static bool BarraVisivel() { return IsWindowVisible(Barra()); }
   public static bool Maximizada(string t) { return IsZoomed(FindWindowW(null, t)); }
+  [DllImport("user32.dll")] static extern int GetWindowLongW(IntPtr h, int n);
+  // Sem moldura nenhuma e do tamanho da tela toda.
+  public static bool Cheia(string t, int l, int a) {
+    IntPtr h = FindWindowW(null, t); var r = Lugar(t);
+    return h != IntPtr.Zero && (GetWindowLongW(h, -16) & 0x00C40000) == 0 && r[0] <= 0 && r[1] <= 0 && r[2] >= l && r[3] >= a;
+  }
+  public static string Conta(string t) {
+    IntPtr h = FindWindowW(null, t);
+    return "estilo " + GetWindowLongW(h, -16).ToString("X8") + "/" + GetWindowLongW(h, -20).ToString("X8") + ", lugar " + string.Join(",", Array.ConvertAll(Lugar(t), x => x.ToString()))
+      + ", maximizada " + IsZoomed(h) + ", na frente " + (GetForegroundWindow() == h ? "ela" : NaFrente()) + ", barra " + (BarraVisivel() ? "visível" : "escondida");
+  }
   public static void Frente(string t) { SetForegroundWindow(FindWindowW(null, t)); }
   public static void Tecla(byte v) { keybd_event(v, 0, 0, UIntPtr.Zero); keybd_event(v, 0, 2, UIntPtr.Zero); }
   public static bool Minimizada(string t) { return IsIconic(FindWindowW(null, t)); }
@@ -137,6 +148,13 @@ Conferir 'arrastar do Alt+Tab leva a janela' {
     ($l -join ',') -ne ($lugar -join ',') -and $l[0] -lt $alvo[0] -and $l[2] -gt $alvo[0] -and $l[1] -lt $alvo[1] -and $l[3] -gt $alvo[1]
 } { "de $($lugar -join ',') para $([Mouse]::Lugar('Teste Mouse') -join ','), solta em $($alvo -join ',')" }
 
+# Uma janela sem moldura que cobre a tela toda, como a de um jogo.
+$cheia = Start-Process powershell -PassThru -NoNewWindow -ArgumentList '-NoProfile', '-Command', "`"Add-Type -AssemblyName System.Windows.Forms; `$f = New-Object Windows.Forms.Form; `$f.Text = 'Janela Cheia'; `$f.FormBorderStyle = 'None'; `$f.StartPosition = 'Manual'; `$f.Bounds = [Windows.Forms.Screen]::PrimaryScreen.Bounds; `$f.BackColor = 'Black'; `$f.Add_Shown({ `$f.Activate() }); [Windows.Forms.Application]::Run(`$f)`""
+Conferir 'a janela de teste cobre a tela' { [Mouse]::Cheia('Janela Cheia', $tela.Width, $tela.Height) } { [Mouse]::Conta('Janela Cheia') }
+Conferir 'a barra some com uma janela em tela cheia' { -not [Mouse]::BarraVisivel() } { [Mouse]::Conta('Janela Cheia') }
+$cheia | Stop-Process -Force
+Conferir 'a barra volta quando a janela fecha' { [Mouse]::BarraVisivel() }
+
 # Tela cheia a partir de um navegador maximizado, como um vídeo.
 $edge = @("${env:ProgramFiles(x86)}\Microsoft\Edge\Application\msedge.exe", "$env:ProgramFiles\Microsoft\Edge\Application\msedge.exe") | Where-Object { Test-Path $_ } | Select-Object -First 1
 $html = "$env:RUNNER_TEMP\cheia.html"
@@ -145,9 +163,14 @@ $navegador = Start-Process $edge -PassThru -ArgumentList "--user-data-dir=$env:R
 Conferir 'o navegador abre maximizado' { [Mouse]::Maximizada('Tela Cheia') }
 Start-Sleep 3
 Conferir 'a barra continua com uma janela maximizada' { [Mouse]::BarraVisivel() }
-[Mouse]::Frente('Tela Cheia'); Start-Sleep 1
-[Mouse]::Tecla(0x7A)
-Conferir 'a barra some em tela cheia' { -not [Mouse]::BarraVisivel() } { "maximizada: $([Mouse]::Maximizada('Tela Cheia'))" }
+# Um clique na página garante que o F11 chegue ao navegador. No GitHub ele às vezes ignora a primeira vez.
+foreach ($vez in 1..3) {
+    [Mouse]::Frente('Tela Cheia'); [Mouse]::Ir([int]($tela.Width / 2), [int]($tela.Height / 2)); [Mouse]::Apertar($true); [Mouse]::Apertar($false); Start-Sleep 1
+    [Mouse]::Tecla(0x7A); Start-Sleep 3
+    if ([Mouse]::Cheia('Tela Cheia', $tela.Width, $tela.Height)) { break }
+}
+Conferir 'o navegador entra em tela cheia' { [Mouse]::Cheia('Tela Cheia', $tela.Width, $tela.Height) } { [Mouse]::Conta('Tela Cheia') }
+Conferir 'a barra some em tela cheia' { -not [Mouse]::BarraVisivel() } { [Mouse]::Conta('Tela Cheia') }
 Write-Host "em tela cheia, o Windows diz maximizada: $([Mouse]::Maximizada('Tela Cheia'))"
 [Mouse]::Tecla(0x7A)
 Conferir 'a barra volta depois da tela cheia' { [Mouse]::BarraVisivel() }
