@@ -477,9 +477,24 @@ pub fn choose_icon(link: &Link, id: String) {
     let link = link.clone();
     thread("icon", move || {
         if let Some(p) = crate::pick::file() {
+            // The picture of Start is kept, whatever becomes of the file.
+            let p = if id == crate::views::bar::START { keep_start(&p).unwrap_or(p) } else { p };
             link.send(Msg::ChosenIcon(id, p));
         }
     });
+}
+
+fn keep_start(from: &str) -> Option<String> {
+    let from = std::path::Path::new(from);
+    let ext = from.extension()?.to_str()?.to_lowercase();
+    let picture = smooth_core::store::read_limited(from, 32 << 20).ok()?;
+    for old in std::fs::read_dir(data_dir()).into_iter().flatten().flatten().filter(|f| f.file_name().to_string_lossy().starts_with("start-button-")) {
+        let _ = std::fs::remove_file(old.path());
+    }
+    // A new name every time: pictures are remembered by their path.
+    let to = data_dir().join(format!("start-button-{}.{ext}", os::util::now()));
+    smooth_core::store::write_atomic(&to, &picture).ok()?;
+    Some(to.to_string_lossy().into_owned())
 }
 
 /// Synced lyrics for one song. Fetched once per song change, only when the

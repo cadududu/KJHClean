@@ -9,6 +9,8 @@
 - Clique bem no final da barra, no canto da tela, para mostrar a área de trabalho. Outro clique traz as janelas de volta.
 - Cada monitor do seu jeito: em *Configurações → Barra*, ligue "Barra diferente nos outros monitores" e escolha as ilhas, ou arraste lá mesmo.
 - Puxe a borda da pílula do meio para deixá-la mais larga ou estreita. Puxar a borda dos aplicativos muda o espaço entre eles.
+- Botão Iniciar do seu jeito: o original, igual ao do Windows ou uma imagem sua (PNG, ICO, JPG…). Fica em *Configurações → Barra*, ou no
+  clique direito do botão.
 - Clicar em qualquer lugar do cartão da música abre o programa que está tocando, como o Spotify.
 
 ### Melhor

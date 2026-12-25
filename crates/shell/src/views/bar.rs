@@ -16,7 +16,9 @@ pub const H: f32 = 40.0;
 pub const PILL_H: f32 = 46.0;
 const ICON: f32 = 26.0;
 /// The sprite of the mark, among those of the apps.
-const START: &str = "start:";
+pub const START: &str = "start:";
+/// Instead of a path: the button as Windows draws it.
+pub const PANES: &str = "windows";
 /// The picture of a screenshot in the pill.
 const SHOT_H: f32 = 34.0;
 const SHOT_GAP: f32 = 6.0;
@@ -581,6 +583,15 @@ fn portrait(st: &State, id: &str) -> Drawn {
         None => Drawn::Letter(st.app_name(id)),
     }
 }
+/// The picture on the button of Start: ours, the one of Windows or one of the user's own.
+fn start(st: &State) -> Drawn {
+    match st.cfg.bar.icons.get(START).map(|s| s.as_str()) {
+        Some(PANES) => Drawn::Panes,
+        // Until it is there, or if it is gone, there is still a button to press.
+        Some(own) => st.icon(own).map_or(Drawn::Mark, |b| Drawn::Icon(b, 1.0)),
+        None => Drawn::Mark,
+    }
+}
 /// The picture of what stands in one place of the bar.
 pub fn drawn(st: &State, e: &Entry) -> Drawn {
     match e.folder {
@@ -603,7 +614,7 @@ fn apps(f: &mut Flow, st: &State, ctx: Ctx) {
     f.gap(5.0);
     f.add(slot, |ui, r| {
         let a = r.center(36.0, 32.0);
-        ui.out.sprites.push(Sprite { key: START.into(), r: a.center(ICON, ICON), draw: Drawn::Mark, magnify: true });
+        ui.out.sprites.push(Sprite { key: START.into(), r: a.center(ICON, ICON), draw: start(st), magnify: true });
         let s = ui.spot(a, tr("Start"), 11.0, Act::Toggle(What::Start));
         s.alt = Act::Open(What::Menu(Menu::Power));
         s.pic = Some(START.into());

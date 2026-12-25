@@ -26,7 +26,7 @@ use std::time::{Duration, Instant};
 use windows::core::Result;
 use windows::Win32::System::WinRT::*;
 
-/// `what out.png [light] [scale=1.5] [wall=picture.jpg] [accent=#rrggbb]`.
+/// `what out.png [light] [scale=1.5] [wall=picture.jpg] [accent=#rrggbb] [start=windows] [pill=400]`.
 pub fn run(args: &[String]) -> Result<()> {
     unsafe {
         RoInitialize(RO_INIT_SINGLETHREADED)?;
@@ -36,6 +36,12 @@ pub fn run(args: &[String]) -> Result<()> {
         let gfx = Gfx::new()?;
         let scale: f32 = val("scale").and_then(|s| s.parse().ok()).unwrap_or(1.0);
         let mut st = demo(!has("light"), val("wall"), val("accent").and_then(Color::parse));
+        if let Some(s) = val("start") {
+            st.cfg.bar.icons.insert(crate::views::bar::START.into(), s.into());
+        }
+        if let Some(w) = val("pill").and_then(|w| w.parse().ok()) {
+            st.cfg.bar.pill_width = w;
+        }
         let name = args.first().map_or("bar", |s| s.as_str());
         let Some(list) = pick(&mut st, name) else {
             eprintln!("unknown view: {name}");

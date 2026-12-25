@@ -111,6 +111,8 @@ fn items(st: &State, m: &Menu) -> Vec<Option<Item>> {
             None,
             i(g::RESTART, tr("Restart"), Act::Session(Session::Restart)),
             i(g::POWER, tr("Shut down"), Act::Session(Session::ShutDown)),
+            None,
+            i(g::PICTURE, tr("Change the Start button"), Act::Open(What::Settings(Page::Bar))),
         ],
         Menu::Tray(pid) => vec![bad(g::STOP, tr("End task"), Act::EndProcess(*pid))],
         Menu::Stash(id) => {

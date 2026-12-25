@@ -136,6 +136,8 @@ pub enum Drawn {
     /// Name to take a letter from while there is no icon.
     Letter(String),
     Dot(Color),
+    /// Four squares, as on the button of Windows.
+    Panes,
     /// The mark of Start.
     Mark,
     /// The first apps of a folder.
@@ -147,7 +149,7 @@ impl PartialEq for Drawn {
             (Drawn::Icon(a, x), Drawn::Icon(b, y)) => Rc::ptr_eq(a, b) && x == y,
             (Drawn::Letter(a), Drawn::Letter(b)) => a == b,
             (Drawn::Dot(a), Drawn::Dot(b)) => a == b,
-            (Drawn::Mark, Drawn::Mark) => true,
+            (Drawn::Mark, Drawn::Mark) | (Drawn::Panes, Drawn::Panes) => true,
             (Drawn::Folder(a), Drawn::Folder(b)) => a == b,
             _ => false,
         }
@@ -404,6 +406,13 @@ pub fn draw_sprite(p: &Painter, c: &Palette, d: &Drawn, r: Rect) {
             }
         }
         // Four drops around a point.
+        Drawn::Panes => {
+            let (s, gap) = ((r.h * 0.37).round(), (r.h * 0.05).max(1.0));
+            let blue = smooth_core::color::rgb(if c.dark { 0x4cc2ff } else { 0x0078d4 });
+            for (x, y) in [(-s - gap / 2.0, -s - gap / 2.0), (gap / 2.0, -s - gap / 2.0), (-s - gap / 2.0, gap / 2.0), (gap / 2.0, gap / 2.0)] {
+                p.fill(rect(r.cx() + x, r.cy() + y, s, s), 1.2, blue);
+            }
+        }
         Drawn::Mark => {
             for (dx, dy) in [(-1.0, -1.0), (1.0, -1.0), (-1.0, 1.0), (1.0, 1.0)] {
                 let s = r.h * 0.285;

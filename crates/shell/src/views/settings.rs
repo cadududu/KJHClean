@@ -4,6 +4,7 @@ use super::welcome::mark;
 use crate::state::*;
 use crate::ui::*;
 use crate::update::Update;
+use crate::views::bar::{PANES, START};
 use smooth_core::config::*;
 use smooth_core::i18n::{plural, tr};
 use smooth_core::usage::seats;
@@ -271,6 +272,17 @@ fn rows(l: &mut List, p: Page) {
                     l.switch(island_name(i), "", on, Act::Set(Rc::new(flip)));
                 }
             }
+            l.section(tr("Start button"));
+            let own = cfg.bar.icons.get(START).map(|s| s.as_str());
+            l.pick(
+                tr("Look"),
+                "",
+                &[
+                    (tr("Original"), own.is_none(), Rc::new(|c: &mut Config| drop(c.bar.icons.remove(START))) as Change),
+                    (tr("Like Windows"), own == Some(PANES), Rc::new(|c: &mut Config| drop(c.bar.icons.insert(START.into(), PANES.into()))) as Change),
+                ],
+            );
+            l.button(tr("Your own picture"), tr("PNG, ICO, JPG, WEBP or BMP"), tr("Choose…"), Act::ChooseIcon(START.into()));
             l.section(tr("Quick settings"));
             l.pick(
                 tr("Brightness"),
