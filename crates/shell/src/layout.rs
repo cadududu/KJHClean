@@ -145,6 +145,36 @@ mod tests {
         assert_eq!(kinds(&st, &mut ctx), [Island::Status, Island::Pill, Island::Apps, Island::Volume]);
     }
     #[test]
+    fn the_pill_is_as_wide_as_it_was_pulled() {
+        let sh = shared();
+        let (ctx, mut st) = screen(1920.0, 1080.0);
+        let song = smooth_platform::media::Track {
+            app: String::new(),
+            title: "A".into(),
+            artist: "B".into(),
+            cover: None,
+            playing: true,
+            position: 0.0,
+            duration: 0.0,
+            at: std::time::Instant::now(),
+            can_next: false,
+            can_prev: false,
+            can_seek: false,
+            sources: 1,
+        };
+        for track in [None, Some(song)] {
+            st.track = track;
+            let own = bar::size(&st, &sh, ctx, Island::Pill).0;
+            for w in [300.0, 520.0] {
+                st.cfg.bar.pill_width = w;
+                let is = bar::size(&st, &sh, ctx, Island::Pill).0;
+                assert!((is - w).abs() <= 3.0, "{is} instead of {w}");
+            }
+            st.cfg.bar.pill_width = 0.0;
+            assert_eq!(bar::size(&st, &sh, ctx, Island::Pill).0, own);
+        }
+    }
+    #[test]
     fn panels_and_menus_stay_on_the_screen() {
         let (ctx, st) = screen(1366.0, 768.0);
         for x in [0.0, 700.0, 1366.0] {
