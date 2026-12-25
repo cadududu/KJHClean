@@ -59,6 +59,7 @@ pub enum Tick {
     /// Icons of what is being started hop again.
     Hop,
     Switcher,
+    Apps,
     Files,
     Towns,
     Rescan,
@@ -288,6 +289,7 @@ impl App {
         // Everything else arrives while the bar is already there.
         wins::watch(a.link.post(Msg::Windows));
         os::privacy::watch(a.link.post(Msg::InUse));
+        os::apps::watch(a.link.post(|()| Msg::AppsChanged));
         a.refresh_apps();
         a.wallpaper();
         a.power();
@@ -496,7 +498,10 @@ impl App {
                 if self.st.timer.as_ref().is_some_and(|t| t.paused.is_none() && t.left().is_zero()) {
                     self.timer_done();
                 }
-                self.dirty |= topic::TIMER | topic::MEDIA;
+                self.dirty |= topic::TIMER;
+                if self.panel() == Some(&What::Home) || self.st.lyrics.is_some() {
+                    self.dirty |= topic::MEDIA;
+                }
             }
             Tick::Stats => {
                 let top = match self.shown.panel.as_ref().map(|p| &p.what) {
@@ -551,13 +556,17 @@ impl App {
                 }
             }
             Tick::Reveal => {
-                if let Some(s) = self.screens.iter().find(|s| s.side != Side::Here && !self.covered.contains(&s.m.id) && self.depth(s).is_some_and(|d| d <= 3)) {
+                if let Some(s) = self.screens.iter().find(|s| s.side != Side::Here && !self.covered.contains(&s.m.id) && self.at_edge(s)) {
                     self.revealed = Some(s.m.id);
                     self.look_around();
                 }
             }
             Tick::Hop => self.hop(),
             Tick::Switcher => self.open_switcher(),
+            Tick::Apps => {
+                self.apps_at = None;
+                self.refresh_apps();
+            }
             Tick::Files => {
                 let q = self.st.draft(Field::Search).trim().to_string();
                 if self.st.cfg.search.files && q.chars().count() >= 2 {
@@ -853,8 +862,8 @@ impl App {
             Msg::Net(n) => {
                 if st.net != n {
                     // A device that has just connected says its battery in the
-                    // pill; the quick panel already listed it.
-                    let fresh = n.devices.iter().find(|d| d.connected && !st.net.devices.iter().any(|o| o.name == d.name && o.connected)).cloned();
+                    // pill. What was connected before this program started is no news.
+                    let fresh = n.devices.iter().find(|d| d.connected && st.net.devices.iter().any(|o| o.name == d.name && !o.connected)).cloned();
                     st.net = n;
                     if let Some(d) = fresh {
                         st.device = Some(DeviceToast { name: d.name, battery: d.battery, until: Instant::now() + Duration::from_secs(6) });
@@ -920,13 +929,31 @@ impl App {
                 self.dirty |= topic::ICONS;
             }
             Msg::Apps(v) => {
+                if st.apps == v {
+                    return;
+                }
+                let gone: Vec<String> = st.apps.iter().map(|a| a.id.clone()).filter(|id| !v.iter().any(|a| a.id == *id)).collect();
+                if !gone.is_empty() {
+                    let mut icons = st.icons.borrow_mut();
+                    for id in &gone {
+                        icons.remove(id);
+                    }
+                    self.dirty |= topic::ICONS;
+                }
                 st.apps = v;
                 self.mend_pins();
                 self.windows();
+                self.refresh_search();
                 self.dirty |= topic::APPS | topic::SEARCH;
+            }
+            Msg::AppsChanged => {
+                self.apps_at = None;
+                self.later(Tick::Apps, 1200);
             }
             Msg::Uninstalled(_, name, Err(e)) => self.say(&format!("{}: {name}", tr("That did not work")), &e),
             Msg::Uninstalled(id, name, Ok(())) => {
+                st.apps.retain(|a| a.id != id);
+                st.icons.borrow_mut().remove(&id);
                 let start = st.cfg.bar.start_pins.clone().filter(|v| v.contains(&id));
                 let bar = Some(st.pins().to_vec()).filter(|v| v.contains(&id));
                 if start.is_some() || bar.is_some() {
@@ -937,10 +964,12 @@ impl App {
                         c.bar.pins = bar.or(c.bar.pins.take());
                     });
                 }
+                self.windows();
+                self.refresh_search();
+                self.dirty |= topic::APPS | topic::SEARCH | topic::ICONS;
+                // Its shortcut may go a moment later, so rescan once it has settled.
                 self.apps_at = None;
-                self.refresh_apps();
-                // Its shortcut may go a moment later, so Start has another look when it opens.
-                self.apps_at = None;
+                self.later(Tick::Apps, 2000);
                 self.say(&tr("{} is uninstalled").replace("{}", &name), "");
             }
             Msg::Pins(v) => {
@@ -1167,6 +1196,17 @@ impl App {
             jobs::apps(&self.link);
         }
     }
+    fn refresh_search(&mut self) {
+        if self.panel() != Some(&What::Start) {
+            return;
+        }
+        let q = self.st.draft(Field::Search).to_string();
+        if q.trim().is_empty() {
+            return;
+        }
+        self.st.results = crate::search::refresh(&self.st, &q, &self.st.results);
+        self.st.selected = self.st.selected.min(self.st.results.len().saturating_sub(1));
+    }
 
     /// Exchange pins that cannot be started for the apps they stand for.
     fn mend_pins(&mut self) {
@@ -1334,6 +1374,9 @@ impl App {
     fn along(&self, s: &Overlay) -> Option<f32> {
         let (x, y) = self.pointer();
         (util::monitor_at(x, y) == s.m.id).then(|| s.point(x - s.m.x, 0).0)
+    }
+    pub fn at_edge(&self, s: &Overlay) -> bool {
+        self.depth(s).is_some_and(|d| (d as f32) <= (6.0 * s.scale).max(4.0))
     }
     fn near(&self, s: &Overlay) -> bool {
         self.depth(s).is_some_and(|d| (d as f32) < 80.0 * s.scale)

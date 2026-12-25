@@ -147,11 +147,11 @@ pub fn draw(ui: &mut Ui, w: &What) {
             if st.cfg.widgets.is_empty() {
                 ui.empty(a, g::BOLT, tr("No custom widgets yet"), tr("Add them in config.toml; see the example in settings"));
             } else {
-                for cfg in &st.cfg.widgets {
+                for (i, cfg) in st.cfg.widgets.iter().enumerate() {
                     let r = a.cut_top(58.0).inset(0.0, 4.0);
                     ui.card(r);
                     let mut q = r.inset(14.0, 9.0);
-                    let reading = st.readings.iter().find(|x| x.name == cfg.name);
+                    let reading = st.readings.get(i);
                     let value = match reading {
                         Some(x) if x.ok => format!("{}{}", x.value, if x.unit.is_empty() { String::new() } else { format!(" {}", x.unit) }),
                         Some(_) => tr("No reading").to_string(),

@@ -63,6 +63,15 @@ pub fn title(h: isize) -> String {
     String::from_utf16_lossy(&b[..n.max(0) as usize])
 }
 
+/// A transparent window that lets clicks through.
+fn click_through(ex: WINDOW_EX_STYLE) -> bool {
+    ex.contains(WS_EX_TRANSPARENT | WS_EX_LAYERED)
+}
+/// Overlays that never take focus or clicks do not count as full-screen apps.
+fn overlay_style(ex: WINDOW_EX_STYLE) -> bool {
+    click_through(ex) || ex.contains(WS_EX_NOACTIVATE)
+}
+
 /// Would the taskbar show it?
 fn on_taskbar(h: HWND) -> bool {
     unsafe {
@@ -70,6 +79,9 @@ fn on_taskbar(h: HWND) -> bool {
             return false;
         }
         let ex = WINDOW_EX_STYLE(GetWindowLongW(h, GWL_EXSTYLE) as u32);
+        if click_through(ex) {
+            return false;
+        }
         let forced = ex.contains(WS_EX_APPWINDOW);
         if !forced && (ex.contains(WS_EX_TOOLWINDOW) || ex.contains(WS_EX_NOACTIVATE) || GetWindow(h, GW_OWNER).is_ok_and(|o| !o.is_invalid())) {
             return false;
@@ -326,20 +338,32 @@ pub fn elevated(pid: u32) -> bool {
     }
 }
 
+fn is_fullscreen_window(class: &str, style: WINDOW_STYLE, zoomed: bool, r: RECT, q: RECT) -> bool {
+    if matches!(class, "Progman" | "WorkerW" | "Shell_TrayWnd" | "XamlExplorerHostIslandWindow" | "IslandWindow" | "Windows.UI.Core.CoreWindow" | "ForegroundStaging" | "MultitaskingViewFrame") {
+        return false;
+    }
+    // Programs that draw their own title bar clear `WS_CAPTION`, or resize to `rcWork` without
+    // `WS_MAXIMIZE`, and while the taskbar is hidden `rcWork` is the whole screen.
+    if zoomed || style.contains(WS_MAXIMIZE) || (!style.contains(WS_POPUP) && style.contains(WS_THICKFRAME)) {
+        return false;
+    }
+    r.left <= q.left && r.top <= q.top && r.right >= q.right && r.bottom >= q.bottom
+}
+
 /// The monitor a window covers completely, taskbar area included.
 pub fn fullscreen(h: isize) -> Option<isize> {
     unsafe {
         let w = hwnd(h);
-        if h == 0
-            || !IsWindowVisible(w).as_bool()
-            || cloaked(w)
-            || matches!(class(w).as_str(), "Progman" | "WorkerW" | "Shell_TrayWnd" | "XamlExplorerHostIslandWindow" | "ForegroundStaging" | "MultitaskingViewFrame")
-        {
+        if h == 0 || !IsWindowVisible(w).as_bool() || cloaked(w) {
             return None;
         }
         let mut pid = 0;
         GetWindowThreadProcessId(w, Some(&mut pid));
         if pid == GetCurrentProcessId() {
+            return None;
+        }
+        let ex = WINDOW_EX_STYLE(GetWindowLongW(w, GWL_EXSTYLE) as u32);
+        if overlay_style(ex) {
             return None;
         }
         let mut r = RECT::default();
@@ -349,13 +373,8 @@ pub fn fullscreen(h: isize) -> Option<isize> {
         if !GetMonitorInfoW(m, &mut i).as_bool() {
             return None;
         }
-        // A maximised window with a caption is not full screen even when it overlaps the edges.
         let style = WINDOW_STYLE(GetWindowLongW(w, GWL_STYLE) as u32);
-        if style.contains(WS_CAPTION) && style.contains(WS_MAXIMIZE) {
-            return None;
-        }
-        let q = i.rcMonitor;
-        (r.left <= q.left && r.top <= q.top && r.right >= q.right && r.bottom >= q.bottom).then_some(m.0 as isize)
+        is_fullscreen_window(&class(w), style, IsZoomed(w).as_bool(), r, i.rcMonitor).then_some(m.0 as isize)
     }
 }
 /// Does what is visible of a window reach into this part of a monitor (`left, top, right, bottom`)?
@@ -497,4 +516,34 @@ pub fn describe(exe: &str) -> String {
         (!s.trim().is_empty()).then(|| s.trim().to_string())
     };
     read().unwrap_or_else(|| file_stem(exe))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn borderless_maximised_windows_are_not_full_screen() {
+        let screen = RECT { left: 0, top: 0, right: 2560, bottom: 1600 };
+        let over = RECT { left: -7, top: -7, right: 2567, bottom: 1607 };
+        assert!(is_fullscreen_window("Chrome_WidgetWin_1", WS_POPUP, false, screen, screen));
+        assert!(is_fullscreen_window("UnityWndClass", WINDOW_STYLE(0), false, screen, screen));
+        assert!(!is_fullscreen_window("Chrome_WidgetWin_1", WS_CAPTION | WS_THICKFRAME | WS_MAXIMIZE, true, over, screen));
+        assert!(!is_fullscreen_window("Chrome_WidgetWin_1", WS_POPUP | WS_THICKFRAME | WS_MAXIMIZE, true, screen, screen));
+        assert!(!is_fullscreen_window("Chrome_WidgetWin_1", WS_THICKFRAME, false, screen, screen));
+        assert!(!is_fullscreen_window("IslandWindow", WS_POPUP, false, screen, screen));
+        assert!(!is_fullscreen_window("Windows.UI.Core.CoreWindow", WS_POPUP, false, screen, screen));
+    }
+    #[test]
+    fn click_through_and_overlay_styles() {
+        assert!(click_through(WS_EX_TRANSPARENT | WS_EX_LAYERED));
+        assert!(click_through(WS_EX_TRANSPARENT | WS_EX_LAYERED | WS_EX_TOPMOST));
+        assert!(!click_through(WS_EX_TRANSPARENT));
+        assert!(!click_through(WS_EX_LAYERED));
+        assert!(!click_through(WINDOW_EX_STYLE(0)));
+        assert!(overlay_style(WS_EX_TRANSPARENT | WS_EX_LAYERED));
+        assert!(overlay_style(WS_EX_NOACTIVATE));
+        assert!(!overlay_style(WS_EX_TOOLWINDOW));
+        assert!(!overlay_style(WS_EX_TOPMOST));
+    }
 }

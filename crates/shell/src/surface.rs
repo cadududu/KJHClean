@@ -217,7 +217,8 @@ pub enum Poke {
 pub const LEAP: f32 = 15.0;
 pub const STEP: f32 = 6.0;
 
-/// One content of the glass. When the content becomes something else, a new page fades in.
+/// One content of the glass. Another panel is a new page fading in; another list under the
+/// same chrome keeps this page and cross-fades only the list.
 pub struct Page {
     root: ContainerVisual,
     above: ContainerVisual,
@@ -273,8 +274,17 @@ impl Page {
         }
     }
 
-    /// `at`: the glass' target in units of the interface.
-    fn paint(&mut self, cx: &Cx, glass: &Glass, w: &What, at: Rect) -> Result<()> {
+    /// The list that was there fades out under the new one, then goes.
+    fn retire(&mut self, cx: &Cx, old: Body) -> Result<()> {
+        let out = cx.motion.content_out();
+        fade(&old.clip, None, 0.0, out, Duration::ZERO)?;
+        self.gone.push((self.root.clone(), old.clip.cast()?, Instant::now() + out));
+        Ok(())
+    }
+
+    /// `at`: the glass' target in units of the interface. `swap`: another list under the same
+    /// chrome, so the list cross-fades and starts at its top, however alike the two lists are.
+    fn paint(&mut self, cx: &Cx, glass: &Glass, w: &What, at: Rect, swap: bool) -> Result<()> {
         let k = cx.scale;
         let p = px(at, k);
         if (p.w, p.h) != (self.size.w, self.size.h) {
@@ -297,13 +307,17 @@ impl Page {
         self.sprites(cx)?;
         match self.out.body {
             Some((area, total)) => {
-                if self.body.as_ref().is_none_or(|b| b.area != area || b.total != total) {
+                if swap || self.body.as_ref().is_none_or(|b| b.area != area || b.total != total) {
                     let was = self.body.take();
-                    if let Some(b) = &was {
-                        self.drop_part(&b.clip);
-                    }
                     let mut b = Body::new(cx, &self.root, area, total)?;
-                    if let Some(old) = was {
+                    if swap {
+                        b.scroll = 0.0;
+                        fade(&b.clip, Some(0.0), 1.0, cx.motion.content_in(), Duration::ZERO)?;
+                        if let Some(old) = was {
+                            self.retire(cx, old)?;
+                        }
+                    } else if let Some(old) = was {
+                        self.drop_part(&old.clip);
                         b.scroll = old.scroll.clamp(0.0, b.limit());
                         glide(&b.scroller, 0.0, -(b.scroll * k).round(), None)?;
                     }
@@ -315,9 +329,18 @@ impl Page {
             }
             None => {
                 if let Some(b) = self.body.take() {
-                    self.drop_part(&b.clip);
+                    if swap {
+                        self.retire(cx, b)?;
+                    } else {
+                        self.drop_part(&b.clip);
+                    }
                 }
             }
+        }
+        if swap {
+            // Places have new numbers: no frame may stay on the place it had.
+            self.hover(cx, None)?;
+            self.focus(cx, w, None)?;
         }
         Ok(())
     }
@@ -542,6 +565,15 @@ impl Page {
         }
     }
 
+    /// Hover and press share the same fill. Magnified icons move instead, including Start.
+    fn pointer_glow(&self, cx: &Cx, p: Place) -> Option<(Place, Rect, f32)> {
+        let s = self.spot(p)?;
+        if s.pic.is_some() && cx.st.cfg.bar.magnify && !cx.motion.reduced {
+            return None;
+        }
+        Some((p, s.r, s.glow?))
+    }
+
     /// A place gives way under the finger and lights up from there; `None` when it is let go.
     pub fn press(&mut self, cx: &Cx, p: Place, at: Option<(f32, f32)>) -> Result<()> {
         let k = cx.scale;
@@ -554,7 +586,7 @@ impl Page {
             f.squeeze(by, on)?;
         }
         let time = cx.motion.bloom();
-        let Some(((x, y), (r, q))) = at.zip(self.spot(p).and_then(|s| Some((s.r, s.glow?)))).filter(|_| !time.is_zero()) else { return Ok(()) };
+        let Some(((x, y), (_, r, q))) = at.zip(self.pointer_glow(cx, p)).filter(|_| !time.is_zero()) else { return Ok(()) };
         let c = cx.st.pal.glow;
         let light = c.alpha((c.a * 3.2).min(0.5));
         // Above what is painted, below what moves.
@@ -628,7 +660,7 @@ impl Page {
 
     pub fn hover(&mut self, cx: &Cx, p: Option<Place>) -> Result<()> {
         let k = cx.scale;
-        let glow = p.and_then(|p| self.spot(p).and_then(|s| Some((p, s.r, s.glow?))));
+        let glow = p.and_then(|p| self.pointer_glow(cx, p));
         let (time, spring) = (cx.motion.content_in().mul_f32(0.6), cx.motion.feedback());
         // Within a list the highlight slides, across the page it does not.
         let near = |f: &Frame, r: Rect| {
@@ -738,7 +770,9 @@ impl Page {
 
 pub struct Surface {
     pub what: What,
-    key: String,
+    key: views::Key,
+    /// The list under the chrome changed since anyone asked: places have new numbers.
+    pub swapped: bool,
     pub glass: Glass,
     pub page: Page,
     old: Vec<(Page, Instant)>,
@@ -755,9 +789,9 @@ impl Surface {
         }
         glass.style(style, &cx.st.pal)?;
         glass.set_anchor(anchor.0, anchor.1)?;
-        let mut s = Surface { what: what.clone(), key: views::key(cx.st, what), page: Page::new(cx, &glass)?, glass, old: vec![], rect: r };
+        let mut s = Surface { what: what.clone(), key: views::key(cx.st, what), swapped: false, page: Page::new(cx, &glass)?, glass, old: vec![], rect: r };
         s.glass.move_to(s.shape(cx, r), None)?;
-        s.page.paint(cx, &s.glass, what, r)?;
+        s.page.paint(cx, &s.glass, what, r, false)?;
         Ok(s)
     }
     fn shape(&self, cx: &Cx, r: Rect) -> Shape {
@@ -766,11 +800,19 @@ impl Surface {
     /// Show `what` at `r`. Paints only when `dirty` touches what is shown.
     pub fn update(&mut self, cx: &Cx, what: &What, r: Rect, dirty: u32, spring: Option<Spring>) -> Result<()> {
         let key = views::key(cx.st, what);
-        let same = self.key == key && (self.what == *what || views::flows(&self.what, what));
+        let mut change = views::change(&self.key, &key);
         let other = self.what != *what;
+        if change == views::Change::InPlace && other && !views::flows(&self.what, what) {
+            change = views::Change::Page;
+        }
         self.what = what.clone();
         let sized = (px(r, cx.scale).w, px(r, cx.scale).h) != (self.page.size.w, self.page.size.h);
-        if !same {
+        if change == views::Change::Content {
+            // The chrome is painted again where it stands; only the list cross-fades.
+            self.key = key;
+            self.swapped = true;
+            self.page.paint(cx, &self.glass, what, r, true)?;
+        } else if change == views::Change::Page {
             self.key = key;
             let ring = self.page.ring.as_ref().and_then(|f| f.at());
             let mut next = Page::new(cx, &self.glass)?;
@@ -784,7 +826,7 @@ impl Surface {
                 self.glass.pin(&next.above, next.size.w, next.size.h)?;
                 next.ring = Some(f);
             }
-            next.paint(cx, &self.glass, what, r)?;
+            next.paint(cx, &self.glass, what, r, false)?;
             let (out, into) = (cx.motion.content_out(), cx.motion.content_in());
             if !into.is_zero() {
                 let (ax, ay) = self.glass.anchor();
@@ -799,7 +841,7 @@ impl Surface {
             was.leave(out)?;
             self.old.push((was, Instant::now() + out));
         } else if sized || other || dirty & views::topics(what) != 0 {
-            self.page.paint(cx, &self.glass, what, r)?;
+            self.page.paint(cx, &self.glass, what, r, false)?;
         }
         self.rect = r;
         self.glass.move_to(self.shape(cx, r), spring)
@@ -811,7 +853,7 @@ impl Surface {
             p.remove(&self.glass);
         }
         let mut next = Page::new(cx, &self.glass)?;
-        next.paint(cx, &self.glass, &self.what, self.rect)?;
+        next.paint(cx, &self.glass, &self.what, self.rect, false)?;
         std::mem::replace(&mut self.page, next).remove(&self.glass);
         Ok(())
     }
