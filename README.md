@@ -8,6 +8,10 @@
   <a href="LICENSE"><img src="https://img.shields.io/badge/licença-GPL_3.0-b0688c" alt="Licença GPL 3.0"></a>
 </p>
 
+> [!NOTE]
+> **Este projeto é baseado no [Smooth](https://github.com/fursonek/smooth)**, de **fursonek** e colaboradores. A ideia, o desenho e a maior parte do código
+> são deles. O KJH Clean é uma versão modificada e independente, sem vínculo com os autores originais. Veja os [créditos](#créditos).
+
 <p align="center"><img src="docs/images/capa.png" width="100%" alt="KJH Clean: configurações rápidas, Iniciar, uma pasta de aplicativos e o clima acima da barra"></p>
 
 <p align="center">
@@ -131,6 +135,15 @@ cargo build --release -p smooth-shell
 ```
 
 O programa fica em `target\release\kjh-clean.exe`. O funcionamento interno está em [docs/COMO-FUNCIONA.md](docs/COMO-FUNCIONA.md), e as regras para contribuir em [CONTRIBUTING.md](CONTRIBUTING.md).
+
+## Créditos
+
+- **Projeto original:** [Smooth](https://github.com/fursonek/smooth), criado por [fursonek](https://github.com/fursonek) e
+  [colaboradores](https://github.com/fursonek/smooth/graphs/contributors). Se você gostou do KJH Clean, conheça o projeto deles e deixe uma estrela lá.
+- **O que foi modificado:** a tradução, as correções e os recursos listados em [Mudanças](CHANGELOG.md), por
+  [carlosealmeida-byte](https://github.com/carlosealmeida-byte), desde dezembro de 2026. O histórico do Git mantém a autoria de quem escreveu cada parte.
+- **Uso de IA:** as modificações desta versão foram feitas com a ajuda do Claude, da Anthropic. Os commits feitos assim trazem essa informação.
+- **Problemas nesta versão** devem ser relatados [aqui](https://github.com/carlosealmeida-byte/KJHClean/issues), não no projeto original.
 
 ## Licença
 

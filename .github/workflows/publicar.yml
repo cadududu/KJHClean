@@ -61,6 +61,8 @@ jobs:
           O programa ainda não tem assinatura digital. Se o Windows avisar, clique em **Mais informações → Executar assim mesmo**.
           Para remover: *Configurações do Windows → Aplicativos → Aplicativos instalados → KJH Clean*.
           $mudancas
+          Baseado no [Smooth](https://github.com/fursonek/smooth), de fursonek e colaboradores, sob a licença GPL 3.0.
+
           SHA-256: ``$soma``
           "@ | Set-Content notas.md -Encoding utf8
           gh release create $env:GITHUB_REF_NAME pacote/KJH-Clean-Instalar.exe pacote/SHA256.txt --verify-tag --title "KJH Clean $versao" --notes-file notas.md
