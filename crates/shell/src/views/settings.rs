@@ -114,6 +114,10 @@ impl List<'_, '_, '_> {
     fn switch(&mut self, title: &str, sub: &str, on: bool, act: Act) {
         if let Some(q) = self.row(title, sub, 44.0) {
             self.ui.toggle(q, on, title, act);
+            // The whole card answers and lights up, not a box inside of it.
+            if let Some(s) = self.ui.out.spots.last_mut() {
+                (s.r, s.glow) = (q.inset(-16.0, 0.0), Some(14.0));
+            }
         }
     }
     fn pick(&mut self, title: &str, sub: &str, items: &[Pick]) {

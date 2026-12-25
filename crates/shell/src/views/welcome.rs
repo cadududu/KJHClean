@@ -73,6 +73,9 @@ pub fn draw(ui: &mut Ui, step: u8) {
                 ui.text(t, rect(q.x, q.y + 7.0, q.w - 60.0, 20.0), 13.5, 600, c.text);
                 ui.text(s, rect(q.x, q.y + 27.0, q.w - 60.0, 18.0), 12.0, 400, c.dim);
                 ui.toggle(q, on, t, act);
+                if let Some(s) = ui.out.spots.last_mut() {
+                    (s.r, s.glow) = (r, Some(16.0));
+                }
             }
             ui.button(foot.cut_right(110.0).inset(6.0, 0.0), None, tr("Back"), Kind::Quiet, Act::Open(What::Welcome(1)));
             ui.button(next, None, tr("Start"), Kind::Primary, Act::Close);

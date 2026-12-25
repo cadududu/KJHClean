@@ -17,6 +17,7 @@
 
 - Alt+Tab e prévias da barra: Spotify, Discord, Claude, navegadores e parecidos não aparecem mais vazios quando estão cobertos por outra janela.
 - Todas as ilhas podem ser arrastadas pela barra, inclusive a pílula do meio, e também por uma parte vazia.
+- Configurações: ao passar o mouse, o cartão inteiro acende, em vez de uma caixa menor dentro dele.
 - O controle de brilho aparece só em notebooks, porque muitos monitores não obedecem. Dá para mudar em *Configurações → Barra*.
 - Aplicativos cujo atalho aponta para o ícone, como o TeamSpeak, não aparecem mais duas vezes.
 
