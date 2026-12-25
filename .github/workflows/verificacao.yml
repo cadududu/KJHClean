@@ -130,6 +130,10 @@ jobs:
         run: cargo build --release --locked -p smooth-shell
       - name: Conferir se abre
         run: target\release\kjh-clean.exe --version
+      - name: Passar pelo antivírus
+        run: ./.github/testar-antivirus.ps1 target/release/kjh-clean.exe
+      - name: Testar se a barra do Windows volta
+        run: ./.github/testar-barra.ps1 target/release/kjh-clean.exe
       - name: Testar a instalação
         run: ./.github/testar-instalador.ps1 target/release/kjh-clean.exe
       - name: Guardar o programa
