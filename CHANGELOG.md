@@ -12,6 +12,7 @@
 - Botão Iniciar do seu jeito: o original, igual ao do Windows ou uma imagem sua (PNG, ICO, JPG…). Fica em *Configurações → Barra*, ou no
   clique direito do botão.
 - Ilha de clima na barra: minimalista, avançada ou só com o que você escolher. Fica em *Configurações → Clima e contas*.
+- Alt+Tab: arraste a prévia de uma janela para fora e solte onde quiser, também em outro monitor.
 - Clique direito em uma ilha para tirá-la da barra na hora.
 - Clicar em qualquer lugar do cartão da música abre o programa que está tocando, como o Spotify.
 

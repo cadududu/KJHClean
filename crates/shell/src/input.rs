@@ -180,17 +180,27 @@ impl App {
                         self.grab = Grab::App(key, h);
                         self.drag_app(n, x);
                     }
-                    (Slot::Pop, None) if far > WINDOW_DRAG && matches!(self.panel(), Some(What::Windows(_))) => {
-                        let (place, px, py) = (*place, *px, *py);
-                        let Some((Act::Window(win), r)) = self.screens[n].spot(Slot::Pop, place).map(|(s, r)| (s.act.clone(), r)) else { return };
-                        let home = self.screens[n].nest(&self.st).unwrap_or_default();
-                        self.feel(n, Slot::Pop, place, None);
-                        self.close(false);
+                    (Slot::Pop | Slot::Sheet, None) if far > WINDOW_DRAG && matches!(self.panel(), Some(What::Windows(_) | What::Switcher)) => {
+                        let (slot, place, px, py) = (*slot, *place, *px, *py);
+                        let Some((Act::Window(win), r)) = self.screens[n].spot(slot, place).map(|(s, r)| (s.act.clone(), r)) else { return };
+                        let switching = slot == Slot::Sheet;
+                        // The switcher covers the middle of the screen, so only the window's own place in it takes it back.
+                        let home = if switching { self.screens[n].on_desktop(r) } else { self.screens[n].nest(&self.st).unwrap_or_default() };
+                        // Its picture in the switcher may be larger or smaller than the one that is carried.
+                        let size = crate::views::widgets::PREVIEW;
+                        let grip = if switching { ((px - r.x) / r.w * size.0, (py - r.y) / r.h * size.1) } else { (px - r.x, py - r.y) };
+                        self.feel(n, slot, place, None);
+                        if switching {
+                            // From here on, letting go of Alt goes nowhere.
+                            self.end_switch();
+                        } else {
+                            self.close(false);
+                        }
                         self.point(n, None);
                         // An earlier press does not count.
                         util::pressed(VK_ESCAPE);
                         self.grab = Grab::Window;
-                        self.shown.cargo = Some(Cargo { win, at: self.last, grip: (px - r.x, py - r.y), home, to: None });
+                        self.shown.cargo = Some(Cargo { win, at: self.last, grip, home, to: None });
                         self.haul();
                     }
                     _ => {}

@@ -492,7 +492,11 @@ impl Overlay {
     pub fn nest(&self, st: &State) -> Option<Rect> {
         let r = self.pop.as_ref()?.rect;
         let r = if st.cfg.bar.edge == Edge::Bottom { rect(r.x, r.y, r.w, self.ctx.h - r.y) } else { rect(r.x, 0.0, r.w, r.bottom()) };
-        Some(px(r, self.scale).offset(self.m.x as f32, self.m.y as f32))
+        Some(self.on_desktop(r))
+    }
+    /// A part of this screen, on the desktop.
+    pub fn on_desktop(&self, r: Rect) -> Rect {
+        px(r, self.scale).offset(self.m.x as f32, self.m.y as f32)
     }
     /// Live pictures of windows belong to the compositor, not to our glass, so they are placed by hand.
     fn pictures(&mut self, motion: Motion) {

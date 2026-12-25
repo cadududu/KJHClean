@@ -36,6 +36,10 @@ public static class Mouse {
   [DllImport("user32.dll")] static extern bool IsZoomed(IntPtr h);
   [DllImport("user32.dll")] static extern bool SetForegroundWindow(IntPtr h);
   [DllImport("user32.dll")] static extern void keybd_event(byte v, byte s, uint f, UIntPtr e);
+  [StructLayout(LayoutKind.Sequential)] struct R { public int l, t, r, b; }
+  [DllImport("user32.dll")] static extern bool GetWindowRect(IntPtr h, out R r);
+  public static int[] Lugar(string t) { R r; GetWindowRect(FindWindowW(null, t), out r); return new[] { r.l, r.t, r.r, r.b }; }
+  public static void Segurar(byte v, bool sim) { keybd_event(v, 0, sim ? 0u : 2u, UIntPtr.Zero); System.Threading.Thread.Sleep(80); }
   public static bool BarraVisivel() { return IsWindowVisible(Barra()); }
   public static bool Maximizada(string t) { return IsZoomed(FindWindowW(null, t)); }
   public static void Frente(string t) { SetForegroundWindow(FindWindowW(null, t)); }
@@ -105,6 +109,23 @@ Conferir 'a barra continua lá' { (Partes).Count -gt 3 }
 Start-Sleep 1
 [Mouse]::Apertar($true); [Mouse]::Apertar($false)
 Conferir 'outro clique traz as janelas de volta' { -not [Mouse]::Minimizada('Teste Mouse') }
+
+# Uma janela arrastada para fora do Alt+Tab vai para onde foi solta, mesmo que o Alt seja solto antes.
+Start-Sleep 1
+$lugar = [Mouse]::Lugar('Teste Mouse')
+[Mouse]::Segurar(0x12, $true); [Mouse]::Tecla(9); Start-Sleep 2
+$previa = Partes | Where-Object { $_.Nome -eq 'Teste Mouse' } | Select-Object -First 1
+if (-not $previa) { [Mouse]::Segurar(0x12, $false); throw 'FALHOU: a janela de teste não está no Alt+Tab' }
+$r = $previa.R
+[Mouse]::Ir([int]($r.X + $r.Width / 2), [int]($r.Y + $r.Height / 2)); Start-Sleep -Milliseconds 300
+$alvo = @([int]($tela.Width - 200), 180)
+[Mouse]::Apertar($true); [Mouse]::Ir($alvo[0], $alvo[1])
+[Mouse]::Segurar(0x12, $false); Start-Sleep -Milliseconds 400
+[Mouse]::Apertar($false)
+Conferir 'arrastar do Alt+Tab leva a janela' {
+    $l = [Mouse]::Lugar('Teste Mouse')
+    ($l -join ',') -ne ($lugar -join ',') -and $l[0] -lt $alvo[0] -and $l[2] -gt $alvo[0] -and $l[1] -lt $alvo[1] -and $l[3] -gt $alvo[1]
+} { "de $($lugar -join ',') para $([Mouse]::Lugar('Teste Mouse') -join ','), solta em $($alvo -join ',')" }
 
 # Tela cheia a partir de um navegador maximizado, como um vídeo.
 $edge = @("${env:ProgramFiles(x86)}\Microsoft\Edge\Application\msedge.exe", "$env:ProgramFiles\Microsoft\Edge\Application\msedge.exe") | Where-Object { Test-Path $_ } | Select-Object -First 1
