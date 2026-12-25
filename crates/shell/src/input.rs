@@ -567,6 +567,8 @@ impl App {
                 self.dirty |= topic::VIEW;
             }
             Grab::Window => self.drop_window(),
+            // On its way nobody was told where it is; screen readers have to know now.
+            Grab::Sheet(..) => self.dirty |= topic::VIEW,
             _ => {}
         }
         // What was pressed may have taken the bar off this screen.
@@ -600,7 +602,8 @@ impl App {
                 self.shown.cargo = None;
                 self.dirty |= topic::VIEW;
             }
-            Grab::Text(..) | Grab::Edge(..) | Grab::Width(..) | Grab::Sheet(..) => {}
+            Grab::Sheet(..) => self.dirty |= topic::VIEW,
+            Grab::Text(..) | Grab::Edge(..) | Grab::Width(..) => {}
         }
     }
 
