@@ -63,11 +63,24 @@ if (-not (Get-Process explorer -ErrorAction SilentlyContinue)) { Start-Process e
 Conferir 'o Windows tem uma barra visível' { [Barra]::Ver() -eq 1 } 60
 $estado = [Barra]::Estado()
 
+# Quem só experimenta não muda nada no próprio perfil.
+function Perfil { (Get-ChildItem $env:KJH_HOME -Recurse -File | Sort-Object FullName | ForEach-Object { "$($_.FullName) $((Get-FileHash $_.FullName).Hash)" }) -join "`n" }
+$teste = Join-Path ([IO.Path]::GetTempPath()) 'kjh-clean-try-*'
+New-Item $env:KJH_HOME -ItemType Directory -Force | Out-Null
+[IO.File]::WriteAllText("$env:KJH_HOME\config.toml", "[general]`nwelcomed = true`n[feeds]`nclipboard = true`n")
+[IO.File]::WriteAllText("$env:KJH_HOME\marca.txt", 'minha')
+$perfil = Perfil
 $p = Abrir '--try'
 Start-Sleep 6
+Conferir 'a experiência usa uma pasta só dela' { Test-Path $teste }
+Set-Clipboard 'um texto de mentira'
+Start-Sleep 2
 Conferir '--try não mexe na barra' { -not $p.HasExited -and (Voltou) }
 Start-Process $Programa '--quit' -Wait
 Conferir '--try fecha' { $p.HasExited }
+Conferir '--try não muda nada no perfil' { (Perfil) -eq $perfil }
+Conferir '--try não deixa nada para trás' { -not (Test-Path $teste) }
+Remove-Item $env:KJH_HOME -Recurse -Force
 
 $p = Abrir
 Conferir 'a barra é escondida' { Escondida }

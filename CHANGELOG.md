@@ -1,5 +1,16 @@
 # Mudanças
 
+## KJH Clean 0.5.15
+
+### Novo
+
+- *Experimentar sem salvar*, na tela de boas-vindas e em *Configurações → Sobre*: abre ao lado da barra do Windows, com o seu visual, e esquece tudo ao
+  fechar. O que você copia não é guardado, e nada muda no Windows. Se gostar do resultado, um botão mantém as configurações.
+
+### Corrigido
+
+- `kjh-clean --try` usava os dados de verdade: guardava o que era copiado e salvava as mudanças. Agora usa uma pasta temporária, apagada ao fechar.
+
 ## KJH Clean 0.5.14
 
 ### Melhor

@@ -86,7 +86,7 @@ pub fn number(data: &std::path::Path) -> u64 {
 }
 /// Each data folder has its own instance.
 fn name() -> HSTRING {
-    HSTRING::from(format!("Local\\KjhClean-{:016x}", number(&util::data_dir())))
+    HSTRING::from(format!("Local\\KjhClean-{:016x}", number(&util::profile_dir())))
 }
 fn running() -> bool {
     unsafe { OpenMutexW(SYNCHRONIZATION_SYNCHRONIZE, false, &name()).map(|m| CloseHandle(m)).is_ok() }

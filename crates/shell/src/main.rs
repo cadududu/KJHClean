@@ -17,6 +17,7 @@ mod search;
 mod state;
 mod surface;
 mod take;
+mod trial;
 mod ui;
 mod uia;
 mod update;
@@ -30,7 +31,7 @@ use windows::Win32::UI::HiDpi::*;
 
 const HELP: &str = "kjh-clean [option]
   (nothing)     start, or open the settings of the running copy
-  --try         start beside the Windows taskbar: nothing is hidden, no keys are taken
+  --try         start beside the Windows taskbar: nothing is hidden, no keys are taken, nothing is saved
   --quit        end the running copy
   --restore     bring the Windows taskbar back
   --install     copy to your programs, with a shortcut
@@ -61,7 +62,16 @@ fn main() {
     let _ = unsafe { SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2) };
     match first {
         "" if install::opened_to_install() => end(install::install()),
-        "" | "--try" => run(first == "--try"),
+        "--try" => {
+            // In place of the copy that asks for it.
+            if arg(1) == "now" {
+                if let Some(pid) = win::call(win::Call::Quit) {
+                    guard::ended(pid, Duration::from_secs(10));
+                }
+            }
+            run(true)
+        }
+        "" => run(false),
         "--render" => {
             if let Err(e) = render::run(&args[1..]) {
                 eprintln!("{e}");
@@ -101,6 +111,13 @@ fn run(trial: bool) {
             _ => std::thread::sleep(Duration::from_millis(50)),
         }
     }
+    if !trial {
+        trial::clean();
+    } else if let Err(e) = trial::begin() {
+        // Rather not at all than in the real profile.
+        install::failed(&e.into());
+        std::process::exit(1);
+    }
     let var = |k: &str| std::env::var(k).ok();
     let screens = var("KJH_SCREEN").map_or(0, |s| s.split(',').filter_map(|n| n.trim().parse::<u32>().ok()).filter(|n| *n < 32).fold(0, |bits, n| bits | 1 << n));
     let how = app::Run { trial, hands_off: var("KJH_TEST").is_some(), screens };
@@ -121,6 +138,7 @@ fn run(trial: bool) {
         before(p);
     }));
     match std::panic::catch_unwind(|| app::start(how)) {
+        Ok(Ok(())) if trial => trial::clean(),
         Ok(Ok(())) => {}
         Ok(Err(e)) => {
             taskbar::give_back(PATIENCE);

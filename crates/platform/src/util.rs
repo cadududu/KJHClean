@@ -36,8 +36,17 @@ pub fn take(p: PWSTR) -> String {
     }
 }
 
-/// `%LOCALAPPDATA%\KJH Clean`, or `KJH_HOME` for tests and portable use.
+static ELSEWHERE: std::sync::OnceLock<PathBuf> = std::sync::OnceLock::new();
+/// Keep the data of this process there and not in the profile.
+pub fn redirect(to: PathBuf) {
+    let _ = ELSEWHERE.set(to);
+}
+/// Where the data is.
 pub fn data_dir() -> PathBuf {
+    ELSEWHERE.get().cloned().unwrap_or_else(profile_dir)
+}
+/// `%LOCALAPPDATA%\KJH Clean`, or `KJH_HOME` for tests and portable use. It also stands for whose copy this is.
+pub fn profile_dir() -> PathBuf {
     if let Some(p) = std::env::var_os("KJH_HOME") {
         return p.into();
     }

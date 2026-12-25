@@ -238,6 +238,10 @@ pub enum Act {
     Autostart(bool),
     /// Off this computer, after a question.
     Leave,
+    /// Start again without saving anything.
+    Try,
+    /// Back from that, with or without the settings made there.
+    TryEnd(bool),
     /// Start with Windows, and without the old taskbar in between.
     CleanStart(bool),
     ClaudeSetup,
@@ -400,6 +404,8 @@ pub struct State {
     pub volume_until: Option<Instant>,
     /// The pill offers to pause and skip the song.
     pub controls: bool,
+    /// Nothing is saved and nothing about Windows changes.
+    pub trial: bool,
     pub tray: Vec<os::tray::Icon>,
 
     pub weather: Option<Weather>,
@@ -492,6 +498,7 @@ impl State {
             shot: None,
             volume_until: None,
             controls: false,
+            trial: false,
             tray: vec![],
             weather: None,
             towns: vec![],

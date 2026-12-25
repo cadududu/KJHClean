@@ -272,13 +272,13 @@ pub fn register() -> Result<()> {
 
 /// Instances with different data are different programs.
 fn home() -> HSTRING {
-    smooth_platform::util::data_dir().as_os_str().into()
+    smooth_platform::util::profile_dir().as_os_str().into()
 }
 /// The window that hears about the system. Never shown.
 pub fn host() -> Result<isize> {
     unsafe {
         // Before the window, so that whoever finds one finds the other.
-        let ear = Ear::new(&crate::calls::name(&smooth_platform::util::data_dir()));
+        let ear = Ear::new(&crate::calls::name(&smooth_platform::util::profile_dir()));
         let hi = GetModuleHandleW(None)?;
         let h = CreateWindowExW(WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE, HOST, &home(), WS_POPUP, 0, 0, 0, 0, None, None, Some(hi.into()), None)?;
         let _ = RegisterShellHookWindow(h);
@@ -405,7 +405,7 @@ pub fn caret(h: isize, x: i32, y: i32, height: i32) {
 
 /// Send a request to the instance that is already running.
 pub fn call(c: Call) -> Option<u32> {
-    crate::calls::send(&crate::calls::name(&smooth_platform::util::data_dir()), c).or_else(|| call_old(c))
+    crate::calls::send(&crate::calls::name(&smooth_platform::util::profile_dir()), c).or_else(|| call_old(c))
 }
 /// One of a version that knows only messages, which is about to be replaced by this one.
 fn call_old(c: Call) -> Option<u32> {

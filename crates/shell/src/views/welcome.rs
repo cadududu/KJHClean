@@ -36,6 +36,8 @@ pub fn draw(ui: &mut Ui, step: u8) {
                 r.cut_left(12.0);
                 ui.text(t, r, 13.5, 400, c.text);
             }
+            let w = ui.p.measure(tr("Try without saving"), 13.0, 600) + 40.0;
+            ui.button(foot.cut_right(w).inset(6.0, 0.0), None, tr("Try without saving"), Kind::Quiet, Act::Try);
             ui.button(next, None, tr("Continue"), Kind::Primary, Act::Open(What::Welcome(1)));
         }
         1 => {

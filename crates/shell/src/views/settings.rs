@@ -243,6 +243,11 @@ fn rows(l: &mut List, p: Page) {
     let cfg = &st.cfg;
     match p {
         Page::General => {
+            if st.trial {
+                l.section(tr("Only trying"));
+                l.button(tr("Nothing is saved"), tr("Your own settings and data stay as they were"), tr("Stop trying"), Act::TryEnd(false));
+                l.button(tr("Do you like it?"), tr("Saves these settings and starts KJH Clean for good"), tr("Keep it like this"), Act::TryEnd(true));
+            }
             l.section(tr("Basics"));
             l.choice(tr("Language"), language_name(cfg.general.language), Menu::Language);
             l.field(tr("What to call you"), "", Field::Name, st.user.split(' ').next().unwrap_or(""));
@@ -612,6 +617,9 @@ fn rows(l: &mut List, p: Page) {
                 picks!(cfg.general.updates, general.updates; tr("Automatic") => Updates::Install, tr("Only tell me") => Updates::Tell, tr("Off") => Updates::Off),
             );
             l.note(tr("Free software under the GPL 3.0 licence. Based on Smooth, by its contributors (github.com/fursonek/smooth). Not connected with Microsoft."));
+            if !st.trial {
+                l.button(tr("Try without saving"), tr("Beside the Windows taskbar, and everything is forgotten afterwards"), tr("Try"), Act::Try);
+            }
             l.button(tr("Quit"), tr("The Windows taskbar comes back at once"), tr("Quit"), Act::Quit);
             if crate::install::installed() {
                 l.button(tr("Remove from this computer"), tr("Asks first. It is also under Installed apps in Windows"), tr("Uninstall"), Act::Leave);

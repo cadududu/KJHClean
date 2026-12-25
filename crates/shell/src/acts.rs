@@ -142,6 +142,26 @@ impl App {
                 let other = self.screens.iter().any(|s| s.m.id == at.monitor && s.ctx.other);
                 self.set(|c| c.bar.islands_mut(other).retain(|x| *x != i));
             }
+            Act::Update | Act::Leave | Act::Autostart(_) | Act::CleanStart(_) | Act::ClaudeSetup if self.run.trial => {
+                self.say(tr("Only trying"), tr("This would change your computer, so it waits until you start KJH Clean for good"));
+            }
+            Act::Try => {
+                // It asks this copy to leave.
+                if !crate::install::again(&["--try", "now"]) {
+                    self.say(tr("That did not work"), "");
+                }
+            }
+            Act::TryEnd(keep) => {
+                if let Err(e) = if keep { crate::trial::keep(&self.st.cfg) } else { Ok(()) } {
+                    self.say(tr("That did not work"), &e.to_string());
+                } else {
+                    // Opening the installer would install it, which nobody has asked for.
+                    if !crate::install::opened_to_install() {
+                        crate::install::again(&[]);
+                    }
+                    self.quit();
+                }
+            }
             Act::Update => self.update_now(),
             Act::Player => {
                 let Some(id) = self.st.player() else { return };

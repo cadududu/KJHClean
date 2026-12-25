@@ -235,6 +235,7 @@ impl App {
         gfx.shared.set_locale(i18n::locale());
         gfx.shared.set_family(&cfg.look.font);
         let mut st = State::new(cfg, look);
+        st.trial = run.trial;
         st.user = util::user_name();
         st.todos = vault::load(&file("todos.json"));
         st.own = vault::load(&file("events.json"));
@@ -329,6 +330,9 @@ impl App {
             a.say(&tr("KJH Clean is now version {}").replace("{}", env!("CARGO_PKG_VERSION")), "");
         }
         a.arrived();
+        if run.trial {
+            a.say(tr("Only trying"), tr("Nothing is saved. Stop or keep it in Settings, General"));
+        }
         if !a.st.cfg.general.welcomed && !run.hands_off {
             a.open(What::Welcome(0), None, None);
         }
@@ -1874,7 +1878,9 @@ impl App {
                 self.st.timer = Some(Timer { total: t.total, ends: Instant::now() + left, paused: t.paused.then_some(left), focus: t.focus });
             }
         }
-        crate::install::refresh();
+        if !self.run.trial {
+            crate::install::refresh();
+        }
     }
     /// A timer goes on in the next copy.
     fn keep_timer(&self) {

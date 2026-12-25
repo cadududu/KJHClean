@@ -43,7 +43,8 @@ O programa ainda não tem assinatura digital, então o Windows pode avisar na pr
   a versão nova e abra. Suas configurações continuam.
 - **Remover**: *Configurações do Windows → Aplicativos → Aplicativos instalados → KJH Clean → Desinstalar*. A barra do Windows volta.
 
-> **Ainda é uma versão inicial.** Use `kjh-clean --try` para experimentar ao lado da barra normal do Windows, sem mudar nada.
+> **Ainda é uma versão inicial.** Use `kjh-clean --try` para experimentar ao lado da barra normal do Windows: nada é salvo e, ao
+> fechar, tudo é esquecido. Também dá para começar por *Experimentar sem salvar*, na tela de boas-vindas ou em *Configurações → Sobre*.
 
 ## O que muda em relação ao Smooth
 
@@ -84,7 +85,7 @@ Nada disto é necessário no dia a dia. É para quem prefere o terminal, com o `
 `%LOCALAPPDATA%\Programs\KJH Clean`:
 
 ```
-kjh-clean.exe --try        abre ao lado da barra do Windows, sem pegar atalhos
+kjh-clean.exe --try        abre ao lado da barra do Windows, sem pegar atalhos nem salvar nada
 kjh-clean.exe              substitui a barra do Windows
 kjh-clean.exe --install    copia para os seus programas e cria um atalho
 kjh-clean.exe --quit       fecha

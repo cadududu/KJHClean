@@ -72,6 +72,7 @@ pub fn run(args: &[String]) -> Result<()> {
         if let Some(n) = val("small").and_then(|v| v.parse().ok()) {
             st.cfg.bar.small = Island::ALL.iter().map(|i| (*i, n)).collect();
         }
+        st.trial = has("trial");
         let name = args.first().map_or("bar", |s| s.as_str());
         let Some(list) = pick(&mut st, name) else {
             eprintln!("unknown view: {name}");

@@ -26,6 +26,10 @@ const REMOVE: &str = r"Software\Microsoft\Windows\CurrentVersion\Uninstall\KJH C
 fn exe() -> PathBuf {
     std::env::current_exe().unwrap_or_default()
 }
+/// Start this program once more.
+pub fn again(how: &[&str]) -> bool {
+    std::process::Command::new(exe()).args(how).spawn().is_ok()
+}
 fn wrong(m: impl std::fmt::Display) -> Error {
     Error::new(E_FAIL, m.to_string())
 }
