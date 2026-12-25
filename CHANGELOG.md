@@ -15,6 +15,8 @@
 
 ### Melhor
 
+- A barra some quando um vídeo ocupa a tela inteira, também quando o navegador estava maximizado, e some na hora. Quem preferir que ela fique por
+  cima pode mudar em *Configurações → Barra → Sumir em tela cheia*.
 - Alt+Tab e prévias da barra: Spotify, Discord, Claude, navegadores e parecidos não aparecem mais vazios quando estão cobertos por outra janela.
 - Todas as ilhas podem ser arrastadas pela barra, inclusive a pílula do meio, e também por uma parte vazia.
 - Configurações: ao passar o mouse, o cartão inteiro acende, em vez de uma caixa menor dentro dele.

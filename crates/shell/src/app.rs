@@ -1254,7 +1254,7 @@ impl App {
     /// Keep maximised windows off the bar, or keep an eye on whether they reach it.
     fn reserve(&mut self) {
         let c = &self.st.cfg;
-        wins::FOLLOW.store(c.bar.hide == Hide::Covered, Relaxed);
+        wins::FOLLOW.store(c.bar.hide == Hide::Covered || !c.bar.over_full, Relaxed);
         let on = c.bar.reserve_space && c.bar.hide == Hide::Never && c.general.replace_taskbar && !self.run.trial;
         for s in &mut self.screens {
             s.reserve(&self.st, on);
@@ -1380,7 +1380,7 @@ impl App {
                 self.after(Tick::Look, 400);
             }
         }
-        self.covered = covered;
+        self.covered = if self.st.cfg.bar.over_full && !game { vec![] } else { covered };
         self.aside();
     }
     /// Show as much of the bar on each screen as is wanted there.
@@ -1883,7 +1883,7 @@ impl App {
         }
         let g = |c: &Config| {
             let g = &c.general;
-            (g.replace_taskbar, g.win_key, g.alt_tab, g.media_keys, g.clips_key && c.feeds.clipboard, c.bar.reserve_space, c.bar.hide)
+            (g.replace_taskbar, g.win_key, g.alt_tab, g.media_keys, g.clips_key && c.feeds.clipboard, c.bar.reserve_space, c.bar.hide, c.bar.over_full)
         };
         if g(&was) != g(&now) {
             self.take_over();

@@ -296,6 +296,8 @@ pub struct Bar {
     pub all_screens: bool,
     /// The islands on the screens that are not the main one. `None`: the same as there.
     pub others: Option<Vec<Island>>,
+    /// Stay on top of videos and whatever else is full screen.
+    pub over_full: bool,
     /// The end of the bar shows the desktop.
     pub corner: bool,
     pub brightness: Light,
@@ -460,6 +462,7 @@ impl Default for Bar {
             order: vec![Disk, Memory, Cpu, Status, Pill, Apps, Tray],
             all_screens: true,
             others: None,
+            over_full: false,
             corner: true,
             brightness: Light::Laptop,
             pill_width: 0.0,

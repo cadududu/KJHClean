@@ -364,7 +364,9 @@ fn is_fullscreen_window(class: &str, style: WINDOW_STYLE, zoomed: bool, r: RECT,
     }
     // Programs that draw their own title bar clear `WS_CAPTION`, or resize to `rcWork` without
     // `WS_MAXIMIZE`, and while the taskbar is hidden `rcWork` is the whole screen.
-    if zoomed || style.contains(WS_MAXIMIZE) || (!style.contains(WS_POPUP) && style.contains(WS_THICKFRAME)) {
+    // Browsers stay maximised when a video fills the screen, but then nothing of a frame is left.
+    let bare = (style & (WS_CAPTION | WS_THICKFRAME)).0 == 0;
+    if (zoomed || style.contains(WS_MAXIMIZE)) && !bare || (!style.contains(WS_POPUP) && style.contains(WS_THICKFRAME)) {
         return false;
     }
     r.left <= q.left && r.top <= q.top && r.right >= q.right && r.bottom >= q.bottom
@@ -548,6 +550,7 @@ mod tests {
         let over = RECT { left: -7, top: -7, right: 2567, bottom: 1607 };
         assert!(is_fullscreen_window("Chrome_WidgetWin_1", WS_POPUP, false, screen, screen));
         assert!(is_fullscreen_window("UnityWndClass", WINDOW_STYLE(0), false, screen, screen));
+        assert!(is_fullscreen_window("Chrome_WidgetWin_1", WS_MAXIMIZE, true, screen, screen), "a video in a maximised browser");
         assert!(!is_fullscreen_window("Chrome_WidgetWin_1", WS_CAPTION | WS_THICKFRAME | WS_MAXIMIZE, true, over, screen));
         assert!(!is_fullscreen_window("Chrome_WidgetWin_1", WS_POPUP | WS_THICKFRAME | WS_MAXIMIZE, true, screen, screen));
         assert!(!is_fullscreen_window("Chrome_WidgetWin_1", WS_THICKFRAME, false, screen, screen));

@@ -32,6 +32,14 @@ public static class Mouse {
     EnumWindows((h, l) => { var s = new StringBuilder(64); GetClassNameW(h, s, 64); if (s.ToString() == "KjhClean" && GetWindowTextLengthW(h) > 0) r = h; return true; }, IntPtr.Zero);
     return r;
   }
+  [DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr h);
+  [DllImport("user32.dll")] static extern bool IsZoomed(IntPtr h);
+  [DllImport("user32.dll")] static extern bool SetForegroundWindow(IntPtr h);
+  [DllImport("user32.dll")] static extern void keybd_event(byte v, byte s, uint f, UIntPtr e);
+  public static bool BarraVisivel() { return IsWindowVisible(Barra()); }
+  public static bool Maximizada(string t) { return IsZoomed(FindWindowW(null, t)); }
+  public static void Frente(string t) { SetForegroundWindow(FindWindowW(null, t)); }
+  public static void Tecla(byte v) { keybd_event(v, 0, 0, UIntPtr.Zero); keybd_event(v, 0, 2, UIntPtr.Zero); }
   public static bool Minimizada(string t) { return IsIconic(FindWindowW(null, t)); }
   public static void Ir(int x, int y) {
     P p; GetCursorPos(out p);
@@ -97,6 +105,22 @@ Conferir 'a barra continua lá' { (Partes).Count -gt 3 }
 Start-Sleep 1
 [Mouse]::Apertar($true); [Mouse]::Apertar($false)
 Conferir 'outro clique traz as janelas de volta' { -not [Mouse]::Minimizada('Teste Mouse') }
+
+# Tela cheia a partir de um navegador maximizado, como um vídeo.
+$edge = @("${env:ProgramFiles(x86)}\Microsoft\Edge\Application\msedge.exe", "$env:ProgramFiles\Microsoft\Edge\Application\msedge.exe") | Where-Object { Test-Path $_ } | Select-Object -First 1
+$html = "$env:RUNNER_TEMP\cheia.html"
+Set-Content $html "<title>Tela Cheia</title><body style='background:black'></body>"
+$navegador = Start-Process $edge -PassThru -ArgumentList "--user-data-dir=$env:RUNNER_TEMP\edge-mouse", '--no-first-run', '--no-default-browser-check', '--start-maximized', "--app=file:///$($html -replace '\\', '/')"
+Conferir 'o navegador abre maximizado' { [Mouse]::Maximizada('Tela Cheia') }
+Start-Sleep 3
+Conferir 'a barra continua com uma janela maximizada' { [Mouse]::BarraVisivel() }
+[Mouse]::Frente('Tela Cheia'); Start-Sleep 1
+[Mouse]::Tecla(0x7A)
+Conferir 'a barra some em tela cheia' { -not [Mouse]::BarraVisivel() } { "maximizada: $([Mouse]::Maximizada('Tela Cheia'))" }
+Write-Host "em tela cheia, o Windows diz maximizada: $([Mouse]::Maximizada('Tela Cheia'))"
+[Mouse]::Tecla(0x7A)
+Conferir 'a barra volta depois da tela cheia' { [Mouse]::BarraVisivel() }
+$navegador | Stop-Process -Force -ErrorAction SilentlyContinue
 
 Start-Process $Programa '--quit' -Wait
 $janela | Stop-Process -Force -ErrorAction SilentlyContinue

@@ -252,6 +252,7 @@ fn rows(l: &mut List, p: Page) {
                 Hide::Covered => l.note(tr("The bar leaves while a window reaches it. The pill still comes out for notifications, codes and the volume.")),
                 Hide::Always => l.note(tr("The pill still comes out for notifications, codes and the volume.")),
             }
+            l.toggle(tr("Leave when something is full screen"), tr("Videos, presentations and games, as the taskbar of Windows does"), !cfg.bar.over_full, |c| c.bar.over_full ^= true);
             if cfg.bar.hide == Hide::Never && cfg.bar.reserve_space {
                 l.toggle(tr("Show the desktop from the corner"), tr("Click the very end of the bar"), cfg.bar.corner, |c| c.bar.corner ^= true);
             }
