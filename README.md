@@ -141,9 +141,9 @@ O programa fica em `target\release\kjh-clean.exe`. O funcionamento interno está
 - **Projeto original:** [Smooth](https://github.com/fursonek/smooth), criado por [fursonek](https://github.com/fursonek) e
   [colaboradores](https://github.com/fursonek/smooth/graphs/contributors). Se você gostou do KJH Clean, conheça o projeto deles e deixe uma estrela lá.
 - **O que foi modificado:** a tradução, as correções e os recursos listados em [Mudanças](CHANGELOG.md), por
-  [carlosealmeida-byte](https://github.com/carlosealmeida-byte), desde dezembro de 2026. O histórico do Git mantém a autoria de quem escreveu cada parte.
+  [cadududu](https://github.com/cadududu), desde dezembro de 2026. O histórico do Git mantém a autoria de quem escreveu cada parte.
 - **Uso de IA:** as modificações desta versão foram feitas com a ajuda do Claude, da Anthropic. Os commits feitos assim trazem essa informação.
-- **Problemas nesta versão** devem ser relatados [aqui](https://github.com/carlosealmeida-byte/KJHClean/issues), não no projeto original.
+- **Problemas nesta versão** devem ser relatados [aqui](https://github.com/cadududu/KJHClean/issues), não no projeto original.
 
 ## Licença
 
