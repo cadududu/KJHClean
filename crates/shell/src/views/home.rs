@@ -296,6 +296,10 @@ pub fn body(ui: &mut Ui) {
             }
         }
         Tab::Notes => {
+            // Before the list: after a long one nobody would find it.
+            let label = tr("Clear all notifications");
+            let w = ui.p.measure(label, 13.0, 600) + 50.0;
+            ui.button(a.cut_top(34.0).cut_right(w).inset(0.0, 3.0), Some(g::DELETE), label, Kind::Normal, Act::NotesClear);
             for n in &st.notes {
                 let mut r = a.cut_top(h);
                 let hit = rect(r.x, r.y + 1.0, r.w, h - 2.0);
@@ -309,7 +313,6 @@ pub fn body(ui: &mut Ui) {
                 let body = if n.body.is_empty() { n.app.clone() } else { n.body.replace('\n', " ") };
                 ui.p.text(&body, rect(r.x, r.y + 25.0, r.w, 32.0), smooth_compose::TextStyle { size: 12.0, weight: 400, align: Align::Left, color: c.dim, wrap: true });
             }
-            ui.button(a.center(170.0, 28.0), None, tr("Clear everything"), Kind::Quiet, Act::NotesClear);
         }
     }
 }

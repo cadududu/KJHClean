@@ -13,7 +13,7 @@ body:
     id: versao
     attributes:
       label: Versão do KJH Clean
-      placeholder: "0.5.7 (Configurações → Sobre)"
+      placeholder: "0.5.8 (Configurações → Sobre)"
     validations:
       required: true
   - type: input

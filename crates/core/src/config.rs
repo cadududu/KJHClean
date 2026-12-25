@@ -17,7 +17,7 @@ macro_rules! choice {
 
 choice!(
     /// `Auto`: the one of Windows.
-    Language { Auto, Portuguese, English, Spanish, French, Japanese, Simplified, Traditional }
+    Language { Auto, Portuguese, English, Spanish, French, Japanese, Simplified, Traditional, Russian }
 );
 choice!(Edge { Bottom, Top, Left, Right });
 impl Edge {
@@ -327,6 +327,8 @@ pub struct Bar {
     pub over_full: bool,
     /// The end of the bar shows the desktop.
     pub corner: bool,
+    /// The language of the keyboard, where there is more than one.
+    pub typing: bool,
     pub brightness: Light,
     /// How wide the pill is with a song or a greeting on it; 0 follows what it says.
     pub pill_width: f32,
@@ -507,6 +509,7 @@ impl Default for Bar {
             others: None,
             over_full: false,
             corner: true,
+            typing: true,
             brightness: Light::Laptop,
             pill_width: 0.0,
             hide: Hide::Never,

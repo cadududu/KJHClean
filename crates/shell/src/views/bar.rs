@@ -398,6 +398,9 @@ fn island(f: &mut Flow, st: &State, ctx: Ctx, i: Island) {
                     f.text(&degrees(st, w.temp), 13.0, 600, c.text);
                 });
             }
+            if let Some(t) = &st.typing {
+                chunk(f, tr("Keyboard language"), t.name.clone(), Act::Typing, &mut |f| f.text(&t.short, 12.5, 600, c.text));
+            }
             let now = format!("{}, {}", if st.net.name.is_empty() { tr("Not connected") } else { &st.net.name }, percent(st.sound.volume));
             chunk(f, tr("Quick settings"), now, Act::Toggle(What::Quick(Quick::Main)), &mut |f| {
                 if !st.in_use.microphone.is_empty() {
@@ -601,7 +604,7 @@ fn island(f: &mut Flow, st: &State, ctx: Ctx, i: Island) {
             } else {
                 f.text(&n.to_string(), 13.0, 600, c.text);
                 f.gap(5.0);
-                f.text(if n == 1 { tr("task") } else { tr("tasks") }, 12.5, 400, c.dim);
+                f.text(smooth_core::i18n::counted(n as u64, "task", "tasks"), 12.5, 400, c.dim);
             }
         }
         Island::Timer => {

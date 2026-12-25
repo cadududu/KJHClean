@@ -71,6 +71,7 @@ public static class Mouse {
     P p; GetCursorPos(out p);
     for (int i = 1; i <= 20; i++) { SetCursorPos(p.x + (x - p.x) * i / 20, p.y + (y - p.y) * i / 20); System.Threading.Thread.Sleep(15); }
   }
+  public static void Direito() { mouse_event(8u, 0, 0, 0, UIntPtr.Zero); System.Threading.Thread.Sleep(80); mouse_event(16u, 0, 0, 0, UIntPtr.Zero); }
   public static void Apertar(bool sim) { mouse_event(sim ? 2u : 4u, 0, 0, 0, UIntPtr.Zero); System.Threading.Thread.Sleep(80); }
 }
 '@
@@ -122,6 +123,32 @@ Start-Sleep 1
 $pilula = Pilula
 Arrastar $pilula 30
 Conferir 'a pílula também pode ser arrastada' { (Ordem) -eq 'pill,status,apps,memory' } { Ordem }
+
+# As configurações abrem no meio e podem ser puxadas pelo topo, mas nunca para fora da tela.
+function Achar($nome) { Partes | Where-Object Nome -match $nome | Select-Object -First 1 }
+$r = (Achar '^Mem').R
+[Mouse]::Ir([int]($r.X + $r.Width / 2), [int]($r.Y + $r.Height / 2)); [Mouse]::Direito()
+Conferir 'o botão direito na barra abre o menu' { Achar '^(Settings|Configurações)$' } { (Partes).Nome -join '; ' }
+Start-Sleep 1
+$r = (Achar '^(Settings|Configurações)$').R
+[Mouse]::Ir([int]($r.X + $r.Width / 2), [int]($r.Y + $r.Height / 2)); [Mouse]::Apertar($true); [Mouse]::Apertar($false)
+Conferir 'as configurações abrem' { Achar '^(General|Geral)$' } { (Partes).Nome -join '; ' }
+Start-Sleep 1
+$antes = (Achar '^(General|Geral)$').R
+function Puxar($dx, $dy) {
+    $r = (Achar '^(General|Geral)$').R
+    $de = @([int]($r.X + 60), [int]($r.Y - 25))
+    [Mouse]::Ir($de[0], $de[1]); Start-Sleep -Milliseconds 300
+    [Mouse]::Apertar($true); [Mouse]::Ir(($de[0] + $dx), ($de[1] + $dy)); Start-Sleep -Milliseconds 300; [Mouse]::Apertar($false)
+    Start-Sleep 1
+}
+Puxar -40 0
+Conferir 'as configurações vão para onde são puxadas' { [math]::Abs((Achar '^(General|Geral)$').R.X - ($antes.X - 40)) -le 3 } { "$antes para $((Achar '^(General|Geral)$').R)" }
+Puxar -900 0
+Conferir 'as configurações não saem da tela' { (Achar '^(General|Geral)$').R.X -ge 0 } { "$((Achar '^(General|Geral)$').R)" }
+[Mouse]::Tecla(27)
+Conferir 'as configurações fecham' { -not (Achar '^(General|Geral)$') }
+Start-Sleep 1
 
 Conferir 'a janela de teste está aberta' { -not [Mouse]::Minimizada('Teste Mouse') }
 $l = [Mouse]::Lugar('Teste Mouse')

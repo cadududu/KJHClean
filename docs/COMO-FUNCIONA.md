@@ -87,7 +87,8 @@ O trabalho lento (arquivos, rede, ícones, som) fica em outras threads e respond
 ## Teclado
 
 O gancho de teclado tem uma thread só para ele e executa apenas uma pequena máquina de estados (`platform/keys.rs`, testada tecla por tecla). Ele só
-reconhece os atalhos: nada do que você digita é guardado. Soltar uma tecla sempre vai para quem a recebeu, senão o Ctrl ficaria preso em todos os programas.
+reconhece os atalhos: nada do que você digita é guardado. Para o idioma do teclado, ele só avisa que Win+Espaço, Alt+Shift ou Ctrl+Shift foi solto, e
+o programa pergunta ao Windows qual é o idioma (`platform/typing.rs`). Soltar uma tecla sempre vai para quem a recebeu, senão o Ctrl ficaria preso em todos os programas.
 
 Ao abrir algo pelo Iniciar, a primeira janela nova é trazida para a frente (`App::expect`). Se o teclado já foi para outro lugar, nada acontece.
 

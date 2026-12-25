@@ -96,6 +96,9 @@ fn items(st: &State, m: &Menu) -> Vec<Option<Item>> {
         }
         Menu::Bar(of) => {
             let mut v = vec![];
+            if !st.notes.is_empty() {
+                v.extend([i(g::BELL, tr("Clear all notifications"), Act::NotesClear), None]);
+            }
             if let Some(x) = of.filter(|x| !x.fixed()) {
                 v.push(i(g::CLOSE, &tr("Take {} off the bar").replace("{}", super::settings::island_name(x)), Act::TakeOff(x)));
                 if x == Island::Weather {

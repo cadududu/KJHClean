@@ -585,3 +585,6 @@ account with limits = 個有額度的帳戶
 accounts with limits = 個有額度的帳戶
 reset to use = 次可用重設
 resets to use = 次可用重設
+Keyboard language = 鍵盤語言
+When Windows has more than one. A click changes to the next = Windows 有多種鍵盤語言時顯示。點擊切換到下一種
+Clear all notifications = 清除所有通知

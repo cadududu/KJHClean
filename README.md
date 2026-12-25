@@ -1,10 +1,10 @@
 <h1 align="center">KJH Clean</h1>
-<p align="center"><b>Uma barra de tarefas nova para o Windows 11: ilhas de vidro, pastas de aplicativos, widgets e sete idiomas.</b></p>
+<p align="center"><b>Uma barra de tarefas nova para o Windows 11: ilhas de vidro, pastas de aplicativos, widgets e oito idiomas.</b></p>
 
 <p align="center">
   <a href="https://github.com/cadududu/KJHClean/actions/workflows/verificacao.yml"><img src="https://github.com/cadududu/KJHClean/actions/workflows/verificacao.yml/badge.svg" alt="Situação dos testes"></a>
   <img src="https://img.shields.io/badge/Windows-11-4c8dff" alt="Windows 11">
-  <img src="https://img.shields.io/badge/idiomas-7-3fbf7f" alt="Sete idiomas: português, inglês, espanhol, francês, japonês, chinês simplificado e tradicional">
+  <img src="https://img.shields.io/badge/idiomas-8-3fbf7f" alt="Oito idiomas: português, inglês, espanhol, francês, japonês, chinês simplificado, chinês tradicional e russo">
   <a href="LICENSE"><img src="https://img.shields.io/badge/licença-GPL_3.0-b0688c" alt="Licença GPL 3.0"></a>
 </p>
 
@@ -47,9 +47,10 @@ O programa ainda não tem assinatura digital, então o Windows pode avisar na pr
 
 ## O que muda em relação ao Smooth
 
-- **Sete idiomas**: português do Brasil, inglês, espanhol, francês, japonês, chinês simplificado e chinês tradicional. No automático, segue o
-  Windows; para trocar, *Configurações → Geral → Idioma*. As traduções foram feitas com ajuda de IA: se algo soar estranho, avise.
+- **Oito idiomas**: português do Brasil, inglês, espanhol, francês, japonês, chinês simplificado, chinês tradicional e russo. No automático,
+  segue o Windows; para trocar, *Configurações → Geral → Idioma*. As traduções foram feitas com ajuda de IA: se algo soar estranho, avise.
 - **Entende o que você digita**, em português e em inglês: `timer 10`, `15% de 80`, `10 km em milhas`, `dentista amanhã às 15h`.
+- **Idioma do teclado na barra**, para quem usa mais de um: um clique troca.
 - **Barra em qualquer lado da tela**: embaixo, em cima, na esquerda ou na direita.
 - **Pastas na barra**: arraste um aplicativo sobre outro e segure um instante, como no celular. Clique para abrir, digite para renomear
   e arraste para fora para tirar.

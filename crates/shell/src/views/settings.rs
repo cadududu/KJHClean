@@ -38,7 +38,7 @@ pub fn draw(ui: &mut Ui, p: Page) {
     let mut nav = a.cut_left(NAV).inset(12.0, 14.0);
     let mut top = nav.cut_top(46.0);
     top.cut_left(8.0);
-    mark(ui, top.cut_left(22.0).center(20.0, 20.0));
+    mark(ui, top.cut_left(30.0).center(30.0, 30.0));
     top.cut_left(10.0);
     ui.text(smooth_core::APP, top, 15.0, 600, c.text);
     nav.cut_top(6.0);
@@ -203,9 +203,9 @@ fn rows(l: &mut List, p: Page) {
         Page::General => {
             l.section(tr("Language"));
             let now = cfg.general.language;
-            let names = [tr("Automatic"), "Português", "English", "Español", "Français", "日本語", "简体中文", "繁體中文"];
+            let names = [tr("Automatic"), "Português", "English", "Español", "Français", "日本語", "简体中文", "繁體中文", "Русский"];
             let all: Vec<_> = Language::ALL.iter().copied().zip(names).map(|(x, name)| (name.to_string(), x == now, Act::Set(Rc::new(move |c: &mut Config| c.general.language = x)))).collect();
-            for part in all.chunks(4) {
+            for part in all.chunks(3) {
                 l.segments(part);
             }
             l.section(tr("Basics"));
@@ -295,6 +295,7 @@ fn rows(l: &mut List, p: Page) {
             if cfg.bar.hide == Hide::Never && cfg.bar.reserve_space {
                 l.toggle(tr("Show the desktop from the corner"), tr("Click the very end of the bar"), cfg.bar.corner, |c| c.bar.corner ^= true);
             }
+            l.toggle(tr("Keyboard language"), tr("When Windows has more than one. A click changes to the next"), cfg.bar.typing, |c| c.bar.typing ^= true);
             l.section(tr("Apps"));
             l.toggle(tr("Magnify icons"), "", cfg.bar.magnify, |c| c.bar.magnify ^= true);
             l.toggle(tr("Show names while pointing"), "", cfg.bar.labels, |c| c.bar.labels ^= true);

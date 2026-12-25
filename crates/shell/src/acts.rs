@@ -251,6 +251,10 @@ impl App {
                 self.st.toast = None;
                 self.dirty |= topic::NOTES;
             }
+            Act::Typing => {
+                smooth_platform::typing::next();
+                self.after(Tick::Typing, 120);
+            }
             Act::CopyCode => {
                 if let Some(c) = self.st.code.clone() {
                     if self.copy(&c.digits) {

@@ -29,12 +29,16 @@ pub enum Key {
     VolumeUp,
     VolumeDown,
     Mute,
+    /// Keys that may have changed the language of the keyboard. Windows got them too.
+    Typing,
 }
 
 pub static WIN: AtomicBool = AtomicBool::new(false);
 pub static ALT_TAB: AtomicBool = AtomicBool::new(false);
 pub static VOLUME: AtomicBool = AtomicBool::new(false);
 pub static CLIPS: AtomicBool = AtomicBool::new(false);
+/// There is more than one keyboard to choose from.
+pub static TYPING: AtomicBool = AtomicBool::new(false);
 /// Set by the shell while the window switcher is open.
 pub static SWITCHING: AtomicBool = AtomicBool::new(false);
 static THREAD: AtomicU32 = AtomicU32::new(0);
@@ -58,13 +62,15 @@ struct Machine {
     alt: bool,
     shift: bool,
     alt_kept: bool,
+    /// Win+Space was pressed; it counts when Win is let go.
+    space: bool,
     down: [bool; 256],
     /// Keys whose press never got to Windows.
     eaten: [bool; 256],
 }
 impl Default for Machine {
     fn default() -> Self {
-        Self { win: false, used: false, kept: false, alt: false, shift: false, alt_kept: false, down: [false; 256], eaten: [false; 256] }
+        Self { win: false, used: false, kept: false, alt: false, shift: false, alt_kept: false, space: false, down: [false; 256], eaten: [false; 256] }
     }
 }
 #[derive(Debug, PartialEq, Default)]
@@ -79,6 +85,7 @@ struct On {
     alt_tab: bool,
     volume: bool,
     clips: bool,
+    typing: bool,
     switching: bool,
 }
 
@@ -126,6 +133,9 @@ impl Machine {
         }
         out
     }
+    fn ctrl(&self) -> bool {
+        self.down[VK_LCONTROL.0 as usize] || self.down[VK_RCONTROL.0 as usize]
+    }
     fn decide(&mut self, vk: u16, down: bool, was: bool, on: &On) -> Verdict {
         let v = VIRTUAL_KEY(vk);
         let mut out = Verdict::default();
@@ -137,6 +147,9 @@ impl Machine {
                     }
                 } else {
                     self.win = false;
+                    if std::mem::take(&mut self.space) && on.typing {
+                        out.key = Some(Key::Typing);
+                    }
                     if !self.used && (on.win || self.kept) {
                         out.mask = true;
                         if !self.kept {
@@ -152,6 +165,9 @@ impl Machine {
                         out.key = Some(Key::SwitchDone);
                     }
                     out.mask = std::mem::take(&mut self.alt_kept);
+                    if on.typing && self.shift && out.key.is_none() {
+                        out.key = Some(Key::Typing);
+                    }
                 }
                 self.alt = down;
                 if self.win {
@@ -161,10 +177,16 @@ impl Machine {
             }
             VK_LSHIFT | VK_RSHIFT | VK_SHIFT => {
                 self.shift = down;
+                if !down && on.typing && (self.alt || self.ctrl()) {
+                    out.key = Some(Key::Typing);
+                }
                 return out;
             }
             VK_LCONTROL | VK_RCONTROL | VK_CONTROL => {
                 self.used |= self.win && down;
+                if !down && on.typing && self.shift {
+                    out.key = Some(Key::Typing);
+                }
                 return out;
             }
             _ => {}
@@ -189,7 +211,7 @@ impl Machine {
             return Verdict { swallow: true, mask: false, key: down.then_some(Key::SwitchKey(vk)) };
         }
         if self.win {
-            if !self.alt && !self.down[VK_LCONTROL.0 as usize] && !self.down[VK_RCONTROL.0 as usize] {
+            if !self.alt && !self.ctrl() {
                 let k = match vk {
                     0x56 if on.clips && !self.shift => Some(Key::Clips),
                     _ if !on.win => None,
@@ -207,6 +229,7 @@ impl Machine {
             }
             if down {
                 self.used = true;
+                self.space |= v == VK_SPACE;
             }
         }
         out
@@ -246,7 +269,14 @@ unsafe extern "system" fn hook(code: i32, w: WPARAM, l: LPARAM) -> LRESULT {
             let k = &*(l.0 as *const KBDLLHOOKSTRUCT);
             if k.dwExtraInfo != OURS {
                 let down = matches!(w.0 as u32, WM_KEYDOWN | WM_SYSKEYDOWN);
-                let on = On { win: WIN.load(Relaxed), alt_tab: ALT_TAB.load(Relaxed), volume: VOLUME.load(Relaxed), clips: CLIPS.load(Relaxed), switching: SWITCHING.load(Relaxed) };
+                let on = On {
+                    win: WIN.load(Relaxed),
+                    alt_tab: ALT_TAB.load(Relaxed),
+                    volume: VOLUME.load(Relaxed),
+                    clips: CLIPS.load(Relaxed),
+                    typing: TYPING.load(Relaxed),
+                    switching: SWITCHING.load(Relaxed),
+                };
                 let v = STATE.with_borrow_mut(|(m, post)| {
                     let held = |v: VIRTUAL_KEY| GetAsyncKeyState(v.0 as i32) < 0;
                     let v = VIRTUAL_KEY(k.vkCode as u16);
@@ -324,7 +354,26 @@ pub fn stop() {
 #[cfg(test)]
 mod tests {
     use super::*;
-    const ALL: On = On { win: true, alt_tab: true, volume: true, clips: true, switching: false };
+    const ALL: On = On { win: true, alt_tab: true, volume: true, clips: true, typing: false, switching: false };
+    #[test]
+    fn a_change_of_language_is_noticed_and_goes_to_windows() {
+        let on = On { typing: true, ..ALL };
+        let (win, space, alt, shift, ctrl) = (VK_LWIN.0, VK_SPACE.0, VK_LMENU.0, VK_LSHIFT.0, VK_LCONTROL.0);
+        for keys in [
+            [(win, true), (space, true), (space, false), (win, false)],
+            [(alt, true), (shift, true), (shift, false), (alt, false)],
+            [(alt, true), (shift, true), (alt, false), (shift, false)],
+            [(ctrl, true), (shift, true), (shift, false), (ctrl, false)],
+            [(ctrl, true), (shift, true), (ctrl, false), (shift, false)],
+        ] {
+            let v = run(&mut Machine::default(), &on, &keys);
+            assert_eq!(v.iter().filter(|v| v.key == Some(Key::Typing)).count(), 1, "{keys:?}");
+            assert!(v.iter().all(|v| !v.swallow && !v.mask), "{keys:?}");
+            assert!(run(&mut Machine::default(), &ALL, &keys).iter().all(|v| v.key.is_none()), "{keys:?}");
+        }
+        // Capital letters are none of its business.
+        assert!(run(&mut Machine::default(), &on, &[(shift, true), (0x41, true), (0x41, false), (shift, false)]).iter().all(|v| v.key.is_none()));
+    }
     fn run(m: &mut Machine, on: &On, keys: &[(u16, bool)]) -> Vec<Verdict> {
         keys.iter().map(|k| m.step(k.0, k.1, on)).collect()
     }
@@ -408,7 +457,7 @@ mod tests {
     }
     #[test]
     fn everything_off_changes_nothing() {
-        let off = On { win: false, alt_tab: false, volume: false, clips: false, switching: false };
+        let off = On { win: false, alt_tab: false, volume: false, clips: false, typing: false, switching: false };
         let v = run(&mut Machine::default(), &off, &[(LWIN, true), (0x31, true), (0x56, true), (LWIN, false), (ALT, true), (TAB, true), (ALT, false), (VK_VOLUME_UP.0, true)]);
         assert!(v.iter().all(|v| *v == Verdict::default()));
     }

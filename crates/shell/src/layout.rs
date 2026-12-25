@@ -118,6 +118,12 @@ pub fn at(st: &State, ctx: Ctx, x: f32, y: f32, s: (f32, f32)) -> Rect {
 pub fn middle(ctx: Ctx, s: (f32, f32)) -> Rect {
     rect(((ctx.w - s.0) / 2.0).round(), ((ctx.h - s.1) / 2.0 - 12.0).max(MARGIN).round(), s.0, s.1)
 }
+/// The same, moved by so much, but never off the screen.
+pub fn moved(ctx: Ctx, s: (f32, f32), by: (f32, f32)) -> Rect {
+    let m = middle(ctx, s);
+    let on = |at: f32, long: f32, all: f32| at.clamp(MARGIN, (all - long - MARGIN).max(MARGIN)).round();
+    rect(on(m.x + by.0, s.0, ctx.w), on(m.y + by.1, s.1, ctx.h), s.0, s.1)
+}
 
 #[cfg(test)]
 mod tests {
@@ -147,6 +153,19 @@ mod tests {
                 }
             }
         }
+    }
+    #[test]
+    fn the_settings_stay_on_the_screen() {
+        let ctx = screen(1920.0, 1080.0).0;
+        let s = (880.0, 620.0);
+        assert_eq!(moved(ctx, s, (0.0, 0.0)), middle(ctx, s));
+        assert_eq!(moved(ctx, s, (100.0, -50.0)), middle(ctx, s).offset(100.0, -50.0));
+        for by in [(9e9, 9e9), (-9e9, -9e9)] {
+            let r = moved(ctx, s, by);
+            assert!(r.x >= 0.0 && r.y >= 0.0 && r.right() <= 1920.0 && r.bottom() <= 1080.0, "{r:?}");
+        }
+        // Larger than the screen: at least its top left corner is there.
+        assert_eq!(moved(screen(800.0, 600.0).0, s, (50.0, 50.0)).x, MARGIN);
     }
     #[test]
     fn it_also_stands_at_the_sides() {

@@ -394,6 +394,7 @@ impl Overlay {
         let rect_of = |p: &Panel| {
             let s = views::size(st, &sh, cx.ctx, &p.what);
             match &p.what {
+                What::Settings(_) => layout::moved(cx.ctx, s, st.moved),
                 w if in_the_middle(w) => layout::middle(cx.ctx, s),
                 What::Menu(_) => layout::at(st, cx.ctx, p.from.x, p.from.y, s),
                 // Magnified apps reach above the bar.
@@ -608,6 +609,17 @@ impl Overlay {
             s.swapped = false;
         }
         out
+    }
+    /// The settings follow the pointer. Nothing is painted for it.
+    pub fn slide(&mut self, st: &State, motion: Motion) -> Result<()> {
+        let cx = Cx { gfx: &self.gfx, st, motion, ctx: self.ctx, scale: self.scale, lens: &self.lens };
+        if let Some(s) = &mut self.sheet {
+            let r = layout::moved(self.ctx, (s.rect.w, s.rect.h), st.moved);
+            let what = s.what.clone();
+            s.update(&cx, &what, r, 0, None)?;
+        }
+        self.mask(st);
+        Ok(())
     }
     pub fn surface(&self, s: Slot) -> Option<&Surface> {
         match s {

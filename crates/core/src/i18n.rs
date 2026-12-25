@@ -23,7 +23,7 @@ const CHINESE: [&str; 7] = ["星期一", "星期二", "星期三", "星期四", 
 const CHINESE_SHORT: [&str; 7] = ["周一", "周二", "周三", "周四", "周五", "周六", "周日"];
 
 /// In the order of `Language`, without its `Auto`.
-static ALL: [Speech; 7] = [
+static ALL: [Speech; 8] = [
     Speech {
         locale: "pt-BR",
         texts: include_str!("pt.txt"),
@@ -66,7 +66,17 @@ static ALL: [Speech; 7] = [
     },
     Speech { locale: "zh-CN", texts: include_str!("zh-hans.txt"), comma: false, months: EAST, days: CHINESE, short: CHINESE_SHORT },
     Speech { locale: "zh-TW", texts: include_str!("zh-hant.txt"), comma: false, months: EAST, days: CHINESE, short: ["週一", "週二", "週三", "週四", "週五", "週六", "週日"] },
+    Speech {
+        locale: "ru-RU",
+        texts: include_str!("ru.txt"),
+        comma: true,
+        months: ["январь", "февраль", "март", "апрель", "май", "июнь", "июль", "август", "сентябрь", "октябрь", "ноябрь", "декабрь"],
+        days: ["понедельник", "вторник", "среда", "четверг", "пятница", "суббота", "воскресенье"],
+        short: ["пн", "вт", "ср", "чт", "пт", "сб", "вс"],
+    },
 ];
+/// The months in a date: `24 декабря`.
+const RUSSIAN: [&str; 12] = ["января", "февраля", "марта", "апреля", "мая", "июня", "июля", "августа", "сентября", "октября", "ноября", "декабря"];
 static NOW: AtomicUsize = AtomicUsize::new(0);
 
 /// Speak that language from now on. `windows`: the one of Windows, such as `pt-BR`, for `Auto`.
@@ -82,6 +92,7 @@ fn of_windows(name: &str) -> Language {
         "es" => Language::Spanish,
         "fr" => Language::French,
         "ja" => Language::Japanese,
+        "ru" => Language::Russian,
         "zh" if ["hant", "tw", "hk", "mo"].iter().any(|x| name.split('-').any(|p| p == *x)) => Language::Traditional,
         "zh" => Language::Simplified,
         _ => Language::English,
@@ -96,7 +107,7 @@ pub fn locale() -> &'static str {
 
 type Table = HashMap<&'static str, &'static str>;
 fn table(n: usize) -> &'static Table {
-    static T: [OnceLock<Table>; 7] = [const { OnceLock::new() }; 7];
+    static T: [OnceLock<Table>; 8] = [const { OnceLock::new() }; 8];
     T[n].get_or_init(|| ALL[n].texts.lines().filter_map(|l| l.split_once(" = ")).collect())
 }
 
@@ -109,9 +120,26 @@ pub fn known(en: &str) -> bool {
 
 /// `n` of something: `plural(5, "window", "windows")`.
 pub fn plural(n: u64, one: &'static str, many: &'static str) -> String {
-    // The French say none in the singular.
-    let single = n == 1 || n == 0 && locale() == "fr-FR";
-    format!("{n} {}", tr(if single { one } else { many }))
+    format!("{n} {}", counted(n, one, many))
+}
+/// Only the word that goes with that number.
+pub fn counted(n: u64, one: &'static str, many: &'static str) -> &'static str {
+    let (tens, ones) = (n % 100, n % 10);
+    let single = match locale() {
+        // The French say none in the singular.
+        "fr-FR" => n < 2,
+        "ru-RU" => ones == 1 && tens != 11,
+        _ => n == 1,
+    };
+    if single {
+        return tr(one);
+    }
+    // Russian has one form for two to four, and one for the rest: `few|many`.
+    match tr(many).split_once('|') {
+        Some((few, _)) if (2..5).contains(&ones) && !(12..15).contains(&tens) => few,
+        Some((_, rest)) => rest,
+        None => tr(many),
+    }
 }
 /// A number the way it is written here, some with a comma before the decimals.
 pub fn comma(s: &str) -> String {
@@ -153,6 +181,7 @@ pub fn long_date(d: crate::date::Date) -> String {
         "pt-BR" | "es" => format!("{day}, {n} de {month}"),
         "fr-FR" if n == 1 => format!("{day} 1er {month}"),
         "fr-FR" => format!("{day} {n} {month}"),
+        "ru-RU" => format!("{day}, {n} {}", RUSSIAN[(d.m.max(1) as usize - 1) % 12]),
         "ja-JP" | "zh-CN" | "zh-TW" => format!("{month}{n}日 {day}"),
         _ => format!("{day}, {month} {n}"),
     }
@@ -169,6 +198,16 @@ mod tests {
         assert_eq!(long_date(Date::new(2026, 12, 24)), "quinta-feira, 24 de dezembro");
         assert_eq!(long_date(Date::new(2026, 12, 1)), "terça-feira, 1º de dezembro");
     }
+    /// Without `speak`, which would change what the tests beside this one see.
+    #[test]
+    fn only_russian_has_two_plurals() {
+        for (n, s) in ALL.iter().enumerate() {
+            for (en, own) in table(n) {
+                let two = ["tasks", "windows", "agents are waiting for you", "agents working", "items", "characters", "days", "accounts with limits", "resets to use"].contains(en);
+                assert_eq!(own.matches('|').count(), (two && s.locale == "ru-RU") as usize, "{own}");
+            }
+        }
+    }
     #[test]
     fn windows_says_which_language() {
         for (name, l) in [
@@ -180,6 +219,7 @@ mod tests {
             ("zh-Hans-SG", Language::Simplified),
             ("zh-Hant-TW", Language::Traditional),
             ("zh-HK", Language::Traditional),
+            ("ru-RU", Language::Russian),
             ("", Language::English),
         ] {
             assert_eq!(of_windows(name), l, "{name}");

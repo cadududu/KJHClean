@@ -585,3 +585,6 @@ account with limits = compte avec limites
 accounts with limits = comptes avec limites
 reset to use = renouvellement disponible
 resets to use = renouvellements disponibles
+Keyboard language = Langue du clavier
+When Windows has more than one. A click changes to the next = Quand Windows en a plusieurs. Un clic passe à la suivante
+Clear all notifications = Effacer toutes les notifications

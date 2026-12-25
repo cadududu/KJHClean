@@ -1,5 +1,19 @@
 # Mudanças
 
+## KJH Clean 0.5.8
+
+### Novo
+
+- O idioma do teclado aparece na barra (*PT*, *EN*…) quando o Windows tem mais de um. Um clique passa para o próximo. Dá para tirar em
+  *Configurações → Barra*.
+- A janela de Configurações pode ser arrastada: segure em qualquer parte vazia dela, como o topo, e leve para onde quiser.
+- Russo, o oitavo idioma.
+
+### Melhor
+
+- *Limpar todas as notificações* fica no começo da lista e também no menu do botão direito da barra.
+- As letras KJH aparecem no ícone em todos os tamanhos e também dentro do programa.
+
 ## KJH Clean 0.5.7
 
 ### Novo

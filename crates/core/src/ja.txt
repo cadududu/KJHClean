@@ -585,3 +585,6 @@ account with limits = 件の制限付きアカウント
 accounts with limits = 件の制限付きアカウント
 reset to use = 回リセットできます
 resets to use = 回リセットできます
+Keyboard language = キーボードの言語
+When Windows has more than one. A click changes to the next = Windows に複数あるときに表示。クリックで次に切り替え
+Clear all notifications = 通知をすべて消去

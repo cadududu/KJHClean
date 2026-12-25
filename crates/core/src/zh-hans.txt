@@ -585,3 +585,6 @@ account with limits = 个有限额的账户
 accounts with limits = 个有限额的账户
 reset to use = 次可用重置
 resets to use = 次可用重置
+Keyboard language = 键盘语言
+When Windows has more than one. A click changes to the next = Windows 有多种键盘语言时显示。点击切换到下一种
+Clear all notifications = 清除所有通知

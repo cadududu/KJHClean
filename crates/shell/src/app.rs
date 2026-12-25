@@ -45,6 +45,8 @@ pub enum Tick {
     Windows,
     /// Is anything covering a screen?
     Look,
+    /// Which language does the keyboard write in?
+    Typing,
     Cover,
     Tip,
     /// The pointer left a preview.
@@ -598,8 +600,10 @@ impl App {
             Tick::Haul => self.haul(),
             Tick::Look => {
                 self.look_around();
+                self.typing();
                 self.after(Tick::Look, 2000);
             }
+            Tick::Typing => self.typing(),
             Tick::Cover => taskbar::cover(),
             Tick::Tip => self.show_tip(),
             Tick::Unhover => {
@@ -868,8 +872,18 @@ impl App {
             self.after(Tick::Hop, time.as_millis() as u64 + 40);
         }
     }
+    /// Another window came to the front, or other keys were pressed: is the keyboard still the same?
+    fn typing(&mut self) {
+        let now = if self.st.cfg.bar.typing { os::typing::now() } else { None };
+        keys::TYPING.store(now.is_some(), Relaxed);
+        if now != self.st.typing {
+            self.st.typing = now;
+            self.dirty |= topic::KEYS;
+        }
+    }
     /// Another window came to the front.
     fn activated(&mut self) {
+        self.after(Tick::Typing, 60);
         let h = wins::root_owner(wins::foreground());
         if self.screens.iter().any(|s| s.input == h) || h == 0 {
             return;
@@ -1918,6 +1932,9 @@ impl App {
         if g(&was) != g(&now) {
             self.take_over();
             self.look_around();
+        }
+        if was.bar.typing != now.bar.typing {
+            self.after(Tick::Typing, 0);
         }
         if was.weather.town != now.weather.town {
             self.st.weather = None;

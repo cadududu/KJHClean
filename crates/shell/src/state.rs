@@ -202,6 +202,8 @@ pub enum Act {
     Agent(String),
     NoteDismiss(u32),
     NotesClear,
+    /// The next language of the keyboard.
+    Typing,
     CopyCode,
     Day(Date),
     Month,
@@ -375,6 +377,9 @@ pub struct State {
     pub mode: Option<os::power::Mode>,
     pub plans: Vec<os::power::Plan>,
     pub in_use: os::privacy::InUse,
+    pub typing: Option<os::typing::Typing>,
+    /// How far the settings were moved from the middle of the screen.
+    pub moved: (f32, f32),
 
     pub stats: os::stats::Stats,
     pub cpu: VecDeque<f32>,
@@ -468,6 +473,8 @@ impl State {
             mode: None,
             plans: vec![],
             in_use: Default::default(),
+            typing: None,
+            moved: (0.0, 0.0),
             stats: Default::default(),
             cpu: Default::default(),
             traffic: Default::default(),

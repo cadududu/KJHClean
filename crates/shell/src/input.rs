@@ -45,6 +45,8 @@ pub enum Grab {
     Width(Pull),
     /// A window hanging on the pointer by its picture.
     Window,
+    /// The settings being moved, and where the pointer holds them.
+    Sheet(f32, f32),
 }
 
 /// Pulling an edge outwards makes an island wider.
@@ -236,6 +238,18 @@ impl App {
                 if (x - px).abs() > ISLAND_DRAG {
                     let i = *i;
                     self.lift_island(n, i, x);
+                }
+            }
+            Grab::Sheet(gx, gy) => {
+                let at = (x - gx, y - gy);
+                let Some(r) = self.screens[n].surface(Slot::Sheet).map(|s| s.rect) else { return };
+                let (ctx, size) = (self.screens[n].ctx, (r.w, r.h));
+                let home = crate::layout::middle(ctx, size);
+                // Only as far as it goes, so that it turns back at once.
+                let to = crate::layout::moved(ctx, size, (at.0 - home.x, at.1 - home.y));
+                self.st.moved = (to.x - home.x, to.y - home.y);
+                if self.screens[n].slide(&self.st, self.motion).is_err() {
+                    self.dirty |= topic::VIEW;
                 }
             }
             Grab::Window => {}
@@ -438,6 +452,12 @@ impl App {
                     win::capture(Some(h));
                     self.grab = Grab::Edge(i, x);
                 }
+                if let (Slot::Sheet, Button::Left, Some(What::Settings(_))) = (slot, button, self.panel()) {
+                    if let Some(r) = self.screens[n].surface(slot).map(|s| s.rect) {
+                        win::capture(Some(h));
+                        self.grab = Grab::Sheet(x - r.x, y - r.y);
+                    }
+                }
             }
             return;
         };
@@ -580,7 +600,7 @@ impl App {
                 self.shown.cargo = None;
                 self.dirty |= topic::VIEW;
             }
-            Grab::Text(..) | Grab::Edge(..) | Grab::Width(..) => {}
+            Grab::Text(..) | Grab::Edge(..) | Grab::Width(..) | Grab::Sheet(..) => {}
         }
     }
 
@@ -1150,6 +1170,7 @@ impl App {
             }
         };
         match k {
+            Key::Typing => self.after(Tick::Typing, 120),
             Key::Win => {
                 if self.shown.panel.is_some() && !self.soft && self.panel() != Some(&What::Start) {
                     self.close(true)
