@@ -1,6 +1,12 @@
 ﻿# Instala de verdade e confere. Feito para as máquinas descartáveis do GitHub: não rode no seu computador.
 param([Parameter(Mandatory)][string]$Programa)
 $ErrorActionPreference = 'Stop'
+# O motivo aparece na página do teste, e nada fica aberto segurando a máquina.
+trap {
+    Write-Host "::error::$($_.Exception.Message -replace "`r?`n", ' ')"
+    Get-Process kjh-clean, KJH-Clean-Instalar -ErrorAction SilentlyContinue | Stop-Process -Force
+    exit 1
+}
 if (-not $env:GITHUB_ACTIONS) { throw 'Este teste instala o programa. Rode somente no GitHub.' }
 $env:KJH_TEST = '1'
 $destino = "$env:LOCALAPPDATA\Programs\KJH Clean\kjh-clean.exe"
@@ -11,7 +17,8 @@ function Conferir($nome, $certo) {
     Write-Host "ok: $nome"
 }
 function Instalar {
-    $p = Start-Process $instalador -PassThru
+    # Sem passar pelo Explorer, que perguntaria "tem certeza?" a uma máquina sem ninguém na frente.
+    $p = Start-Process $instalador -PassThru -NoNewWindow
     $null = $p.Handle
     Conferir 'o instalador termina' $p.WaitForExit(60000)
     Conferir 'o instalador não dá erro' ($p.ExitCode -eq 0)

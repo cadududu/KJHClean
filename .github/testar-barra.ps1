@@ -1,6 +1,12 @@
 ﻿# Esconde a barra do Windows de verdade e confere se ela sempre volta. Feito para as máquinas descartáveis do GitHub.
 param([Parameter(Mandatory)][string]$Programa)
 $ErrorActionPreference = 'Stop'
+# O motivo aparece na página do teste, e nada fica aberto segurando a máquina.
+trap {
+    Write-Host "::error::$($_.Exception.Message -replace "`r?`n", ' ')"
+    Get-Process kjh-clean, KJH-Clean-Instalar -ErrorAction SilentlyContinue | Stop-Process -Force
+    exit 1
+}
 if (-not $env:GITHUB_ACTIONS) { throw 'Este teste mexe na barra de tarefas. Rode somente no GitHub.' }
 $env:KJH_TEST = '1'
 $env:KJH_HOME = "$env:RUNNER_TEMP\kjh-barra"

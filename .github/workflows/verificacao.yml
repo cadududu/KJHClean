@@ -131,10 +131,13 @@ jobs:
       - name: Conferir se abre
         run: target\release\kjh-clean.exe --version
       - name: Passar pelo antivírus
+        timeout-minutes: 8
         run: ./.github/testar-antivirus.ps1 target/release/kjh-clean.exe
       - name: Testar se a barra do Windows volta
+        timeout-minutes: 8
         run: ./.github/testar-barra.ps1 target/release/kjh-clean.exe
       - name: Testar a instalação
+        timeout-minutes: 8
         run: ./.github/testar-instalador.ps1 target/release/kjh-clean.exe
       - name: Guardar o programa
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2

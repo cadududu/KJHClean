@@ -27,10 +27,13 @@ jobs:
       - name: Compilar o programa
         run: cargo build --release --locked -p smooth-shell
       - name: Passar pelo antivírus
+        timeout-minutes: 8
         run: ./.github/testar-antivirus.ps1 target/release/kjh-clean.exe
       - name: Testar se a barra do Windows volta
+        timeout-minutes: 8
         run: ./.github/testar-barra.ps1 target/release/kjh-clean.exe
       - name: Testar a instalação
+        timeout-minutes: 8
         run: ./.github/testar-instalador.ps1 target/release/kjh-clean.exe
       - name: Publicar
         env:

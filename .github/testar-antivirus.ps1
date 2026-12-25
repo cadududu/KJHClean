@@ -1,6 +1,12 @@
 ﻿# Passa o programa pelo Microsoft Defender, com as definições mais novas, como se tivesse sido baixado da internet.
 param([Parameter(Mandatory)][string]$Programa)
 $ErrorActionPreference = 'Stop'
+# O motivo aparece na página do teste, e nada fica aberto segurando a máquina.
+trap {
+    Write-Host "::error::$($_.Exception.Message -replace "`r?`n", ' ')"
+    Get-Process kjh-clean, KJH-Clean-Instalar -ErrorAction SilentlyContinue | Stop-Process -Force
+    exit 1
+}
 if (-not $env:GITHUB_ACTIONS) { throw 'Rode somente no GitHub.' }
 $defender = "$env:ProgramFiles/Windows Defender/MpCmdRun.exe"
 $pasta = New-Item -ItemType Directory "$env:RUNNER_TEMP/antivirus" -Force
