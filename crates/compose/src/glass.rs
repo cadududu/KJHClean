@@ -360,11 +360,11 @@ impl Glass {
         scale(&self.root, None, if down { 0.955 } else { 1.0 }, on, Duration::ZERO)
     }
     /// Rise towards the pointer by `dy` pixels; 0 to lie down again.
-    pub fn lift(&self, dy: f32, on: Option<Spring>) -> Result<()> {
-        if self.lifted.replace(dy) == dy {
+    pub fn lift(&self, by: f32, sideways: bool, on: Option<Spring>) -> Result<()> {
+        if self.lifted.replace(by) == by {
             return Ok(());
         }
-        go(&self.root, h!("Offset.Y"), None, dy, on, Duration::ZERO)
+        go(&self.root, if sideways { h!("Offset.X") } else { h!("Offset.Y") }, None, by, on, Duration::ZERO)
     }
     /// The point that stays while the glass grows, for expressions about it.
     pub(crate) fn rest(&self, v: &Visual) -> Result<()> {

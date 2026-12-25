@@ -7,7 +7,7 @@ use smooth_compose::glass::shade;
 use smooth_compose::{Bitmap, Gfx, Painter};
 use smooth_core::agents::{Agent, Phase};
 use smooth_core::color::{rgb, Color, Palette};
-use smooth_core::config::{Agents, Config, Detailed, Folder, Island};
+use smooth_core::config::{Agents, Config, Detailed, Edge, Folder, Island};
 use smooth_core::date::Date;
 use smooth_core::edit::TextBox;
 use smooth_core::feeds::{Sky, Town, Weather};
@@ -26,7 +26,7 @@ use std::time::{Duration, Instant};
 use windows::core::Result;
 use windows::Win32::System::WinRT::*;
 
-/// `what out.png [light] [scale=1.5] [wall=picture.jpg] [accent=#rrggbb] [start=windows] [weather=full] [pill=400]`.
+/// `what out.png [light] [scale=1.5] [wall=picture.jpg] [accent=#rrggbb] [start=windows] [weather=full] [pill=400] [edge=left] [all]`.
 pub fn run(args: &[String]) -> Result<()> {
     unsafe {
         RoInitialize(RO_INIT_SINGLETHREADED)?;
@@ -44,6 +44,15 @@ pub fn run(args: &[String]) -> Result<()> {
             gfx.shared.set_locale(smooth_core::i18n::locale());
         }
         st.cfg.look.light = has("lite");
+        st.cfg.bar.edge = match val("edge") {
+            Some("top") => Edge::Top,
+            Some("left") => Edge::Left,
+            Some("right") => Edge::Right,
+            _ => Edge::Bottom,
+        };
+        if has("all") {
+            st.cfg.bar.order = Island::ALL.to_vec();
+        }
         st.cfg.general.seconds = args.iter().any(|a| a == "seconds");
         if let Some(d) = val("weather") {
             st.cfg.bar.order.insert(0, Island::Weather);
@@ -315,6 +324,7 @@ fn paint(gfx: &Rc<Gfx>, st: &State, list: &[What], scale: f32) -> Result<(u32, u
             let w = sizes.iter().map(|s| s.0 + GAP).sum::<f32>() + 80.0 - GAP;
             (w.max(1600.0), sizes.iter().fold(0.0, |a: f32, s| a.max(s.1)) + 160.0)
         }
+        None if st.cfg.bar.edge.upright() => (190.0, ctx.h),
         None => (1920.0, 130.0),
         Some(x) => {
             let s = views::size(st, sh, ctx, x);
@@ -332,7 +342,7 @@ fn paint(gfx: &Rc<Gfx>, st: &State, list: &[What], scale: f32) -> Result<(u32, u
             let mut x = (w - sizes.iter().map(|s| s.0 + GAP).sum::<f32>() + GAP) / 2.0;
             for (what, s) in list.iter().zip(&sizes) {
                 let r = rect(x.round(), h - 90.0 - s.1, s.0, s.1);
-                glass(p, st, r, views::radius(what, r.h), false);
+                glass(p, st, r, views::radius(what, r), false);
                 view(p, st, ctx, what, r);
                 x += s.0 + GAP;
             }
@@ -341,15 +351,15 @@ fn paint(gfx: &Rc<Gfx>, st: &State, list: &[What], scale: f32) -> Result<(u32, u
             None => {
                 let all = layout::islands(st, sh, &mut ctx, None);
                 for (i, r) in all {
-                    let r = r.offset(0.0, h - ctx.h);
+                    let r = r.offset(if st.cfg.bar.edge == Edge::Right { w - ctx.w } else { 0.0 }, h - ctx.h);
                     let what = What::Island(i);
-                    glass(p, st, r, views::radius(&what, r.h), true);
+                    glass(p, st, r, views::radius(&what, r), true);
                     view(p, st, ctx, &what, r);
                 }
             }
             Some(x) => {
                 let r = rect(40.0, 40.0, w - 80.0, h - 80.0);
-                glass(p, st, r, views::radius(x, r.h), false);
+                glass(p, st, r, views::radius(x, r), false);
                 view(p, st, ctx, x, r);
             }
         }

@@ -210,6 +210,13 @@ pub fn settle() {
 }
 
 /// Reserves a strip along the screen edge, so maximised windows do not go under the bar.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum At {
+    Bottom,
+    Top,
+    Left,
+    Right,
+}
 pub struct Strip {
     hwnd: isize,
 }
@@ -222,10 +229,15 @@ impl Strip {
         });
         Strip { hwnd }
     }
-    pub fn set(&self, m: &crate::util::Monitor, top: bool, height: i32) {
-        let (from, to) = if top { (m.y, m.y + height) } else { (m.y + m.h - height, m.y + m.h) };
-        let edge = if top { ABE_TOP } else { ABE_BOTTOM };
-        let strip = [self.hwnd as i64, edge as i64, m.x as i64, from as i64, (m.x + m.w) as i64, to as i64];
+    pub fn set(&self, m: &crate::util::Monitor, at: At, deep: i32) {
+        let (right, bottom) = (m.x + m.w, m.y + m.h);
+        let (edge, r) = match at {
+            At::Bottom => (ABE_BOTTOM, [m.x, bottom - deep, right, bottom]),
+            At::Top => (ABE_TOP, [m.x, m.y, right, m.y + deep]),
+            At::Left => (ABE_LEFT, [m.x, m.y, m.x + deep, bottom]),
+            At::Right => (ABE_RIGHT, [right - deep, m.y, right, bottom]),
+        };
+        let strip = [self.hwnd as i64, edge as i64, r[0] as i64, r[1] as i64, r[2] as i64, r[3] as i64];
         ask(move || send_out(strip));
     }
 }

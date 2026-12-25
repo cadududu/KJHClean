@@ -19,7 +19,21 @@ choice!(
     /// `Auto`: the one of Windows.
     Language { Auto, Portuguese, English, Spanish, French, Japanese, Simplified, Traditional }
 );
-choice!(Edge { Bottom, Top });
+choice!(Edge { Bottom, Top, Left, Right });
+impl Edge {
+    /// Down one side of the screen, with the islands on top of each other.
+    pub fn upright(self) -> bool {
+        matches!(self, Edge::Left | Edge::Right)
+    }
+    /// The part of a place that runs along the bar.
+    pub fn along(self, x: f32, y: f32) -> f32 {
+        if self.upright() {
+            y
+        } else {
+            x
+        }
+    }
+}
 choice!(
     /// When the bar leaves by itself.
     Hide { Never, Covered, Always }

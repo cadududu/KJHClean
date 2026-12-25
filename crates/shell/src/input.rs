@@ -110,7 +110,8 @@ impl App {
         if self.screens[n].side == Side::Here || self.waiting(Tick::Reveal) || self.covered.contains(&self.screens[n].m.id) {
             return;
         }
-        let x = self.screens[n].point(self.last.0 - self.screens[n].m.x, 0).0;
+        let (x, y) = self.screens[n].point(self.last.0 - self.screens[n].m.x, self.last.1 - self.screens[n].m.y);
+        let x = self.st.cfg.bar.edge.along(x, y);
         self.screens[n].touched(&self.st, self.motion, x);
         self.after(Tick::Reveal, 30);
     }
@@ -122,6 +123,7 @@ impl App {
         }
         self.at_the_edge(n);
         let (x, y) = self.screens[n].point(x, y);
+        let along = self.st.cfg.bar.edge.along(x, y);
         match &self.grab {
             Grab::None => {
                 self.at_corner(n, Some((x, y)));
@@ -163,13 +165,13 @@ impl App {
                         self.hide_tip();
                         self.feel(n, Slot::Bar(Island::Apps), place, None);
                         self.grab = Grab::App(key, h);
-                        self.drag_app(n, x);
+                        self.drag_app(n, along);
                     }
                     (Slot::Bar(i), None) if far > ISLAND_DRAG && self.is_island(n, *slot) => {
                         let (i, place) = (*i, *place);
                         self.squeeze(n, Slot::Bar(i), false);
                         self.feel(n, Slot::Bar(i), place, None);
-                        self.lift_island(n, i, x);
+                        self.lift_island(n, i, along);
                     }
                     // Pulled out of its folder, it is on the bar at once.
                     (Slot::Pop, Some(key)) if far > WINDOW_DRAG && matches!(self.panel(), Some(What::Folder(_))) => {
@@ -178,7 +180,7 @@ impl App {
                         self.close(false);
                         self.set(|c| c.bar.ungroup(&key));
                         self.grab = Grab::App(key, h);
-                        self.drag_app(n, x);
+                        self.drag_app(n, along);
                     }
                     (Slot::Pop | Slot::Sheet, None) if far > WINDOW_DRAG && matches!(self.panel(), Some(What::Windows(_) | What::Switcher)) => {
                         let (slot, place, px, py) = (*slot, *place, *px, *py);
@@ -214,10 +216,10 @@ impl App {
                 let (f, slot) = (*f, *slot);
                 self.place_caret(n, slot, f, x, true);
             }
-            Grab::App(..) => self.drag_app(n, x),
+            Grab::App(..) => self.drag_app(n, along),
             Grab::Island(i) => {
                 let i = *i;
-                self.drag_island(n, i, x);
+                self.drag_island(n, i, along);
             }
             Grab::Width(p) => {
                 let p = *p;
@@ -283,13 +285,13 @@ impl App {
 
     /// The pointer is at a point of screen `n`, or has left it.
     pub fn point(&mut self, n: usize, at: Option<(f32, f32)>) {
-        let win = self.screens[n].input;
+        let (win, edge) = (self.screens[n].input, self.st.cfg.bar.edge);
         let hit = at.and_then(|(x, y)| self.screens[n].hit(&self.st, x, y)).map(|(s, p)| (win, s, p));
         self.pointer = at.map(|(x, y)| (win, x, y));
         let over_apps = matches!(hit, Some((_, Slot::Bar(Island::Apps), _)));
         if hit == self.hover {
-            if let (true, Some((x, _))) = (over_apps, at) {
-                self.screens[n].lens_to(x);
+            if let (true, Some((x, y))) = (over_apps, at) {
+                self.screens[n].lens_to(edge, edge.along(x, y));
             }
             return;
         }
@@ -302,7 +304,7 @@ impl App {
                     self.screens[k].lift(&self.st, i, false, self.motion);
                 }
                 if slot == Slot::Bar(Island::Apps) {
-                    self.screens[k].magnify(None, self.motion);
+                    self.screens[k].magnify(edge, None, self.motion);
                 }
             }
         }
@@ -312,7 +314,7 @@ impl App {
                 self.screens[n].lift(&self.st, i, true, self.motion);
             }
             if over_apps && !matches!(was, Some((w, Slot::Bar(Island::Apps), _)) if w == win) {
-                self.screens[n].magnify(at.map(|a| a.0), self.motion);
+                self.screens[n].magnify(edge, at.map(|(x, y)| edge.along(x, y)), self.motion);
             }
         }
         let spot = hit.and_then(|(_, s, p)| self.screens[n].spot(s, p?)).map(|(s, _)| s.clone());
@@ -585,6 +587,10 @@ impl App {
     /// The edge at `x`, if it is one that can be pulled.
     fn edge(&self, n: usize, slot: Slot, x: f32) -> Option<Pull> {
         let Slot::Bar(what @ (Island::Pill | Island::Apps)) = slot else { return None };
+        // At the sides everything is as wide as the bar.
+        if self.st.cfg.bar.edge.upright() {
+            return None;
+        }
         // Only what follows the setting: a notification is as wide as it needs to be.
         if !self.is_island(n, slot) || what == Island::Pill && !matches!(self.st.pill(), Pill::Media | Pill::Idle) {
             return None;
@@ -681,14 +687,14 @@ impl App {
     fn drag_app(&mut self, n: usize, x: f32) {
         let Grab::App(id, _) = &self.grab else { return };
         let id = id.clone();
-        let scale = self.screens[n].scale;
+        let (scale, edge) = (self.screens[n].scale, self.st.cfg.bar.edge);
         let _ = self.screens[n].with(&self.st, self.motion, Slot::Bar(Island::Apps), |_, s| {
             s.page.held = Some(id.clone());
-            s.page.carry(&id, x - s.rect.x, scale)
+            s.page.carry(&id, x - edge.along(s.rect.x, s.rect.y), edge.upright(), scale)
         });
         // The others make room.
         let Some(s) = self.screens[n].surface(Slot::Bar(Island::Apps)) else { return };
-        let centres: Vec<(String, f32)> = s.page.out.spots.iter().filter_map(|p| Some((p.drag.clone()?, p.r.cx() + s.rect.x))).collect();
+        let centres: Vec<(String, f32)> = s.page.out.spots.iter().filter_map(|p| Some((p.drag.clone()?, edge.along(p.r.cx() + s.rect.x, p.r.cy() + s.rect.y)))).collect();
         let Some(from) = centres.iter().position(|c| c.0 == id) else { return };
         // Over the middle of another one it may go into a folder with it; only past that they change places.
         let reach = if id.starts_with(FOLDER) { 0.0 } else { self.st.cfg.bar.spacing.slot() * 0.3 };
@@ -758,8 +764,14 @@ impl App {
     fn drag_island(&mut self, n: usize, i: Island, x: f32) {
         self.shown.held = Some((i, x));
         self.dirty |= topic::VIEW;
-        // The first island to the right of the pointer comes after it.
-        let next = self.screens[n].bar.iter().filter(|b| b.0 != i && b.1.rect.cx() > x).min_by(|a, b| a.1.rect.x.total_cmp(&b.1.rect.x)).map(|b| b.0);
+        let edge = self.st.cfg.bar.edge;
+        // The first island past the pointer comes after it.
+        let next = self.screens[n]
+            .bar
+            .iter()
+            .filter(|b| b.0 != i && edge.along(b.1.rect.cx(), b.1.rect.cy()) > x)
+            .min_by(|a, b| edge.along(a.1.rect.x, a.1.rect.y).total_cmp(&edge.along(b.1.rect.x, b.1.rect.y)))
+            .map(|b| b.0);
         let other = self.screens[n].ctx.other;
         let mut order = self.st.cfg.bar.islands(other).to_vec();
         order.retain(|o| *o != i);
