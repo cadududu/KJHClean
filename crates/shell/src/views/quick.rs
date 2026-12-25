@@ -2,6 +2,7 @@
 use super::bar::{battery_glyph, net_glyph, percent, volume_glyph};
 use crate::state::*;
 use crate::ui::*;
+use smooth_core::config::Light;
 use smooth_core::i18n::tr;
 use smooth_core::{rect, Rect};
 use smooth_platform::power::Mode;
@@ -20,7 +21,12 @@ pub fn background(ui: &mut Ui, i: usize, q: Rect) {
     s.tip = Some(tip);
 }
 fn brightness(st: &State, ctx: Ctx) -> Option<&smooth_platform::power::Screen> {
-    st.screens.iter().find(|s| s.monitor == ctx.monitor).or(st.screens.first())
+    let shown = |s: &&smooth_platform::power::Screen| match st.cfg.bar.brightness {
+        Light::Laptop => s.own,
+        Light::Always => true,
+        Light::Never => false,
+    };
+    st.screens.iter().filter(shown).find(|s| s.monitor == ctx.monitor).or(st.screens.iter().find(shown))
 }
 
 pub fn size(st: &State, ctx: Ctx, q: Quick) -> (f32, f32) {

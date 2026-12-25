@@ -1,0 +1,96 @@
+﻿# Usa o mouse de verdade na barra: arrasta as ilhas e clica no canto que mostra a área de trabalho.
+param([Parameter(Mandatory)][string]$Programa)
+$ErrorActionPreference = 'Stop'
+trap {
+    Write-Host "::error::$($_.Exception.Message -replace "`r?`n", ' ')"
+    Get-Process kjh-clean -ErrorAction SilentlyContinue | Stop-Process -Force
+    if ($janela) { $janela | Stop-Process -Force -ErrorAction SilentlyContinue }
+    exit 1
+}
+if (-not $env:GITHUB_ACTIONS) { throw 'Este teste mexe no mouse. Rode somente no GitHub.' }
+$env:KJH_TEST = '1'
+$env:KJH_HOME = "$env:RUNNER_TEMP\kjh-mouse"
+$Programa = (Resolve-Path $Programa).Path
+Add-Type -AssemblyName System.Windows.Forms, UIAutomationClient, UIAutomationTypes
+Add-Type @'
+using System; using System.Collections.Generic; using System.Text; using System.Runtime.InteropServices;
+public static class Mouse {
+  delegate bool Cada(IntPtr h, IntPtr l);
+  [DllImport("user32.dll")] static extern bool EnumWindows(Cada c, IntPtr l);
+  [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetClassNameW(IntPtr h, StringBuilder s, int n);
+  [DllImport("user32.dll")] static extern int GetWindowTextLengthW(IntPtr h);
+  [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern IntPtr FindWindowW(string c, string t);
+  [DllImport("user32.dll")] static extern bool IsIconic(IntPtr h);
+  [DllImport("user32.dll")] static extern bool SetCursorPos(int x, int y);
+  [DllImport("user32.dll")] static extern void mouse_event(uint f, int x, int y, uint d, UIntPtr e);
+  [StructLayout(LayoutKind.Sequential)] struct P { public int x, y; }
+  [DllImport("user32.dll")] static extern bool GetCursorPos(out P p);
+  [DllImport("user32.dll")] static extern bool SetProcessDPIAware();
+  static Mouse() { SetProcessDPIAware(); }
+  public static IntPtr Barra() {
+    IntPtr r = IntPtr.Zero;
+    EnumWindows((h, l) => { var s = new StringBuilder(64); GetClassNameW(h, s, 64); if (s.ToString() == "KjhClean" && GetWindowTextLengthW(h) > 0) r = h; return true; }, IntPtr.Zero);
+    return r;
+  }
+  public static bool Minimizada(string t) { return IsIconic(FindWindowW(null, t)); }
+  public static void Ir(int x, int y) {
+    P p; GetCursorPos(out p);
+    for (int i = 1; i <= 20; i++) { SetCursorPos(p.x + (x - p.x) * i / 20, p.y + (y - p.y) * i / 20); System.Threading.Thread.Sleep(15); }
+  }
+  public static void Apertar(bool sim) { mouse_event(sim ? 2u : 4u, 0, 0, 0, UIntPtr.Zero); System.Threading.Thread.Sleep(80); }
+}
+'@
+function Conferir($nome, [scriptblock]$certo, $detalhe) {
+    $fim = (Get-Date).AddSeconds(12)
+    while (-not (& $certo)) {
+        if ((Get-Date) -gt $fim) { throw "FALHOU: $nome ($(if ($detalhe) { & $detalhe }))" }
+        Start-Sleep -Milliseconds 200
+    }
+    Write-Host "ok: $nome"
+}
+# O que há na barra, da esquerda para a direita, como um leitor de tela vê.
+function Partes {
+    $raiz = [Windows.Automation.AutomationElement]::FromHandle([Mouse]::Barra())
+    $raiz.FindAll('Descendants', [Windows.Automation.Condition]::TrueCondition) | ForEach-Object { [pscustomobject]@{ Nome = $_.Current.Name; R = $_.Current.BoundingRectangle } } |
+        Where-Object { $_.R.Width -gt 0 -and $_.R.Width -lt 800 } | Sort-Object { $_.R.X }
+}
+function Ordem {
+    $t = Get-Content "$env:KJH_HOME\config.toml" -Raw
+    ([regex]::Match($t, '(?s)\norder = \[(.*?)\]').Groups[1].Value -replace '[\s"]', '').Trim(',')
+}
+function Arrastar($de, $ate) {
+    $y = [int]($de.Y + $de.Height / 2)
+    [Mouse]::Ir([int]($de.X + $de.Width / 2), $y); Start-Sleep -Milliseconds 300
+    [Mouse]::Apertar($true); [Mouse]::Ir($ate, $y); Start-Sleep -Milliseconds 400; [Mouse]::Apertar($false)
+    Start-Sleep 1
+}
+
+New-Item -ItemType Directory $env:KJH_HOME -Force | Out-Null
+[IO.File]::WriteAllText("$env:KJH_HOME\config.toml", "[general]`nwelcomed = true`n[bar]`norder = [`"memory`", `"status`", `"pill`", `"apps`"]`n")
+$codigo = "Add-Type -AssemblyName System.Windows.Forms; [Windows.Forms.Application]::Run((New-Object Windows.Forms.Form -Property @{ Text = 'Teste Mouse' }))"
+$janela = Start-Process powershell -ArgumentList '-NoProfile', '-Command', "`"$codigo`"" -NoNewWindow -PassThru
+$p = Start-Process $Programa -PassThru
+Start-Sleep 10
+Partes | ForEach-Object { Write-Host "$($_.Nome): $($_.R)" }
+$tela = [Windows.Forms.Screen]::PrimaryScreen.Bounds
+
+$memoria = (Partes | Where-Object Nome -like 'Mem*' | Select-Object -First 1).R
+Arrastar $memoria ($tela.Width - 30)
+Conferir 'uma ilha vai para o fim da barra' { (Ordem) -eq 'status,pill,apps,memory' } { Ordem }
+# A pílula é a mais alta.
+$pilula = (Partes | Sort-Object { -$_.R.Height } | Select-Object -First 1).R
+Arrastar $pilula 30
+Conferir 'a pílula também pode ser arrastada' { (Ordem) -eq 'pill,status,apps,memory' } { Ordem }
+
+Conferir 'a janela de teste está aberta' { -not [Mouse]::Minimizada('Teste Mouse') }
+$canto = @(($tela.Width - 3), ($tela.Height - 4))
+[Mouse]::Ir($canto[0], $canto[1]); [Mouse]::Apertar($true); [Mouse]::Apertar($false)
+Conferir 'o canto da barra mostra a área de trabalho' { [Mouse]::Minimizada('Teste Mouse') }
+Conferir 'a barra continua lá' { (Partes).Count -gt 3 }
+Start-Sleep 1
+[Mouse]::Apertar($true); [Mouse]::Apertar($false)
+Conferir 'outro clique traz as janelas de volta' { -not [Mouse]::Minimizada('Teste Mouse') }
+
+Start-Process $Programa '--quit' -Wait
+$janela | Stop-Process -Force -ErrorAction SilentlyContinue
+$global:LASTEXITCODE = 0

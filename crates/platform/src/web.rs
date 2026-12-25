@@ -1,4 +1,5 @@
-//! Fetching small documents: weather, calendars, lyrics. Never programs.
+//! Fetching small documents: weather, calendars, lyrics. The one program is the next version of this one, and it
+//! comes only from GitHub: see `release`.
 //!
 //! Some addresses come from the settings, and any server may send us on to another one. So every single step has to
 //! pass the same checks: encrypted, no password in it, and out on the internet, never this computer or the network at home.
@@ -46,6 +47,23 @@ pub fn calendar(url: &str) -> Result<String> {
 /// lyrics and custom-widget JSON. A longer answer is an error, not half a document.
 pub fn get_limited(url: &str, limit: usize) -> Result<String> {
     fetch(url, limit.min(CALENDAR)).map(|b| String::from_utf8_lossy(&b).into_owned())
+}
+/// A file of a release on GitHub. Whoever sends us anywhere else gets an error.
+pub fn release(url: &str, limit: usize) -> Result<Vec<u8>> {
+    let until = Instant::now() + 10 * TIME;
+    let s = session()?;
+    follow(url, look_up, |a| if of_github(&a.host) { ask(&s, a, limit, until) } else { Err(Error::new(E_ACCESSDENIED, "not GitHub")) })
+}
+fn of_github(host: &str) -> bool {
+    host == "github.com" || host.ends_with(".githubusercontent.com")
+}
+/// Where an address sends whoever asks, without going there.
+pub fn leads_to(url: &str) -> Result<String> {
+    let a = address(url).filter(|a| allowed(a, look_up)).ok_or_else(|| Error::from(E_INVALIDARG))?;
+    match ask(&session()?, &a, LIMIT, Instant::now() + TIME)? {
+        Answer::Elsewhere(to) => Ok(to),
+        Answer::Found(_) => Err(Error::new(E_INVALIDARG, "leads nowhere")),
+    }
 }
 fn status(code: u32) -> Error {
     Error::new(HRESULT(0x8019_0000u32 as i32 | code as i32), format!("HTTP {code}"))
@@ -193,11 +211,15 @@ fn collect(limit: usize, until: Instant, mut read: impl FnMut(&mut [u8]) -> Resu
     }
 }
 
-fn fetch(url: &str, limit: usize) -> Result<Vec<u8>> {
-    let until = Instant::now() + TIME;
+fn session() -> Result<Handle> {
     let agent = HSTRING::from(concat!("KJH-Clean/", env!("CARGO_PKG_VERSION")));
     let s = Handle::new(unsafe { WinHttpOpen(&agent, WINHTTP_ACCESS_TYPE_AUTOMATIC_PROXY, None, None, 0) })?;
     unsafe { WinHttpSetTimeouts(s.0, 5000, 5000, 5000, 10000)? };
+    Ok(s)
+}
+fn fetch(url: &str, limit: usize) -> Result<Vec<u8>> {
+    let until = Instant::now() + TIME;
+    let s = session()?;
     follow(url, look_up, |a| ask(&s, a, limit, until))
 }
 fn ask(s: &Handle, a: &Address, limit: usize, until: Instant) -> Result<Answer> {
@@ -240,6 +262,15 @@ mod tests {
     }
     const OUT: IpAddr = IpAddr::V4(Ipv4Addr::new(93, 184, 215, 14));
 
+    #[test]
+    fn releases_come_from_github() {
+        for yes in ["github.com", "objects.githubusercontent.com", "release-assets.githubusercontent.com"] {
+            assert!(of_github(yes), "{yes}");
+        }
+        for no in ["github.com.evil.com", "evilgithub.com", "githubusercontent.com.br", "xgithubusercontent.com", "gist.github.com"] {
+            assert!(!of_github(no), "{no}");
+        }
+    }
     #[test]
     fn only_plain_encrypted_addresses() {
         assert_eq!(address("https://Example.com"), at("example.com", 443, "/"));

@@ -138,6 +138,18 @@ impl App {
                 self.after(Tick::Windows, 200);
             }
 
+            Act::Update => self.update_now(),
+            Act::Player => {
+                let Some(id) = self.st.player() else { return };
+                // Always to the front: unlike on the bar, a second click does not mean "away with it".
+                match self.windows_of(&id).first().copied() {
+                    Some(h) => {
+                        self.close(false);
+                        wins::activate(h);
+                    }
+                    None => self.launch(id, false),
+                }
+            }
             Act::Media(c) => {
                 if c == media::Cmd::Toggle {
                     // Do not wait for the player to answer.

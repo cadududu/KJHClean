@@ -312,6 +312,12 @@ pub fn file_stem(path: &str) -> String {
 }
 
 /// Seconds since the last key press or mouse move.
+/// In small letters, as in the lists of sums.
+pub fn sha256(b: &[u8]) -> Option<String> {
+    use windows::Win32::Security::Cryptography::{BCryptHash, BCRYPT_SHA256_ALG_HANDLE};
+    let mut out = [0u8; 32];
+    unsafe { BCryptHash(BCRYPT_SHA256_ALG_HANDLE, None, b, &mut out) }.is_ok().then(|| out.iter().map(|b| format!("{b:02x}")).collect())
+}
 pub fn idle_seconds() -> u32 {
     unsafe {
         let mut i = LASTINPUTINFO { cbSize: size_of::<LASTINPUTINFO>() as u32, dwTime: 0 };

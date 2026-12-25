@@ -407,7 +407,10 @@ fn pin(list: &[u8]) -> Option<(String, String)> {
         }
         // With arguments it can be anything that program does, such as a web page in a window of its own.
         let plain = prop(&i, &PKEY_Link_Arguments).is_empty();
-        Some((id, if plain { target } else { String::new() }))
+        // The shortcut of an installer names its picture where others name their program.
+        let picture = Path::new(&target).extension().is_some_and(|e| e.eq_ignore_ascii_case("ico"));
+        let behind = if picture { i.GetDisplayName(SIGDN_FILESYSPATH).ok().and_then(|p| installer_target(Path::new(&take(p)))) } else { None };
+        Some((id, if plain { behind.unwrap_or(target) } else { String::new() }))
     }
 }
 

@@ -19,6 +19,7 @@ mod surface;
 mod take;
 mod ui;
 mod uia;
+mod update;
 mod views;
 mod win;
 
@@ -34,6 +35,7 @@ const HELP: &str = "kjh-clean [option]
   --restore     bring the Windows taskbar back
   --install     copy to your programs, with a shortcut
   --uninstall   remove that copy
+  --update      fetch and install the newest version
   --version";
 
 /// How long to wait for Explorer where there is nothing else to do.
@@ -75,6 +77,7 @@ fn main() {
         }
         "--install" => end(install::install()),
         "--uninstall" => end(install::uninstall()),
+        "--update" => end(update::now()),
         "--claude-statusline" => install::claude_line(),
         "--version" => println!("{} {}", smooth_core::APP, env!("CARGO_PKG_VERSION")),
         "--help" | "-h" | "/?" => println!("{HELP}"),

@@ -170,6 +170,10 @@ pub enum Act {
     Window(isize),
     CloseWindow(isize),
     Media(os::media::Cmd),
+    /// Look for a newer version, or install the one that was found.
+    Update,
+    /// Bring the program that plays to the front.
+    Player,
     Timer(i64),
     Focus,
     FocusFor(i64),
@@ -389,6 +393,7 @@ pub struct State {
     pub accounts: Vec<Plan>,
     pub found: crate::jobs::Found,
     pub github: Vec<(Date, u8, u32)>,
+    pub update: crate::update::Update,
     pub wallpaper: Option<Rc<Bitmap>>,
     pub wallpapers: Vec<String>,
     pub recent: Vec<(String, String)>,
@@ -476,6 +481,7 @@ impl State {
             accounts: vec![],
             found: Default::default(),
             github: vec![],
+            update: Default::default(),
             wallpaper: None,
             wallpapers: vec![],
             recent: vec![],
@@ -537,6 +543,15 @@ impl State {
         let under = |a: &str| id.strip_prefix(a).is_some_and(|r| r.starts_with('.'));
         let app = self.apps.iter().find(|a| a.id == *id).or_else(|| self.apps.iter().filter(|a| under(&a.id)).max_by_key(|a| a.id.len()));
         app.or_else(|| self.apps.iter().find(|a| !name.is_empty() && a.name == *name)).map_or(id, |a| &a.id).clone()
+    }
+    /// The app the song comes from. Some programs only give the name of their file.
+    pub fn player(&self) -> Option<String> {
+        let from = &self.track.as_ref()?.app;
+        let same = |a: &str| a.eq_ignore_ascii_case(from) || a.rsplit('\\').next().is_some_and(|n| n.eq_ignore_ascii_case(from));
+        if let Some(a) = self.apps.iter().find(|a| a.id == *from).or_else(|| self.apps.iter().find(|a| same(&a.id) || same(&a.target))) {
+            return Some(a.id.clone());
+        }
+        self.wins.iter().find(|w| w.aumid == *from || same(&w.exe)).and_then(|w| self.owner.get(&w.hwnd).cloned())
     }
     pub fn app_name(&self, id: &str) -> String {
         if let Some(a) = self.app(id) {

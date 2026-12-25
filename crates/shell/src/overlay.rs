@@ -44,6 +44,9 @@ pub struct Cargo {
     pub to: Option<Landing>,
 }
 
+/// How wide the end of the bar is that shows the desktop.
+const CORNER: f32 = 14.0;
+
 /// Which island a panel grows out of, if it does.
 pub fn grows_from(w: &What) -> Option<Island> {
     match w {
@@ -183,7 +186,7 @@ impl Overlay {
         root.Children()?.InsertAtTop(&bars)?;
         root.Children()?.InsertAtTop(&panels)?;
         let o = Overlay {
-            ctx: Ctx { apps: 0, monitor: m.id, w: m.w as f32 / scale, h: m.h as f32 / scale },
+            ctx: Ctx { apps: 0, monitor: m.id, other: !m.primary, w: m.w as f32 / scale, h: m.h as f32 / scale },
             m: m.clone(),
             scale,
             show,
@@ -516,6 +519,10 @@ impl Overlay {
             let y = if st.cfg.bar.edge == Edge::Bottom { self.m.h - strip } else { 0 };
             v.push((0, y, self.m.w, y + strip, 0));
         }
+        if let Some(r) = self.corner(st) {
+            let r = px(r, k);
+            v.push((r.x as i32, r.y as i32, r.right() as i32, r.bottom() as i32, 0));
+        }
         let resting: Vec<Rect> = self.bar.iter().filter(|b| self.side.shows(b.0) && matches!(b.1.what, What::Island(_))).map(|b| b.1.rect).collect();
         for r in resting {
             let r = px(self.to_the_edge(st, r), k);
@@ -580,6 +587,16 @@ impl Overlay {
         Some(f(&cx, surface))
     }
     /// What is at a point, from the top layer down.
+    /// The end of the bar, where a click shows the desktop. Without a strip of its own the bar
+    /// lies over other windows, and leaves their corners alone.
+    pub fn corner(&self, st: &State) -> Option<Rect> {
+        if !st.cfg.bar.corner || self.side != Side::Here || self.strip.is_none() {
+            return None;
+        }
+        let h = layout::STRIP;
+        let y = if st.cfg.bar.edge == Edge::Bottom { self.ctx.h - h } else { 0.0 };
+        Some(rect(self.ctx.w - CORNER, y, CORNER, h))
+    }
     pub fn hit(&self, st: &State, x: f32, y: f32) -> Option<(Slot, Option<Place>)> {
         let mut slots = vec![Slot::Menu, Slot::Sheet, Slot::Pop];
         // An open panel covers its neighbours.

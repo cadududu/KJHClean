@@ -214,6 +214,17 @@ pub struct Config {
     pub widgets: Vec<WidgetCfg>,
 }
 
+/// What happens when there is a newer version.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum Updates {
+    #[default]
+    Install,
+    Tell,
+    /// Nobody even asks.
+    Off,
+}
+
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct General {
@@ -227,6 +238,7 @@ pub struct General {
     pub clips_key: bool,
     pub clock: Clock,
     pub week_starts_monday: bool,
+    pub updates: Updates,
     pub welcomed: bool,
 }
 
@@ -257,6 +269,17 @@ pub struct Folder {
     pub apps: Vec<String>,
 }
 
+/// When the quick settings offer the brightness.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum Light {
+    /// Only for the panel of a laptop, where it always works.
+    #[default]
+    Laptop,
+    Always,
+    Never,
+}
+
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Bar {
@@ -265,6 +288,11 @@ pub struct Bar {
     pub spacing: Spacing,
     pub order: Vec<Island>,
     pub all_screens: bool,
+    /// The islands on the screens that are not the main one. `None`: the same as there.
+    pub others: Option<Vec<Island>>,
+    /// The end of the bar shows the desktop.
+    pub corner: bool,
+    pub brightness: Light,
     pub hide: Hide,
     /// Only while the bar never hides.
     pub reserve_space: bool,
@@ -393,6 +421,7 @@ impl Default for General {
             clips_key: true,
             clock: Clock::Auto,
             week_starts_monday: true,
+            updates: Updates::Install,
             welcomed: false,
         }
     }
@@ -422,6 +451,9 @@ impl Default for Bar {
             spacing: Spacing::Normal,
             order: vec![Disk, Memory, Cpu, Status, Pill, Apps, Tray],
             all_screens: true,
+            others: None,
+            corner: true,
+            brightness: Light::Laptop,
             hide: Hide::Never,
             reserve_space: true,
             magnify: true,
@@ -500,6 +532,20 @@ impl Bar {
     pub fn ungroup(&mut self, app: &str) {
         self.folders.iter_mut().for_each(|f| f.apps.retain(|a| a != app));
     }
+    /// The islands of the main screen, or of the `other` ones.
+    pub fn islands(&self, other: bool) -> &[Island] {
+        self.others.as_deref().filter(|_| other).unwrap_or(&self.order)
+    }
+    pub fn islands_mut(&mut self, other: bool) -> &mut Vec<Island> {
+        match &mut self.others {
+            Some(v) if other => v,
+            _ => &mut self.order,
+        }
+    }
+    /// Whether an island is on any screen.
+    pub fn has(&self, i: Island) -> bool {
+        self.order.contains(&i) || self.all_screens && self.islands(true).contains(&i)
+    }
 }
 impl Config {
     /// One bad value must not throw away the whole file, so each section is read on its own.
@@ -544,6 +590,16 @@ impl Config {
         for (must, at) in [(Island::Pill, self.bar.order.len() / 2), (Island::Status, 0), (Island::Apps, usize::MAX)] {
             if !self.bar.order.contains(&must) {
                 self.bar.order.insert(at.min(self.bar.order.len()), must);
+            }
+        }
+        if let Some(v) = &mut self.bar.others {
+            // These may do without the apps, but panels grow out of the other two.
+            let mut seen = std::collections::HashSet::new();
+            v.retain(|i| seen.insert(*i));
+            for (must, at) in [(Island::Pill, v.len() / 2), (Island::Status, 0)] {
+                if !v.contains(&must) {
+                    v.insert(at.min(v.len()), must);
+                }
             }
         }
         // An app is in one folder at most, and a folder with a single app is just that app.

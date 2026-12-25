@@ -22,6 +22,11 @@ public static class Tela {
   [DllImport("user32.dll")] public static extern void keybd_event(byte v, byte s, uint f, UIntPtr e);
   [DllImport("ntdll.dll")] static extern int NtSuspendProcess(IntPtr p);
   [DllImport("ntdll.dll")] static extern int NtResumeProcess(IntPtr p);
+  [DllImport("user32.dll")] static extern bool ShowWindow(IntPtr h, int c);
+  [DllImport("user32.dll")] static extern bool SetForegroundWindow(IntPtr h);
+  public static bool Existe(string t) { return FindWindowW(null, t) != IntPtr.Zero; }
+  public static void Minimizar(string t) { ShowWindow(FindWindowW(null, t), 6); }
+  public static void Frente(string t) { SetForegroundWindow(FindWindowW(null, t)); }
   static Process parado;
   // Quantos milissegundos o programa leva para responder; -1 se não responde.
   public static long Resposta() {
@@ -43,7 +48,7 @@ function Cores {
     $b = New-Object Drawing.Bitmap $r.Width, $r.Height
     $g = [Drawing.Graphics]::FromImage($b)
     $g.CopyFromScreen(0, 0, 0, 0, $b.Size)
-    $n = @{ Vermelha = 0; Azul = 0; Verde = 0 }
+    $n = @{ Vermelha = 0; Azul = 0; Verde = 0; Rosa = 0; Ciano = 0; Amarela = 0 }
     for ($y = 0; $y -lt $r.Height; $y += 4) {
         for ($x = 0; $x -lt $r.Width; $x += 4) {
             if ($y -lt 130 -and $x -lt 420) { continue }
@@ -51,6 +56,9 @@ function Cores {
             if ($c.R -gt 200 -and $c.G -lt 60 -and $c.B -lt 60) { $n.Vermelha++ }
             if ($c.B -gt 200 -and $c.G -lt 60 -and $c.R -lt 60) { $n.Azul++ }
             if ($c.G -gt 200 -and $c.R -lt 60 -and $c.B -lt 60) { $n.Verde++ }
+            if ($c.R -gt 200 -and $c.B -gt 200 -and $c.G -lt 60) { $n.Rosa++ }
+            if ($c.G -gt 200 -and $c.B -gt 200 -and $c.R -lt 60) { $n.Ciano++ }
+            if ($c.R -gt 200 -and $c.G -gt 200 -and $c.B -lt 60) { $n.Amarela++ }
         }
     }
     $g.Dispose(); $b.Dispose()
@@ -77,7 +85,25 @@ Janela Red 0 0 200 120
 Janela Blue 300 200 500 350 "`$t = New-Object Windows.Forms.Timer -Property @{ Interval = 3000 }; `$t.add_Tick({ `$t.Stop(); `$f.WindowState = 'Minimized' }); `$t.Start()"
 # Para de responder depois de aparecer.
 Janela Lime 210 0 200 120 "`$t = New-Object Windows.Forms.Timer -Property @{ Interval = 2000 }; `$t.add_Tick({ Start-Sleep 300 }); `$t.Start()"
-Start-Sleep 12
+# Páginas em um navegador de verdade: ele para de desenhar o que está coberto, como Spotify, Discord e Claude.
+$edge = @("${env:ProgramFiles(x86)}\Microsoft\Edge\Application\msedge.exe", "$env:ProgramFiles\Microsoft\Edge\Application\msedge.exe") | Where-Object { Test-Path $_ } | Select-Object -First 1
+function Pagina($nome, $cor) {
+    $html = "$env:RUNNER_TEMP\$nome.html"
+    Set-Content $html "<title>Pagina $nome</title><body style='background:$cor'></body>"
+    $script:abertos += Start-Process $edge -PassThru -ArgumentList "--user-data-dir=$env:RUNNER_TEMP\edge", '--no-first-run', '--no-default-browser-check', '--window-position=100,180', '--window-size=500,350', "--app=file:///$($html -replace '\\', '/')"
+    $fim = (Get-Date).AddSeconds(40)
+    while (-not [Tela]::Existe("Pagina $nome")) { if ((Get-Date) -gt $fim) { throw "a página $nome não abriu" }; Start-Sleep -Milliseconds 300 }
+    Start-Sleep 2
+}
+Pagina Amarela yellow
+[Tela]::Minimizar('Pagina Amarela')
+Pagina Ciano cyan
+Pagina Rosa magenta
+Janela Gray 40 140 700 460
+Start-Sleep 5
+# Minimizada quando já estava coberta: a pior situação.
+[Tela]::Minimizar('Pagina Ciano')
+Start-Sleep 4
 $p = Start-Process $Programa -PassThru
 Start-Sleep 8
 Conferir 'o programa abriu' (-not $p.HasExited) $p.Id
@@ -91,7 +117,7 @@ Tecla 0x1B; Tecla 0x1B $true; Tecla 0x12 $true
 Start-Sleep 1
 $texto = "antes $($antes | ConvertTo-Json -Compress), durante $($durante | ConvertTo-Json -Compress)" -replace '"', ''
 Write-Host "::notice::Alt+Tab: $texto"
-foreach ($c in @{ Vermelha = 'de uma janela normal' }, @{ Azul = 'de uma janela minimizada' }, @{ Verde = 'de um programa travado' }) {
+foreach ($c in @{ Vermelha = 'de uma janela normal' }, @{ Rosa = 'de um navegador coberto' }, @{ Azul = 'de uma janela minimizada' }, @{ Verde = 'de um programa travado' }) {
     $cor = @($c.Keys)[0]
     Conferir "o Alt+Tab mostra a prévia $($c[$cor])" ($durante[$cor] -gt $antes[$cor] + 300) $texto
 }

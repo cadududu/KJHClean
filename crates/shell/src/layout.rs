@@ -15,15 +15,16 @@ pub const STRIP: f32 = bar::PILL_H + MARGIN * 2.0 - 4.0;
 /// Places in units of the interface, on a screen of `w`×`h` such units. Fills in `ctx.apps`.
 /// `grown`: an island that has turned into a panel of that size; the others make room for it.
 pub fn islands(st: &State, sh: &Shared, ctx: &mut Ctx, grown: Option<(Island, (f32, f32))>) -> Vec<(Island, Rect)> {
-    let order = &st.cfg.bar.order;
+    let order = st.cfg.bar.islands(ctx.other);
     let (gap, slot) = (st.cfg.bar.spacing.gap(), st.cfg.bar.spacing.slot());
     let mid = order.iter().position(|i| *i == Island::Pill).unwrap_or(0);
     let mut items: Vec<_> = order.iter().filter(|i| bar::present(st, **i)).map(|i| Item { kind: *i, w: if *i == Island::Apps { 0.0 } else { bar::size(st, sh, *ctx, *i).0 } }).collect();
     // The apps take what the others leave.
-    let n = st.entries().len();
+    let apps = order.contains(&Island::Apps);
+    let n = if apps { st.entries().len() } else { 0 };
     loop {
         let others: f32 = items.iter().filter(|i| i.kind != Island::Apps).map(|i| i.w + gap).sum();
-        let (least, room) = (10.0 + slot, ctx.w - MARGIN * 2.0 - others);
+        let (least, room) = (if apps { 10.0 + slot } else { 0.0 }, ctx.w - MARGIN * 2.0 - others);
         ctx.apps = fit_apps(n, slot, least, room);
         if ctx.apps >= n.min(4) && room >= least {
             break;
@@ -88,7 +89,7 @@ mod tests {
     use smooth_compose::Gfx;
     fn screen(w: f32, h: f32) -> (Ctx, State) {
         let look = smooth_platform::util::SystemLook { dark: true, transparency: true, animations: true, h24: true };
-        (Ctx { apps: 0, monitor: 0, w, h }, State::new(Default::default(), look))
+        (Ctx { apps: 0, monitor: 0, other: false, w, h }, State::new(Default::default(), look))
     }
     fn shared() -> Shared {
         Gfx::fonts().unwrap()
@@ -127,6 +128,21 @@ mod tests {
             let (first, last) = (v[0].1, v[v.len() - 1].1);
             assert!(first.x >= MARGIN && (first.x - (w - last.right())).abs() <= 1.0, "{first:?} {last:?} on {w}");
         }
+    }
+    #[test]
+    fn other_screens_can_have_their_own_islands() {
+        let sh = shared();
+        let (mut ctx, mut st) = screen(1920.0, 1080.0);
+        let kinds = |st: &State, ctx: &mut Ctx| islands(st, &sh, ctx, None).iter().map(|i| i.0).collect::<Vec<_>>();
+        st.cfg.bar.order = vec![Island::Status, Island::Pill, Island::Apps, Island::Volume];
+        ctx.other = true;
+        assert_eq!(kinds(&st, &mut ctx), st.cfg.bar.order, "the same until asked for");
+        st.cfg.bar.others = Some(vec![Island::Pill, Island::Volume, Island::Volume]);
+        st.cfg.repair();
+        assert_eq!(kinds(&st, &mut ctx), [Island::Status, Island::Pill, Island::Volume]);
+        st.cfg.bar.islands_mut(true).retain(|i| *i != Island::Volume);
+        ctx.other = false;
+        assert_eq!(kinds(&st, &mut ctx), [Island::Status, Island::Pill, Island::Apps, Island::Volume]);
     }
     #[test]
     fn panels_and_menus_stay_on_the_screen() {

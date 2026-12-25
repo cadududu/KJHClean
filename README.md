@@ -35,7 +35,8 @@ e distribuído sob a GPL 3.0. Ele substitui a barra de tarefas, o menu Iniciar, 
 
 O programa ainda não tem assinatura digital, então o Windows pode avisar na primeira vez: clique em **Mais informações → Executar assim mesmo**.
 
-- **Atualizar**: baixe a versão nova e abra. Suas configurações continuam.
+- **Atualizar**: acontece sozinho, quando você está longe do PC. Em *Configurações → Sobre* dá para só avisar ou desligar. Se preferir, baixe
+  a versão nova e abra. Suas configurações continuam.
 - **Remover**: *Configurações do Windows → Aplicativos → Aplicativos instalados → KJH Clean → Desinstalar*. A barra do Windows volta.
 
 > **Ainda é uma versão inicial.** Use `kjh-clean --try` para experimentar ao lado da barra normal do Windows, sem mudar nada.
@@ -50,7 +51,7 @@ O programa ainda não tem assinatura digital, então o Windows pode avisar na pr
 - **Mais personalização**: sombras (desativadas, suaves ou fortes), espaçamento (compacto, normal ou amplo) e alinhamento
   (esquerda, centro ou direita).
 - **Sombras e espaços refeitos**: a sombra de uma ilha não escurece mais a vizinha.
-- **Mais segurança**: sem atualizador automático, dados locais criptografados e nenhum terminal aberto escondido.
+- **Mais segurança**: dados locais criptografados e nenhum terminal aberto escondido.
 - **Correções**: a barra que sumia e não voltava, painéis que piscavam e o Iniciar que não percebia aplicativos instalados ou removidos.
 
 A lista completa está em [CHANGELOG.md](CHANGELOG.md).
@@ -100,10 +101,11 @@ e não é preciso ser administrador.
 
 ## Privacidade e segurança
 
-Não há telemetria, conta nem atualizador. O programa só usa a internet para o que você ligar:
+Não há telemetria nem conta. O programa só usa a internet para isto:
 
 | | |
 |---|---|
+| Atualizações | pergunta ao GitHub, a cada seis horas, qual é a versão mais nova (dá para desligar) |
 | Clima | a cidade que você digitou e as coordenadas dela, para o [Open-Meteo](https://open-meteo.com) |
 | Letras de música | título, artista e duração, para o [LRCLIB](https://lrclib.net) |
 | GitHub | a página pública de contribuições do usuário que você informar |

@@ -129,7 +129,8 @@ pub fn mend(pins: &[String], shortcuts: &[(String, String)], apps: &[(&str, &str
         let app = if known { None } else { match_app("", exe, apps) };
         let id = match app {
             Some(i) => apps[i].0,
-            None if known || exe.is_empty() || apps.is_empty() => p,
+            // The name of a program alone starts nothing.
+            None if known || !exe.contains('\\') || apps.is_empty() => p,
             None => exe,
         };
         let id = id.to_string();

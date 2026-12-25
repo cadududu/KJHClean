@@ -186,6 +186,8 @@ pub struct Ctx {
     /// How many app buttons fit in the bar.
     pub apps: usize,
     pub monitor: isize,
+    /// Not the main screen.
+    pub other: bool,
     pub w: f32,
     pub h: f32,
 }

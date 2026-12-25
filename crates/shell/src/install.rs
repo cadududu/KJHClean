@@ -73,6 +73,10 @@ fn stop(file: &Path) -> Done {
 pub fn is_installer(p: &Path) -> bool {
     p.file_stem().is_some_and(|n| n.to_string_lossy().to_lowercase().starts_with("kjh-clean-instalar"))
 }
+/// Whether this is the copy in the user's programs.
+pub fn installed() -> bool {
+    exe() == home().join("kjh-clean.exe")
+}
 pub fn opened_to_install() -> bool {
     is_installer(&exe())
 }

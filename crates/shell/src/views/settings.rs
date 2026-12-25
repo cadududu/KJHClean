@@ -3,6 +3,7 @@ use super::bar::{limit, utc};
 use super::welcome::mark;
 use crate::state::*;
 use crate::ui::*;
+use crate::update::Update;
 use smooth_core::config::*;
 use smooth_core::i18n::{plural, tr};
 use smooth_core::usage::seats;
@@ -226,6 +227,11 @@ fn rows(l: &mut List, p: Page) {
             l.pick(tr("Alignment"), "", picks!(cfg.bar.along, bar.along; tr("Left") => Along::Left, tr("Centre") => Along::Middle, tr("Right") => Along::Right));
             l.pick(tr("Spacing"), "", picks!(cfg.bar.spacing, bar.spacing; tr("Compact") => Spacing::Compact, tr("Normal") => Spacing::Normal, tr("Wide") => Spacing::Wide));
             l.toggle(tr("On every screen"), "", cfg.bar.all_screens, |c| c.bar.all_screens ^= true);
+            if cfg.bar.all_screens {
+                l.toggle(tr("Other screens have their own islands"), tr("Choose them below, or drag them there"), cfg.bar.others.is_some(), |c| {
+                    c.bar.others = if c.bar.others.is_some() { None } else { Some(c.bar.order.clone()) }
+                });
+            }
             l.pick(
                 tr("Hide by itself"),
                 tr("Touch the edge of the screen to bring it back"),
@@ -236,12 +242,36 @@ fn rows(l: &mut List, p: Page) {
                 Hide::Covered => l.note(tr("The bar leaves while a window reaches it. The pill still comes out for notifications, codes and the volume.")),
                 Hide::Always => l.note(tr("The pill still comes out for notifications, codes and the volume.")),
             }
+            if cfg.bar.hide == Hide::Never && cfg.bar.reserve_space {
+                l.toggle(tr("Show the desktop from the corner"), tr("Click the very end of the bar"), cfg.bar.corner, |c| c.bar.corner ^= true);
+            }
             l.section(tr("Islands"));
             l.note(tr("Drag islands along the bar to arrange them."));
             for i in Island::ALL.iter().copied().filter(|i| !i.fixed()) {
                 let on = cfg.bar.order.contains(&i);
                 l.switch(island_name(i), "", on, Act::Set(Rc::new(move |c| if on { c.bar.order.retain(|x| *x != i) } else { c.bar.order.push(i) })));
             }
+            if let (Some(own), true) = (&cfg.bar.others, cfg.bar.all_screens) {
+                l.section(tr("Islands on the other screens"));
+                for i in Island::ALL.iter().copied().filter(|i| !i.fixed() || *i == Island::Apps) {
+                    let on = own.contains(&i);
+                    let flip = move |c: &mut Config| {
+                        let v = c.bar.islands_mut(true);
+                        if on {
+                            v.retain(|x| *x != i)
+                        } else {
+                            v.push(i)
+                        }
+                    };
+                    l.switch(island_name(i), "", on, Act::Set(Rc::new(flip)));
+                }
+            }
+            l.section(tr("Quick settings"));
+            l.pick(
+                tr("Brightness"),
+                tr("Many desktop monitors do not obey it"),
+                picks!(cfg.bar.brightness, bar.brightness; tr("Only on laptops") => Light::Laptop, tr("Always") => Light::Always, tr("Never") => Light::Never),
+            );
             l.section(tr("Apps"));
             l.toggle(tr("Magnify icons"), "", cfg.bar.magnify, |c| c.bar.magnify ^= true);
             l.toggle(tr("Show names while pointing"), "", cfg.bar.labels, |c| c.bar.labels ^= true);
@@ -437,12 +467,27 @@ fn rows(l: &mut List, p: Page) {
             );
             l.button(tr("Delete everything I copied"), tr("Only what you pinned is kept"), tr("Delete now"), Act::StashClear);
             l.section(tr("What goes online"));
-            l.note(tr("Nothing unless you switch it on: weather (Open-Meteo), lyrics (LRCLIB), calendars and widgets at the addresses you add, public contributions from GitHub. Web searches open in your browser."));
+            l.note(tr("Whether there is a new version, from GitHub, unless you switch it off. Only what you switch on: weather (Open-Meteo), lyrics (LRCLIB), calendars and widgets at the addresses you add, public contributions from GitHub. Web searches open in your browser."));
             l.button(tr("Your data"), "", tr("Open folder"), Act::Url(smooth_platform::util::data_dir().to_string_lossy().into_owned()));
         }
         Page::About => {
             l.section(smooth_core::APP);
-            l.row(&format!("{} {}", tr("Version"), env!("CARGO_PKG_VERSION")), tr("No updater: only you change this copy"), 0.0);
+            let title = format!("{} {}", tr("Version"), env!("CARGO_PKG_VERSION"));
+            let found = |v: &str| tr("Version {} is out").replace("{}", v);
+            let (state, button) = match &st.update {
+                Update::Unknown => (String::new(), tr("Look for updates")),
+                Update::Looking => (tr("Looking…").to_string(), tr("Look for updates")),
+                Update::None => (tr("This is the newest version").to_string(), tr("Look for updates")),
+                Update::Found(v) => (found(v), tr("Update now")),
+                Update::Ready(v, _) => (found(v), tr("Update now")),
+                Update::Failed => (tr("The update did not work. Nothing was changed").to_string(), tr("Look for updates")),
+            };
+            l.button(&title, &state, button, Act::Update);
+            l.pick(
+                tr("Updates"),
+                tr("Asks GitHub every six hours; installs while you are away"),
+                picks!(cfg.general.updates, general.updates; tr("Automatic") => Updates::Install, tr("Only tell me") => Updates::Tell, tr("Off") => Updates::Off),
+            );
             l.note(tr("Free software under the GPL 3.0 licence. Based on Smooth, by its contributors (github.com/fursonek/smooth). Not connected with Microsoft."));
             l.button(tr("Quit"), tr("The Windows taskbar comes back at once"), tr("Quit"), Act::Quit);
         }

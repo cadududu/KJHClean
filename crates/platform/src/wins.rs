@@ -191,6 +191,18 @@ pub fn activate(h: isize) {
     }
     front(h);
 }
+/// Everything out of the way of the desktop, or back again. Explorer does it, so it may take a while.
+pub fn toggle_desktop() {
+    crate::util::earn_foreground();
+    crate::util::thread("desktop", || unsafe {
+        use windows::Win32::System::Com::*;
+        let _ = CoInitializeEx(None, COINIT_APARTMENTTHREADED);
+        if let Ok(shell) = CoCreateInstance::<_, windows::Win32::UI::Shell::IShellDispatch4>(&windows::Win32::UI::Shell::Shell, None, CLSCTX_ALL) {
+            let _ = shell.ToggleDesktop();
+        }
+        CoUninitialize();
+    });
+}
 /// Give it the keyboard, whatever state it is in.
 pub fn front(h: isize) {
     crate::util::earn_foreground();

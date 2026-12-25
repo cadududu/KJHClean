@@ -1,5 +1,22 @@
 # Mudanças
 
+## KJH Clean 0.5.4
+
+### Novo
+
+- Atualização automática: o programa consulta o GitHub e instala a versão nova quando você está longe do PC. Em *Configurações → Sobre* dá para
+  procurar na hora, só avisar ou desligar.
+- Clique bem no final da barra, no canto da tela, para mostrar a área de trabalho. Outro clique traz as janelas de volta.
+- Cada monitor do seu jeito: em *Configurações → Barra*, ligue "Barra diferente nos outros monitores" e escolha as ilhas, ou arraste lá mesmo.
+- Clicar em qualquer lugar do cartão da música abre o programa que está tocando, como o Spotify.
+
+### Melhor
+
+- Alt+Tab e prévias da barra: Spotify, Discord, Claude, navegadores e parecidos não aparecem mais vazios quando estão cobertos por outra janela.
+- Todas as ilhas podem ser arrastadas pela barra, inclusive a pílula do meio, e também por uma parte vazia.
+- O controle de brilho aparece só em notebooks, porque muitos monitores não obedecem. Dá para mudar em *Configurações → Barra*.
+- Aplicativos cujo atalho aponta para o ícone, como o TeamSpeak, não aparecem mais duas vezes.
+
 ## KJH Clean 0.5.3
 
 ### Novo

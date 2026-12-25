@@ -126,6 +126,11 @@ fn media(ui: &mut Ui, r: Rect) {
     let Some(t) = &st.track else { return };
     let tint = music_color(st);
     ui.p.fill_gradient(r, 18.0, &[(0.0, tint.alpha(0.26)), (1.0, tint.alpha(0.07))], true);
+    // Below everything else on the card, so the buttons keep working.
+    let name = st.player().map(|id| st.app_name(&id)).unwrap_or_default();
+    if !name.is_empty() {
+        ui.spot(r, &tr("Open {}").replace("{}", &name), 18.0, Act::Player);
+    }
     let mut a = r.inset(12.0, 12.0);
     let cover = a.cut_left(92.0);
     match &st.cover {

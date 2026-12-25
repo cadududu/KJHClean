@@ -286,7 +286,7 @@ pub fn view(p: &mut Painter, st: &State, ctx: Ctx, w: &What, r: Rect) -> Out {
 }
 fn paint(gfx: &Rc<Gfx>, st: &State, list: &[What], scale: f32) -> Result<(u32, u32, Vec<u8>)> {
     let sh = &gfx.shared;
-    let mut ctx = Ctx { apps: 10, monitor: 1, w: 1920.0, h: 1080.0 };
+    let mut ctx = Ctx { apps: 10, monitor: 1, other: false, w: 1920.0, h: 1080.0 };
     const GAP: f32 = 28.0;
     let many = list.len() > 1;
     let sizes: Vec<(f32, f32)> = list.iter().map(|x| views::size(st, sh, ctx, x)).collect();
@@ -464,7 +464,7 @@ fn demo(dark: bool, wall: Option<&str>, accent: Option<Color>) -> State {
     };
     st.wifi_ask = Some("Biblioteca".into());
     st.battery = Some(os::power::Battery { percent: 78, charging: false, plugged: false, saver: false, minutes: Some(312) });
-    st.screens = vec![os::power::Screen { monitor: 1, level: 0.7 }];
+    st.screens = vec![os::power::Screen { monitor: 1, level: 0.7, own: true }];
     st.mode = Some(os::power::Mode::Balanced);
     st.plans = vec![os::power::Plan { id: 1, name: "Equilibrado".into(), active: true }, os::power::Plan { id: 2, name: "Alto desempenho".into(), active: false }];
     const GB: u64 = 1 << 30;

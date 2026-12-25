@@ -139,6 +139,9 @@ jobs:
       - name: Testar o Alt+Tab e travamentos
         timeout-minutes: 8
         run: ./.github/testar-janelas.ps1 target/release/kjh-clean.exe
+      - name: Testar o mouse na barra
+        timeout-minutes: 8
+        run: ./.github/testar-mouse.ps1 target/release/kjh-clean.exe
       - name: Testar a instalação
         timeout-minutes: 8
         run: ./.github/testar-instalador.ps1 target/release/kjh-clean.exe
@@ -148,3 +151,24 @@ jobs:
           name: kjh-clean-x64
           path: target/release/kjh-clean.exe
           if-no-files-found: error
+
+  atualizacao:
+    name: Atualização
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - name: Baixar o código
+        uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+        with:
+          persist-credentials: false
+      - name: Preparar o Rust
+        run: rustup update stable --no-self-update && rustup default stable
+      - name: Compilar uma cópia que se diz antiga
+        run: |
+          $t = [IO.File]::ReadAllText("$PWD/Cargo.toml")
+          [IO.File]::WriteAllText("$PWD/Cargo.toml", ([regex]'(?m)^version = "[^"]+"').Replace($t, 'version = "0.0.1"', 1))
+          cargo update --workspace
+          cargo build --profile fast -p smooth-shell
+      - name: Testar a atualização automática
+        timeout-minutes: 8
+        run: ./.github/testar-atualizacao.ps1 target/fast/kjh-clean.exe

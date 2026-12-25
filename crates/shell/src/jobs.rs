@@ -57,6 +57,8 @@ pub enum Msg {
     Towns(Vec<Town>),
     Events(Vec<Event>),
     Github(Vec<(Date, u8, u32)>),
+    /// What came of looking for a newer version, and whether the user had asked for it.
+    Update(crate::update::Update, bool),
     Lyrics(String, Option<Lyrics>),
     Readings(Vec<Reading>),
     Limits(Vec<Plan>, Found),
@@ -329,6 +331,11 @@ pub fn calendars(link: &Link, urls: Vec<String>) {
 }
 fn hash(s: &str) -> u64 {
     s.bytes().fold(0xcbf2_9ce4_8422_2325, |h, b| (h ^ b as u64).wrapping_mul(0x100_0000_01b3))
+}
+/// Look for a newer version, with `fetch` bring it here. `asked`: the user is waiting for the answer.
+pub fn update(link: &Link, fetch: bool, asked: bool) {
+    let link = link.clone();
+    thread("update", move || link.send(Msg::Update(crate::update::look(fetch), asked)));
 }
 pub fn github(link: &Link, user: &str) {
     if user.is_empty() || !user.chars().all(|c| c.is_ascii_alphanumeric() || c == '-') {

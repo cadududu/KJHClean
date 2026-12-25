@@ -10,7 +10,10 @@ Ajuda muito informar a versão (`kjh-clean --version`), a versão do Windows (`w
 ## O que o programa faz para proteger você
 
 - Não pede administrador, não instala serviço e não injeta nada em outros programas.
-- Não tem telemetria, conta nem atualizador automático.
+- Não tem telemetria nem conta.
+- As atualizações vêm só das versões publicadas neste repositório, por `https://`, e o arquivo só é aberto se o SHA-256 for o que foi publicado com ele.
+  Isso protege contra arquivos trocados ou incompletos no caminho, mas não se alguém tomar a conta do GitHub que publica. Quem preferir pode desligar
+  em *Configurações → Sobre*.
 - Carrega bibliotecas somente da pasta do sistema, para que ninguém coloque uma falsa ao lado do programa.
 - Criptografa tarefas, compromissos, textos copiados e tempo de tela para o seu usuário do Windows.
 - Nunca grava códigos de login no disco.

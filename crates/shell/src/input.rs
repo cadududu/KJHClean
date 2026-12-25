@@ -39,6 +39,8 @@ pub enum Grab {
     /// An app being moved along the bar.
     App(String, isize),
     Island(Island),
+    /// Pressed on an empty part of an island.
+    Edge(Island, f32),
     /// A window hanging on the pointer by its picture.
     Window,
 }
@@ -65,6 +67,7 @@ impl App {
                 if matches!(self.grab, Grab::None) && !self.run.hands_off {
                     if let Some(n) = self.index(h) {
                         self.point(n, None);
+                        self.at_corner(n, None);
                     }
                 }
             }
@@ -102,6 +105,7 @@ impl App {
         let (x, y) = self.screens[n].point(x, y);
         match &self.grab {
             Grab::None => {
+                self.at_corner(n, Some((x, y)));
                 self.point(n, Some((x, y)));
                 self.point_clip();
             }
@@ -128,14 +132,11 @@ impl App {
                         self.grab = Grab::App(key, h);
                         self.drag_app(n, x);
                     }
-                    (Slot::Bar(i), None) if far > ISLAND_DRAG && *i != Island::Pill && self.shown.panel.is_none() => {
-                        let i = *i;
-                        let place = *place;
-                        self.hide_tip();
+                    (Slot::Bar(i), None) if far > ISLAND_DRAG && self.is_island(n, *slot) => {
+                        let (i, place) = (*i, *place);
                         self.squeeze(n, Slot::Bar(i), false);
                         self.feel(n, Slot::Bar(i), place, None);
-                        self.grab = Grab::Island(i);
-                        self.drag_island(n, i, x);
+                        self.lift_island(n, i, x);
                     }
                     // Pulled out of its folder, it is on the bar at once.
                     (Slot::Pop, Some(key)) if far > WINDOW_DRAG && matches!(self.panel(), Some(What::Folder(_))) => {
@@ -174,6 +175,12 @@ impl App {
             Grab::Island(i) => {
                 let i = *i;
                 self.drag_island(n, i, x);
+            }
+            Grab::Edge(i, px) => {
+                if (x - px).abs() > ISLAND_DRAG {
+                    let i = *i;
+                    self.lift_island(n, i, x);
+                }
             }
             Grab::Window => {}
         }
@@ -306,6 +313,13 @@ impl App {
     }
     /// The pointer has rested on something long enough.
     pub fn show_tip(&mut self) {
+        if let Some(s) = self.corner.and_then(|n| self.screens.get(n)) {
+            if let Some(from) = s.corner(&self.st).filter(|_| self.shown.panel.is_none() && self.shown.menu.is_none()) {
+                self.shown.tip = Some(Panel { what: What::Tip(tr("Show the desktop").into()), monitor: s.m.id, from });
+                self.dirty |= topic::VIEW;
+            }
+            return;
+        }
         let Some((win, slot, Some(place))) = self.hover else { return };
         let Some(n) = self.index(win) else { return };
         if !matches!(self.grab, Grab::None) || self.shown.menu.is_some() {
@@ -350,13 +364,23 @@ impl App {
             // The menu was in the way of whatever is under it: this click only closed it.
             return;
         }
-        let Some((slot, place)) = hit else { return };
+        let Some((slot, place)) = hit else {
+            if button == Button::Left && self.in_corner(n, x, y) {
+                self.close(false);
+                wins::toggle_desktop();
+            }
+            return;
+        };
         let Some((spot, r)) = place.and_then(|p| self.screens[n].spot(slot, p)).map(|(s, r)| (s.clone(), r)) else {
             // On an empty part of the bar the right button still means the bar's menu.
             if self.is_island(n, slot) && button == Button::Right {
                 self.open_menu(What::Menu(Menu::Bar), self.screens[n].m.id, x, y);
             } else {
                 self.set_field(self.home_field());
+                if let (Slot::Bar(i), Button::Left, true) = (slot, button, self.is_island(n, slot)) {
+                    win::capture(Some(h));
+                    self.grab = Grab::Edge(i, x);
+                }
             }
             return;
         };
@@ -499,7 +523,26 @@ impl App {
                 self.shown.cargo = None;
                 self.dirty |= topic::VIEW;
             }
-            Grab::Text(..) => {}
+            Grab::Text(..) | Grab::Edge(..) => {}
+        }
+    }
+
+    fn in_corner(&self, n: usize, x: f32, y: f32) -> bool {
+        self.screens[n].corner(&self.st).is_some_and(|r| r.contains(x, y)) && self.screens[n].hit(&self.st, x, y).is_none()
+    }
+    /// The end of the bar says what it is for.
+    fn at_corner(&mut self, n: usize, at: Option<(f32, f32)>) {
+        let on = at.filter(|(x, y)| self.in_corner(n, *x, *y)).map(|_| n);
+        if on != self.corner {
+            // Whatever was pointed at before goes first, and takes its own tip with it.
+            self.point(n, at);
+            self.corner = on;
+            if on.is_none() {
+                self.hide_tip();
+                self.hover = None;
+            } else {
+                self.after(Tick::Tip, 450);
+            }
         }
     }
 
@@ -617,17 +660,25 @@ impl App {
         let entries = self.st.entries();
         self.st.order = smooth_core::tasks::reorder(&self.st.order, &entries, 0, 0);
     }
+    /// An island is on the pointer from now on.
+    fn lift_island(&mut self, n: usize, i: Island, x: f32) {
+        self.hide_tip();
+        self.close(false);
+        self.grab = Grab::Island(i);
+        self.drag_island(n, i, x);
+    }
     fn drag_island(&mut self, n: usize, i: Island, x: f32) {
         self.shown.held = Some((i, x));
         self.dirty |= topic::VIEW;
         // The first island to the right of the pointer comes after it.
         let next = self.screens[n].bar.iter().filter(|b| b.0 != i && b.1.rect.cx() > x).min_by(|a, b| a.1.rect.x.total_cmp(&b.1.rect.x)).map(|b| b.0);
-        let mut order = self.st.cfg.bar.order.clone();
+        let other = self.screens[n].ctx.other;
+        let mut order = self.st.cfg.bar.islands(other).to_vec();
         order.retain(|o| *o != i);
         let at = next.and_then(|k| order.iter().position(|o| *o == k)).unwrap_or(order.len());
         order.insert(at, i);
-        if order != self.st.cfg.bar.order {
-            self.set(|c| c.bar.order = order);
+        if order != self.st.cfg.bar.islands(other) {
+            self.set(|c| *c.bar.islands_mut(other) = order);
         }
     }
 

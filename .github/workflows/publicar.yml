@@ -35,6 +35,9 @@ jobs:
       - name: Testar o Alt+Tab e travamentos
         timeout-minutes: 8
         run: ./.github/testar-janelas.ps1 target/release/kjh-clean.exe
+      - name: Testar o mouse na barra
+        timeout-minutes: 8
+        run: ./.github/testar-mouse.ps1 target/release/kjh-clean.exe
       - name: Testar a instalação
         timeout-minutes: 8
         run: ./.github/testar-instalador.ps1 target/release/kjh-clean.exe

@@ -229,6 +229,8 @@ unsafe extern "system" fn proc(h: HWND, m: u32, w: WPARAM, l: LPARAM) -> LRESULT
 }
 
 pub const CLASS: PCWSTR = w!("KjhClean");
+/// Chromium looks for a window of this name, the switcher of Windows, to know when covered windows have to be drawn.
+const HERALD: PCWSTR = w!("MultitaskingViewFrame");
 /// Versions up to 0.5.1 look for `KjhCleanHost` and send it messages, which this one does not take.
 const HOST: PCWSTR = w!("KjhCleanHost2");
 const OLD_HOST: PCWSTR = w!("KjhCleanHost");
@@ -237,7 +239,7 @@ pub fn register() -> Result<()> {
     unsafe {
         let hi = GetModuleHandleW(None)?;
         IDS.set([RegisterWindowMessageW(w!("SHELLHOOK")), RegisterWindowMessageW(w!("TaskbarCreated"))]);
-        for name in [CLASS, HOST] {
+        for name in [CLASS, HOST, HERALD] {
             let wc = WNDCLASSW { style: CS_DBLCLKS, lpfnWndProc: Some(proc), hInstance: hi.into(), lpszClassName: name, hCursor: LoadCursorW(None, IDC_ARROW)?, ..Default::default() };
             if RegisterClassW(&wc) == 0 {
                 return Err(Error::from_thread());
@@ -270,6 +272,16 @@ pub fn host() -> Result<isize> {
         }
         smooth_platform::clipboard::watch(id(h));
         Ok(id(h))
+    }
+}
+
+/// A window that nobody sees. While it is shown, browsers and programs made with them keep
+/// drawing windows that are covered, so that there is something in their pictures.
+pub fn herald() -> Result<isize> {
+    unsafe {
+        let hi = GetModuleHandleW(None)?;
+        let style = WS_EX_NOREDIRECTIONBITMAP | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE | WS_EX_TRANSPARENT;
+        Ok(id(CreateWindowExW(style, HERALD, w!(""), WS_POPUP, -32000, -32000, 1, 1, None, None, Some(hi.into()), None)?))
     }
 }
 

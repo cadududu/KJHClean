@@ -1,16 +1,18 @@
 //! The program: one thread that waits, hears what happened, changes the state and repaints
 //! what the change touched. Between events it sleeps.
 use crate::icons::FACE;
+use crate::install;
 use crate::jobs::{self, Link, Loader, Msg};
 use crate::overlay::{in_the_middle, Overlay, Panel, Scene, Shown, Side, Slot};
 use crate::state::*;
 use crate::surface::{Place, Poke, LEAP};
+use crate::update::Update;
 use crate::views::topic;
 use crate::win::{self, Call, Ev};
 use smooth_compose::{Bitmap, Gfx};
 use smooth_core::agents::{Agent, Phase};
 use smooth_core::color::{Color, Palette};
-use smooth_core::config::{Agents, Config, Edge, Glass, Hide, Island, MotionSpeed, MotionStyle, Seat, Theme};
+use smooth_core::config::{Agents, Config, Edge, Glass, Hide, Island, MotionSpeed, MotionStyle, Seat, Theme, Updates};
 use smooth_core::edit::TextBox;
 use smooth_core::i18n::tr;
 use smooth_core::stash::StashKind;
@@ -68,6 +70,10 @@ pub enum Tick {
     Weather,
     Calendars,
     Github,
+    /// Is there a newer version?
+    Update,
+    /// It is here; is this a good moment?
+    Quiet,
     Limits,
     Widgets,
     Agents,
@@ -166,6 +172,11 @@ pub struct App {
     before: isize,
     active: bool,
     passing: Option<Passing>,
+    /// The screen whose end of the bar is pointed at.
+    pub corner: Option<usize>,
+    /// The window that tells other programs that pictures of them are on show.
+    herald: isize,
+    heralded: bool,
     // The world outside.
     /// Screens covered by something that is full screen, and those where a window reaches the bar.
     pub covered: Vec<isize>,
@@ -263,6 +274,9 @@ impl App {
             soft: false,
             before: 0,
             passing: None,
+            corner: None,
+            herald: win::herald().unwrap_or(0),
+            heralded: false,
             active: false,
             covered: vec![],
             reached: vec![],
@@ -301,6 +315,10 @@ impl App {
         let now = Instant::now();
         for t in [Tick::Minute, Tick::Weather, Tick::Calendars, Tick::Github, Tick::Limits, Tick::Widgets, Tick::Agents, Tick::Look] {
             a.at(t, now);
+        }
+        a.after(Tick::Update, 60_000);
+        if !run.hands_off && !run.trial && crate::update::arrived() {
+            a.say(&tr("KJH Clean is now version {}").replace("{}", env!("CARGO_PKG_VERSION")), "");
         }
         a.arrived();
         if !a.st.cfg.general.welcomed && !run.hands_off {
@@ -377,7 +395,17 @@ impl App {
     }
 
     /// Repaint what changed and find out when something happens next.
+    /// Programs made of web pages stop drawing while they are covered, unless pictures of windows are on show.
+    fn announce(&mut self) {
+        let on = keys::SWITCHING.load(Relaxed) || self.shown.cargo.is_some() || matches!(self.panel(), Some(What::Switcher | What::Windows(_)));
+        if on != self.heralded && self.herald != 0 {
+            self.heralded = on;
+            win::visible(self.herald, on);
+        }
+    }
+
     fn settle(&mut self) -> Option<Instant> {
+        self.announce();
         if self.dirty != 0 {
             self.aside();
             let dirty = std::mem::take(&mut self.dirty);
@@ -437,7 +465,7 @@ impl App {
             _ => None,
         };
         let measured = |i: &Island| matches!(i, Island::Memory | Island::Cpu | Island::Disk | Island::Network);
-        let stats = widget.is_some_and(|i| measured(&i)) || bar && self.st.cfg.bar.order.iter().any(measured);
+        let stats = widget.is_some_and(|i| measured(&i)) || bar && Island::ALL.iter().any(|i| measured(i) && self.st.cfg.bar.has(*i));
         if stats && !self.waiting(Tick::Stats) {
             // Real numbers as soon as possible: the processor's load needs two looks.
             self.after(
@@ -607,6 +635,23 @@ impl App {
                     self.after(Tick::Calendars, 30 * 60_000);
                 }
             }
+            Tick::Update => {
+                self.after(Tick::Update, 6 * 60 * 60_000);
+                let mode = self.st.cfg.general.updates;
+                let busy = matches!(self.st.update, Update::Looking | Update::Ready(..));
+                if mode != Updates::Off && !busy && !self.run.hands_off && !self.run.trial {
+                    jobs::update(&self.link, mode == Updates::Install && install::installed(), false);
+                }
+            }
+            Tick::Quiet => {
+                let Update::Ready(v, file) = self.st.update.clone() else { return };
+                // The bar is gone for a second or two, so not while somebody is looking.
+                if util::idle_seconds() >= 120 && !self.game && self.covered.is_empty() && self.shown.panel.is_none() {
+                    self.install_update(&v, &file);
+                } else {
+                    self.after(Tick::Quiet, 30_000);
+                }
+            }
             Tick::Github => {
                 if !self.st.cfg.feeds.github.is_empty() {
                     jobs::github(&self.link, &self.st.cfg.feeds.github);
@@ -615,10 +660,10 @@ impl App {
             }
             Tick::Limits => {
                 jobs::limits(&self.link, &self.st.cfg.ai);
-                self.after(Tick::Limits, if self.st.cfg.bar.order.contains(&Island::Ai) { 60_000 } else { 600_000 });
+                self.after(Tick::Limits, if self.st.cfg.bar.has(Island::Ai) { 60_000 } else { 600_000 });
             }
             Tick::Widgets => {
-                let wanted = self.st.cfg.bar.order.contains(&Island::Custom) || matches!(self.panel(), Some(What::Widget(Island::Custom)));
+                let wanted = self.st.cfg.bar.has(Island::Custom) || matches!(self.panel(), Some(What::Widget(Island::Custom)));
                 if wanted && !self.st.cfg.widgets.is_empty() {
                     jobs::widgets(&self.link, self.st.cfg.widgets.clone());
                     let mins = self.st.cfg.widgets.iter().map(|w| w.refresh_minutes).min().unwrap_or(15).max(5);
@@ -1020,6 +1065,19 @@ impl App {
             Msg::Events(v) => {
                 st.events = v;
                 self.dirty |= topic::AGENDA;
+            }
+            Msg::Update(u, asked) => {
+                let news = st.update != u;
+                st.update = u.clone();
+                self.dirty |= topic::VIEW;
+                match u {
+                    Update::Ready(v, file) if asked => self.install_update(&v, &file),
+                    // It was started once and did not take over. The user can still do it by hand.
+                    Update::Ready(v, _) if crate::update::tried(&v) => self.st.update = Update::Found(v),
+                    Update::Ready(..) if self.st.cfg.general.updates == Updates::Install => self.after(Tick::Quiet, 0),
+                    Update::Found(v) if news && !asked => self.say(&tr("Version {} is out").replace("{}", &v), tr("Install it in Settings, About")),
+                    _ => {}
+                }
             }
             Msg::Github(v) => {
                 st.github = v;
@@ -1664,6 +1722,27 @@ impl App {
         }
     }
     /// A message of our own.
+    fn install_update(&mut self, v: &str, file: &std::path::PathBuf) {
+        // The installer asks this copy to quit, which saves everything first.
+        if !crate::update::start(v, file) {
+            self.st.update = Update::Failed;
+            self.dirty |= topic::VIEW;
+        }
+    }
+    pub fn update_now(&mut self) {
+        match self.st.update.clone() {
+            Update::Looking => {}
+            Update::Ready(v, file) => self.install_update(&v, &file),
+            Update::Found(_) if !install::installed() => {
+                util::open(crate::update::PAGE);
+            }
+            found => {
+                self.st.update = Update::Looking;
+                self.dirty |= topic::VIEW;
+                jobs::update(&self.link, matches!(found, Update::Found(_)), true);
+            }
+        }
+    }
     pub fn say(&mut self, title: &str, body: &str) {
         let n = notify::Note { id: 0, app: smooth_core::APP.into(), aumid: String::new(), title: title.into(), body: body.into(), at: util::now(), face: None };
         self.st.toast = Some(Toast { note: n, until: Instant::now() + Duration::from_secs(self.st.cfg.alerts.seconds as u64), to: To::Sender });
@@ -1825,7 +1904,7 @@ impl App {
         if was.ai != now.ai {
             self.after(Tick::Limits, 0);
         }
-        if was.widgets != now.widgets || was.bar.order.contains(&Island::Custom) != now.bar.order.contains(&Island::Custom) {
+        if was.widgets != now.widgets || was.bar.has(Island::Custom) != now.bar.has(Island::Custom) {
             self.st.readings.clear();
             self.later(Tick::Widgets, 0);
         }

@@ -191,6 +191,5 @@ então uma queda de energia deixa a versão antiga ou a nova, nunca metade.
 
 ## Deixado de fora de propósito
 
-- **Atualizador**: um programa que se substitui pela internet é uma porta de entrada para outros. Versões novas são compiladas a partir do código.
 - **Assistente de conversa**: exigiria chaves de acesso e um bom motivo para estar em uma barra.
 - **Win+Tab e áreas de trabalho virtuais**: o Windows não oferece uma interface pública para isso.

@@ -108,6 +108,8 @@ pub fn set_plan(id: u128) -> bool {
 pub struct Screen {
     pub monitor: isize,
     pub level: f32,
+    /// The panel of a laptop. Monitors on a cable often agree to a new brightness and then change nothing.
+    pub own: bool,
 }
 #[derive(Clone, Copy, Debug)]
 pub enum Cmd {
@@ -184,7 +186,14 @@ pub fn brightness(post: Post<Vec<Screen>>) -> Sender<Cmd> {
             if look {
                 let all = crate::util::monitors();
                 let own = panel(None);
-                screens = all.iter().filter_map(|m| external(m.id, None).or(own.filter(|_| m.primary || all.len() == 1)).map(|level| Screen { monitor: m.id, level })).collect();
+                screens = all
+                    .iter()
+                    .filter_map(|m| {
+                        let cable = external(m.id, None).map(|v| (v, false));
+                        let (level, own) = cable.or(own.filter(|_| m.primary || all.len() == 1).map(|v| (v, true)))?;
+                        Some(Screen { monitor: m.id, level, own })
+                    })
+                    .collect();
                 post(screens.clone());
             }
         }
