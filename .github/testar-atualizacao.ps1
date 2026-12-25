@@ -12,7 +12,10 @@ $destino = "$env:LOCALAPPDATA\Programs\KJH Clean\kjh-clean.exe"
 function Versao { (& $destino --version | Out-String).Trim() }
 function Conferir($nome, $certo) { if (-not $certo) { throw "FALHOU: $nome" }; Write-Host "ok: $nome" }
 
-Start-Process $Programa '--install' -Wait -NoNewWindow
+# Sem -Wait, que espera também os programas abertos por ele: a barra instalada fica aberta para sempre.
+$p = Start-Process $Programa '--install' -PassThru -NoNewWindow
+$null = $p.Handle
+Conferir 'a versão antiga se instala' ($p.WaitForExit(60000) -and $p.ExitCode -eq 0)
 Start-Sleep 8
 Conferir 'a versão antiga está instalada e aberta' ((Versao) -eq 'KJH Clean 0.0.1' -and (Get-Process kjh-clean -ErrorAction SilentlyContinue))
 $p = Start-Process $destino '--update' -PassThru -NoNewWindow
