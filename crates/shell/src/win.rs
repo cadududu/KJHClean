@@ -222,7 +222,13 @@ unsafe extern "system" fn proc(h: HWND, m: u32, w: WPARAM, l: LPARAM) -> LRESULT
                 push(Ev::Ending);
                 return LRESULT(1);
             }
-            WM_ENDSESSION if w.0 != 0 => smooth_platform::taskbar::give_back(std::time::Duration::from_secs(2)),
+            WM_ENDSESSION if w.0 != 0 => {
+                // An installer that wants our files sends this too, but then the session goes on.
+                if CLEAN_START.load(SeqCst) && l.0 as u32 & ENDSESSION_CLOSEAPP == 0 && crate::install::autostart() {
+                    smooth_platform::taskbar::leave_hidden();
+                }
+                smooth_platform::taskbar::give_back(std::time::Duration::from_secs(2));
+            }
             WM_GETOBJECT => {
                 if let Some(r) = crate::uia::answer(h, w, l) {
                     return r;
@@ -245,6 +251,8 @@ pub const CLASS: PCWSTR = w!("KjhClean");
 /// Chromium looks for a window of this name, the switcher of Windows, to know when covered windows have to be drawn.
 const HERALD: PCWSTR = w!("MultitaskingViewFrame");
 /// Versions up to 0.5.1 look for `KjhCleanHost` and send it messages, which this one does not take.
+/// The next session of Windows begins without the old taskbar.
+pub static CLEAN_START: AtomicBool = AtomicBool::new(false);
 const HOST: PCWSTR = w!("KjhCleanHost2");
 const OLD_HOST: PCWSTR = w!("KjhCleanHost");
 

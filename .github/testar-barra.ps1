@@ -29,6 +29,14 @@ public static class Barra {
     }
     return -1;
   }
+  [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern IntPtr FindWindowW(string c, string t);
+  [DllImport("user32.dll")] static extern IntPtr SendMessageTimeoutW(IntPtr h, uint m, IntPtr w, IntPtr l, uint f, uint t, out IntPtr r);
+  // O mesmo aviso que o Windows dá ao desligar.
+  public static void Desligar() {
+    IntPtr h = FindWindowW("KjhCleanHost2", null), r;
+    SendMessageTimeoutW(h, 0x11, IntPtr.Zero, IntPtr.Zero, 0, 5000, out r);
+    SendMessageTimeoutW(h, 0x16, (IntPtr)1, IntPtr.Zero, 0, 5000, out r);
+  }
   public static long Estado() { var d = new D(); d.size = Marshal.SizeOf(d); return (long)SHAppBarMessage(4, ref d); }
 }
 '@
@@ -104,4 +112,37 @@ Start-Sleep 3
 Conferir 'fica anotado que há algo a devolver' { Test-Path $nota }
 Start-Process $Programa '--restore' -Wait
 Conferir '--restore sozinho traz a barra de volta' { Voltou }
+
+# Desligar o Windows devolve a barra, a não ser que a pessoa tenha pedido para iniciar sem ela.
+$inicio = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run'
+if (-not (Test-Path $inicio)) { New-Item $inicio -Force | Out-Null }
+Set-ItemProperty $inicio 'KJH Clean' "`"$Programa`""
+$p = Abrir
+Conferir 'escondida de novo' { Escondida }
+Start-Sleep 3
+[Barra]::Desligar()
+Conferir 'ao desligar, a barra volta' { Voltou }
+Stop-Process $p -Force -ErrorAction SilentlyContinue
+Start-Sleep 3
+$config = "$env:KJH_HOME\config.toml"
+$texto = if (Test-Path $config) { Get-Content $config -Raw } else { '' }
+$texto = if ($texto -match 'clean_start = false') { $texto -replace 'clean_start = false', 'clean_start = true' } else { "[general]`nclean_start = true`n" }
+[IO.File]::WriteAllText($config, $texto)
+$p = Abrir
+Conferir 'escondida de novo' { Escondida }
+Start-Sleep 3
+[Barra]::Desligar()
+Stop-Process $p -Force -ErrorAction SilentlyContinue
+Start-Sleep 5
+Conferir 'com o início limpo, a barra continua escondida ao desligar' { (Escondida) -and [Barra]::Estado() -band 1 }
+Stop-Process -Name explorer -Force
+Start-Sleep 5
+if (-not (Get-Process explorer -ErrorAction SilentlyContinue)) { Start-Process explorer.exe }
+Conferir 'o Explorer voltou' { [Barra]::Ver() -ge 0 } 60
+Write-Host "::notice::Início limpo: com o Explorer novo, estado $([Barra]::Estado()) (1 = se esconde sozinha)"
+$p = Abrir
+Conferir 'a barra antiga some no início limpo' { (Escondida) -and [Barra]::Estado() -band 1 }
+Start-Process $Programa '--quit' -Wait
+Conferir 'e volta como era ao fechar' { Voltou }
+Remove-ItemProperty $inicio 'KJH Clean'
 if (Test-Path "$env:KJH_HOME\crash.txt") { Get-Content "$env:KJH_HOME\crash.txt"; throw 'FALHOU: o programa registrou uma falha' }

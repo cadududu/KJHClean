@@ -393,9 +393,15 @@ impl App {
                 self.set(|c| c.weather.town = Some(t));
             }
             Act::Set(f) => self.set(|c| f(c)),
-            Act::Autostart(on) => {
-                if let Err(e) = crate::install::set_autostart(on) {
-                    self.say(tr("That did not work"), &e.message());
+            Act::Autostart(on) | Act::CleanStart(on) => {
+                let clean = matches!(a, Act::CleanStart(_));
+                // Without the start there is nothing to be clean, but without the clean one there still is the start.
+                let done = if clean && !on || clean && self.st.autostart { Ok(()) } else { crate::install::set_autostart(on) };
+                let done = done.and_then(|()| if clean || !on { crate::install::at_once(clean && on) } else { Ok(()) });
+                match done {
+                    Ok(()) if clean || !on => self.set(|c| c.general.clean_start = clean && on),
+                    Ok(()) => {}
+                    Err(e) => self.say(tr("That did not work"), &e.message()),
                 }
                 self.st.autostart = crate::install::autostart();
                 self.dirty |= topic::VIEW;

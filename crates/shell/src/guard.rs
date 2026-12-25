@@ -41,6 +41,10 @@ pub fn watch(pid: u32) {
         let _ = CloseHandle(p);
         (code, util::now() - started)
     };
+    // Windows is ending, and the next session is to begin without the old taskbar.
+    if taskbar::left_hidden() {
+        return;
+    }
     // The next copy may be there already. It looks after the taskbar itself.
     if !running() {
         taskbar::restore();

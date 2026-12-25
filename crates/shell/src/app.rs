@@ -1255,6 +1255,7 @@ impl App {
         } else {
             keys::stop();
         }
+        win::CLEAN_START.store(on && g.replace_taskbar && g.clean_start, std::sync::atomic::Ordering::SeqCst);
         if on && g.replace_taskbar {
             taskbar::hide();
             self.after(Tick::Cover, 500);

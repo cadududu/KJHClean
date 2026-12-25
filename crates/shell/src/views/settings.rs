@@ -201,6 +201,9 @@ fn rows(l: &mut List, p: Page) {
             l.toggle(tr("Week starts on Monday"), "", cfg.general.week_starts_monday, |c| c.general.week_starts_monday ^= true);
             l.section("Windows");
             l.switch(tr("Start with Windows"), "", st.autostart, Act::Autostart(!st.autostart));
+            let clean = cfg.general.clean_start && st.autostart;
+            l.switch(tr("Start without the old taskbar"), tr("From the next time you sign in, only this bar appears"), clean, Act::CleanStart(!clean));
+            l.note(tr("With this on, Windows no longer makes programs wait their turn at the start. All of them open at once, so signing in may be slower."));
             l.toggle(tr("Replace the taskbar"), tr("The Windows taskbar hides while this runs"), cfg.general.replace_taskbar, |c| c.general.replace_taskbar ^= true);
             l.toggle(tr("Step aside for games"), tr("Hides everything and lets go of the keyboard while a game is full screen"), cfg.games.step_aside, |c| c.games.step_aside ^= true);
         }

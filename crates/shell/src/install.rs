@@ -44,6 +44,35 @@ pub fn set_autostart(on: bool) -> Done {
     }
 }
 
+/// Explorer lets the programs that start with Windows wait. With these it does not.
+const SERIALIZE: &str = r"Software\Microsoft\Windows\CurrentVersion\Explorer\Serialize";
+const WAITS: [&str; 2] = ["StartupDelayInMSec", "WaitForIdleState"];
+fn no_wait() -> PathBuf {
+    util::data_dir().join("no-wait.txt")
+}
+/// Start without that wait, or give back what was there. Values somebody else has set stay as they are.
+pub fn at_once(on: bool) -> Done {
+    if on {
+        let ours: Vec<&str> = WAITS.into_iter().filter(|w| util::reg_u32(HKEY_CURRENT_USER, SERIALIZE, w).is_none()).collect();
+        if ours.is_empty() {
+            return Ok(());
+        }
+        // First the note: what is not written down could not be undone.
+        let was = smooth_core::store::text_limited(&no_wait(), 256).unwrap_or_default();
+        smooth_core::store::write_atomic(&no_wait(), format!("{was}\n{}", ours.join("\n")).trim().as_bytes()).map_err(wrong)?;
+        for w in ours {
+            util::reg_set_u32(HKEY_CURRENT_USER, SERIALIZE, w, 0)?;
+        }
+        return Ok(());
+    }
+    let Ok(note) = smooth_core::store::text_limited(&no_wait(), 256) else { return Ok(()) };
+    for w in WAITS.into_iter().filter(|w| note.lines().any(|l| l == *w)) {
+        util::reg_delete(HKEY_CURRENT_USER, SERIALIZE, w);
+    }
+    let _ = std::fs::remove_file(no_wait());
+    Ok(())
+}
+
 fn folder(var: &str, rest: &str) -> PathBuf {
     PathBuf::from(std::env::var_os(var).unwrap_or_default()).join(rest)
 }
@@ -146,6 +175,7 @@ pub fn uninstall() -> Done {
     taskbar::restore();
     let _ = claude_undo();
     set_autostart(false)?;
+    at_once(false)?;
     let _ = std::fs::remove_file(shortcut());
     util::reg_delete_tree(HKEY_CURRENT_USER, REMOVE);
     // A folder chosen by a variable may hold more than our files.

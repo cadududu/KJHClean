@@ -249,6 +249,8 @@ pub struct General {
     pub seconds: bool,
     pub week_starts_monday: bool,
     pub updates: Updates,
+    /// Windows starts with this bar, without showing its own first.
+    pub clean_start: bool,
     pub welcomed: bool,
 }
 
@@ -451,6 +453,7 @@ impl Default for General {
             seconds: false,
             week_starts_monday: true,
             updates: Updates::Install,
+            clean_start: false,
             welcomed: false,
         }
     }

@@ -82,6 +82,29 @@ pub fn finish(time: Duration) -> bool {
     }
 }
 
+fn leave_note() -> PathBuf {
+    data_dir().join("taskbar-stays-hidden.txt")
+}
+/// Windows is about to end. The taskbar stays as it is, so that the next session begins without it.
+/// Explorer remembers that it hides itself, so should this program not start, it still comes when
+/// the pointer touches the edge.
+pub fn leave_hidden() {
+    if hidden() {
+        let _ = std::fs::write(leave_note(), "1");
+    }
+}
+/// Was it left hidden for the next session, by `leave_hidden`?
+pub fn left_hidden() -> bool {
+    leave_note().exists()
+}
+/// The next session has begun: from here on everything is as always.
+pub fn carry_on() {
+    let _ = std::fs::remove_file(leave_note());
+    if hidden() {
+        cover_again();
+    }
+}
+
 /// It is being given back, so nobody may hide it again.
 static RETURNED: AtomicBool = AtomicBool::new(false);
 
@@ -129,6 +152,9 @@ pub fn cover_again() {
 }
 /// Put everything back, without waiting for Explorer longer than that. The guard does what is not done by then.
 pub fn give_back(time: Duration) {
+    if left_hidden() {
+        return;
+    }
     ask(restore);
     if !time.is_zero() {
         finish(time);
@@ -155,6 +181,7 @@ pub fn restore() {
     set_state(t.trim().parse().map_or(ABS_ALWAYSONTOP, |s: u32| s & (ABS_AUTOHIDE | ABS_ALWAYSONTOP)));
     // Not before Explorer has answered. If it never does, there still is something for the guard to go by.
     let _ = std::fs::remove_file(note());
+    let _ = std::fs::remove_file(leave_note());
     // Another copy that is still running may have hidden it in the meantime.
     show();
 }
