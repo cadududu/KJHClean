@@ -105,7 +105,7 @@ fn items(st: &State, m: &Menu) -> Vec<Option<Item>> {
             }
             v.extend([
                 i(g::SETTINGS, tr("Settings"), Act::Open(What::Settings(Page::General))),
-                i(g::APPS, tr("What is on the bar"), Act::Open(What::Settings(Page::Bar))),
+                i(g::APPS, tr("What is on the bar"), Act::Open(What::Settings(Page::Islands))),
                 None,
                 i(g::SPEED, tr("Task Manager"), Act::Url(smooth_platform::util::windows_file("taskmgr.exe"))),
                 i(g::RESTART, tr("Restart Explorer"), Act::RestartExplorer),
@@ -122,7 +122,7 @@ fn items(st: &State, m: &Menu) -> Vec<Option<Item>> {
             i(g::RESTART, tr("Restart"), Act::Session(Session::Restart)),
             i(g::POWER, tr("Shut down"), Act::Session(Session::ShutDown)),
             None,
-            i(g::PICTURE, tr("Change the Start button"), Act::Open(What::Settings(Page::Bar))),
+            i(g::PICTURE, tr("Change the Start button"), Act::Open(What::Settings(Page::General))),
         ],
         Menu::Tray(pid) => vec![bad(g::STOP, tr("End task"), Act::EndProcess(*pid))],
         Menu::Stash(id) => {

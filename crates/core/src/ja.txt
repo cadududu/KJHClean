@@ -46,6 +46,7 @@ Enjoy the quiet = 静かな時間をお楽しみください
 Another player = 別のプレーヤー
 Unknown artist = 不明なアーティスト
 Position = 再生位置
+Behaviour = 動作
 Previous = 前へ
 Play = 再生
 Next = 次へ

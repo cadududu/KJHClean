@@ -20,6 +20,7 @@ fn page(p: Page) -> (char, &'static str) {
         Page::General => (g::SETTINGS, tr("General")),
         Page::Look => (g::BRUSH, tr("Appearance")),
         Page::Bar => (g::APPS, tr("Bar")),
+        Page::Islands => (g::PIECES, tr("Islands")),
         Page::Home => (g::HOME, tr("Home panel")),
         Page::Search => (g::SEARCH, tr("Start and search")),
         Page::Alerts => (g::BELL, tr("Notifications")),
@@ -213,6 +214,23 @@ fn rows(l: &mut List, p: Page) {
             l.pick(tr("Clock"), "", picks!(cfg.general.clock, general.clock; tr("Automatic") => Clock::Auto, "24 h" => Clock::H24, "12 h" => Clock::H12));
             l.toggle(tr("Seconds on the clock"), tr("On the bar and in the main panel"), cfg.general.seconds, |c| c.general.seconds ^= true);
             l.toggle(tr("Week starts on Monday"), "", cfg.general.week_starts_monday, |c| c.general.week_starts_monday ^= true);
+            l.section(tr("Start button"));
+            let own = cfg.bar.icons.get(START).map(|s| s.as_str());
+            l.pick(
+                tr("Look"),
+                "",
+                &[
+                    (tr("Original"), own.is_none(), Rc::new(|c: &mut Config| drop(c.bar.icons.remove(START))) as Change),
+                    (tr("Like Windows"), own == Some(PANES), Rc::new(|c: &mut Config| drop(c.bar.icons.insert(START.into(), PANES.into()))) as Change),
+                ],
+            );
+            l.button(tr("Your own picture"), tr("PNG, ICO, JPG, WEBP or BMP"), tr("Choose…"), Act::ChooseIcon(START.into()));
+            l.section(tr("Quick settings"));
+            l.pick(
+                tr("Brightness"),
+                tr("Many desktop monitors do not obey it"),
+                picks!(cfg.bar.brightness, bar.brightness; tr("Only on laptops") => Light::Laptop, tr("Always") => Light::Always, tr("Never") => Light::Never),
+            );
             l.section("Windows");
             l.switch(tr("Start with Windows"), "", st.autostart, Act::Autostart(!st.autostart));
             let clean = cfg.general.clean_start && st.autostart;
@@ -261,11 +279,7 @@ fn rows(l: &mut List, p: Page) {
                 l.row(tr("Width of the pill"), tr("Pull its edge on the bar to change it"), 0.0);
             }
             l.toggle(tr("On every screen"), "", cfg.bar.all_screens, |c| c.bar.all_screens ^= true);
-            if cfg.bar.all_screens {
-                l.toggle(tr("Other screens have their own islands"), tr("Choose them below, or drag them there"), cfg.bar.others.is_some(), |c| {
-                    c.bar.others = if c.bar.others.is_some() { None } else { Some(c.bar.order.clone()) }
-                });
-            }
+            l.section(tr("Behaviour"));
             l.pick(
                 tr("Hide by itself"),
                 tr("Touch the edge of the screen to bring it back"),
@@ -280,8 +294,22 @@ fn rows(l: &mut List, p: Page) {
             if cfg.bar.hide == Hide::Never && cfg.bar.reserve_space {
                 l.toggle(tr("Show the desktop from the corner"), tr("Click the very end of the bar"), cfg.bar.corner, |c| c.bar.corner ^= true);
             }
+            l.section(tr("Apps"));
+            l.toggle(tr("Magnify icons"), "", cfg.bar.magnify, |c| c.bar.magnify ^= true);
+            l.toggle(tr("Show names while pointing"), "", cfg.bar.labels, |c| c.bar.labels ^= true);
+            for id in &cfg.bar.hidden_apps {
+                let k = id.clone();
+                l.button(&st.app_name(id), tr("Hidden from the bar"), tr("Show again"), Act::Set(Rc::new(move |c| c.bar.hidden_apps.retain(|x| *x != k))));
+            }
+        }
+        Page::Islands => {
             l.section(tr("Islands"));
             l.note(tr("Drag islands along the bar to arrange them."));
+            if cfg.bar.all_screens {
+                l.toggle(tr("Other screens have their own islands"), tr("Choose them below, or drag them there"), cfg.bar.others.is_some(), |c| {
+                    c.bar.others = if c.bar.others.is_some() { None } else { Some(c.bar.order.clone()) }
+                });
+            }
             for i in Island::ALL.iter().copied().filter(|i| !i.fixed()) {
                 let on = cfg.bar.order.contains(&i);
                 l.switch(island_name(i), "", on, Act::Set(Rc::new(move |c| if on { c.bar.order.retain(|x| *x != i) } else { c.bar.order.push(i) })));
@@ -300,30 +328,6 @@ fn rows(l: &mut List, p: Page) {
                     };
                     l.switch(island_name(i), "", on, Act::Set(Rc::new(flip)));
                 }
-            }
-            l.section(tr("Start button"));
-            let own = cfg.bar.icons.get(START).map(|s| s.as_str());
-            l.pick(
-                tr("Look"),
-                "",
-                &[
-                    (tr("Original"), own.is_none(), Rc::new(|c: &mut Config| drop(c.bar.icons.remove(START))) as Change),
-                    (tr("Like Windows"), own == Some(PANES), Rc::new(|c: &mut Config| drop(c.bar.icons.insert(START.into(), PANES.into()))) as Change),
-                ],
-            );
-            l.button(tr("Your own picture"), tr("PNG, ICO, JPG, WEBP or BMP"), tr("Choose…"), Act::ChooseIcon(START.into()));
-            l.section(tr("Quick settings"));
-            l.pick(
-                tr("Brightness"),
-                tr("Many desktop monitors do not obey it"),
-                picks!(cfg.bar.brightness, bar.brightness; tr("Only on laptops") => Light::Laptop, tr("Always") => Light::Always, tr("Never") => Light::Never),
-            );
-            l.section(tr("Apps"));
-            l.toggle(tr("Magnify icons"), "", cfg.bar.magnify, |c| c.bar.magnify ^= true);
-            l.toggle(tr("Show names while pointing"), "", cfg.bar.labels, |c| c.bar.labels ^= true);
-            for id in &cfg.bar.hidden_apps {
-                let k = id.clone();
-                l.button(&st.app_name(id), tr("Hidden from the bar"), tr("Show again"), Act::Set(Rc::new(move |c| c.bar.hidden_apps.retain(|x| *x != k))));
             }
         }
         Page::Home => {

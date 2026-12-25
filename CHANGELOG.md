@@ -10,6 +10,8 @@
 ### Melhor
 
 - A letra da música na barra usa a cor da capa do álbum, igual à do painel.
+- Configurações mais fáceis de achar: a página *Barra* ficou curta, as ilhas ganharam a página *Ilhas*, e o botão Iniciar e o brilho foram para
+  *Geral*.
 
 ## KJH Clean 0.5.5
 

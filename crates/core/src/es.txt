@@ -46,6 +46,7 @@ Enjoy the quiet = Disfruta del silencio
 Another player = Otro reproductor
 Unknown artist = Artista desconocido
 Position = Posición
+Behaviour = Comportamiento
 Previous = Anterior
 Play = Reproducir
 Next = Siguiente

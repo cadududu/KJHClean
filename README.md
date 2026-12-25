@@ -97,7 +97,7 @@ kjh-clean.exe --uninstall  remove
 | <kbd>Win</kbd>+<kbd>V</kbd> | o que você copiou |
 | <kbd>Alt</kbd>+<kbd>Tab</kbd> | janelas abertas |
 
-As ilhas são ligadas em *Configurações → Barra*. Arraste-as para mudar a ordem.
+As ilhas são ligadas em *Configurações → Ilhas*. Arraste-as para mudar a ordem.
 
 ## A barra do Windows sempre volta
 

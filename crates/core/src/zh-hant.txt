@@ -46,6 +46,7 @@ Enjoy the quiet = 享受片刻寧靜
 Another player = 其他播放器
 Unknown artist = 未知的演出者
 Position = 進度
+Behaviour = 行為
 Previous = 上一首
 Play = 播放
 Next = 下一首
