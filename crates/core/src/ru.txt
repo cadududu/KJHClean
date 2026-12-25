@@ -588,3 +588,4 @@ resets to use = сброса в запасе|сбросов в запасе
 Keyboard language = Язык клавиатуры
 When Windows has more than one. A click changes to the next = Когда в Windows их несколько. Щелчок переключает на следующий
 Clear all notifications = Очистить все уведомления
+Or pull an island on the bar to that side = Или перетащите остров с панели к этой стороне

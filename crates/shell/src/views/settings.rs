@@ -283,7 +283,11 @@ fn rows(l: &mut List, p: Page) {
         }
         Page::Bar => {
             l.section(tr("Position"));
-            l.pick(tr("Place on the screen"), "", picks!(cfg.bar.edge, bar.edge; tr("Bottom") => Edge::Bottom, tr("Top") => Edge::Top, tr("Left") => Edge::Left, tr("Right") => Edge::Right));
+            l.pick(
+                tr("Place on the screen"),
+                tr("Or pull an island on the bar to that side"),
+                picks!(cfg.bar.edge, bar.edge; tr("Bottom") => Edge::Bottom, tr("Top") => Edge::Top, tr("Left") => Edge::Left, tr("Right") => Edge::Right),
+            );
             let (start, end) = if cfg.bar.edge.upright() { (tr("Top"), tr("Bottom")) } else { (tr("Left"), tr("Right")) };
             l.pick(tr("Alignment"), "", picks!(cfg.bar.along, bar.along; start => Along::Left, tr("Centre") => Along::Middle, end => Along::Right));
             l.pick(tr("Spacing"), "", picks!(cfg.bar.spacing, bar.spacing; tr("Compact") => Spacing::Compact, tr("Normal") => Spacing::Normal, tr("Wide") => Spacing::Wide));

@@ -138,6 +138,22 @@ PuxarBorda 40
 Conferir 'puxar a borda diminui a memória' { (Achar '^Mem').R.Width -lt $antes.Width - 20 } { "$($antes.Width) para $((Achar '^Mem').R.Width)" }
 PuxarBorda -40
 Conferir 'puxar para fora devolve o tamanho dela' { [math]::Abs((Achar '^Mem').R.Width - $antes.Width) -le 2 } { "$($antes.Width) para $((Achar '^Mem').R.Width)" }
+# Uma ilha puxada até outro lado da tela leva a barra inteira.
+function Lado { ([regex]::Match((Get-Content "$env:KJH_HOME\config.toml" -Raw), '(?m)^edge = "(\w+)"').Groups[1].Value) }
+function Levar($x, $y) {
+    $r = (Achar '^Mem').R
+    [Mouse]::Ir([int]($r.X + $r.Width / 2), [int]($r.Y + $r.Height / 2)); Start-Sleep -Milliseconds 300
+    [Mouse]::Apertar($true); [Mouse]::Ir($x, $y); Start-Sleep -Milliseconds 500; [Mouse]::Apertar($false)
+    Start-Sleep 3
+}
+$ordem = Ordem
+Levar ([int]($tela.Width / 2)) 6
+Conferir 'uma ilha leva a barra para cima' { (Lado) -eq 'top' -and (Achar '^Mem').R.Y -lt 60 } { "$(Lado), $((Achar '^Mem').R)" }
+Levar ([int]($tela.Width / 2)) ([int]($tela.Height / 2))
+Conferir 'solta no meio da tela, a barra não sai do lugar' { (Lado) -eq 'top' } { Lado }
+Levar ([int]($tela.Width / 2)) ($tela.Height - 6)
+Conferir 'e a traz de volta para baixo' { (Lado) -eq 'bottom' -and (Achar '^Mem').R.Y -gt $tela.Height - 80 } { "$(Lado), $((Achar '^Mem').R)" }
+Write-Host "ordem: $ordem, agora $(Ordem)"
 $r = (Achar '^Mem').R
 [Mouse]::Ir([int]($r.X + $r.Width / 2), [int]($r.Y + $r.Height / 2)); [Mouse]::Direito()
 Conferir 'o botão direito na barra abre o menu' { Achar '^(Settings|Configurações)$' } { (Partes).Nome -join '; ' }

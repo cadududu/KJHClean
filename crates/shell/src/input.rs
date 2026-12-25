@@ -40,7 +40,7 @@ pub enum Grab {
     App(String, isize),
     Island(Island),
     /// Pressed on an empty part of an island.
-    Edge(Island, f32),
+    Edge(Island, f32, f32),
     /// An edge of the pill or the apps being pulled.
     Width(Pull),
     /// A window hanging on the pointer by its picture.
@@ -150,7 +150,9 @@ impl App {
                 if *button != Button::Left {
                     return;
                 }
-                if let Some(p) = self.edge(n, *slot, *px).filter(|_| drag.is_none()) {
+                // Straight up or down it is the island that is meant, not its edge.
+                let across = (y - py).abs() > ISLAND_DRAG && (y - py).abs() > (x - px).abs();
+                if let Some(p) = self.edge(n, *slot, *px).filter(|_| drag.is_none() && !across) {
                     if (x - px).abs() > APP_DRAG {
                         let (slot, place) = (*slot, *place);
                         self.squeeze(n, slot, false);
@@ -174,7 +176,7 @@ impl App {
                         let (i, place) = (*i, *place);
                         self.squeeze(n, Slot::Bar(i), false);
                         self.feel(n, Slot::Bar(i), place, None);
-                        self.lift_island(n, i, along);
+                        self.lift_island(n, i, (x, y));
                     }
                     // Pulled out of its folder, it is on the bar at once.
                     (Slot::Pop, Some(key)) if far > WINDOW_DRAG && matches!(self.panel(), Some(What::Folder(_))) => {
@@ -222,23 +224,24 @@ impl App {
             Grab::App(..) => self.drag_app(n, along),
             Grab::Island(i) => {
                 let i = *i;
-                self.drag_island(n, i, along);
+                self.drag_island(n, i, (x, y));
             }
             Grab::Width(p) => {
                 let p = *p;
                 self.pull(p, x);
             }
-            Grab::Edge(i, px) => {
-                if let Some(p) = self.edge(n, Slot::Bar(*i), *px) {
+            Grab::Edge(i, px, py) => {
+                let across = (y - py).abs() > ISLAND_DRAG && (y - py).abs() > (x - px).abs();
+                if let Some(p) = self.edge(n, Slot::Bar(*i), *px).filter(|_| !across) {
                     if (x - px).abs() > APP_DRAG {
                         self.grab = Grab::Width(p);
                         self.pull(p, x);
                     }
                     return;
                 }
-                if (x - px).abs() > ISLAND_DRAG {
+                if (x - px).hypot(y - py) > ISLAND_DRAG {
                     let i = *i;
-                    self.lift_island(n, i, x);
+                    self.lift_island(n, i, (x, y));
                 }
             }
             Grab::Sheet(gx, gy) => {
@@ -451,7 +454,7 @@ impl App {
                 self.set_field(self.home_field());
                 if let (Slot::Bar(i), Button::Left, true) = (slot, button, self.is_island(n, slot)) {
                     win::capture(Some(h));
-                    self.grab = Grab::Edge(i, x);
+                    self.grab = Grab::Edge(i, x, y);
                 }
                 if let (Slot::Sheet, Button::Left, Some(What::Settings(_))) = (slot, button, self.panel()) {
                     if let Some(r) = self.screens[n].surface(slot).map(|s| s.rect) {
@@ -566,6 +569,9 @@ impl App {
             Grab::Island(..) => {
                 self.shown.held = None;
                 self.dirty |= topic::VIEW;
+                if let Some(e) = self.screens[n].toward.take() {
+                    self.set(|c| c.bar.edge = e);
+                }
             }
             Grab::Window => self.drop_window(),
             // On its way nobody was told where it is; screen readers have to know now.
@@ -597,6 +603,7 @@ impl App {
             }
             Grab::Island(..) => {
                 self.shown.held = None;
+                self.screens.iter_mut().for_each(|s| s.toward = None);
                 self.dirty |= topic::VIEW;
             }
             Grab::Window => {
@@ -793,16 +800,23 @@ impl App {
         self.st.order = smooth_core::tasks::reorder(&self.st.order, &entries, 0, 0);
     }
     /// An island is on the pointer from now on.
-    fn lift_island(&mut self, n: usize, i: Island, x: f32) {
+    fn lift_island(&mut self, n: usize, i: Island, at: (f32, f32)) {
         self.hide_tip();
         self.close(false);
         self.grab = Grab::Island(i);
-        self.drag_island(n, i, x);
+        self.drag_island(n, i, at);
     }
-    fn drag_island(&mut self, n: usize, i: Island, x: f32) {
+    fn drag_island(&mut self, n: usize, i: Island, at: (f32, f32)) {
+        let x = self.st.cfg.bar.edge.along(at.0, at.1);
         self.shown.held = Some((i, x));
         self.dirty |= topic::VIEW;
         let edge = self.st.cfg.bar.edge;
+        // Far from the bar it takes all of it along.
+        let ctx = self.screens[n].ctx;
+        self.screens[n].toward = crate::layout::toward(ctx, edge, at.0, at.1);
+        if crate::layout::away(ctx, edge, at.0, at.1) {
+            return;
+        }
         // The first island past the pointer comes after it.
         let next = self.screens[n]
             .bar

@@ -1,5 +1,12 @@
 # Mudanças
 
+## KJH Clean 0.5.12
+
+### Novo
+
+- Leve a barra para outro lado da tela só com o mouse: puxe uma ilha para longe da barra, até em cima, embaixo, à esquerda ou à direita. O lugar
+  novo aparece marcado antes de você soltar. A opção em *Configurações → Barra* continua lá.
+
 ## KJH Clean 0.5.11
 
 ### Melhor

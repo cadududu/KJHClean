@@ -588,3 +588,4 @@ resets to use = renouvellements disponibles
 Keyboard language = Langue du clavier
 When Windows has more than one. A click changes to the next = Quand Windows en a plusieurs. Un clic passe à la suivante
 Clear all notifications = Effacer toutes les notifications
+Or pull an island on the bar to that side = Ou tirez un îlot de la barre jusqu'à ce côté

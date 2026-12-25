@@ -148,6 +148,8 @@ pub struct Overlay {
     /// The picture under the pointer, and the outline and the shade of the place the window goes to.
     cargo: Option<Surface>,
     target: Option<[Frame; 2]>,
+    /// The side the bar goes to when the island on the pointer is let go now.
+    pub toward: Option<Edge>,
     leaving: Vec<(Surface, Option<Carrier>)>,
     /// Pictures on their way to the pill or into a program, and when they are there.
     flights: Vec<(ContainerVisual, Instant)>,
@@ -210,6 +212,7 @@ impl Overlay {
             tip: None,
             cargo: None,
             target: None,
+            toward: None,
             leaving: vec![],
             flights: vec![],
             held: None,
@@ -457,7 +460,7 @@ impl Overlay {
     /// The pointer moves with a window, or without one again. Screens next to each other each show
     /// their part of the picture.
     pub fn haul(&mut self, st: &State, motion: Motion, cargo: Option<&Cargo>, dirty: u32) -> Result<()> {
-        if cargo.is_none() && self.cargo.is_none() && self.target.is_none() {
+        if cargo.is_none() && self.cargo.is_none() && self.target.is_none() && self.toward.is_none() {
             return Ok(());
         }
         let cx = Cx { gfx: &self.gfx, st, motion, ctx: self.ctx, scale: self.scale, lens: &self.lens };
@@ -488,6 +491,8 @@ impl Overlay {
 
         let k = self.scale;
         let to = cargo.and_then(|c| c.to).filter(|l| l.monitor == self.m.id).map(|l| l.seen.offset(-self.m.x as f32, -self.m.y as f32).inset(3.0 * k, 3.0 * k));
+        let to = to.or_else(|| self.toward.map(|e| px(crate::layout::strip(self.ctx, e), k).inset(3.0 * k, 3.0 * k)));
+        let from = card.as_ref().map(|c| c.1).or_else(|| self.toward.map(|_| crate::layout::strip(self.ctx, st.cfg.bar.edge)));
         match (to, &self.target) {
             (Some(to), t) => {
                 if t.is_none() {
@@ -500,8 +505,8 @@ impl Overlay {
                 }
                 for f in self.target.iter().flatten() {
                     // It opens out of the picture.
-                    if let (None, Some((_, r))) = (f.at(), &card) {
-                        f.go(px(*r, k), 15.0 * k, None, motion.popover())?;
+                    if let (None, Some(r)) = (f.at(), from) {
+                        f.go(px(r, k), 15.0 * k, None, motion.popover())?;
                     }
                     f.go(to, 11.0 * k, motion.follow(), motion.popover())?;
                 }

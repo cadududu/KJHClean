@@ -588,3 +588,4 @@ resets to use = 次可用重設
 Keyboard language = 鍵盤語言
 When Windows has more than one. A click changes to the next = Windows 有多種鍵盤語言時顯示。點擊切換到下一種
 Clear all notifications = 清除所有通知
+Or pull an island on the bar to that side = 也可以把列上的島拖到那一側

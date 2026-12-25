@@ -21,6 +21,45 @@ pub fn depth(edge: Edge) -> f32 {
     }
 }
 
+/// The strip along that side, where the bar would be.
+pub fn strip(ctx: Ctx, edge: Edge) -> Rect {
+    let d = depth(edge);
+    match edge {
+        Edge::Bottom => rect(0.0, ctx.h - d, ctx.w, d),
+        Edge::Top => rect(0.0, 0.0, ctx.w, d),
+        Edge::Left => rect(0.0, 0.0, d, ctx.h),
+        Edge::Right => rect(ctx.w - d, 0.0, d, ctx.h),
+    }
+}
+/// Whether that point is so far from the bar that an island there no longer looks for its place among the others.
+pub fn away(ctx: Ctx, now: Edge, x: f32, y: f32) -> bool {
+    let far = match now {
+        Edge::Bottom => ctx.h - y,
+        Edge::Top => y,
+        Edge::Left => x,
+        Edge::Right => ctx.w - x,
+    };
+    far >= depth(now) + 60.0
+}
+/// An island was pulled to that point: the side the whole bar goes to, if it is one.
+pub fn toward(ctx: Ctx, now: Edge, x: f32, y: f32) -> Option<Edge> {
+    if x < 0.0 || y < 0.0 || x > ctx.w || y > ctx.h {
+        return None;
+    }
+    let far = |e: Edge| match e {
+        Edge::Bottom => ctx.h - y,
+        Edge::Top => y,
+        Edge::Left => x,
+        Edge::Right => ctx.w - x,
+    };
+    if !away(ctx, now, x, y) {
+        return None;
+    }
+    let near = [Edge::Bottom, Edge::Top, Edge::Left, Edge::Right].into_iter().min_by(|a, b| far(*a).total_cmp(&far(*b)))?;
+    let all = if near.upright() { ctx.w } else { ctx.h };
+    (near != now && far(near) < all * 0.3).then_some(near)
+}
+
 /// Places in units of the interface, on a screen of `w`×`h` such units. Fills in `ctx.apps`.
 /// `grown`: an island that has turned into a panel of that size; the others make room for it.
 pub fn islands(st: &State, sh: &Shared, ctx: &mut Ctx, grown: Option<(Island, (f32, f32))>) -> Vec<(Island, Rect)> {
@@ -170,6 +209,27 @@ mod tests {
                 assert!(w < was && w > 30.0, "{i:?} at {n}: {w} after {was}");
                 was = w;
             }
+        }
+    }
+    #[test]
+    fn the_bar_goes_where_an_island_is_pulled() {
+        let ctx = screen(1920.0, 1080.0).0;
+        for (now, x, y, to) in [
+            (Edge::Bottom, 960.0, 5.0, Some(Edge::Top)),
+            (Edge::Bottom, 5.0, 500.0, Some(Edge::Left)),
+            (Edge::Bottom, 1915.0, 500.0, Some(Edge::Right)),
+            // Along the bar it only changes the order, also at its ends.
+            (Edge::Bottom, 5.0, 1070.0, None),
+            (Edge::Bottom, 1915.0, 1000.0, None),
+            // In the middle nobody can tell what is meant.
+            (Edge::Bottom, 960.0, 500.0, None),
+            (Edge::Left, 960.0, 1075.0, Some(Edge::Bottom)),
+            (Edge::Left, 40.0, 5.0, None),
+            (Edge::Top, 960.0, 1075.0, Some(Edge::Bottom)),
+            // On another screen.
+            (Edge::Bottom, 2000.0, 500.0, None),
+        ] {
+            assert_eq!(toward(ctx, now, x, y), to, "from {now:?} to {x}, {y}");
         }
     }
     #[test]

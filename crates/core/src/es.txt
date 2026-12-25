@@ -588,3 +588,4 @@ resets to use = renovaciones disponibles
 Keyboard language = Idioma del teclado
 When Windows has more than one. A click changes to the next = Cuando Windows tiene más de uno. Un clic pasa al siguiente
 Clear all notifications = Borrar todas las notificaciones
+Or pull an island on the bar to that side = O arrastra una isla de la barra hasta ese lado
