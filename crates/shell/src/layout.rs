@@ -18,7 +18,7 @@ pub fn islands(st: &State, sh: &Shared, ctx: &mut Ctx, grown: Option<(Island, (f
     let order = &st.cfg.bar.order;
     let (gap, slot) = (st.cfg.bar.spacing.gap(), st.cfg.bar.spacing.slot());
     let mid = order.iter().position(|i| *i == Island::Pill).unwrap_or(0);
-    let mut items: Vec<_> = order.iter().map(|i| Item { kind: *i, w: if *i == Island::Apps { 0.0 } else { bar::size(st, sh, *ctx, *i).0 } }).collect();
+    let mut items: Vec<_> = order.iter().filter(|i| bar::present(st, **i)).map(|i| Item { kind: *i, w: if *i == Island::Apps { 0.0 } else { bar::size(st, sh, *ctx, *i).0 } }).collect();
     // The apps take what the others leave.
     let n = st.entries().len();
     loop {
@@ -116,6 +116,8 @@ mod tests {
         let sh = shared();
         let mut st = screen(0.0, 0.0).1;
         st.cfg.bar.order = Island::ALL.to_vec();
+        // Nothing to show, no island.
+        assert!(!bar::present(&st, Island::Tray) && !bar::present(&st, Island::Battery));
         for w in [1920.0, 1366.0, 1080.0, 800.0] {
             let mut ctx = screen(w, 900.0).0;
             let v = islands(&st, &sh, &mut ctx, None);

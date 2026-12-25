@@ -11,8 +11,13 @@ const W: f32 = 384.0;
 const PAD: f32 = 16.0;
 const TRAY_COLS: usize = 8;
 
-fn tray(st: &State) -> Vec<usize> {
-    st.tray.iter().enumerate().filter(|(_, i)| !i.hidden && !i.of_windows() && i.image.is_some()).map(|(i, _)| i).collect()
+/// The icon of a program in the background. Clicks go to the program, right ones too.
+pub fn background(ui: &mut Ui, i: usize, q: Rect) {
+    let t = &ui.st.tray[i];
+    let tip = if t.tip.is_empty() { tr("App in the background").to_string() } else { t.tip.replace(['\r', '\n'], " ") };
+    let s = ui.spot(q, &tip, 11.0, Act::Tray(i));
+    s.alt = Act::TrayMenu(i);
+    s.tip = Some(tip);
 }
 fn brightness(st: &State, ctx: Ctx) -> Option<&smooth_platform::power::Screen> {
     st.screens.iter().find(|s| s.monitor == ctx.monitor).or(st.screens.first())
@@ -22,7 +27,7 @@ pub fn size(st: &State, ctx: Ctx, q: Quick) -> (f32, f32) {
     let h = match q {
         Quick::Main => {
             let sliders = 1.0 + brightness(st, ctx).is_some() as u8 as f32;
-            let n = tray(st).len().div_ceil(TRAY_COLS) as f32;
+            let n = st.background().len().div_ceil(TRAY_COLS) as f32;
             PAD * 2.0 + 2.0 * 62.0 + 8.0 + 12.0 + sliders * 48.0 + 2.0 * 66.0 + 8.0 + 12.0 + if n > 0.0 { 28.0 + n * 42.0 + 8.0 } else { 0.0 } + 36.0
         }
         Quick::Wifi | Quick::Bluetooth => 440.0,
@@ -176,17 +181,13 @@ fn main(ui: &mut Ui, mut a: Rect) {
         a.cut_top(8.0);
     }
     a.cut_top(4.0);
-    let icons = tray(st);
+    let icons = st.background();
     if !icons.is_empty() {
         ui.text(tr("In the background"), a.cut_top(28.0).inset(4.0, 0.0), 12.5, 600, c.dim);
         for row in icons.chunks(TRAY_COLS) {
             for (i, r) in row.iter().zip(a.cut_top(42.0).columns(TRAY_COLS, 0.0)) {
-                let t = &st.tray[*i];
                 let q = r.center(38.0, 38.0);
-                let tip = if t.tip.is_empty() { tr("App in the background").to_string() } else { t.tip.replace(['\r', '\n'], " ") };
-                let s = ui.spot(q, &tip, 11.0, Act::Tray(*i));
-                s.alt = Act::TrayMenu(*i);
-                s.tip = Some(tip);
+                background(ui, *i, q);
                 ui.picture(&IconRef::File(format!("tray:{i}")), q.center(20.0, 20.0));
             }
         }

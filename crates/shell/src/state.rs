@@ -176,6 +176,8 @@ pub enum Act {
     TimerPause,
     TimerStop,
     Tab(Tab),
+    /// Open the to-do list.
+    Todos,
     /// Copy it and put it where the user was writing.
     Paste(u64),
     StashCopy(u64),
@@ -619,6 +621,14 @@ impl State {
         v.extend(self.own.iter().enumerate().filter(|(_, e)| e.start >= a && e.start < b).map(|(i, e)| (e.start, e.start, e.title.clone(), String::new(), Some(i))));
         v.sort_by(|a, b| a.0.cmp(&b.0).then(a.2.cmp(&b.2)));
         v
+    }
+    /// What comes next today: when and what.
+    pub fn upcoming(&self) -> Option<(i64, String)> {
+        self.agenda(self.today()).into_iter().find(|e| e.0 >= self.now - 300 && e.0 > self.today().at(0)).map(|e| (e.0, e.2))
+    }
+    /// Icons in the background that are worth showing.
+    pub fn background(&self) -> Vec<usize> {
+        self.tray.iter().enumerate().filter(|(_, i)| !i.hidden && !i.of_windows() && i.image.is_some()).map(|(i, _)| i).collect()
     }
     /// The lyric line for the current position, if lyrics are on and loaded.
     pub fn lyric(&self) -> Option<&str> {

@@ -57,11 +57,7 @@ fn date(tok: &str, today: Date) -> Option<Date> {
         None => (tok.parse::<u8>().ok()?, None),
     };
     let first = Date::new(today.y, m.unwrap_or(today.m), 1);
-    (0..24)
-        .map(|n| first.add_months(if m.is_some() { n * 12 } else { n }))
-        .filter(|f| (1..=f.month_len()).contains(&d))
-        .map(|f| Date::new(f.y, f.m, d))
-        .find(|x| *x >= today)
+    (0..24).map(|n| first.add_months(if m.is_some() { n * 12 } else { n })).filter(|f| (1..=f.month_len()).contains(&d)).map(|f| Date::new(f.y, f.m, d)).find(|x| *x >= today)
 }
 
 pub fn parse(text: &str, today: Date) -> Option<Entry> {

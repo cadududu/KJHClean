@@ -1,4 +1,4 @@
-//! Draws any view into a file, without touching the screen: `smooth --render home out.png`.
+//! Draws any view into a file, without touching the screen: `kjh-clean --render home out.png`.
 //! Used to look at the interface while working on it, and for the pictures in the docs.
 use crate::state::*;
 use crate::ui::*;
@@ -26,8 +26,7 @@ use std::time::{Duration, Instant};
 use windows::core::Result;
 use windows::Win32::System::WinRT::*;
 
-/// `what out.png [light] [scale=1.5] [wall=picture.jpg] [accent=#rrggbb]`; with an accent the
-/// picture is used as it is, so that several views can be put back into one scene.
+/// `what out.png [light] [scale=1.5] [wall=picture.jpg] [accent=#rrggbb]`.
 pub fn run(args: &[String]) -> Result<()> {
     unsafe {
         RoInitialize(RO_INIT_SINGLETHREADED)?;
@@ -38,25 +37,6 @@ pub fn run(args: &[String]) -> Result<()> {
         let scale: f32 = val("scale").and_then(|s| s.parse().ok()).unwrap_or(1.0);
         let mut st = demo(!has("light"), val("wall"), val("accent").and_then(Color::parse));
         let name = args.first().map_or("bar", |s| s.as_str());
-        if name == "layers" {
-            let dir = std::path::PathBuf::from(args.get(1).map_or(".", |s| s.as_str()));
-            let names: Vec<_> = args[2.min(args.len())..].iter().filter(|a| *a != "light" && !a.contains('=')).collect();
-            // Sharp enough to be seen from up close.
-            crate::icons::SIZE.store(256, std::sync::atomic::Ordering::Relaxed);
-            let picture = |f: &str| val(f).and_then(|p| os::image::load(p, 512).ok()).map(|p| Bitmap::new(p.w, p.h, p.bgra));
-            let mut icons = std::collections::HashMap::from([("Notes".to_string(), picture("icon"))]);
-            icons.insert(format!("{}{}", crate::icons::FACE, val("face").unwrap_or("")), picture("face"));
-            let staged = || {
-                let mut st = demo(!has("light"), None, val("accent").and_then(Color::parse));
-                st.notes[0].face = val("face").map(|f| smooth_core::toast::Face { path: f.into(), round: true });
-                if let Some(p) = val("cover").and_then(|p| os::image::load(p, 640).ok()) {
-                    let tint = smooth_core::color::accent(&p.rgba());
-                    st.cover = Some((Arc::new(p.clone()), Bitmap::new(p.w, p.h, p.bgra), tint));
-                }
-                st
-            };
-            return layers(&gfx, staged, icons, &dir, &names, scale);
-        }
         let Some(list) = pick(&mut st, name) else {
             eprintln!("unknown view: {name}");
             std::process::exit(2);
@@ -81,6 +61,23 @@ fn pick(st: &mut State, name: &str) -> Option<Vec<What>> {
     let island = |s: &str| Island::ALL.iter().copied().find(|i| format!("{i:?}").to_lowercase() == s);
     Some(vec![match name {
         "bar" => return Some(vec![]),
+        "bar-more" => {
+            use Island::*;
+            st.cfg.bar.order = vec![Volume, Battery, Clocks, Status, Pill, Apps, Tray, Agenda, Todo, Timer];
+            st.code = None;
+            st.tray = (0..4)
+                .map(|i| {
+                    let c = [rgb(0x5865f2), rgb(0x1db954), rgb(0xff7043), rgb(0x26c6da)][i];
+                    let [b, g, r] = [c.b, c.g, c.r].map(|v| (v * 255.0) as u8);
+                    os::tray::Icon::sample("", Pixels { w: 16, h: 16, bgra: [b, g, r, 255].repeat(256) })
+                })
+                .collect();
+            for (i, t) in st.tray.iter().enumerate() {
+                let p = t.image.clone()?;
+                st.icons.borrow_mut().insert(format!("tray:{i}"), Some(Bitmap::new(p.w, p.h, p.bgra.clone())));
+            }
+            return Some(vec![]);
+        }
         "home" => What::Home,
         "month" => {
             st.month = true;
@@ -209,97 +206,6 @@ fn copy(st: &mut State) {
     if let Some(i) = st.stash.items.iter().find(|i| i.shot()) {
         st.shot = Some(Shot { id: i.id, until: Instant::now() + Duration::from_secs(60), away: false });
     }
-}
-
-/// The parts of views, each in a file of its own and without the glass, for putting them together elsewhere.
-/// `layers.json` says where everything goes. A view can have a value: `pill-volume:0.4`, `search:timer 10`.
-fn layers(gfx: &Rc<Gfx>, demo: impl Fn() -> State, mut icons: std::collections::HashMap<String, Option<Rc<Bitmap>>>, dir: &std::path::Path, names: &[&String], scale: f32) -> Result<()> {
-    let _ = std::fs::create_dir_all(dir);
-    let sh = &gfx.shared;
-    let four = |r: Rect| serde_json::json!([r.x, r.y, r.w, r.h]);
-    let hex = |c: Color| serde_json::json!([c.r, c.g, c.b, c.a]);
-    let mut all = serde_json::Map::new();
-    for (n, full) in names.iter().enumerate() {
-        let (name, value) = full.split_once(':').unwrap_or((full, ""));
-        let mut st = demo();
-        let Some(list) = pick(&mut st, name) else {
-            eprintln!("unknown view: {name}");
-            continue;
-        };
-        let number = value.parse::<f32>().ok();
-        match (name, number) {
-            ("pill-volume", Some(v)) => st.sound.volume = v,
-            ("pill-timer", Some(v)) => st.timer = Some(Timer { total: 600, ends: Instant::now(), paused: None, focus: false }).map(|t| Timer { ends: t.ends + Duration::from_secs_f32(v), ..t }),
-            ("switcher", Some(v)) => {
-                st.selected = v as usize;
-                st.switch.truncate(6);
-            }
-            ("search", _) if !value.is_empty() => {
-                st.drafts.insert(Field::Search, TextBox::new(value));
-                st.results = crate::search::results(&st, value);
-                st.selected = 0;
-            }
-            _ => {}
-        }
-        let mut ctx = Ctx { apps: 10, monitor: 1, w: 1920.0, h: 1080.0 };
-        let whole = list.is_empty();
-        let parts: Vec<(What, Rect)> = if whole {
-            layout::islands(&st, sh, &mut ctx, None).into_iter().map(|(i, r)| (What::Island(i), r)).collect()
-        } else {
-            let s = views::size(&st, sh, ctx, &list[0]);
-            vec![(list[0].clone(), rect(0.0, 0.0, s.0, s.1))]
-        };
-        for (what, r) in parts {
-            let key = match &what {
-                What::Island(i) if whole => format!("{full}/{}", format!("{i:?}").to_lowercase()),
-                _ => full.to_string(),
-            };
-            let file = |k: &str| format!("{n}{}{k}.png", if whole { key.rsplit('/').next().unwrap_or("") } else { "" });
-            let mut out = Out::default();
-            // Twice: the first time finds out which pictures are needed.
-            for _ in 0..2 {
-                st.icons.borrow_mut().extend(icons.clone());
-                let (w, h) = ((r.w * scale).ceil() as u32, (r.h * scale).ceil() as u32);
-                let bgra = gfx.offscreen(w, h, scale, |p| {
-                    p.inner(rect(0.0, 0.0, r.w, r.h), |p| {
-                        let mut ui = Ui::new(p, &st, ctx);
-                        views::draw(&mut ui, &what);
-                        out = ui.out;
-                    });
-                    if let Some((a, h)) = out.body {
-                        p.clip(a);
-                        p.inner(rect(a.x, a.y, a.w, h), |p| views::body(&mut Ui::new(p, &st, ctx), &what));
-                        p.unclip();
-                    }
-                })?;
-                os::image::save_png(&dir.join(file("")), &Pixels { w, h, bgra })?;
-                for k in st.wanted.borrow_mut().drain() {
-                    icons.entry(k.clone()).or_insert_with(|| crate::icons::load(&k).map(|p| Bitmap::new(p.w, p.h, p.bgra)));
-                }
-            }
-            let mut sprites = vec![];
-            for (i, s) in out.sprites.iter().enumerate() {
-                let (w, h) = ((s.r.w * scale * 1.5).ceil() as u32, (s.r.h * scale * 1.5).ceil() as u32);
-                let bgra = gfx.offscreen(w, h, scale * 1.5, |p| draw_sprite(p, &st.pal, &s.draw, p.area()))?;
-                let name = file(&format!("-{i}"));
-                os::image::save_png(&dir.join(&name), &Pixels { w, h, bgra })?;
-                sprites.push(serde_json::json!({ "key": s.key, "at": four(s.r), "file": name }));
-            }
-            let view = serde_json::json!({
-                "file": file(""), "at": four(r), "radius": views::radius(&what, r.h), "sprites": sprites,
-                "ring": out.ring.map(|(r, q)| serde_json::json!([r.x, r.y, r.w, r.h, q])),
-                "wave": out.wave.map(|(r, c)| serde_json::json!({ "at": four(r), "colour": hex(c) })),
-                "caret": out.caret.map(four),
-                "windows": out.thumbs.iter().map(|(h, r)| serde_json::json!({ "id": h, "at": four(*r) })).collect::<Vec<_>>(),
-                "spots": out.spots.iter().map(|s| serde_json::json!({ "name": s.label, "at": four(s.r) })).collect::<Vec<_>>(),
-            });
-            all.insert(key, view);
-        }
-        let p = &st.pal;
-        all.insert("palette".into(), serde_json::json!({ "accent": hex(p.accent), "text": hex(p.text), "dim": hex(p.dim), "rim": hex(p.rim), "top": hex(p.tint.0), "bottom": hex(p.tint.1) }));
-    }
-    let _ = std::fs::write(dir.join("layers.json"), serde_json::Value::Object(all).to_string());
-    Ok(())
 }
 
 fn agent(title: &str, phase: Phase) -> Agent {

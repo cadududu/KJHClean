@@ -171,6 +171,13 @@ pub fn island_name(i: Island) -> &'static str {
         Island::ScreenTime => tr("Screen time"),
         Island::Wallpaper => tr("Wallpaper"),
         Island::Custom => tr("Custom widgets"),
+        Island::Tray => tr("Background apps"),
+        Island::Agenda => tr("Next event"),
+        Island::Todo => tr("To do"),
+        Island::Timer => tr("Timer and focus"),
+        Island::Clocks => tr("World clock"),
+        Island::Battery => tr("Battery"),
+        Island::Volume => tr("Volume"),
     }
 }
 
@@ -423,7 +430,11 @@ fn rows(l: &mut List, p: Page) {
             l.section(tr("What stays here"));
             l.note(tr("There is no account and no tracking. Notes, codes, clipboard and screen time live in one folder on this PC and are never sent anywhere."));
             l.toggle(tr("Remember what I copy"), tr("Passwords from password managers are always skipped"), cfg.feeds.clipboard, |c| c.feeds.clipboard ^= true);
-            l.pick(tr("Forget what I copied after"), tr("What you pinned stays. Login codes are never saved"), picks!(cfg.feeds.clipboard_days, feeds.clipboard_days; tr("1 day") => 1, tr("7 days") => 7, tr("30 days") => 30, tr("Never") => 0));
+            l.pick(
+                tr("Forget what I copied after"),
+                tr("What you pinned stays. Login codes are never saved"),
+                picks!(cfg.feeds.clipboard_days, feeds.clipboard_days; tr("1 day") => 1, tr("7 days") => 7, tr("30 days") => 30, tr("Never") => 0),
+            );
             l.button(tr("Delete everything I copied"), tr("Only what you pinned is kept"), tr("Delete now"), Act::StashClear);
             l.section(tr("What goes online"));
             l.note(tr("Nothing unless you switch it on: weather (Open-Meteo), lyrics (LRCLIB), calendars and widgets at the addresses you add, public contributions from GitHub. Web searches open in your browser."));

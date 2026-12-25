@@ -61,6 +61,29 @@ pub fn to_local(utc: i64) -> i64 {
         ((out.dwHighDateTime as u64) << 32 | out.dwLowDateTime as u64) as i64 / 10_000_000 - EPOCH
     }
 }
+/// How far the time in another zone is ahead of the local time at that moment, in seconds.
+pub fn ahead(zone: &str, utc: i64) -> Option<i64> {
+    use std::sync::OnceLock;
+    static ZONES: OnceLock<Vec<DYNAMIC_TIME_ZONE_INFORMATION>> = OnceLock::new();
+    unsafe {
+        let zones = ZONES.get_or_init(|| {
+            let mut v = vec![];
+            let mut z = DYNAMIC_TIME_ZONE_INFORMATION::default();
+            while EnumDynamicTimeZoneInformation(v.len() as u32, &mut z) == ERROR_SUCCESS.0 {
+                v.push(z);
+            }
+            v
+        });
+        let z = zones.iter().find(|z| text(&z.TimeZoneKeyName) == zone)?;
+        let t = ((utc + EPOCH) * 10_000_000) as u64;
+        let ft = FILETIME { dwLowDateTime: t as u32, dwHighDateTime: (t >> 32) as u32 };
+        let (mut s, mut l, mut out) = (SYSTEMTIME::default(), SYSTEMTIME::default(), FILETIME::default());
+        FileTimeToSystemTime(&ft, &mut s).ok()?;
+        SystemTimeToTzSpecificLocalTimeEx(Some(z), &s, &mut l).ok()?;
+        SystemTimeToFileTime(&l, &mut out).ok()?;
+        Some(((out.dwHighDateTime as u64) << 32 | out.dwLowDateTime as u64) as i64 / 10_000_000 - EPOCH - to_local(utc))
+    }
+}
 pub fn local_now() -> i64 {
     to_local(now())
 }

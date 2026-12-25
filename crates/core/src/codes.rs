@@ -1,25 +1,7 @@
 //! Finds one-time codes in notification text. Runs on this PC only.
 
-const HINTS: &[&str] = &[
-    "code",
-    "otp",
-    "one-time",
-    "one time",
-    "passcode",
-    "verification",
-    "verify",
-    "login",
-    "log in",
-    "sign in",
-    "sign-in",
-    "2fa",
-    "código",
-    "codigo",
-    "senha",
-    "verifica",
-    "autentica",
-    "token",
-];
+const HINTS: &[&str] =
+    &["code", "otp", "one-time", "one time", "passcode", "verification", "verify", "login", "log in", "sign in", "sign-in", "2fa", "código", "codigo", "senha", "verifica", "autentica", "token"];
 
 fn plausible(tok: &str) -> bool {
     let n = tok.chars().count();
@@ -85,7 +67,15 @@ mod tests {
     }
     #[test]
     fn ignores() {
-        for t in ["Meeting at 14:30 in room 204512", "Your code review is ready, 2026", "Código promocional para compras de 199,99", "Use o código BEMVINDO e ganhe R$ 1500 em compras", "Dúvidas sobre a senha? Ligue 3003-1234", "Login from 192.168.1.10", "Order #123456 login to view"] {
+        for t in [
+            "Meeting at 14:30 in room 204512",
+            "Your code review is ready, 2026",
+            "Código promocional para compras de 199,99",
+            "Use o código BEMVINDO e ganhe R$ 1500 em compras",
+            "Dúvidas sobre a senha? Ligue 3003-1234",
+            "Login from 192.168.1.10",
+            "Order #123456 login to view",
+        ] {
             assert_eq!(find(t), None, "{t}");
         }
     }

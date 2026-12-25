@@ -90,6 +90,29 @@ impl Spacing {
         }
     }
 }
+choice!(
+    /// Places whose time can be shown.
+    City { Lisbon, London, Paris, NewYork, LosAngeles, BuenosAires, SaoPaulo, Dubai, Delhi, Beijing, Tokyo, Sydney }
+);
+impl City {
+    /// The name, to be translated, and what Windows calls the time there.
+    pub fn zone(self) -> (&'static str, &'static str) {
+        match self {
+            City::Lisbon => ("Lisbon", "GMT Standard Time"),
+            City::London => ("London", "GMT Standard Time"),
+            City::Paris => ("Paris", "Romance Standard Time"),
+            City::NewYork => ("New York", "Eastern Standard Time"),
+            City::LosAngeles => ("Los Angeles", "Pacific Standard Time"),
+            City::BuenosAires => ("Buenos Aires", "Argentina Standard Time"),
+            City::SaoPaulo => ("São Paulo", "E. South America Standard Time"),
+            City::Dubai => ("Dubai", "Arabian Standard Time"),
+            City::Delhi => ("New Delhi", "India Standard Time"),
+            City::Beijing => ("Beijing", "China Standard Time"),
+            City::Tokyo => ("Tokyo", "Tokyo Standard Time"),
+            City::Sydney => ("Sydney", "AUS Eastern Standard Time"),
+        }
+    }
+}
 impl Along {
     /// The share of the free room that is left of the islands.
     pub fn share(self) -> f32 {
@@ -136,11 +159,38 @@ pub enum Island {
     ScreenTime,
     Wallpaper,
     Custom,
+    /// Icons of programs in the background, with their own menus.
+    Tray,
+    Agenda,
+    Todo,
+    Timer,
+    Clocks,
+    Battery,
+    Volume,
 }
 
 impl Island {
-    pub const ALL: &'static [Island] =
-        &[Island::Status, Island::Pill, Island::Apps, Island::Memory, Island::Cpu, Island::Disk, Island::Network, Island::Ai, Island::Github, Island::ScreenTime, Island::Wallpaper, Island::Custom];
+    pub const ALL: &'static [Island] = &[
+        Island::Status,
+        Island::Pill,
+        Island::Apps,
+        Island::Tray,
+        Island::Agenda,
+        Island::Todo,
+        Island::Timer,
+        Island::Clocks,
+        Island::Volume,
+        Island::Battery,
+        Island::Memory,
+        Island::Cpu,
+        Island::Disk,
+        Island::Network,
+        Island::ScreenTime,
+        Island::Wallpaper,
+        Island::Ai,
+        Island::Github,
+        Island::Custom,
+    ];
     /// The pill and the apps are the bar itself; the rest can be switched off.
     pub fn fixed(self) -> bool {
         matches!(self, Island::Pill | Island::Apps | Island::Status)
@@ -226,6 +276,8 @@ pub struct Bar {
     pub icons: BTreeMap<String, String>,
     pub start_pins: Option<Vec<String>>,
     pub folders: Vec<Folder>,
+    /// The world clock.
+    pub clocks: Vec<City>,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -368,7 +420,7 @@ impl Default for Bar {
             edge: Edge::Bottom,
             along: Along::Middle,
             spacing: Spacing::Normal,
-            order: vec![Disk, Memory, Cpu, Status, Pill, Apps, Ai],
+            order: vec![Disk, Memory, Cpu, Status, Pill, Apps, Tray],
             all_screens: true,
             hide: Hide::Never,
             reserve_space: true,
@@ -379,6 +431,7 @@ impl Default for Bar {
             icons: BTreeMap::new(),
             start_pins: None,
             folders: vec![],
+            clocks: vec![City::Lisbon, City::NewYork],
         }
     }
 }

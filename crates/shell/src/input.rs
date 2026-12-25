@@ -570,7 +570,15 @@ impl App {
             }
             self.over = over;
         }
-        let past = |(i, c): (usize, &(String, f32))| c.1 + if i > from { reach } else if i < from { -reach } else { 0.0 };
+        let past = |(i, c): (usize, &(String, f32))| {
+            c.1 + if i > from {
+                reach
+            } else if i < from {
+                -reach
+            } else {
+                0.0
+            }
+        };
         let to = drop_index(&centres.iter().enumerate().map(past).collect::<Vec<_>>(), from, x);
         if to != from {
             self.st.order = smooth_core::tasks::reorder(&self.st.order, &self.st.entries(), from, to);
@@ -625,7 +633,7 @@ impl App {
         let Some(n) = self.index(h) else { return };
         let (x, y) = self.screens[n].point(x, y);
         let Some((slot, _)) = self.screens[n].hit(&self.st, x, y) else { return };
-        let bar = matches!(self.screens[n].surface(slot).map(|s| &s.what), Some(What::Island(Island::Pill | Island::Status)));
+        let bar = matches!(self.screens[n].surface(slot).map(|s| &s.what), Some(What::Island(Island::Pill | Island::Status | Island::Volume)));
         if bar {
             // Fine wheels send many small steps.
             self.turned += delta;

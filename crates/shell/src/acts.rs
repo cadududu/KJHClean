@@ -172,6 +172,15 @@ impl App {
                 self.st.tab = t;
                 self.dirty |= topic::VIEW;
             }
+            Act::Todos => {
+                let open = self.is_open(&What::Home, at.monitor) && !self.soft && self.st.tab == Tab::Todo;
+                self.st.tab = Tab::Todo;
+                if open {
+                    self.close(true)
+                } else {
+                    self.open(What::Home, Some(at.monitor), None)
+                }
+            }
             Act::Paste(id) => self.paste(id),
             Act::StashCopy(id) => self.copy_item(id),
             Act::Sort(s) => self.sort_clips(s),

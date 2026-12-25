@@ -2,8 +2,8 @@
 use super::bar::*;
 use crate::state::*;
 use crate::ui::*;
-use smooth_core::config::{Count, Island, Seat};
-use smooth_core::date::{span, Date, DAY};
+use smooth_core::config::{City, Count, Island, Seat};
+use smooth_core::date::{minutes, span, Date, DAY};
 use smooth_core::i18n::{capital, plural, tr, weekday, weekday_short};
 use smooth_core::tasks::Entry;
 use smooth_core::usage::{seats, Plan, Window};
@@ -37,6 +37,7 @@ pub fn size(st: &State, ctx: Ctx, w: &What) -> (f32, f32) {
             Island::ScreenTime => (350.0, PAD * 2.0 + 40.0 + 60.0 + 118.0 + 8.0 + 6.0 * 38.0),
             Island::Wallpaper => (440.0, 460.0f32.min(max)),
             Island::Custom => (380.0, (PAD * 2.0 + 34.0 + st.cfg.widgets.len().max(1) as f32 * 58.0).min(max)),
+            Island::Clocks => (320.0, (PAD * 2.0 + 30.0 + City::ALL.len() as f32 * 40.0).min(max)),
             Island::Apps => {
                 let n = st.entries().len().saturating_sub(ctx.apps).max(1);
                 (n.min(5) as f32 * 84.0 + 24.0, (n.div_ceil(5) as f32 * 86.0 + 24.0).min(max))
@@ -181,6 +182,27 @@ pub fn draw(ui: &mut Ui, w: &What) {
             a.cut_bottom(10.0);
             ui.button(foot, None, tr("Personalisation"), Kind::Normal, Act::Url("ms-settings:personalization-background".into()));
             ui.out.body = Some((a, st.wallpapers.len().div_ceil(3) as f32 * 88.0));
+        }
+        Island::Clocks => {
+            title(ui, &mut a, tr("World clock"), tr("Shown on the bar"));
+            for city in City::ALL.iter().copied() {
+                let on = st.cfg.bar.clocks.contains(&city);
+                let mut r = a.cut_top(40.0);
+                let name = tr(city.zone().0);
+                let act = Act::Set(std::rc::Rc::new(move |c| if on { c.bar.clocks.retain(|x| *x != city) } else { c.bar.clocks.push(city) }));
+                ui.toggle(r.cut_right(48.0), on, name, act);
+                if let Some(t) = there(st, city) {
+                    let day = t.div_euclid(DAY) - st.now.div_euclid(DAY);
+                    ui.right(&st.clock(minutes(t)), r.cut_right(62.0), 14.0, 600, c.text);
+                    let far = match day {
+                        1.. => tr("tomorrow"),
+                        0 => "",
+                        _ => tr("yesterday"),
+                    };
+                    ui.right(far, r.cut_right(58.0), 11.5, 400, c.faint);
+                }
+                ui.text(name, r, 13.5, 400, c.text);
+            }
         }
         Island::Custom => {
             title(ui, &mut a, tr("Custom widgets"), "");
@@ -405,13 +427,7 @@ fn plan(ui: &mut Ui, r: Rect, p: &Plan) {
         ui.text(&t, q.cut_top(LINE), 12.0, 400, c.warn);
     }
     if p.spare > 0 {
-        ui.text(
-            &plural(p.spare as u64, "renovação para usar", "renovações para usar"),
-            q.cut_top(LINE),
-            12.0,
-            400,
-            c.dim,
-        );
+        ui.text(&plural(p.spare as u64, "renovação para usar", "renovações para usar"), q.cut_top(LINE), 12.0, 400, c.dim);
     }
 }
 

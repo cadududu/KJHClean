@@ -5,7 +5,7 @@ use smooth_compose::painter::Shared;
 use smooth_compose::Align;
 use smooth_core::agents::Phase;
 use smooth_core::color::{Color, Palette};
-use smooth_core::config::{Ai, Count, Detail, Island};
+use smooth_core::config::{Ai, City, Count, Detail, Island};
 use smooth_core::date::{countdown, minutes, span, Date};
 use smooth_core::feeds::Sky;
 use smooth_core::i18n::{plural, tr, weekday_short};
@@ -96,9 +96,29 @@ fn detail(st: &State, i: Island) -> String {
             what + &all.join(", ")
         }
         Island::ScreenTime => span(st.screen.total(Date::of(st.now))),
+        Island::Agenda => st.upcoming().map_or(tr("Nothing more today").into(), |(at, what)| format!("{}, {what}", st.clock(minutes(at)))),
+        Island::Todo => plural(st.todos.iter().filter(|t| !t.done).count() as u64, "tarefa", "tarefas"),
+        Island::Clocks => st.cfg.bar.clocks.iter().filter_map(|k| Some(format!("{}: {}", tr(k.zone().0), st.clock(minutes(there(st, *k)?))))).collect::<Vec<_>>().join(", "),
+        Island::Battery => st.battery.as_ref().map_or(String::new(), |b| format!("{}%", b.percent)),
+        Island::Volume => percent(st.sound.volume),
         _ => String::new(),
     }
 }
+
+/// Is there anything for an island to show?
+pub fn present(st: &State, i: Island) -> bool {
+    match i {
+        Island::Tray => !st.background().is_empty(),
+        Island::Battery => st.battery.is_some(),
+        _ => true,
+    }
+}
+/// The local time in a city.
+pub fn there(st: &State, city: City) -> Option<i64> {
+    Some(st.now + smooth_platform::util::ahead(city.zone().1, utc(st))?)
+}
+/// How many icons of background programs the bar shows before the rest goes into Quick settings.
+const TRAY: usize = 7;
 
 /// Islands that are one big button: what they are called and what they open.
 fn whole(st: &State, i: Island) -> Option<(String, Act)> {
@@ -143,7 +163,17 @@ fn whole(st: &State, i: Island) -> Option<(String, Act)> {
         Island::ScreenTime => w("Screen time"),
         Island::Wallpaper => w("Wallpaper"),
         Island::Custom => w("Custom widgets"),
-        Island::Status | Island::Apps => None,
+        Island::Clocks => w("World clock"),
+        Island::Agenda => Some((tr("Next event").into(), Act::Toggle(What::Home))),
+        Island::Todo => Some((tr("To do").into(), Act::Todos)),
+        Island::Timer => Some(match &st.timer {
+            Some(t) if t.paused.is_some() => (tr("Continue").into(), Act::TimerPause),
+            Some(_) => (tr("Pause").into(), Act::TimerPause),
+            None => (tr("Start focus").into(), Act::Focus),
+        }),
+        Island::Battery => Some((tr("Battery").into(), Act::Toggle(What::Quick(Quick::Power)))),
+        Island::Volume => Some((tr("Volume").into(), Act::Toggle(What::Quick(Quick::Sound)))),
+        Island::Status | Island::Apps | Island::Tray => None,
     }
 }
 
@@ -295,10 +325,30 @@ fn island(f: &mut Flow, st: &State, ctx: Ctx, i: Island) {
             f.gap(6.0);
             return;
         }
+        Island::Tray => {
+            f.gap(8.0);
+            let icons = st.background();
+            let n = if icons.len() > TRAY { TRAY - 1 } else { icons.len() };
+            for i in &icons[..n] {
+                f.add(30.0, |ui, r| {
+                    super::quick::background(ui, *i, r.center(30.0, 32.0));
+                    ui.picture(&IconRef::File(format!("tray:{i}")), r.center(18.0, 18.0));
+                });
+            }
+            if n < icons.len() {
+                f.add(30.0, |ui, r| {
+                    ui.p.icon(g::MORE, r, 14.0, c.dim);
+                    let s = ui.spot(r.center(30.0, 32.0), tr("More background apps"), 11.0, Act::Toggle(What::Quick(Quick::Main)));
+                    s.tip = Some(s.label.clone());
+                });
+            }
+            f.gap(8.0);
+            return;
+        }
         _ => {}
     }
     // A ring sits in the round end like in a socket; anything else needs a little more air.
-    let ring = matches!(i, Island::Memory | Island::Disk);
+    let ring = matches!(i, Island::Memory | Island::Disk | Island::Battery | Island::Timer);
     f.gap(if ring { 9.0 } else { 13.0 });
     match i {
         Island::Memory => {
@@ -413,6 +463,88 @@ fn island(f: &mut Flow, st: &State, ctx: Ctx, i: Island) {
                 }
                 None => f.text(tr("Custom widgets"), 12.5, 400, c.dim),
             }
+        }
+        Island::Agenda => {
+            f.icon(g::CALENDAR, 15.0, c.dim);
+            f.gap(8.0);
+            match st.upcoming() {
+                Some((at, what)) => {
+                    f.text(&st.clock(minutes(at)), 13.0, 600, c.text);
+                    f.gap(7.0);
+                    let w = f.sh.measure(&what, 13.0, 400, None).0.min(150.0).ceil() + 1.0;
+                    f.add(w, |ui, r| ui.text(&what, r, 13.0, 400, c.dim));
+                }
+                None => f.text(tr("Nothing more today"), 12.5, 400, c.dim),
+            }
+        }
+        Island::Todo => {
+            let n = st.todos.iter().filter(|t| !t.done).count();
+            f.icon(g::TODO, 15.0, if n > 0 { c.accent } else { c.dim });
+            f.gap(8.0);
+            if n == 0 {
+                f.text(tr("All done"), 12.5, 400, c.dim);
+            } else {
+                f.text(&n.to_string(), 13.0, 600, c.text);
+                f.gap(5.0);
+                f.text(if n == 1 { tr("task") } else { tr("tasks") }, 12.5, 400, c.dim);
+            }
+        }
+        Island::Timer => {
+            let (v, label, glyph) = match &st.timer {
+                Some(t) => (t.left().as_secs_f32() / t.total.max(1) as f32, countdown(t.left().as_secs_f32().ceil() as i64), if t.paused.is_some() { g::PAUSE } else { g::TIMER }),
+                None => (0.0, format!("{} {}", tr("Focus"), st.cfg.home.focus_minutes), g::FOCUS),
+            };
+            f.add(24.0, |ui, r| {
+                ui.p.ring(r.cx(), r.cy(), 11.0, 2.4, v, c.accent, c.track);
+                ui.p.icon(glyph, r, 10.0, c.dim);
+            });
+            f.gap(8.0);
+            let like = st.timer.as_ref().map_or(label.clone(), |t| countdown(t.total));
+            f.sized(&label, &like, 13.0, 600, c.text);
+        }
+        Island::Clocks => {
+            f.icon(g::GLOBE, 15.0, c.dim);
+            if st.cfg.bar.clocks.is_empty() {
+                f.gap(8.0);
+                f.text(tr("World clock"), 12.5, 400, c.dim);
+            }
+            for (k, t) in st.cfg.bar.clocks.iter().filter_map(|k| Some((*k, there(st, *k)?))) {
+                f.gap(9.0);
+                f.text(tr(k.zone().0), 12.5, 400, c.dim);
+                f.gap(5.0);
+                f.sized(&st.clock(minutes(t)), &st.clock(20 * 60), 13.0, 600, c.text);
+            }
+        }
+        Island::Battery => {
+            if let Some(b) = &st.battery {
+                let col = if b.plugged {
+                    c.good
+                } else if b.percent <= 10 {
+                    c.bad
+                } else if b.percent <= 20 {
+                    c.warn
+                } else {
+                    c.accent
+                };
+                f.add(24.0, |ui, r| {
+                    ui.p.ring(r.cx(), r.cy(), 11.0, 2.4, b.percent as f32 / 100.0, col, c.track);
+                    ui.p.icon(if b.plugged { g::BOLT } else { battery_glyph(b) }, r, 11.0, c.dim);
+                });
+                f.gap(8.0);
+                f.sized(&format!("{}%", b.percent), "88%", 13.0, 600, c.text);
+            }
+        }
+        Island::Volume => {
+            let v = if st.sound.muted { 0.0 } else { st.sound.volume };
+            f.icon(volume_glyph(st), 15.0, if st.sound.muted { c.dim } else { c.text });
+            f.gap(8.0);
+            f.add(48.0, |ui, r| {
+                let line = r.center(48.0, 5.0);
+                ui.p.fill(line, 2.5, c.track);
+                ui.p.fill(rect(line.x, line.y, (line.w * v).max(5.0), line.h), 2.5, if st.sound.muted { c.faint } else { c.accent });
+            });
+            f.gap(8.0);
+            f.sized(&percent(st.sound.volume), "88%", 12.5, 400, c.dim);
         }
         Island::Wallpaper => {
             f.x = 5.0;
