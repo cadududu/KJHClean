@@ -18,7 +18,6 @@ mod surface;
 mod take;
 mod ui;
 mod uia;
-mod update;
 mod views;
 mod win;
 
@@ -27,7 +26,7 @@ use std::time::{Duration, Instant};
 use windows::Win32::System::Console::{AttachConsole, ATTACH_PARENT_PROCESS};
 use windows::Win32::UI::HiDpi::*;
 
-const HELP: &str = "smooth [option]
+const HELP: &str = "kjh-clean [option]
   (nothing)     start, or open the settings of the running copy
   --try         start beside the Windows taskbar: nothing is hidden, no keys are taken
   --quit        end the running copy
@@ -66,7 +65,6 @@ fn main() {
         "--guard" => guard::detach(arg(1).parse().unwrap_or(0)),
         "--watch" => guard::watch(arg(1).parse().unwrap_or(0)),
         taskbar::PLACE => taskbar::place(&args[1..]),
-        "--handover" => update::hand_over(arg(1).parse().unwrap_or(0), arg(2), &args[3.min(args.len())..]),
         "--restore" => taskbar::restore(),
         "--quit" => {
             // Come back only when it is gone, so that whatever follows can start a new one.
@@ -97,8 +95,8 @@ fn run(trial: bool) {
         }
     }
     let var = |k: &str| std::env::var(k).ok();
-    let screens = var("SMOOTH_SCREEN").map_or(0, |s| s.split(',').filter_map(|n| n.trim().parse::<u32>().ok()).filter(|n| *n < 32).fold(0, |bits, n| bits | 1 << n));
-    let how = app::Run { trial, hands_off: var("SMOOTH_TEST").is_some(), screens };
+    let screens = var("KJH_SCREEN").map_or(0, |s| s.split(',').filter_map(|n| n.trim().parse::<u32>().ok()).filter(|n| *n < 32).fold(0, |bits, n| bits | 1 << n));
+    let how = app::Run { trial, hands_off: var("KJH_TEST").is_some(), screens };
     if !trial {
         // A copy that did not end properly may have left the taskbar hidden.
         taskbar::give_back(PATIENCE);

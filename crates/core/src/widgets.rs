@@ -4,7 +4,7 @@
 //! inside the shell would bloat it and require storing other services' keys.
 //! Instead, a widget names one JSON file or HTTPS address and one path in it
 //! (`sales.today`, `data.0.value`). Any small script or public/read-only API
-//! can supply the number; Smooth only reads and displays it.
+//! can supply the number; the program only reads and displays it.
 
 use serde_json::Value;
 

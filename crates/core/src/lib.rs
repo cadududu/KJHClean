@@ -12,7 +12,6 @@ pub mod ics;
 pub mod layout;
 pub mod lyrics;
 pub mod quickadd;
-pub mod release;
 pub mod removal;
 pub mod search;
 pub mod stash;
@@ -25,4 +24,4 @@ pub mod widgets;
 pub use smooth_shapes::{color, geom, rect, Rect};
 
 /// The one place the product name lives.
-pub const APP: &str = "Smooth";
+pub const APP: &str = "KJH Clean";

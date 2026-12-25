@@ -202,6 +202,20 @@ impl Stash {
             }
         }
     }
+    /// Let go of what is older than `days` and of login codes older than ten minutes. Pinned things stay.
+    pub fn expire(&mut self, now: i64, days: u32) -> Vec<String> {
+        let old = |i: &StashItem| !i.pinned && (days > 0 && now - i.at > days as i64 * 86_400 || matches!(i.kind, StashKind::Code { .. }) && now - i.at > 600);
+        if !self.items.iter().any(old) {
+            return vec![];
+        }
+        let (gone, keep) = std::mem::take(&mut self.items).into_iter().partition(old);
+        self.items = keep;
+        images(&gone)
+    }
+    /// What may be written down: everything but login codes.
+    pub fn lasting(&self) -> Stash {
+        Stash { items: self.items.iter().filter(|i| !matches!(i.kind, StashKind::Code { .. })).cloned().collect(), next: self.next }
+    }
     pub fn get(&self, id: u64) -> Option<&StashItem> {
         self.items.iter().find(|i| i.id == id)
     }
@@ -266,6 +280,20 @@ mod tests {
         s.items[0].pinned = true;
         s.clear();
         assert_eq!(s.items.len(), 1);
+    }
+    #[test]
+    fn old_things_and_codes_go_by_themselves() {
+        let mut s = Stash::default();
+        let day = 86_400;
+        s.push(text("kept"), 0, None);
+        s.items[0].pinned = true;
+        s.push(image("old"), 0, Some(SHOT));
+        s.push(text("new"), 6 * day, None);
+        s.push(StashKind::Code { code: "123456".into(), from: "Bank".into() }, 8 * day - 700, None);
+        assert_eq!(s.lasting().items.len(), 3, "a code is never written down");
+        assert_eq!(s.expire(8 * day, 7), ["old.png"]);
+        assert_eq!(s.items.iter().map(|i| i.kind.clone()).collect::<Vec<_>>(), [text("new"), text("kept")]);
+        assert!(s.expire(900 * day, 0).is_empty() && s.items.len() == 2, "0 means for ever");
     }
     #[test]
     fn texts_do_not_push_pictures_out() {

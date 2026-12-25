@@ -6,6 +6,7 @@ use windows::Win32::Foundation::*;
 use windows::Win32::Graphics::Gdi::*;
 use windows::Win32::System::Com::*;
 use windows::Win32::System::Registry::*;
+use windows::Win32::System::SystemInformation::{GetSystemDirectoryW, GetWindowsDirectoryW};
 use windows::Win32::System::Threading::*;
 use windows::Win32::System::Time::*;
 use windows::Win32::UI::HiDpi::*;
@@ -35,9 +36,9 @@ pub fn take(p: PWSTR) -> String {
     }
 }
 
-/// `%LOCALAPPDATA%\Smooth`, or `SMOOTH_HOME` for tests and portable use.
+/// `%LOCALAPPDATA%\KJH Clean`, or `KJH_HOME` for tests and portable use.
 pub fn data_dir() -> PathBuf {
-    if let Some(p) = std::env::var_os("SMOOTH_HOME") {
+    if let Some(p) = std::env::var_os("KJH_HOME") {
         return p.into();
     }
     let base = std::env::var_os("LOCALAPPDATA").map(PathBuf::from).unwrap_or_else(std::env::temp_dir);
@@ -230,9 +231,24 @@ pub fn run(target: &str, args: &str, admin: bool) -> bool {
 pub fn edit(path: &str) -> bool {
     unsafe { ShellExecuteW(None, w!("edit"), &HSTRING::from(path), None, None, SW_SHOWNORMAL).0 as isize > 32 }
 }
+/// A program of Windows itself, by its full path: no other file of that name can take its place.
+pub fn windows_file(name: &str) -> String {
+    let mut buf = [0u16; 260];
+    let n = unsafe {
+        if name == "explorer.exe" {
+            GetWindowsDirectoryW(Some(&mut buf))
+        } else {
+            GetSystemDirectoryW(Some(&mut buf))
+        }
+    } as usize;
+    match buf.get(..n) {
+        Some(dir) if n > 0 => format!("{}\\{name}", String::from_utf16_lossy(dir)),
+        _ => name.into(),
+    }
+}
 /// Show a file selected in its folder.
 pub fn reveal(path: &str) {
-    run("explorer.exe", &format!("/select,\"{path}\""), false);
+    run(&windows_file("explorer.exe"), &format!("/select,\"{path}\""), false);
 }
 
 /// Ask Windows for the right to bring a window forward. It is granted to whoever sent the last input.
@@ -261,13 +277,6 @@ pub fn process_path(pid: u32) -> Option<String> {
         r.ok()?;
         Some(String::from_utf16_lossy(&b[..n as usize]))
     }
-}
-/// SHA-256 in small hexadecimal letters; empty if Windows cannot say.
-pub fn sha256(b: &[u8]) -> String {
-    use windows::Win32::Security::Cryptography::*;
-    let mut sum = [0u8; 32];
-    let ok = unsafe { BCryptHash(BCRYPT_SHA256_ALG_HANDLE, None, b, &mut sum) }.is_ok();
-    sum.iter().filter(|_| ok).map(|b| format!("{b:02x}")).collect()
 }
 pub fn file_stem(path: &str) -> String {
     std::path::Path::new(path).file_stem().map(|s| s.to_string_lossy().into_owned()).unwrap_or_default()
@@ -349,13 +358,5 @@ pub fn give_back() {
     let how = HEAP_OPTIMIZE_RESOURCES_INFORMATION { Version: HEAP_OPTIMIZE_RESOURCES_CURRENT_VERSION, Flags: 0 };
     unsafe {
         let _ = HeapSetInformation(None, HeapOptimizeResources, Some(&how as *const _ as _), size_of_val(&how));
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    #[test]
-    fn sums() {
-        assert_eq!(super::sha256(b"abc"), "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad");
     }
 }

@@ -5,16 +5,14 @@ use smooth_core::i18n::tr;
 use smooth_core::store::write_atomic;
 use smooth_core::APP;
 use smooth_platform::{apps, taskbar, util};
-use std::io::{Read, Write};
-use std::os::windows::process::CommandExt;
+use std::io::Read;
 use std::path::{Path, PathBuf};
-use std::process::{Command, Stdio};
+use std::process::Command;
 use std::time::Duration;
 use windows::core::{w, Error, HSTRING};
 use windows::Win32::Foundation::E_FAIL;
 use windows::Win32::System::Com::{CoInitializeEx, COINIT_APARTMENTTHREADED};
 use windows::Win32::System::Registry::HKEY_CURRENT_USER;
-use windows::Win32::System::Threading::CREATE_NO_WINDOW;
 use windows::Win32::UI::WindowsAndMessaging::*;
 
 type Done = windows::core::Result<()>;
@@ -22,7 +20,7 @@ type Done = windows::core::Result<()>;
 const RUN: &str = r"Software\Microsoft\Windows\CurrentVersion\Run";
 /// Task Manager's switch for it.
 const APPROVED: &str = r"Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\Run";
-const REMOVE: &str = r"Software\Microsoft\Windows\CurrentVersion\Uninstall\Smooth";
+const REMOVE: &str = r"Software\Microsoft\Windows\CurrentVersion\Uninstall\KJH Clean";
 
 fn exe() -> PathBuf {
     std::env::current_exe().unwrap_or_default()
@@ -49,10 +47,10 @@ fn folder(var: &str, rest: &str) -> PathBuf {
     PathBuf::from(std::env::var_os(var).unwrap_or_default()).join(rest)
 }
 fn home() -> PathBuf {
-    folder("LOCALAPPDATA", r"Programs\Smooth")
+    folder("LOCALAPPDATA", r"Programs\KJH Clean")
 }
 fn shortcut() -> PathBuf {
-    folder("APPDATA", r"Microsoft\Windows\Start Menu\Programs\Smooth.lnk")
+    folder("APPDATA", r"Microsoft\Windows\Start Menu\Programs\KJH Clean.lnk")
 }
 
 /// Ask the running copy to leave, and wait until its file is free.
@@ -64,14 +62,14 @@ fn stop(file: &Path) -> Done {
         }
         std::thread::sleep(Duration::from_millis(100));
     }
-    Err(wrong(tr("Smooth is still running")))
+    Err(wrong(tr("KJH Clean is still running")))
 }
 
 /// Copy this program to the user's programs, with a shortcut and an entry in Installed apps.
 pub fn install() -> Done {
     // Shortcuts are written by a COM object.
     unsafe { CoInitializeEx(None, COINIT_APARTMENTTHREADED).ok()? };
-    let (from, to) = (exe(), home().join("smooth.exe"));
+    let (from, to) = (exe(), home().join("kjh-clean.exe"));
     if from != to {
         stop(&to)?;
         std::fs::create_dir_all(home()).map_err(wrong)?;
@@ -103,9 +101,9 @@ pub fn install() -> Done {
     Ok(())
 }
 
-/// After an update: *Installed apps* in Windows should show the version that is there now.
+/// When the file was replaced by hand: *Installed apps* in Windows should show the version that is there now.
 pub fn refresh() {
-    let to = home().join("smooth.exe");
+    let to = home().join("kjh-clean.exe");
     if exe() != to || util::reg_text(HKEY_CURRENT_USER, REMOVE, "DisplayVersion").is_none() {
         return;
     }
@@ -117,31 +115,28 @@ pub fn refresh() {
 /// Undo all of it. Settings and lists are deleted only when the user says so.
 pub fn uninstall() -> Done {
     let ask = |text: &str, kind| unsafe { MessageBoxW(None, &HSTRING::from(text), &HSTRING::from(APP), kind | MB_SETFOREGROUND) };
-    if ask(tr("Remove Smooth from this computer?"), MB_YESNO | MB_ICONQUESTION) != IDYES {
+    if ask(tr("Remove KJH Clean from this computer?"), MB_YESNO | MB_ICONQUESTION) != IDYES {
         return Ok(());
     }
-    let to = home().join("smooth.exe");
+    let to = home().join("kjh-clean.exe");
     call(Call::Quit);
     std::thread::sleep(Duration::from_millis(1500));
     taskbar::restore();
     let _ = claude_undo();
     set_autostart(false)?;
     let _ = std::fs::remove_file(shortcut());
-    if exe() == to {
-        crate::update::clean();
-    }
     util::reg_delete_tree(HKEY_CURRENT_USER, REMOVE);
     // A folder chosen by a variable may hold more than our files.
-    let ours = std::env::var_os("SMOOTH_HOME").is_none() && util::data_dir().exists();
+    let ours = std::env::var_os("KJH_HOME").is_none() && util::data_dir().exists();
     if ours && ask(tr("Delete your settings, notes and lists too?"), MB_YESNO | MB_ICONQUESTION | MB_DEFBUTTON2) == IDYES {
         let _ = std::fs::remove_dir_all(util::data_dir());
     }
-    ask(tr("Smooth has been removed."), MB_OK | MB_ICONINFORMATION);
+    ask(tr("KJH Clean has been removed."), MB_OK | MB_ICONINFORMATION);
     if exe() == to {
-        // A running program cannot delete itself, so a command does it a moment later:
-        // this one file, and its folder if nothing else is in it.
-        let line = format!("/C ping -n 4 127.0.0.1 >nul & del /q \"{}\" & rmdir \"{}\"", to.display(), home().display());
-        Command::new("cmd.exe").raw_arg(line).current_dir(std::env::temp_dir()).creation_flags(CREATE_NO_WINDOW.0).spawn().map_err(wrong)?;
+        // A running program cannot delete itself, but it can be moved. Windows clears that folder.
+        let gone = std::env::temp_dir().join(format!("kjh-clean-removed-{}.exe", util::now()));
+        let _ = std::fs::rename(&to, gone);
+        let _ = std::fs::remove_dir(home());
     } else {
         let _ = std::fs::remove_file(&to);
         let _ = std::fs::remove_dir(home());
@@ -150,11 +145,11 @@ pub fn uninstall() -> Done {
 }
 
 pub fn failed(e: &Error) {
-    if std::env::var_os("SMOOTH_TEST").is_some() {
+    if std::env::var_os("KJH_TEST").is_some() {
         return eprintln!("{e}");
     }
     unsafe {
-        MessageBoxW(None, &HSTRING::from(e.message()), w!("Smooth"), MB_OK | MB_ICONERROR);
+        MessageBoxW(None, &HSTRING::from(e.message()), w!("KJH Clean"), MB_OK | MB_ICONERROR);
     }
 }
 
@@ -165,10 +160,6 @@ const FLAG: &str = "--claude-statusline";
 
 fn claude_settings() -> PathBuf {
     std::env::var_os("CLAUDE_CONFIG_DIR").map(PathBuf::from).unwrap_or_else(|| folder("USERPROFILE", ".claude")).join("settings.json")
-}
-/// The status line the user had before, which keeps working.
-fn earlier_line() -> PathBuf {
-    util::data_dir().join("claude-line.txt")
 }
 fn read_settings() -> Result<serde_json::Map<String, serde_json::Value>, String> {
     let p = claude_settings();
@@ -202,12 +193,11 @@ pub fn claude_setup() -> Result<(), String> {
     }
     match line_of(&m) {
         Some(c) if c.contains(FLAG) => {}
-        Some(c) => write_atomic(&earlier_line(), c.as_bytes()).map_err(|e| e.to_string())?,
-        None => {
-            let _ = std::fs::remove_file(earlier_line());
-        }
+        // Taking its place would mean running somebody else's command for them.
+        Some(_) => return Err(tr("Claude Code already has a status line of your own; it was left as it is").into()),
+        None => {}
     }
-    let copy = p.with_extension("json.before-smooth");
+    let copy = p.with_extension("json.before-kjh");
     if p.exists() && !copy.exists() {
         std::fs::copy(&p, &copy).map_err(|e| e.to_string())?;
     }
@@ -225,47 +215,17 @@ fn claude_undo() -> Result<(), String> {
     if !line_of(&m).is_some_and(|c| c.contains(FLAG)) {
         return Ok(());
     }
-    match std::fs::read_to_string(earlier_line()) {
-        Ok(c) => m["statusLine"]["command"] = c.into(),
-        Err(_) => {
-            m.shift_remove("statusLine");
-        }
-    }
+    m.shift_remove("statusLine");
     write_settings(m)
 }
 
-/// Windows would look in its own folder first and find the `bash` of its Linux subsystem there.
-fn git_bash() -> Option<PathBuf> {
-    let windows = std::env::var("SystemRoot").unwrap_or("C:\\Windows".into()).to_lowercase();
-    let path = std::env::var_os("PATH")?;
-    let told = std::env::var_os("CLAUDE_CODE_GIT_BASH_PATH").map(PathBuf::from);
-    let found = std::env::split_paths(&path).filter(|d| {
-        let d = d.to_string_lossy().to_lowercase();
-        !d.starts_with(&windows) && !d.contains("windowsapps")
-    });
-    told.into_iter().chain(found.map(|d| d.join("bash.exe"))).find(|p| p.is_file())
-}
-
-/// The status line itself: remember the limits, then print what the user's own line prints.
+/// The status line itself: remember the limits and print them. It starts no other program.
 pub fn claude_line() {
     let mut json = String::new();
     let _ = std::io::stdin().read_to_string(&mut json);
     let plan = smooth_core::usage::claude(&json, util::now());
     if plan.is_some() {
         let _ = write_atomic(&crate::jobs::claude_file(), json.as_bytes());
-    }
-    if let Ok(line) = std::fs::read_to_string(earlier_line()) {
-        let bash = (std::env::var_os("MSYSTEM").is_some() || std::env::var_os("SHELL").is_some()).then(git_bash).flatten();
-        let args = if bash.is_some() { &["-c"][..] } else { &["-NoProfile", "-Command"][..] };
-        let mut c = Command::new(bash.unwrap_or("powershell.exe".into()));
-        c.args(args).arg(line).stdin(Stdio::piped()).creation_flags(CREATE_NO_WINDOW.0);
-        if let Ok(mut p) = c.spawn() {
-            if let Some(mut i) = p.stdin.take() {
-                let _ = i.write_all(json.as_bytes());
-            }
-            let _ = p.wait();
-            return;
-        }
     }
     let v: serde_json::Value = serde_json::from_str(&json).unwrap_or_default();
     let ai = smooth_core::config::Config::load(&crate::app::file("config.toml")).ai;

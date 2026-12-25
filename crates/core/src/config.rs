@@ -139,8 +139,6 @@ pub struct General {
     pub clock: Clock,
     pub week_starts_monday: bool,
     pub welcomed: bool,
-    /// Ask GitHub for new versions.
-    pub updates: bool,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -235,6 +233,8 @@ pub struct Feeds {
     pub github: String,
     pub calendars: Vec<String>,
     pub clipboard: bool,
+    /// Days until something copied is forgotten; 0 is never. Pinned things stay.
+    pub clipboard_days: u32,
 }
 
 /// One custom metric widget: a JSON file or HTTPS address plus a dotted
@@ -290,7 +290,6 @@ impl Default for General {
             clock: Clock::Auto,
             week_starts_monday: true,
             welcomed: false,
-            updates: true,
         }
     }
 }
@@ -354,13 +353,13 @@ impl Default for Games {
 }
 impl Default for Feeds {
     fn default() -> Self {
-        Self { github: String::new(), calendars: vec![], clipboard: true }
+        Self { github: String::new(), calendars: vec![], clipboard: true, clipboard_days: 7 }
     }
 }
 
 impl Default for Ai {
     fn default() -> Self {
-        Self { t3: true, codex: true, sources: vec![], number: Number::Fullest, count: Count::Left, detail: Detail::Rings, warn: true, accounts: BTreeMap::new() }
+        Self { t3: false, codex: false, sources: vec![], number: Number::Fullest, count: Count::Left, detail: Detail::Rings, warn: true, accounts: BTreeMap::new() }
     }
 }
 impl Ai {
@@ -403,7 +402,8 @@ impl Config {
             games: section(&t, "games"),
             feeds: section(&t, "feeds"),
             ai: section(&t, "ai"),
-            widgets: t.get("widgets").and_then(|v| v.clone().try_into().ok()).unwrap_or_default(),
+            // One bad entry must not take the others with it.
+            widgets: t.get("widgets").and_then(|v| v.as_array()).into_iter().flatten().filter_map(|w| w.clone().try_into().ok()).collect(),
         };
         c.repair();
         c

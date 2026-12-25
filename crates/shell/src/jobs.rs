@@ -57,11 +57,6 @@ pub enum Msg {
     Lyrics(String, Option<Lyrics>),
     Readings(Vec<Reading>),
     Limits(Vec<Plan>, Found),
-    Release(crate::update::Answer),
-    /// How much of the new version is here, 0–1.
-    Fetched(f32),
-    /// It is in place, or what went wrong.
-    Updated(Result<(), String>),
     /// The threads of T3 Code, if they could be read.
     Agents(Option<Vec<Agent>>),
     /// A small picture of the desktop, its colour, and blurred ones for glass, by screen.
@@ -309,10 +304,10 @@ pub fn calendars(link: &Link, urls: Vec<String>) {
             let copy = dir.join(format!("{:016x}.ics", hash(u)));
             let text = match os::web::get(u) {
                 Ok(t) if t.contains("BEGIN:VCALENDAR") => {
-                    let _ = smooth_core::store::write_atomic(&copy, t.as_bytes());
+                    let _ = os::vault::write(&copy, t.as_bytes());
                     t
                 }
-                _ => std::fs::read_to_string(&copy).unwrap_or_default(),
+                _ => os::vault::read(&copy).map(|b| String::from_utf8_lossy(&b).into_owned()).unwrap_or_default(),
             };
             all.extend(ics::events(&text, today.add(-60), today.add(370), &to_local));
         }
