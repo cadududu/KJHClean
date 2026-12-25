@@ -1,5 +1,12 @@
 # Mudanças
 
+## KJH Clean 0.5.7
+
+### Novo
+
+- A barra também pode ficar na esquerda ou na direita da tela, em *Configurações → Barra → Lugar na tela*. As ilhas ficam uma embaixo da outra,
+  e avisos, códigos e capturas se abrem para dentro da tela.
+
 ## KJH Clean 0.5.6
 
 ### Novo

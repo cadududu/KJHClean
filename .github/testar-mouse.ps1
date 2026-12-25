@@ -182,5 +182,20 @@ Conferir 'a barra volta depois da tela cheia' { [Mouse]::BarraVisivel() }
 $navegador | Stop-Process -Force -ErrorAction SilentlyContinue
 
 Start-Process $Programa '--quit' -Wait
+
+# Em pé, na esquerda: reserva o lado da tela, as ilhas ficam uma embaixo da outra e continuam podendo ser arrastadas.
+[IO.File]::WriteAllText("$env:KJH_HOME\config.toml", "[general]`nwelcomed = true`n[bar]`nedge = `"left`"`norder = [`"memory`", `"status`", `"pill`", `"apps`"]`n")
+$p = Start-Process $Programa -PassThru
+Start-Sleep 8
+Conferir 'a barra abre na esquerda' { [Mouse]::BarraVisivel() -and (Partes).Count -gt 3 }
+Add-Type 'using System; using System.Runtime.InteropServices; public static class Area { [StructLayout(LayoutKind.Sequential)] public struct R { public int l, t, r, b; } [DllImport("user32.dll")] static extern bool SystemParametersInfoW(uint a, uint n, out R r, uint f); public static R Livre() { R r; SystemParametersInfoW(48, 0, out r, 0); return r; } }'
+Conferir 'as janelas maximizadas deixam a esquerda livre' { $a = [Area]::Livre(); $a.l -gt 50 -and $a.l -lt 160 -and $a.b -eq $tela.Height } { $a = [Area]::Livre(); "$($a.l),$($a.t),$($a.r),$($a.b)" }
+$memoria = (Partes | Where-Object Nome -like 'Mem*' | Select-Object -First 1).R
+Conferir 'as ilhas ficam em pé' { $memoria.X -lt 30 -and $memoria.Width -lt 120 -and $memoria.Height -gt $memoria.Width } { "$memoria" }
+$x = [int]($memoria.X + $memoria.Width / 2)
+[Mouse]::Ir($x, [int]($memoria.Y + $memoria.Height / 2)); Start-Sleep -Milliseconds 300
+[Mouse]::Apertar($true); [Mouse]::Ir($x, $tela.Height - 30); Start-Sleep -Milliseconds 400; [Mouse]::Apertar($false)
+Conferir 'uma ilha em pé vai para o fim da barra' { (Ordem) -eq 'status,pill,apps,memory' } { Ordem }
+Start-Process $Programa '--quit' -Wait
 $janela | Stop-Process -Force -ErrorAction SilentlyContinue
 $global:LASTEXITCODE = 0
