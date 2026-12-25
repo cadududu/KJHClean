@@ -146,8 +146,10 @@ Puxar -40 0
 Conferir 'as configurações vão para onde são puxadas' { [math]::Abs((Achar '^(General|Geral)$').R.X - ($antes.X - 40)) -le 3 } { "$antes para $((Achar '^(General|Geral)$').R)" }
 Puxar -900 0
 Conferir 'as configurações não saem da tela' { (Achar '^(General|Geral)$').R.X -ge 0 } { "$((Achar '^(General|Geral)$').R)" }
-[Mouse]::Tecla(27)
-Conferir 'as configurações fecham' { -not (Achar '^(General|Geral)$') }
+# Em teste a barra nunca pega o teclado, então o Esc não chegaria até ela.
+$r = (Achar '^(Close|Fechar)$').R
+[Mouse]::Ir([int]($r.X + $r.Width / 2), [int]($r.Y + $r.Height / 2)); [Mouse]::Apertar($true); [Mouse]::Apertar($false)
+Conferir 'as configurações fecham no X' { -not (Achar '^(General|Geral)$') } { (Partes).Nome -join '; ' }
 Start-Sleep 1
 
 Conferir 'a janela de teste está aberta' { -not [Mouse]::Minimizada('Teste Mouse') }
