@@ -1,5 +1,17 @@
 # Mudanças
 
+## KJH Clean 0.5.3
+
+### Novo
+
+- Instalar ficou simples: baixe o `KJH-Clean-Instalar.exe` e abra. Para atualizar, é só abrir o da versão nova.
+
+### Melhor
+
+- Se algo interromper a instalação, a versão que já estava instalada continua inteira.
+- O Windows não pergunta de novo se o programa é confiável a cada vez que ele abre.
+- Cada versão é compilada, testada e instalada de verdade em uma máquina do GitHub antes de ir para a página de downloads.
+
 ## KJH Clean 0.5.2
 
 Uma versão só de segurança: nada muda no visual nem no jeito de usar.

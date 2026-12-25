@@ -130,6 +130,8 @@ jobs:
         run: cargo build --release --locked -p smooth-shell
       - name: Conferir se abre
         run: target\release\kjh-clean.exe --version
+      - name: Testar a instalação
+        run: ./.github/testar-instalador.ps1 target/release/kjh-clean.exe
       - name: Guardar o programa
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:

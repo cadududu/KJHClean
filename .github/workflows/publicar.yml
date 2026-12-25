@@ -1,0 +1,54 @@
+name: publicar
+# Uma etiqueta como v0.5.3 compila o programa aqui, testa a instalação e coloca o arquivo na página de downloads.
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: read
+
+jobs:
+  instalador:
+    name: Instalador
+    runs-on: windows-latest
+    timeout-minutes: 45
+    permissions:
+      # Para criar a página de download. Nenhum outro trabalho tem esta permissão.
+      contents: write
+    steps:
+      - name: Baixar o código
+        uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+        with:
+          persist-credentials: false
+      - name: Preparar o Rust
+        run: rustup update stable --no-self-update && rustup default stable
+      - name: Rodar os testes
+        run: cargo test --workspace --locked
+      - name: Compilar o programa
+        run: cargo build --release --locked -p smooth-shell
+      - name: Testar a instalação
+        run: ./.github/testar-instalador.ps1 target/release/kjh-clean.exe
+      - name: Publicar
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $versao = $env:GITHUB_REF_NAME.TrimStart('v')
+          $programa = (& target/release/kjh-clean.exe --version | Out-String).Trim()
+          if ($programa -ne "KJH Clean $versao") { throw "A etiqueta é $versao, mas o programa é $programa" }
+          New-Item -ItemType Directory pacote | Out-Null
+          Copy-Item target/release/kjh-clean.exe pacote/KJH-Clean-Instalar.exe
+          $soma = (Get-FileHash pacote/KJH-Clean-Instalar.exe).Hash.ToLower()
+          "$soma  KJH-Clean-Instalar.exe" | Set-Content pacote/SHA256.txt
+          $mudancas = (Get-Content CHANGELOG.md -Raw -Encoding utf8) -split '(?m)^## ' | Where-Object { $_.StartsWith("KJH Clean $versao") } | Select-Object -First 1
+          $mudancas = ($mudancas -split "`n", 2)[1]
+          @"
+          **Baixe o ``KJH-Clean-Instalar.exe`` e abra.** Ele se instala e já começa a funcionar, sem precisar de administrador.
+
+          O programa ainda não tem assinatura digital. Se o Windows avisar, clique em **Mais informações → Executar assim mesmo**.
+          Para remover: *Configurações do Windows → Aplicativos → Aplicativos instalados → KJH Clean*.
+          $mudancas
+          SHA-256: ``$soma``
+          "@ | Set-Content notas.md -Encoding utf8
+          gh release create $env:GITHUB_REF_NAME pacote/KJH-Clean-Instalar.exe pacote/SHA256.txt --verify-tag --title "KJH Clean $versao" --notes-file notas.md
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }

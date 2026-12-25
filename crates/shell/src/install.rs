@@ -1,5 +1,6 @@
 //! Everything written outside the data folder: starting with Windows, the installed copy, and
 //! the connection to Claude Code. All of it belongs to the current user and can be undone.
+use crate::guard;
 use crate::win::{call, Call};
 use smooth_core::i18n::tr;
 use smooth_core::store::{read_limited, write_atomic};
@@ -55,7 +56,9 @@ fn shortcut() -> PathBuf {
 
 /// Ask the running copy to leave, and wait until its file is free.
 fn stop(file: &Path) -> Done {
-    call(Call::Quit);
+    if let Some(pid) = call(Call::Quit) {
+        guard::ended(pid, Duration::from_secs(10));
+    }
     for _ in 0..60 {
         if !file.exists() || std::fs::OpenOptions::new().write(true).open(file).is_ok() {
             return Ok(());
@@ -63,6 +66,20 @@ fn stop(file: &Path) -> Done {
         std::thread::sleep(Duration::from_millis(100));
     }
     Err(wrong(tr("KJH Clean is still running")))
+}
+
+/// The file people download is this program under another name, and opening it installs. Browsers add to the
+/// name when it is downloaded twice.
+pub fn is_installer(p: &Path) -> bool {
+    p.file_stem().is_some_and(|n| n.to_string_lossy().to_lowercase().starts_with("kjh-clean-instalar"))
+}
+pub fn opened_to_install() -> bool {
+    is_installer(&exe())
+}
+/// Only what is in the file, as any installer does: a plain copy also takes along the note that it was
+/// downloaded, and Windows would ask again every time it starts. Whole or not at all.
+fn put(from: &Path, to: &Path) -> std::io::Result<()> {
+    write_atomic(to, &std::fs::read(from)?)
 }
 
 /// Copy this program to the user's programs, with a shortcut and an entry in Installed apps.
@@ -73,7 +90,7 @@ pub fn install() -> Done {
     if from != to {
         stop(&to)?;
         std::fs::create_dir_all(home()).map_err(wrong)?;
-        std::fs::copy(&from, &to).map_err(wrong)?;
+        put(&from, &to).map_err(wrong)?;
     }
     let path = to.to_string_lossy();
     apps::write_link(&shortcut(), &path, "", tr("A shell for Windows 11"))?;
@@ -96,7 +113,8 @@ pub fn install() -> Done {
         if util::reg_text(HKEY_CURRENT_USER, RUN, APP).is_some() {
             util::reg_set_text(HKEY_CURRENT_USER, RUN, APP, &format!("\"{path}\""))?;
         }
-        Command::new(&to).spawn().map_err(wrong)?;
+        // Not in the folder of the download, which could then not be moved.
+        Command::new(&to).current_dir(home()).spawn().map_err(wrong)?;
     }
     Ok(())
 }
@@ -240,4 +258,34 @@ pub fn claude_line() {
         out += &format!(" · {} {:.0}%{left}", if w.length < 86400 { "5h" } else { "7d" }, ai.shown(w.used / 100.0) * 100.0);
     }
     println!("{out}");
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn only_the_download_installs_when_opened() {
+        for yes in ["KJH-Clean-Instalar.exe", "KJH-Clean-Instalar (1).exe", "kjh-clean-instalar - Copia.exe"] {
+            assert!(is_installer(&Path::new(r"C:\Users\a\Downloads").join(yes)), "{yes}");
+        }
+        for no in ["kjh-clean.exe", "KJH Clean.exe", "instalar.exe"] {
+            assert!(!is_installer(&Path::new(r"C:\KJH-Clean-Instalar").join(no)), "{no}");
+        }
+        assert!(!is_installer(&home().join("kjh-clean.exe")));
+    }
+    #[test]
+    fn the_copy_is_whole_and_replaces_the_old_one() {
+        let d = std::env::temp_dir().join(format!("kjh-install-{}", std::process::id()));
+        std::fs::create_dir_all(&d).unwrap();
+        let (from, to) = (d.join("KJH-Clean-Instalar.exe"), d.join("kjh-clean.exe"));
+        let mark = |p: &Path| PathBuf::from(format!("{}:Zone.Identifier", p.display()));
+        std::fs::write(&from, vec![7; 300_000]).unwrap();
+        std::fs::write(mark(&from), "[ZoneTransfer]\r\nZoneId=3\r\n").unwrap();
+        std::fs::write(&to, "old").unwrap();
+        put(&from, &to).unwrap();
+        assert_eq!(std::fs::read(&to).unwrap(), vec![7; 300_000]);
+        assert!(std::fs::read(mark(&from)).is_ok() && std::fs::read(mark(&to)).is_err());
+        assert_eq!(std::fs::read_dir(&d).unwrap().count(), 2, "nothing left behind");
+        std::fs::remove_dir_all(&d).unwrap();
+    }
 }

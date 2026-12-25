@@ -11,6 +11,11 @@
 <p align="center"><img src="docs/images/capa.png" width="100%" alt="KJH Clean: configurações rápidas, Iniciar, uma pasta de aplicativos e o clima acima da barra"></p>
 
 <p align="center">
+  <a href="https://github.com/carlosealmeida-byte/KJHClean/releases/latest/download/KJH-Clean-Instalar.exe"><img src="https://img.shields.io/badge/Baixar_para_Windows_11-4c8dff?style=for-the-badge" alt="Baixar para Windows 11"></a>
+</p>
+
+<p align="center">
+  <a href="#instalar">Instalar</a> ·
   <a href="#o-que-muda-em-relação-ao-smooth">Novidades</a> ·
   <a href="#telas">Telas</a> ·
   <a href="#como-usar">Como usar</a> ·
@@ -22,6 +27,16 @@
 O KJH Clean é uma versão modificada do **[Smooth](https://github.com/fursonek/smooth)**, criado por fursonek e colaboradores
 e distribuído sob a GPL 3.0. Ele substitui a barra de tarefas, o menu Iniciar, o Alt+Tab e as configurações rápidas.
 É um único programa nativo, escrito em Rust: sem navegador embutido, sem serviço em segundo plano e sem conta.
+
+## Instalar
+
+1. Baixe o **[KJH-Clean-Instalar.exe](https://github.com/carlosealmeida-byte/KJHClean/releases/latest/download/KJH-Clean-Instalar.exe)**.
+2. Abra o arquivo. Ele se instala e a barra nova já aparece. Não precisa de administrador.
+
+O programa ainda não tem assinatura digital, então o Windows pode avisar na primeira vez: clique em **Mais informações → Executar assim mesmo**.
+
+- **Atualizar**: baixe a versão nova e abra. Suas configurações continuam.
+- **Remover**: *Configurações do Windows → Aplicativos → Aplicativos instalados → KJH Clean → Desinstalar*. A barra do Windows volta.
 
 > **Ainda é uma versão inicial.** Use `kjh-clean --try` para experimentar ao lado da barra normal do Windows, sem mudar nada.
 
@@ -53,6 +68,9 @@ A lista completa está em [CHANGELOG.md](CHANGELOG.md).
 <sub>Imagens geradas pelo próprio programa, com dados inventados.</sub>
 
 ## Como usar
+
+Nada disto é necessário no dia a dia. É para quem prefere o terminal, com o `kjh-clean.exe` compilado ou o que foi instalado em
+`%LOCALAPPDATA%\Programs\KJH Clean`:
 
 ```
 kjh-clean.exe --try        abre ao lado da barra do Windows, sem pegar atalhos
