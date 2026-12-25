@@ -46,7 +46,12 @@ public static class Mouse {
   static string Classe(IntPtr h) { var s = new StringBuilder(64); GetClassNameW(h, s, 64); return s.ToString(); }
   public static string Em(int x, int y) { P p; p.x = x; p.y = y; return Classe(GetAncestor(WindowFromPoint(p), 2)); }
   public static string NaFrente() { return Classe(GetForegroundWindow()); }
-  public static bool BarraVisivel() { return IsWindowVisible(Barra()); }
+  // A janela que desenha a barra não tem título. A outra, a de Barra(), é transparente e só recebe os cliques.
+  public static bool BarraVisivel() {
+    bool r = false;
+    EnumWindows((h, l) => { if (Classe(h) == "KjhClean" && GetWindowTextLengthW(h) == 0 && IsWindowVisible(h)) r = true; return true; }, IntPtr.Zero);
+    return r;
+  }
   public static bool Maximizada(string t) { return IsZoomed(FindWindowW(null, t)); }
   [DllImport("user32.dll")] static extern int GetWindowLongW(IntPtr h, int n);
   // Sem moldura nenhuma e do tamanho da tela toda.
