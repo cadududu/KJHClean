@@ -109,9 +109,9 @@ pub fn results(st: &State, query: &str) -> Vec<Hit> {
         v.push(hit(&s, q, IconRef::Glyph(g::CALC), tr("Result"), Act::Copy(s.replace(' ', "")), 1000));
     }
     let words: Vec<&str> = q.split_whitespace().collect();
-    if words.len() > 1 && ["timer", "minutnik", "focus"].contains(&words[0].to_lowercase().as_str()) {
+    if words.len() > 1 && ["timer", "temporizador", "cronômetro", "cronometro", "foco", "focus"].contains(&words[0].to_lowercase().as_str()) {
         if let Some(s) = quickadd::duration(&words[1..].join(" ")) {
-            let focus = words[0].eq_ignore_ascii_case("focus");
+            let focus = ["foco", "focus"].contains(&words[0].to_lowercase().as_str());
             let (name, act) = if focus { (tr("Focus"), Act::FocusFor(s)) } else { (tr("Timer"), Act::Timer(s)) };
             v.push(hit(&format!("{} {}", name, smooth_core::date::exact(s)), "", IconRef::Glyph(if focus { g::FOCUS } else { g::TIMER }), tr("Command"), act, 990));
         }
@@ -178,7 +178,7 @@ pub fn sort(v: &mut [Hit]) {
 mod tests {
     use super::*;
     fn state() -> State {
-        let look = smooth_platform::util::SystemLook { dark: true, transparency: true, animations: true, h24: true, polish: false };
+        let look = smooth_platform::util::SystemLook { dark: true, transparency: true, animations: true, h24: true };
         let mut st = State::new(Default::default(), look);
         st.apps = ["Notepad", "Notion", "Steam", "Calculator"].iter().map(|n| smooth_platform::apps::App { id: n.to_lowercase(), name: n.to_string(), ..Default::default() }).collect();
         st
@@ -189,12 +189,12 @@ mod tests {
         let first = |q: &str| results(&st, q)[0].title.clone();
         assert_eq!(first("notep"), "Notepad");
         assert_eq!(first("2+2*3"), "8");
-        assert_eq!(first("timer 10"), "Timer 10m");
-        assert_eq!(first("focus 25"), "Focus 25m");
-        assert_eq!(first("10 km to miles"), "6.2137119224 mi");
+        assert_eq!(first("timer 10"), "Timer 10min");
+        assert_eq!(first("foco 25"), "Foco 25min");
+        assert_eq!(first("10 km em milhas"), "6,2137119224 mi");
         assert_eq!(first("yt lofi beats"), "YouTube: lofi beats");
         assert_eq!(first("rust-lang.org"), "rust-lang.org");
-        assert_eq!(first("shut"), "Shut down");
+        assert_eq!(first("deslig"), "Desligar");
         assert_eq!(first("how tall is the eiffel tower"), "how tall is the eiffel tower");
         assert!(results(&st, "  ").is_empty());
     }
@@ -213,14 +213,14 @@ mod tests {
     fn an_app_can_be_found_and_removed() {
         let mut st = state();
         let what = |st: &State, id: &str| with_app(st, id).concat().iter().map(|m| m.1).collect::<Vec<_>>();
-        let (at, off) = ("Open file location", "Uninstall…");
+        let (at, off) = (tr("Open file location"), tr("Uninstall…"));
         assert!(![at, off].iter().any(|t| what(&st, "notepad").contains(t)));
         (st.apps[0].target, st.apps[0].remove) = (r"C:\Notes\n.exe".into(), Remove::Entry(Default::default()));
         assert!([at, off].iter().all(|t| what(&st, "notepad").contains(t)));
         // Nothing goes without a question.
         assert!(with_app(&st, "notepad")[2].iter().all(|m| matches!(&m.2, Act::Open(What::Menu(Menu::Uninstall(id))) if id == "notepad")));
         (st.apps[1].id, st.apps[1].place) = ("Notion_x!App".into(), r"C:\Apps\Notion".into());
-        assert!([at, "App settings"].iter().all(|t| what(&st, "Notion_x!App").contains(t)));
+        assert!([at, tr("App settings")].iter().all(|t| what(&st, "Notion_x!App").contains(t)));
         assert!(what(&st, r"D:\tool.exe").contains(&at));
     }
     /// Reads the sources, so that no text of the interface is forgotten.

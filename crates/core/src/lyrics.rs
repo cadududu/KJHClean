@@ -13,20 +13,18 @@ const MAX_LINE_CHARS: usize = 240;
 pub struct Lyrics {
     /// `(seconds from the start, words)`, oldest first.
     pub lines: Vec<(f64, String)>,
-    /// Used only when no timed line exists.
-    pub plain: String,
 }
 
 impl Lyrics {
     pub fn is_empty(&self) -> bool {
-        self.lines.is_empty() && self.plain.trim().is_empty()
+        self.lines.is_empty()
     }
 
     /// The line being sung at `position`, or the next line during a short
     /// intro so the pill is not blank while the first words approach.
     pub fn at(&self, position: f64) -> Option<&str> {
         if self.lines.is_empty() {
-            return (!self.plain.trim().is_empty()).then_some(self.plain.trim());
+            return None;
         }
         let position = position.max(0.0);
         match self.lines.binary_search_by(|(at, _)| at.total_cmp(&position)) {
@@ -48,15 +46,14 @@ pub fn query_url(title: &str, artist: &str, duration: f64) -> Option<String> {
     Some(format!("https://lrclib.net/api/get?track_name={}&artist_name={}&duration={}", crate::search::encode(title), crate::search::encode(artist), duration.round() as i64))
 }
 
-/// An LRCLIB answer. Instrumental tracks and empty answers are `None`.
+/// An LRCLIB answer. Without times there is no telling which line is being sung, so words alone are `None`.
 pub fn from_lrclib(json: &str) -> Option<Lyrics> {
     let v: Value = serde_json::from_str(json).ok()?;
     if v.get("instrumental").and_then(Value::as_bool) == Some(true) {
         return None;
     }
     let lines = v.get("syncedLyrics").and_then(Value::as_str).map(parse_lrc).unwrap_or_default();
-    let plain = v.get("plainLyrics").and_then(Value::as_str).map(|s| s.lines().map(str::trim).find(|s| !s.is_empty()).unwrap_or("").chars().take(MAX_LINE_CHARS).collect()).unwrap_or_default();
-    let lyrics = Lyrics { lines, plain };
+    let lyrics = Lyrics { lines };
     (!lyrics.is_empty()).then_some(lyrics)
 }
 
@@ -115,7 +112,7 @@ mod tests {
 
     #[test]
     fn plain_and_instrumental_answers_are_handled() {
-        assert_eq!(from_lrclib(r#"{"plainLyrics":"\nHello there\nnext"}"#).unwrap().at(3.0), Some("Hello there"));
+        assert!(from_lrclib(r#"{"plainLyrics":"\nHello there\nnext"}"#).is_none());
         assert!(from_lrclib(r#"{"instrumental":true,"plainLyrics":"x"}"#).is_none());
         assert!(from_lrclib("{}").is_none());
         assert!(from_lrclib("not json").is_none());

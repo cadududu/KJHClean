@@ -1,7 +1,7 @@
 //! The calculator inside search: `2*(3+4)`, `sqrt(2)`, `15% of 80`.
 
 pub fn eval(src: &str) -> Option<f64> {
-    let s = src.trim().trim_end_matches('=').replace(',', ".").replace('×', "*").replace('÷', "/").replace(" of ", "*").replace(" z ", "*");
+    let s = plain(src.trim().trim_end_matches('=')).replace('×', "*").replace('÷', "/").replace(" of ", "*").replace(" de ", "*");
     if !s.chars().any(|c| c.is_ascii_digit()) && !s.contains("pi") {
         return None;
     }
@@ -14,12 +14,28 @@ pub fn eval(src: &str) -> Option<f64> {
     (p.i == p.c.len() && v.is_finite()).then_some(v)
 }
 
+/// Numbers as they are written here, `1.500,50`, turned into `1500.50`.
+fn plain(s: &str) -> String {
+    let mut out = String::with_capacity(s.len());
+    let number = |c: char| c.is_ascii_digit() || c == '.' || c == ',';
+    let mut rest = s;
+    while !rest.is_empty() {
+        let (part, more) = rest.split_at(rest.find(|c| !number(c)).unwrap_or(rest.len()));
+        let grouped = part.split_once(',').is_some_and(|(whole, _)| whole.split('.').skip(1).all(|g| g.len() == 3));
+        out += &if grouped { part.replace('.', "") } else { part.to_string() }.replace(',', ".");
+        let (other, more) = more.split_at(more.find(number).unwrap_or(more.len()));
+        out += other;
+        rest = more;
+    }
+    out
+}
+
 pub fn show(v: f64) -> String {
     if v == v.trunc() && v.abs() < 1e15 {
         return format!("{}", v as i64);
     }
     let s = format!("{v:.10}");
-    s.trim_end_matches('0').trim_end_matches('.').to_string()
+    crate::i18n::comma(s.trim_end_matches('0').trim_end_matches('.'))
 }
 
 struct P {
@@ -145,8 +161,11 @@ mod tests {
         ok("-2^2", "-4");
         ok("15% of 80", "12");
         ok("1,5 * 2", "3");
-        ok("0.1+0.2", "0.3");
-        ok("sqrt(2)*10", "14.1421356237");
+        ok("0.1+0.2", "0,3");
+        ok("1.500,50*2", "3001");
+        ok("15% de 80", "12");
+        ok("1.5+2,5", "4");
+        ok("sqrt(2)*10", "14,1421356237");
         ok("2(3)", "6");
         for bad in ["42", "disc", "3+", "1/0", "c++", "2026-", "x64"] {
             assert_eq!(eval(bad), None, "{bad}");

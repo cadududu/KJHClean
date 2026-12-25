@@ -103,7 +103,7 @@ pub fn countdown(secs: i64) -> String {
     }
 }
 
-/// `4h 13m`, `8m`, `20s`.
+/// `4h 13min`, `8min`, `20s`.
 pub fn span(secs: i64) -> String {
     if (1..60).contains(&secs) {
         return format!("{secs}s");
@@ -112,16 +112,16 @@ pub fn span(secs: i64) -> String {
     if m >= 1440 {
         format!("{}d {}h", m / 1440, m / 60 % 24)
     } else if m >= 60 {
-        format!("{}h {}m", m / 60, m % 60)
+        format!("{}h {}min", m / 60, m % 60)
     } else {
-        format!("{m}m")
+        format!("{m}min")
     }
 }
 
-/// The same without rounding, for what somebody has asked for: `1m 30s`.
+/// The same without rounding, for what somebody has asked for: `1min 30s`.
 pub fn exact(secs: i64) -> String {
     match secs {
-        61..3600 if secs % 60 != 0 => format!("{}m {}s", secs / 60, secs % 60),
+        61..3600 if secs % 60 != 0 => format!("{}min {}s", secs / 60, secs % 60),
         _ => span(secs),
     }
 }
@@ -147,8 +147,8 @@ mod tests {
         assert_eq!(clock(13 * 60 + 5, false), "1:05 PM");
         assert_eq!(clock(13 * 60 + 5, true), "13:05");
         assert_eq!(countdown(3723), "1:02:03");
-        assert_eq!(span(4 * 3600 + 13 * 60), "4h 13m");
-        assert_eq!((span(0), span(4), span(59), span(61), exact(90)), ("0m".into(), "4s".into(), "59s".into(), "1m".into(), "1m 30s".into()));
+        assert_eq!(span(4 * 3600 + 13 * 60), "4h 13min");
+        assert_eq!((span(0), span(4), span(59), span(61), exact(90)), ("0min".into(), "4s".into(), "59s".into(), "1min".into(), "1min 30s".into()));
         assert!(Date::parse("2026-02-30").is_none());
     }
 }
