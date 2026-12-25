@@ -1,5 +1,9 @@
 # Mudando o KJH Clean
 
+**Ideias e problemas são bem-vindos nas [issues](https://github.com/cadududu/KJHClean/issues).** Os *pull requests* estão abertos só para
+colaboradores: as atualizações chegam sozinhas ao computador de quem usa, então o código que entra aqui passa por poucas mãos. Você pode fazer a
+sua própria cópia e mudar o que quiser, dentro da licença.
+
 ```
 cargo build -p smooth-shell --profile fast        compila em segundos
 target\fast\kjh-clean.exe --try                   abre ao lado da barra do Windows
