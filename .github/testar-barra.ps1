@@ -132,16 +132,20 @@ $p = Abrir
 Conferir 'escondida de novo' { Escondida }
 Start-Sleep 3
 [Barra]::Desligar()
+Start-Sleep 5
+Conferir 'com o início limpo, a barra continua escondida ao desligar' { (Escondida) -and ([Barra]::Estado() -band 1) }
 Stop-Process $p -Force -ErrorAction SilentlyContinue
 Start-Sleep 5
-Conferir 'com o início limpo, a barra continua escondida ao desligar' { (Escondida) -and [Barra]::Estado() -band 1 }
+# Aqui o Windows não desligou de verdade, e o Explorer pode mostrar a janela de novo. O que passa para a próxima
+# sessão é o modo de se esconder sozinha e a anotação de que há algo a devolver.
+Conferir 'e fica pronta para a próxima sessão' { ([Barra]::Estado() -band 1) -and (Test-Path $nota) -and (Test-Path "$env:KJH_HOME\taskbar-stays-hidden.txt") }
 Stop-Process -Name explorer -Force
 Start-Sleep 5
 if (-not (Get-Process explorer -ErrorAction SilentlyContinue)) { Start-Process explorer.exe }
 Conferir 'o Explorer voltou' { [Barra]::Ver() -ge 0 } 60
 Write-Host "::notice::Início limpo: com o Explorer novo, estado $([Barra]::Estado()) (1 = se esconde sozinha)"
 $p = Abrir
-Conferir 'a barra antiga some no início limpo' { (Escondida) -and [Barra]::Estado() -band 1 }
+Conferir 'a barra antiga some no início limpo' { (Escondida) -and ([Barra]::Estado() -band 1) }
 Start-Process $Programa '--quit' -Wait
 Conferir 'e volta como era ao fechar' { Voltou }
 Remove-ItemProperty $inicio 'KJH Clean'
