@@ -8,6 +8,11 @@
   inicialização mais lenta.
 - Modo leve em *Configurações → Aparência*: desliga animações, desfoque e sombras de uma vez e mede o PC com menos frequência. Ao desligar, tudo
   volta como você tinha deixado.
+- Desinstalar também pelo próprio programa, em *Configurações → Sobre*.
+
+### Melhor
+
+- Ícone novo do KJH Clean, no instalador, no menu Iniciar e na lista de aplicativos do Windows.
 
 ## KJH Clean 0.5.4
 

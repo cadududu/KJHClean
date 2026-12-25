@@ -393,6 +393,11 @@ impl App {
                 self.set(|c| c.weather.town = Some(t));
             }
             Act::Set(f) => self.set(|c| f(c)),
+            Act::Leave => {
+                if let Err(e) = crate::install::ask_to_leave() {
+                    self.say(tr("That did not work"), &e.message());
+                }
+            }
             Act::Autostart(on) | Act::CleanStart(on) => {
                 let clean = matches!(a, Act::CleanStart(_));
                 // Without the start there is nothing to be clean, but without the clean one there still is the start.

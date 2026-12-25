@@ -131,9 +131,10 @@ pub fn install() -> Done {
     for (k, v) in [
         ("DisplayName", APP),
         ("DisplayVersion", env!("CARGO_PKG_VERSION")),
-        ("Publisher", env!("CARGO_PKG_AUTHORS")),
+        ("Publisher", "KJH Clean (carlosealmeida-byte)"),
         ("DisplayIcon", &path),
         ("InstallLocation", &home().to_string_lossy()),
+        ("URLInfoAbout", "https://github.com/carlosealmeida-byte/KJHClean"),
         ("UninstallString", &format!("\"{path}\" --uninstall")),
     ] {
         util::reg_set_text(HKEY_CURRENT_USER, REMOVE, k, v)?;
@@ -152,6 +153,10 @@ pub fn install() -> Done {
     Ok(())
 }
 
+/// What *Installed apps* in Windows does, from our own settings. It asks before anything happens.
+pub fn ask_to_leave() -> Done {
+    Command::new(exe()).arg("--uninstall").current_dir(home()).spawn().map(|_| ()).map_err(wrong)
+}
 /// When the file was replaced by hand: *Installed apps* in Windows should show the version that is there now.
 pub fn refresh() {
     let to = home().join("kjh-clean.exe");

@@ -229,6 +229,8 @@ pub enum Act {
     Town(Town),
     Set(Change),
     Autostart(bool),
+    /// Off this computer, after a question.
+    Leave,
     /// Start with Windows, and without the old taskbar in between.
     CleanStart(bool),
     ClaudeSetup,
