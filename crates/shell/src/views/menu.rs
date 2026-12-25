@@ -3,11 +3,12 @@ use crate::search;
 use crate::state::*;
 use crate::ui::*;
 use smooth_compose::painter::Shared;
-use smooth_core::config::Island;
+use smooth_core::config::{Island, Language};
 use smooth_core::i18n::tr;
 use smooth_core::rect;
 use smooth_core::removal::{self, Remove};
 use smooth_core::stash::StashKind;
+use std::rc::Rc;
 
 struct Item {
     glyph: char,
@@ -19,6 +20,8 @@ const ROW: f32 = 34.0;
 const GAP: f32 = 9.0;
 /// Marks a line that only says something.
 const QUESTION: char = ' ';
+/// No picture, but as much room as with one.
+const BLANK: char = '\0';
 
 /// Names what the uninstaller belongs to, which may be more than the app that was clicked.
 pub fn question(st: &State, id: &str) -> String {
@@ -127,6 +130,19 @@ fn items(st: &State, m: &Menu) -> Vec<Option<Item>> {
             None,
             i(g::PICTURE, tr("Change the Start button"), Act::Open(What::Settings(Page::General))),
         ],
+        Menu::Language => {
+            let mut v: Vec<_> = Language::ALL
+                .iter()
+                .map(|l| {
+                    let l = *l;
+                    let on = st.cfg.general.language == l;
+                    i(if on { g::CHECK } else { BLANK }, super::settings::language_name(l), Act::Set(Rc::new(move |c| c.general.language = l)))
+                })
+                .collect();
+            // The first one is no language, it follows Windows.
+            v.insert(1, None);
+            v
+        }
         Menu::Tray(pid) => vec![bad(g::STOP, tr("End task"), Act::EndProcess(*pid))],
         Menu::Stash(id) => {
             let Some(x) = st.stash.items.iter().find(|i| i.id == *id) else { return vec![] };
@@ -182,7 +198,10 @@ pub fn draw(ui: &mut Ui, m: &Menu) {
         ui.spot(r, &i.label, 11.0, i.act);
         let mut q = r.inset(11.0, 0.0);
         let col = if i.bad { c.bad } else { c.text };
-        ui.p.icon(i.glyph, q.cut_left(16.0), 14.0, if i.bad { c.bad } else { c.dim });
+        let pic = q.cut_left(16.0);
+        if i.glyph != BLANK {
+            ui.p.icon(i.glyph, pic, 14.0, if i.bad { c.bad } else { c.dim });
+        }
         q.cut_left(12.0);
         ui.text(&i.label, q, 13.0, 400, col);
     }

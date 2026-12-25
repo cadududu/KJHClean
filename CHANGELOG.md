@@ -1,5 +1,11 @@
 # Mudanças
 
+## KJH Clean 0.5.11
+
+### Melhor
+
+- Os idiomas ficam em uma linha só, em *Configurações → Geral → Idioma*, com um menu para escolher.
+
 ## KJH Clean 0.5.10
 
 ### Novo

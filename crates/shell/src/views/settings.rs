@@ -132,11 +132,16 @@ impl List<'_, '_, '_> {
         // Whoever cannot see the row hears which one it is.
         self.ui.out.spots[from..].iter_mut().for_each(|s| s.detail = title.into());
     }
-    fn segments(&mut self, all: &[(String, bool, Act)]) {
-        let r = self.a.cut_top(38.0);
-        self.a.cut_top(4.0);
-        if !self.dry {
-            self.ui.segments(r, all);
+    /// One of many: what is chosen now, and a menu with all of them.
+    fn choice(&mut self, title: &str, now: &str, m: Menu) {
+        let w = self.ui.p.measure(now, 13.0, 600).ceil() + 52.0;
+        if let Some(q) = self.row(title, "", w) {
+            let c = self.ui.c;
+            let r = rect(q.right() - w, q.cy() - 16.0, w, 32.0);
+            self.ui.p.fill(r, 16.0, c.track);
+            self.ui.spot(r, title, 16.0, Act::Open(What::Menu(m))).detail = now.into();
+            self.ui.text(now, rect(r.x + 16.0, r.y, w - 48.0, r.h), 13.0, 600, c.text);
+            self.ui.p.icon(g::DOWN, rect(r.right() - 30.0, r.y, 16.0, r.h), 10.0, c.dim);
         }
     }
     fn button(&mut self, title: &str, sub: &str, label: &str, act: Act) {
@@ -171,6 +176,20 @@ macro_rules! picks {
     };
 }
 
+/// Each in its own words, so that it can be found by whoever does not understand the one that is on.
+pub fn language_name(l: Language) -> &'static str {
+    match l {
+        Language::Auto => tr("Automatic"),
+        Language::Portuguese => "Português",
+        Language::English => "English",
+        Language::Spanish => "Español",
+        Language::French => "Français",
+        Language::Japanese => "日本語",
+        Language::Simplified => "简体中文",
+        Language::Traditional => "繁體中文",
+        Language::Russian => "Русский",
+    }
+}
 pub fn island_name(i: Island) -> &'static str {
     match i {
         Island::Status => tr("Clock and status"),
@@ -201,14 +220,8 @@ fn rows(l: &mut List, p: Page) {
     let cfg = &st.cfg;
     match p {
         Page::General => {
-            l.section(tr("Language"));
-            let now = cfg.general.language;
-            let names = [tr("Automatic"), "Português", "English", "Español", "Français", "日本語", "简体中文", "繁體中文", "Русский"];
-            let all: Vec<_> = Language::ALL.iter().copied().zip(names).map(|(x, name)| (name.to_string(), x == now, Act::Set(Rc::new(move |c: &mut Config| c.general.language = x)))).collect();
-            for part in all.chunks(3) {
-                l.segments(part);
-            }
             l.section(tr("Basics"));
+            l.choice(tr("Language"), language_name(cfg.general.language), Menu::Language);
             l.field(tr("What to call you"), "", Field::Name, st.user.split(' ').next().unwrap_or(""));
             l.pick(tr("Size"), "", picks!(cfg.general.size, general.size; tr("Small") => Size::Small, tr("Normal") => Size::Normal, tr("Large") => Size::Large, tr("Larger") => Size::Larger));
             l.pick(tr("Clock"), "", picks!(cfg.general.clock, general.clock; tr("Automatic") => Clock::Auto, "24 h" => Clock::H24, "12 h" => Clock::H12));

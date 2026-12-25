@@ -68,6 +68,7 @@ pub enum Menu {
     /// Of one island, or of the bar as a whole.
     Bar(Option<smooth_core::config::Island>),
     Power,
+    Language,
     Stash(u64),
     /// A program that may have nothing but its icon in the notification area.
     Tray(u32),
