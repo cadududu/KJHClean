@@ -195,6 +195,14 @@ pub enum Island {
 }
 
 impl Island {
+    /// How many times it can be pulled smaller by its edge. The pill and the apps have a width of their own.
+    pub fn steps(self) -> u8 {
+        match self {
+            Island::Pill | Island::Apps | Island::Tray | Island::Wallpaper => 0,
+            Island::Status | Island::Memory | Island::Disk => 2,
+            _ => 1,
+        }
+    }
     pub const ALL: &'static [Island] = &[
         Island::Status,
         Island::Pill,
@@ -332,6 +340,8 @@ pub struct Bar {
     pub brightness: Light,
     /// How wide the pill is with a song or a greeting on it; 0 follows what it says.
     pub pill_width: f32,
+    /// How many steps the other islands were pulled smaller.
+    pub small: BTreeMap<Island, u8>,
     pub hide: Hide,
     /// Only while the bar never hides.
     pub reserve_space: bool,
@@ -512,6 +522,7 @@ impl Default for Bar {
             typing: true,
             brightness: Light::Laptop,
             pill_width: 0.0,
+            small: BTreeMap::new(),
             hide: Hide::Never,
             reserve_space: true,
             magnify: true,
@@ -576,6 +587,9 @@ pub const PILL: (f32, f32) = (170.0, 640.0);
 pub const FOLDER: &str = "folder:";
 
 impl Bar {
+    pub fn small(&self, i: Island) -> u8 {
+        self.small.get(&i).copied().unwrap_or(0).min(i.steps())
+    }
     /// Put an app where another one is: into its folder, or into a new one with it. `onto` may be a folder itself.
     pub fn group(&mut self, app: &str, onto: &str, name: &str) {
         if app == onto || app.starts_with(FOLDER) {

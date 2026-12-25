@@ -65,6 +65,9 @@ pub fn run(args: &[String]) -> Result<()> {
         if let Some(w) = val("pill").and_then(|w| w.parse().ok()) {
             st.cfg.bar.pill_width = w;
         }
+        if let Some(n) = val("small").and_then(|v| v.parse().ok()) {
+            st.cfg.bar.small = Island::ALL.iter().map(|i| (*i, n)).collect();
+        }
         let name = args.first().map_or("bar", |s| s.as_str());
         let Some(list) = pick(&mut st, name) else {
             eprintln!("unknown view: {name}");

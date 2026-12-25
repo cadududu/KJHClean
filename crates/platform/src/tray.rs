@@ -238,6 +238,33 @@ unsafe extern "system" fn proc(h: HWND, m: u32, w: WPARAM, l: LPARAM) -> LRESULT
     }
 }
 
+/// Wallpaper Engine takes this message for a restart of Explorer, builds its picture anew, and has been seen to
+/// end while it does. Its icon comes to us when it is started after us.
+fn left_alone(file: &str) -> bool {
+    let name = file.rsplit('\\').next().unwrap_or("").to_lowercase();
+    matches!(name.as_str(), "wallpaper32.exe" | "wallpaper64.exe")
+}
+/// Ask all programs for their icons, as Explorer does when it starts.
+fn ask_for_icons() {
+    unsafe extern "system" fn add(h: HWND, l: LPARAM) -> BOOL {
+        unsafe { (*(l.0 as *mut Vec<HWND>)).push(h) };
+        true.into()
+    }
+    let mut all: Vec<HWND> = vec![];
+    let mut known = std::collections::HashMap::new();
+    unsafe {
+        let _ = EnumWindows(Some(add), LPARAM(&mut all as *mut _ as isize));
+        let m = RegisterWindowMessageW(w!("TaskbarCreated"));
+        for h in all {
+            let mut pid = 0;
+            GetWindowThreadProcessId(h, Some(&mut pid));
+            if !*known.entry(pid).or_insert_with(|| crate::util::process_path(pid).is_some_and(|p| left_alone(&p))) {
+                let _ = SendNotifyMessageW(h, m, WPARAM(0), LPARAM(0));
+            }
+        }
+    }
+}
+
 /// Start collecting icons. Programs are asked to send theirs again.
 pub fn start(post: Post<Event>) {
     if WINDOW.load(Relaxed) != 0 {
@@ -256,7 +283,7 @@ pub fn start(post: Post<Event>) {
         let _ = SetWindowPos(h, Some(HWND_TOPMOST), 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
         WINDOW.store(id(h), Relaxed);
         SetTimer(Some(h), RAISE, 2000, None);
-        let _ = SendNotifyMessageW(HWND_BROADCAST, RegisterWindowMessageW(w!("TaskbarCreated")), WPARAM(0), LPARAM(0));
+        ask_for_icons();
         let mut m = MSG::default();
         while GetMessageW(&mut m, None, 0, 0).as_bool() {
             DispatchMessageW(&m);
@@ -344,6 +371,12 @@ pub fn double_click_time() -> std::time::Duration {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn wallpaper_engine_is_left_alone() {
+        for (file, alone) in [(r"C:\Steam\wallpaper_engine\wallpaper64.exe", true), (r"D:\x\Wallpaper32.EXE", true), (r"C:\wallpaper64.exe\discord.exe", false), ("", false)] {
+            assert_eq!(left_alone(file), alone, "{file}");
+        }
+    }
     fn wire(what: u32, uid: u32, flags: u32, tip: &str) -> Vec<u8> {
         let mut b = vec![0u8; 8 + 956];
         let mut put = |at: usize, v: u32| b[at..at + 4].copy_from_slice(&v.to_le_bytes());

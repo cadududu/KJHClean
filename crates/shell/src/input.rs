@@ -59,10 +59,11 @@ pub struct Pull {
     x: f32,
     width: f32,
     spacing: Spacing,
+    small: u8,
 }
 /// How far from its end an island can be pulled by it.
 const EDGE: f32 = 9.0;
-/// The apps have three sizes, this far apart.
+/// The apps have three sizes, this far apart, and so have the steps of the other islands.
 const PULL_STEP: f32 = 36.0;
 
 /// Pointer travel that turns a click into a drag.
@@ -609,7 +610,10 @@ impl App {
 
     /// The edge at `x`, if it is one that can be pulled.
     fn edge(&self, n: usize, slot: Slot, x: f32) -> Option<Pull> {
-        let Slot::Bar(what @ (Island::Pill | Island::Apps)) = slot else { return None };
+        let Slot::Bar(what) = slot else { return None };
+        if !matches!(what, Island::Pill | Island::Apps) && what.steps() == 0 {
+            return None;
+        }
         // At the sides everything is as wide as the bar.
         if self.st.cfg.bar.edge.upright() {
             return None;
@@ -626,7 +630,7 @@ impl App {
         } else {
             return None;
         };
-        Some(Pull { what, side, x, width: r.w, spacing: self.st.cfg.bar.spacing })
+        Some(Pull { what, side, x, width: r.w, spacing: self.st.cfg.bar.spacing, small: self.st.cfg.bar.small(what) })
     }
     fn pull(&mut self, p: Pull, x: f32) {
         // In the middle of the screen both ends move, so that the edge stays under the pointer.
@@ -636,6 +640,17 @@ impl App {
             let s = p.spacing.step((more / PULL_STEP).round() as i32);
             if s != self.st.cfg.bar.spacing {
                 self.set(|c| c.bar.spacing = s);
+            }
+        } else if p.what != Island::Pill {
+            let n = (p.small as i32 - (more / PULL_STEP).round() as i32).clamp(0, p.what.steps() as i32) as u8;
+            if n != self.st.cfg.bar.small(p.what) {
+                self.set(|c| {
+                    if n == 0 {
+                        c.bar.small.remove(&p.what);
+                    } else {
+                        c.bar.small.insert(p.what, n);
+                    }
+                });
             }
         } else {
             let w = (p.width + more * both).round().clamp(PILL.0, PILL.1);

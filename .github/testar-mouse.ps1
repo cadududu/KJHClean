@@ -126,6 +126,18 @@ Conferir 'a pílula também pode ser arrastada' { (Ordem) -eq 'pill,status,apps,
 
 # As configurações abrem no meio e podem ser puxadas pelo topo, mas nunca para fora da tela.
 function Achar($nome) { Partes | Where-Object Nome -match $nome | Select-Object -First 1 }
+# Qualquer ilha fica menor quando a borda é puxada para dentro, e volta quando é puxada para fora.
+$antes = (Achar '^Mem').R
+function PuxarBorda($dx) {
+    $r = (Achar '^Mem').R; $y = [int]($r.Y + $r.Height / 2); $x = [int]$r.X + 4
+    [Mouse]::Ir($x, $y); Start-Sleep -Milliseconds 300
+    [Mouse]::Apertar($true); [Mouse]::Ir(($x + $dx), $y); Start-Sleep -Milliseconds 300; [Mouse]::Apertar($false)
+    Start-Sleep 1
+}
+PuxarBorda 40
+Conferir 'puxar a borda diminui a memória' { (Achar '^Mem').R.Width -lt $antes.Width - 20 } { "$($antes.Width) para $((Achar '^Mem').R.Width)" }
+PuxarBorda -40
+Conferir 'puxar para fora devolve o tamanho dela' { [math]::Abs((Achar '^Mem').R.Width - $antes.Width) -le 2 } { "$($antes.Width) para $((Achar '^Mem').R.Width)" }
 $r = (Achar '^Mem').R
 [Mouse]::Ir([int]($r.X + $r.Width / 2), [int]($r.Y + $r.Height / 2)); [Mouse]::Direito()
 Conferir 'o botão direito na barra abre o menu' { Achar '^(Settings|Configurações)$' } { (Partes).Nome -join '; ' }

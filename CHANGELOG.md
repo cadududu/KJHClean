@@ -1,5 +1,17 @@
 # Mudanças
 
+## KJH Clean 0.5.10
+
+### Novo
+
+- Diminua quase qualquer ilha direto na barra: puxe a borda dela para dentro e ela mostra só o principal; puxe para fora e o resto volta. A do
+  relógio, por exemplo, esconde primeiro a data e depois o clima e o idioma do teclado.
+
+### Corrigido
+
+- O Wallpaper Engine podia fechar sozinho quando o KJH Clean abria ou se atualizava. O programa não manda mais para ele o aviso de barra nova. Se
+  o ícone dele não aparecer na bandeja da barra, abra o Wallpaper Engine de novo.
+
 ## KJH Clean 0.5.9
 
 ### Novo

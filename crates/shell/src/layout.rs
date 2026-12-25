@@ -155,6 +155,24 @@ mod tests {
         }
     }
     #[test]
+    fn islands_get_smaller_when_they_are_pulled() {
+        let sh = shared();
+        let (ctx, mut st) = screen(2560.0, 1440.0);
+        st.cfg.bar.clocks = vec![smooth_core::config::City::Lisbon];
+        st.typing = Some(smooth_platform::typing::Typing { short: "PT".into(), name: String::new() });
+        // These have nothing to leave out while there is nothing to say.
+        let bare = [Island::Battery, Island::Custom, Island::Weather, Island::Ai, Island::ScreenTime];
+        for i in Island::ALL.iter().filter(|i| i.steps() > 0 && !bare.contains(i)) {
+            let mut was = f32::MAX;
+            for n in 0..=i.steps() {
+                st.cfg.bar.small.insert(*i, n);
+                let w = bar::size(&st, &sh, ctx, *i).0;
+                assert!(w < was && w > 30.0, "{i:?} at {n}: {w} after {was}");
+                was = w;
+            }
+        }
+    }
+    #[test]
     fn the_settings_stay_on_the_screen() {
         let ctx = screen(1920.0, 1080.0).0;
         let s = (880.0, 620.0);
