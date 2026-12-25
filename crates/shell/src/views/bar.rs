@@ -824,7 +824,7 @@ fn pill(f: &mut Flow, st: &State) {
                     ui.p.text(&t.title, title, style);
                 }
                 if let Some(a) = artist {
-                    ui.text(second, a, 11.5, 400, if st.lyric().is_some() { c.accent } else { c.dim });
+                    ui.text(second, a, 11.5, 400, if st.lyric().is_some() { music_color(st) } else { c.dim });
                 }
             });
             f.gap(14.0);

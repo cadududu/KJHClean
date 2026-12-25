@@ -7,6 +7,10 @@
 - Sete idiomas: português, inglês, espanhol, francês, japonês, chinês simplificado e chinês tradicional. No automático, segue o idioma do
   Windows; dá para trocar na hora em *Configurações → Geral → Idioma*.
 
+### Melhor
+
+- A letra da música na barra usa a cor da capa do álbum, igual à do painel.
+
 ## KJH Clean 0.5.5
 
 ### Novo
