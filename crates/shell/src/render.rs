@@ -7,7 +7,7 @@ use smooth_compose::glass::shade;
 use smooth_compose::{Bitmap, Gfx, Painter};
 use smooth_core::agents::{Agent, Phase};
 use smooth_core::color::{rgb, Color, Palette};
-use smooth_core::config::{Agents, Config, Island};
+use smooth_core::config::{Agents, Config, Folder, Island};
 use smooth_core::date::Date;
 use smooth_core::edit::TextBox;
 use smooth_core::feeds::{Sky, Town, Weather};
@@ -123,6 +123,8 @@ fn pick(st: &mut State, name: &str) -> Option<Vec<What>> {
             }
         }
         "switcher" => What::Switcher,
+        "folder" => What::Folder("folder:1".into()),
+        "menu-folder" => What::Menu(Menu::Folder("folder:1".into())),
         "windows" => What::Windows("Notes".into()),
         "carried" => What::Carried(61),
         "quick" => What::Quick(Quick::Main),
@@ -449,6 +451,8 @@ fn demo(dark: bool, wall: Option<&str>, accent: Option<Color>) -> State {
     let notes = &mut st.apps[6];
     (notes.target, notes.remove) = (r"C:\Program Files\Notes\notes.exe".into(), Remove::Entry(Entry { name: "Notes".into(), ..Default::default() }));
     let ids: Vec<String> = st.apps.iter().map(|a| a.id.clone()).collect();
+    st.cfg.bar.folders = vec![Folder { id: "folder:1".into(), name: "Ferramentas".into(), apps: ids[1..4].to_vec() }];
+    st.drafts.insert(Field::Folder, TextBox::new("Ferramentas"));
     st.taskbar_pins = ids[..5].to_vec();
     st.tasks = ids
         .iter()

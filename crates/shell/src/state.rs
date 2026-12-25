@@ -38,6 +38,8 @@ pub enum What {
     Weather,
     /// The windows of one app.
     Windows(String),
+    /// The apps in a folder of the bar.
+    Folder(String),
     /// One of them, taken from there by the pointer.
     Carried(isize),
     Menu(Menu),
@@ -59,6 +61,7 @@ pub enum Quick {
 pub enum Menu {
     App(String),
     StartApp(String),
+    Folder(String),
     /// Asks first: many uninstallers do not.
     Uninstall(String),
     File(String),
@@ -108,6 +111,8 @@ pub enum Field {
     /// A file or address with limits.
     Limits,
     Name,
+    /// The name of the folder that is open.
+    Folder,
     Font,
     Filter,
     /// The search in what was copied.
@@ -152,6 +157,11 @@ pub enum Act {
     StartPin(String, bool),
     Uninstall(String),
     HideApp(String),
+    /// Take an app out of its folder.
+    Unfold(String),
+    /// Make single apps of a folder again.
+    Dissolve(String),
+    RenameFolder(String),
     ChooseIcon(String),
     ResetIcon(String),
     CloseApp(String),
@@ -323,6 +333,10 @@ pub struct State {
     pub active: isize,
     pub attention: HashSet<isize>,
     pub tasks: Vec<Task>,
+    /// What a dragged app would go into if it were let go now.
+    pub merge: Option<String>,
+    /// The folder that was opened last.
+    pub folder: String,
     pub order: Vec<String>,
     pub taskbar_pins: Vec<String>,
     /// The same pins as Windows keeps them: the id and the program.
@@ -415,6 +429,8 @@ impl State {
             attention: Default::default(),
             agents: None,
             tasks: vec![],
+            merge: None,
+            folder: String::new(),
             order: vec![],
             taskbar_pins: vec![],
             shortcuts: vec![],
@@ -525,6 +541,17 @@ impl State {
     }
     pub fn app(&self, id: &str) -> Option<&os::apps::App> {
         self.apps.iter().find(|a| a.id == id)
+    }
+    /// The places on the bar: apps and folders.
+    pub fn entries(&self) -> Vec<smooth_core::tasks::Entry<'_>> {
+        smooth_core::tasks::entries(&self.tasks, &self.cfg.bar.folders)
+    }
+    pub fn folder(&self, id: &str) -> Option<&smooth_core::config::Folder> {
+        self.cfg.bar.folders.iter().find(|f| f.id == id)
+    }
+    /// The folder an app is in.
+    pub fn folder_of(&self, app: &str) -> Option<&smooth_core::config::Folder> {
+        self.cfg.bar.folders.iter().find(|f| f.apps.iter().any(|a| a == app))
     }
     pub fn pins(&self) -> &[String] {
         self.cfg.bar.pins.as_deref().unwrap_or(&self.taskbar_pins)

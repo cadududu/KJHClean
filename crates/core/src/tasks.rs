@@ -1,5 +1,7 @@
 //! Which app buttons the bar shows, and matching windows to apps.
 
+use crate::config::Folder;
+
 /// The app that is also the desktop.
 pub const EXPLORER: &str = "Microsoft.Windows.Explorer";
 
@@ -8,6 +10,45 @@ pub struct Task {
     pub id: String,
     pub windows: Vec<isize>,
     pub pinned: bool,
+}
+
+/// One place on the bar: an app, or a folder with those of its apps that are there.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Entry<'a> {
+    pub folder: Option<&'a Folder>,
+    pub tasks: Vec<&'a Task>,
+}
+impl Entry<'_> {
+    pub fn id(&self) -> &str {
+        self.folder.map_or(&self.tasks[0].id, |f| &f.id)
+    }
+}
+/// What stands on the bar. A folder is where the first of its apps would be.
+pub fn entries<'a>(tasks: &'a [Task], folders: &'a [Folder]) -> Vec<Entry<'a>> {
+    let mut out: Vec<Entry> = vec![];
+    for t in tasks {
+        let folder = folders.iter().find(|f| f.apps.contains(&t.id));
+        match out.iter_mut().find(|e| folder.is_some() && e.folder == folder) {
+            Some(e) => e.tasks.push(t),
+            None => out.push(Entry { folder, tasks: vec![t] }),
+        }
+    }
+    for e in &mut out {
+        if let Some(f) = e.folder {
+            e.tasks.sort_by_key(|t| f.apps.iter().position(|a| *a == t.id));
+        }
+    }
+    out
+}
+/// The order of the apps after the place `from` has moved to `to`. A folder takes all of its apps along.
+pub fn reorder(order: &[String], entries: &[Entry], from: usize, to: usize) -> Vec<String> {
+    let mut list: Vec<&Entry> = entries.iter().collect();
+    crate::layout::move_item(&mut list, from, to);
+    let mut out: Vec<String> = list.iter().flat_map(|e| e.tasks.iter().map(|t| t.id.clone())).collect();
+    // Hidden ones are not on the bar, but they come back some day.
+    let rest: Vec<_> = order.iter().filter(|o| !out.contains(o)).cloned().collect();
+    out.extend(rest);
+    out
 }
 
 /// `order` is the user's arrangement and survives between calls; new apps go to its end.
@@ -118,6 +159,17 @@ mod tests {
         let t = arrange(&mut o, &s(&["a", "c", "b"]), &w[..2], &[]);
         assert_eq!(ids(&t), "xacb");
         assert_eq!(ids(&arrange(&mut o, &s(&["a"]), &w, &s(&["x"]))), "aby");
+    }
+    #[test]
+    fn a_folder_is_one_place() {
+        let tasks: Vec<Task> = ["a", "b", "c", "d"].iter().map(|id| Task { id: id.to_string(), ..Default::default() }).collect();
+        let folders = [Folder { id: "folder:1".into(), name: "F".into(), apps: s(&["d", "gone", "b"]) }];
+        let e = entries(&tasks, &folders);
+        assert_eq!(e.iter().map(|e| e.id()).collect::<Vec<_>>(), ["a", "folder:1", "c"]);
+        assert_eq!(e[1].tasks.iter().map(|t| t.id.as_str()).collect::<String>(), "db");
+        let o = s(&["a", "b", "hidden", "c", "d"]);
+        assert_eq!(reorder(&o, &e, 1, 0), s(&["d", "b", "a", "c", "hidden"]));
+        assert_eq!(reorder(&o, &e, 0, 2), s(&["d", "b", "c", "a", "hidden"]));
     }
     #[test]
     fn a_helper_belongs_to_its_app() {

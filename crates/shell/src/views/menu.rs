@@ -52,6 +52,9 @@ fn items(st: &State, m: &Menu) -> Vec<Option<Item>> {
             v.push(None);
             v.push(if t.is_some_and(|t| t.pinned) { i(g::UNPIN, tr("Unpin from the bar"), Act::Unpin(id.clone())) } else { i(g::PIN, tr("Pin to the bar"), Act::Pin(id.clone())) });
             v.push(if st.cfg.bar.icons.contains_key(id) { i(g::RESTART, tr("Original icon"), Act::ResetIcon(id.clone())) } else { i(g::PICTURE, tr("Change icon…"), Act::ChooseIcon(id.clone())) });
+            if st.folder_of(id).is_some() {
+                v.push(i(g::FOLDER, tr("Take out of the folder"), Act::Unfold(id.clone())));
+            }
             v.push(i(g::HIDE, tr("Hide from the bar"), Act::HideApp(id.clone())));
             if open {
                 v.push(None);
@@ -64,6 +67,12 @@ fn items(st: &State, m: &Menu) -> Vec<Option<Item>> {
             }
             v
         }
+        Menu::Folder(id) => vec![
+            i(g::FOLDER, tr("Open"), Act::Open(What::Folder(id.clone()))),
+            i(g::EDIT, tr("Rename"), Act::RenameFolder(id.clone())),
+            None,
+            i(g::APPS, tr("Ungroup the apps"), Act::Dissolve(id.clone())),
+        ],
         Menu::StartApp(id) => {
             let [run, pins, gone] = search::with_app(st, id);
             let mut v = vec![i(g::WINDOW, tr("Open"), Act::Launch(id.clone()))];

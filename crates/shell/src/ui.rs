@@ -138,6 +138,8 @@ pub enum Drawn {
     Dot(Color),
     /// The mark of Start.
     Mark,
+    /// The first apps of a folder.
+    Folder(Vec<Drawn>),
 }
 impl PartialEq for Drawn {
     fn eq(&self, o: &Self) -> bool {
@@ -146,6 +148,7 @@ impl PartialEq for Drawn {
             (Drawn::Letter(a), Drawn::Letter(b)) => a == b,
             (Drawn::Dot(a), Drawn::Dot(b)) => a == b,
             (Drawn::Mark, Drawn::Mark) => true,
+            (Drawn::Folder(a), Drawn::Folder(b)) => a == b,
             _ => false,
         }
     }
@@ -387,6 +390,15 @@ pub fn draw_sprite(p: &Painter, c: &Palette, d: &Drawn, r: Rect) {
         Drawn::Icon(b, o) => p.image_fit(b, r, *o),
         Drawn::Letter(n) => letter(p, c, n, r),
         Drawn::Dot(col) => p.fill(r, r.h / 2.0, *col),
+        Drawn::Folder(list) => {
+            p.fill(r, r.h * 0.28, c.raised);
+            p.stroke(r, r.h * 0.28, 1.0, c.line);
+            let (s, gap) = (r.h * 0.34, r.h * 0.08);
+            for (i, d) in list.iter().take(4).enumerate() {
+                let at = |n: usize, mid: f32| mid + if n == 0 { -s - gap / 2.0 } else { gap / 2.0 };
+                draw_sprite(p, c, d, rect(at(i % 2, r.cx()), at(i / 2, r.cy()), s, s));
+            }
+        }
         // Four drops around a point.
         Drawn::Mark => {
             for (dx, dy) in [(-1.0, -1.0), (1.0, -1.0), (-1.0, 1.0), (1.0, 1.0)] {

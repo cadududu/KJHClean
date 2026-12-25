@@ -482,3 +482,7 @@ Wide = Amplo
 Shadows = Sombras
 Soft = Suave
 Strong = Forte
+Name of the folder = Nome da pasta
+Take out of the folder = Tirar da pasta
+Rename = Renomear
+Ungroup the apps = Desfazer a pasta

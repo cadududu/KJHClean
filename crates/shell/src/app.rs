@@ -58,6 +58,8 @@ pub enum Tick {
     Haul,
     /// Icons of what is being started hop again.
     Hop,
+    /// A dragged app has been held over another one long enough to go into a folder with it.
+    Merge,
     Switcher,
     Apps,
     Files,
@@ -153,6 +155,8 @@ pub struct App {
     pub last: (i32, i32),
     /// Parts of a wheel step not used yet.
     pub turned: i32,
+    /// The app or folder in the bar that a dragged app is over right now.
+    pub over: Option<String>,
     pub grab: crate::input::Grab,
     pub focus_tray: bool,
     pub focus: Option<(isize, Slot, Place)>,
@@ -252,6 +256,7 @@ impl App {
             pointer: None,
             last: (0, 0),
             turned: 0,
+            over: None,
             grab: crate::input::Grab::None,
             focus_tray: false,
             focus: None,
@@ -562,6 +567,10 @@ impl App {
                 }
             }
             Tick::Hop => self.hop(),
+            Tick::Merge => {
+                self.st.merge = self.over.clone();
+                self.dirty |= topic::APPS;
+            }
             Tick::Switcher => self.open_switcher(),
             Tick::Apps => {
                 self.apps_at = None;
@@ -763,6 +772,7 @@ impl App {
     }
     /// Let the icon of an app feel something, wherever it can be seen.
     pub fn poke(&mut self, id: &str, p: Poke) {
+        let id = &self.st.folder_of(id).map_or(id.to_string(), |f| f.id.clone());
         for s in self.screens.iter_mut().filter(|s| s.side == Side::Here) {
             let _ = s.with(&self.st, self.motion, Slot::Bar(Island::Apps), |cx, s| s.page.poke(cx, id, p));
         }
@@ -964,6 +974,7 @@ impl App {
                         c.bar.pins = bar.or(c.bar.pins.take());
                     });
                 }
+                self.set(|c| c.bar.ungroup(&id));
                 self.windows();
                 self.refresh_search();
                 self.dirty |= topic::APPS | topic::SEARCH | topic::ICONS;
@@ -1215,7 +1226,9 @@ impl App {
         let mend = |v: &[String]| smooth_core::tasks::mend(v, &st.shortcuts, &apps);
         let (bar, start) = (st.cfg.bar.pins.as_deref().map(mend), st.cfg.bar.start_pins.as_deref().map(mend));
         st.taskbar_pins = mend(&st.taskbar_pins);
-        self.set(|c| (c.bar.pins, c.bar.start_pins) = (bar, start));
+        let mut folders = st.cfg.bar.folders.clone();
+        folders.iter_mut().for_each(|f| f.apps = mend(&f.apps));
+        self.set(|c| (c.bar.pins, c.bar.start_pins, c.bar.folders) = (bar, start, folders));
     }
 
     /// Read the list of windows and match them with apps.
@@ -1434,10 +1447,14 @@ impl App {
         let island = match &what {
             What::Widget(i) => *i,
             What::Weather | What::Quick(_) => Island::Status,
-            What::Windows(_) => Island::Apps,
+            What::Windows(_) | What::Folder(_) => Island::Apps,
             _ => Island::Pill,
         };
-        let from = from.or_else(|| {
+        let place = match &what {
+            What::Folder(id) => self.place_of(monitor, id),
+            _ => None,
+        };
+        let from = place.or(from).or_else(|| {
             let s = self.screen(monitor)?;
             s.island(island).or_else(|| s.island(Island::Pill))
         });
@@ -1464,6 +1481,11 @@ impl App {
                 }
             }
         }
+    }
+    /// Where an app or a folder stands on the bar of a screen.
+    fn place_of(&self, monitor: isize, id: &str) -> Option<Rect> {
+        let s = self.screen(monitor)?.surface(Slot::Bar(Island::Apps))?;
+        s.page.out.spots.iter().find(|p| p.drag.as_deref() == Some(id)).map(|p| p.r.offset(s.rect.x, s.rect.y))
     }
     /// Open by pointing: no keyboard, and it leaves with the pointer.
     pub fn open_soft(&mut self, what: What, monitor: isize, from: Rect) {
@@ -1516,6 +1538,11 @@ impl App {
             What::Widget(Island::Memory | Island::Cpu | Island::Disk | Island::Network) => {
                 self.st.top.clear();
                 self.later(Tick::Stats, 0);
+            }
+            What::Folder(id) => {
+                let name = self.st.folder(id).map_or(String::new(), |f| f.name.clone());
+                self.st.drafts.insert(Field::Folder, TextBox::new(&name));
+                self.st.folder.clone_from(id);
             }
             What::Settings(_) => {
                 let c = &self.st.cfg;
@@ -1819,6 +1846,10 @@ impl App {
         }
         if was.bar.icons != now.bar.icons || was.bar.magnify != now.bar.magnify {
             self.after(Tick::Restyle, 0);
+        }
+        if matches!(self.panel(), Some(What::Folder(id)) if self.st.folder(id).is_none()) {
+            // Its last apps have been taken out.
+            self.close(false);
         }
         self.dirty = topic::ALL;
     }

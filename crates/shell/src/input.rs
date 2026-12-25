@@ -8,10 +8,10 @@ use crate::ui::Role;
 use crate::uia::Ask;
 use crate::views::topic;
 use crate::win::{self, Button, Ev};
-use smooth_core::config::Island;
+use smooth_core::config::{Island, FOLDER};
 use smooth_core::edit::{Move, TextBox};
 use smooth_core::i18n::tr;
-use smooth_core::layout::{drop_index, move_item};
+use smooth_core::layout::drop_index;
 use smooth_core::{rect, Rect};
 use smooth_platform::{audio, clipboard, keys, util, wins};
 use std::sync::atomic::Ordering::Relaxed;
@@ -136,6 +136,15 @@ impl App {
                         self.feel(n, Slot::Bar(i), place, None);
                         self.grab = Grab::Island(i);
                         self.drag_island(n, i, x);
+                    }
+                    // Pulled out of its folder, it is on the bar at once.
+                    (Slot::Pop, Some(key)) if far > WINDOW_DRAG && matches!(self.panel(), Some(What::Folder(_))) => {
+                        let place = *place;
+                        self.feel(n, Slot::Pop, place, None);
+                        self.close(false);
+                        self.set(|c| c.bar.ungroup(&key));
+                        self.grab = Grab::App(key, h);
+                        self.drag_app(n, x);
                     }
                     (Slot::Pop, None) if far > WINDOW_DRAG && matches!(self.panel(), Some(What::Windows(_))) => {
                         let (place, px, py) = (*place, *px, *py);
@@ -548,22 +557,55 @@ impl App {
         let Some(s) = self.screens[n].surface(Slot::Bar(Island::Apps)) else { return };
         let centres: Vec<(String, f32)> = s.page.out.spots.iter().filter_map(|p| Some((p.drag.clone()?, p.r.cx() + s.rect.x))).collect();
         let Some(from) = centres.iter().position(|c| c.0 == id) else { return };
-        let to = drop_index(&centres.iter().map(|c| c.1).collect::<Vec<_>>(), from, x);
-        if to != from {
-            let place = |st: &State, k: &str| st.order.iter().position(|o| o == k);
-            if let (Some(a), Some(b)) = (place(&self.st, &id), place(&self.st, &centres[to].0)) {
-                move_item(&mut self.st.order, a, b);
-                self.windows();
+        // Over the middle of another one it may go into a folder with it; only past that they change places.
+        let reach = if id.starts_with(FOLDER) { 0.0 } else { self.st.cfg.bar.spacing.slot() * 0.3 };
+        let over = centres.iter().find(|c| c.0 != id && (c.1 - x).abs() < reach).map(|c| c.0.clone());
+        if over != self.over {
+            self.cancel(Tick::Merge);
+            if over.is_some() {
+                self.after(Tick::Merge, 180);
             }
+            if self.st.merge.take().is_some() {
+                self.dirty |= topic::APPS;
+            }
+            self.over = over;
+        }
+        let past = |(i, c): (usize, &(String, f32))| c.1 + if i > from { reach } else if i < from { -reach } else { 0.0 };
+        let to = drop_index(&centres.iter().enumerate().map(past).collect::<Vec<_>>(), from, x);
+        if to != from {
+            self.st.order = smooth_core::tasks::reorder(&self.st.order, &self.st.entries(), from, to);
+            self.windows();
         }
     }
-    fn drop_app(&mut self, n: usize, _id: &str) {
+    fn drop_app(&mut self, n: usize, id: &str) {
+        self.cancel(Tick::Merge);
+        self.over = None;
+        if let Some(onto) = self.st.merge.take() {
+            self.join(id, &onto);
+        }
         let _ = self.screens[n].with(&self.st, self.motion, Slot::Bar(Island::Apps), |_, s| s.page.held = None);
         self.dirty |= topic::APPS;
         let pins: Vec<String> = self.st.order.iter().filter(|o| self.st.pins().contains(o)).cloned().collect();
         if pins != self.st.pins() {
             self.set(|c| c.bar.pins = Some(pins));
         }
+    }
+    /// Put an app into a folder with another one, or into a folder that is there already.
+    fn join(&mut self, id: &str, onto: &str) {
+        let mut pins = self.st.pins().to_vec();
+        for a in [onto, id] {
+            // What is in a folder stays there, open or not.
+            if !a.starts_with(FOLDER) && !pins.iter().any(|p| p == a) {
+                pins.push(a.into());
+            }
+        }
+        self.set(|c| {
+            c.bar.pins = Some(pins);
+            c.bar.group(id, onto, tr("Folder"));
+        });
+        // The one that was dragged takes its place behind the others.
+        let entries = self.st.entries();
+        self.st.order = smooth_core::tasks::reorder(&self.st.order, &entries, 0, 0);
     }
     fn drag_island(&mut self, n: usize, i: Island, x: f32) {
         self.shown.held = Some((i, x));
@@ -963,7 +1005,12 @@ impl App {
                 self.focus_tray = true;
             }
             Key::App(n, new) => {
-                if let Some(id) = self.st.tasks.get(n).map(|t| t.id.clone()) {
+                let entries = self.st.entries();
+                let Some(e) = entries.get(n) else { return };
+                let (id, folder) = (e.id().to_string(), e.folder.is_some());
+                if folder {
+                    toggle(self, What::Folder(id));
+                } else {
                     self.act(if new { Act::NewWindow(id) } else { Act::App(id) }, self.keyboard());
                 }
             }

@@ -5,6 +5,7 @@ use crate::ui::*;
 use smooth_core::config::{Count, Island, Seat};
 use smooth_core::date::{span, Date, DAY};
 use smooth_core::i18n::{capital, plural, tr, weekday, weekday_short};
+use smooth_core::tasks::Entry;
 use smooth_core::usage::{seats, Plan, Window};
 use smooth_core::{rect, Rect};
 use smooth_platform::wins::Win;
@@ -23,6 +24,10 @@ pub fn size(st: &State, ctx: Ctx, w: &What) -> (f32, f32) {
             let cols = n.min(4) as f32;
             (cols * 236.0 + 20.0, (n.div_ceil(4) as f32 * 176.0 + 20.0).min(max))
         }
+        What::Folder(id) => {
+            let n = folder(st, id).map_or(0, |e| e.tasks.len()).max(2);
+            (n.clamp(3, 4) as f32 * 84.0 + 24.0, (n.div_ceil(4) as f32 * 86.0 + 24.0 + NAME).min(max))
+        }
         What::Widget(i) => match i {
             Island::Memory | Island::Cpu => (340.0, PAD * 2.0 + 30.0 + 92.0 + 34.0 + TOP as f32 * 38.0),
             Island::Network => (340.0, PAD * 2.0 + 30.0 + 150.0 + 66.0),
@@ -33,13 +38,37 @@ pub fn size(st: &State, ctx: Ctx, w: &What) -> (f32, f32) {
             Island::Wallpaper => (440.0, 460.0f32.min(max)),
             Island::Custom => (380.0, (PAD * 2.0 + 34.0 + st.cfg.widgets.len().max(1) as f32 * 58.0).min(max)),
             Island::Apps => {
-                let n = st.tasks.len().saturating_sub(ctx.apps).max(1);
+                let n = st.entries().len().saturating_sub(ctx.apps).max(1);
                 (n.min(5) as f32 * 84.0 + 24.0, (n.div_ceil(5) as f32 * 86.0 + 24.0).min(max))
             }
             _ => (300.0, 200.0),
         },
         _ => (300.0, 200.0),
     }
+}
+
+/// The name above the apps of a folder.
+const NAME: f32 = 44.0;
+
+fn folder<'s>(st: &'s State, id: &str) -> Option<Entry<'s>> {
+    st.entries().into_iter().find(|e| e.folder.is_some_and(|f| f.id == id))
+}
+/// An app or a folder with its name below.
+fn tile(ui: &mut Ui, r: Rect, e: &Entry) {
+    let (st, c) = (ui.st, ui.c);
+    let r = r.inset(2.0, 2.0);
+    let (name, act, menu) = named(st, e);
+    let s = ui.spot(r, &name, 14.0, act);
+    s.alt = menu;
+    draw_sprite(ui.p, &c, &drawn(st, e), rect(r.cx() - 18.0, r.y + 12.0, 36.0, 36.0));
+    ui.center(&name, rect(r.x + 4.0, r.bottom() - 26.0, r.w - 8.0, 18.0), 11.5, 400, c.text);
+    if e.tasks.iter().any(|t| !t.windows.is_empty()) {
+        let col = if e.tasks.iter().any(|t| st.alert(t)) { c.warn } else { c.accent };
+        ui.p.fill(rect(r.cx() - 3.0, r.y + 51.0, 6.0, 3.0), 1.5, col);
+    }
+}
+fn cell(n: usize, cols: usize) -> Rect {
+    rect(12.0 + (n % cols) as f32 * 84.0, 12.0 + (n / cols) as f32 * 86.0, 84.0, 86.0)
 }
 
 fn windows<'s>(st: &'s State, id: &str) -> Vec<&'s Win> {
@@ -59,6 +88,17 @@ pub fn draw(ui: &mut Ui, w: &What) {
     let i = match w {
         What::Weather => return weather(ui, a),
         What::Windows(id) => return app_windows(ui, id),
+        What::Folder(id) => {
+            let Some(e) = folder(st, id) else { return };
+            let head = ui.p.area().inset(14.0, 0.0).cut_top(NAME + 8.0);
+            ui.field(rect(head.x, head.y + 12.0, head.w, 32.0), Field::Folder, tr("Name of the folder"), None, 13.5);
+            for (n, t) in e.tasks.iter().enumerate() {
+                tile(ui, cell(n, 4).offset(0.0, NAME), &Entry { folder: None, tasks: vec![t] });
+                // It can be pulled out onto the bar.
+                ui.out.spots.last_mut().unwrap().drag = Some(t.id.clone());
+            }
+            return;
+        }
         What::Carried(h) => {
             if let Some(w) = st.wins.iter().find(|w| w.hwnd == *h) {
                 preview(ui, w, ui.p.area(), false);
@@ -168,18 +208,8 @@ pub fn draw(ui: &mut Ui, w: &What) {
             }
         }
         Island::Apps => {
-            let rest = &st.tasks[ui.ctx.apps.min(st.tasks.len())..];
-            for (n, t) in rest.iter().enumerate() {
-                let r = rect(12.0 + (n % 5) as f32 * 84.0, 12.0 + (n / 5) as f32 * 86.0, 84.0, 86.0).inset(2.0, 2.0);
-                let name = st.app_name(&t.id);
-                let s = ui.spot(r, &name, 14.0, Act::App(t.id.clone()));
-                s.alt = Act::Open(What::Menu(Menu::App(t.id.clone())));
-                ui.picture(&IconRef::App(t.id.clone()), rect(r.cx() - 18.0, r.y + 12.0, 36.0, 36.0));
-                ui.center(&name, rect(r.x + 4.0, r.bottom() - 26.0, r.w - 8.0, 18.0), 11.5, 400, c.text);
-                if !t.windows.is_empty() {
-                    let col = if st.alert(t) { c.warn } else { c.accent };
-                    ui.p.fill(rect(r.cx() - 3.0, r.y + 51.0, 6.0, 3.0), 1.5, col);
-                }
+            for (n, e) in st.entries().iter().skip(ui.ctx.apps).enumerate() {
+                tile(ui, cell(n, 5), e);
             }
         }
         _ => {}

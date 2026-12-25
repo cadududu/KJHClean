@@ -49,7 +49,7 @@ impl App {
                 if self.is_open(&w, at.monitor) && !self.soft {
                     self.close(true)
                 } else {
-                    let from = matches!(w, What::Widget(smooth_core::config::Island::Apps)).then_some(at.from);
+                    let from = matches!(w, What::Widget(smooth_core::config::Island::Apps) | What::Folder(_)).then_some(at.from);
                     self.open(w, Some(at.monitor), from)
                 }
             }
@@ -70,7 +70,10 @@ impl App {
             Act::Unpin(id) => {
                 let mut v = self.st.pins().to_vec();
                 v.retain(|p| *p != id);
-                self.set(|c| c.bar.pins = Some(v));
+                self.set(|c| {
+                    c.bar.pins = Some(v);
+                    c.bar.ungroup(&id);
+                });
             }
             Act::StartPin(id, on) => {
                 let mut v = crate::views::start::pinned(&self.st);
@@ -91,6 +94,15 @@ impl App {
                 }
             }
             Act::HideApp(id) => self.set(|c| c.bar.hidden_apps.push(id)),
+            Act::Unfold(id) => self.set(|c| c.bar.ungroup(&id)),
+            Act::Dissolve(id) => self.set(|c| c.bar.folders.retain(|f| f.id != id)),
+            Act::RenameFolder(id) => {
+                self.open(What::Folder(id), Some(at.monitor), None);
+                self.set_field(Some(Field::Folder));
+                if let Some(t) = self.st.drafts.get_mut(&Field::Folder) {
+                    t.select_all();
+                }
+            }
             Act::ChooseIcon(id) => {
                 self.close(false);
                 jobs::choose_icon(&self.link, id);
@@ -555,7 +567,7 @@ impl App {
                     self.say(tr("There is no such file"), &from);
                 }
             }
-            Field::Name | Field::Font | Field::Github => self.set_field(None),
+            Field::Name | Field::Folder | Field::Font | Field::Github => self.set_field(None),
         }
     }
     /// Fields that hold a setting take effect when they are left.
@@ -564,6 +576,10 @@ impl App {
         let t = self.st.draft(f).trim().to_string();
         match f {
             Field::Name => self.set(|c| c.general.name = t),
+            Field::Folder if !t.is_empty() => {
+                let id = self.st.folder.clone();
+                self.set(|c| c.bar.folders.iter_mut().filter(|f| f.id == id).for_each(|f| f.name.clone_from(&t)))
+            }
             Field::Font => self.set(|c| c.look.font = t),
             Field::Github => {
                 // A pasted address of the profile is fine too.

@@ -197,6 +197,16 @@ pub struct Look {
     pub album_colour: bool,
 }
 
+/// Apps that share one place on the bar.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Folder {
+    /// `folder:` and a number, so that it cannot be mistaken for an app.
+    pub id: String,
+    pub name: String,
+    pub apps: Vec<String>,
+}
+
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Bar {
@@ -215,6 +225,7 @@ pub struct Bar {
     pub hidden_apps: Vec<String>,
     pub icons: BTreeMap<String, String>,
     pub start_pins: Option<Vec<String>>,
+    pub folders: Vec<Folder>,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -367,6 +378,7 @@ impl Default for Bar {
             hidden_apps: vec![],
             icons: BTreeMap::new(),
             start_pins: None,
+            folders: vec![],
         }
     }
 }
@@ -415,6 +427,27 @@ impl Ai {
         }
     }
 }
+/// What the ids of folders start with.
+pub const FOLDER: &str = "folder:";
+
+impl Bar {
+    /// Put an app where another one is: into its folder, or into a new one with it. `onto` may be a folder itself.
+    pub fn group(&mut self, app: &str, onto: &str, name: &str) {
+        if app == onto || app.starts_with(FOLDER) {
+            return;
+        }
+        self.ungroup(app);
+        if let Some(f) = self.folders.iter_mut().find(|f| f.id == onto || f.apps.iter().any(|a| a == onto)) {
+            f.apps.push(app.into());
+        } else if !onto.starts_with(FOLDER) {
+            let n = (1..).find(|n| !self.folders.iter().any(|f| f.id == format!("{FOLDER}{n}"))).unwrap_or(1);
+            self.folders.push(Folder { id: format!("{FOLDER}{n}"), name: name.into(), apps: vec![onto.into(), app.into()] });
+        }
+    }
+    pub fn ungroup(&mut self, app: &str) {
+        self.folders.iter_mut().for_each(|f| f.apps.retain(|a| a != app));
+    }
+}
 impl Config {
     /// One bad value must not throw away the whole file, so each section is read on its own.
     pub fn parse(text: &str) -> Config {
@@ -460,6 +493,17 @@ impl Config {
                 self.bar.order.insert(at.min(self.bar.order.len()), must);
             }
         }
+        // An app is in one folder at most, and a folder with a single app is just that app.
+        let (mut apps, mut ids) = (std::collections::HashSet::new(), std::collections::HashSet::new());
+        self.bar.folders.retain_mut(|f| {
+            f.name = f.name.trim().chars().take(40).collect();
+            f.apps.retain(|a| !a.starts_with(FOLDER) && !apps.contains(a));
+            let good = f.id.starts_with(FOLDER) && f.apps.len() > 1 && ids.insert(f.id.clone());
+            if good {
+                f.apps.retain(|a| apps.insert(a.clone()));
+            }
+            good && f.apps.len() > 1
+        });
         self.look.tint = if self.look.tint.is_finite() { self.look.tint.clamp(0.3, 0.95) } else { 0.62 };
         if !self.look.accent.is_empty() && Color::parse(&self.look.accent).is_none() {
             self.look.accent.clear();
@@ -502,6 +546,29 @@ mod tests {
         c.weather.town = Some(Town { name: "Łódź".into(), region: "PL".into(), lat: 51.7, lon: 19.4 });
         c.bar.pins = Some(vec!["a".into()]);
         assert_eq!(Config::parse(&toml::to_string_pretty(&c).unwrap()), c);
+    }
+    #[test]
+    fn apps_gather_in_folders() {
+        let mut c = Config::default();
+        c.bar.group("b", "a", "X");
+        c.bar.group("c", "folder:1", "");
+        c.bar.group("d", "b", "");
+        c.repair();
+        assert_eq!(c.bar.folders, [Folder { id: "folder:1".into(), name: "X".into(), apps: ["a", "b", "c", "d"].map(String::from).to_vec() }]);
+        assert_eq!(Config::parse(&toml::to_string_pretty(&c).unwrap()), c);
+        // From one folder to a new one; what is left with a single app is no folder any more.
+        c.bar.group("a", "e", "Y");
+        assert_eq!((c.bar.folders.len(), c.bar.folders[1].id.as_str()), (2, "folder:2"));
+        for a in ["b", "c"] {
+            c.bar.ungroup(a);
+        }
+        c.repair();
+        assert_eq!(c.bar.folders.iter().map(|f| f.name.as_str()).collect::<Vec<_>>(), ["Y"]);
+        // By hand anything may be in the file.
+        c.bar.folders.push(Folder { id: "folder:2".into(), name: "twice".into(), apps: vec!["x".into(), "y".into()] });
+        c.bar.folders.push(Folder { id: "folder:3".into(), name: "taken".into(), apps: vec!["a".into(), "y".into(), "y".into()] });
+        c.repair();
+        assert_eq!(c.bar.folders.len(), 1);
     }
     #[test]
     fn one_bad_value_costs_one_value() {
