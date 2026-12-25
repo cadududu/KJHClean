@@ -55,6 +55,9 @@ fn main() {
             std::process::exit(1);
         }
     };
+    // Whatever is said before the program itself is up: by the installer, for one.
+    let chosen = smooth_core::config::Config::load(&app::file("config.toml")).general.language;
+    smooth_core::i18n::speak(chosen, &util::language());
     let _ = unsafe { SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2) };
     match first {
         "" if install::opened_to_install() => end(install::install()),

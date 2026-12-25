@@ -427,7 +427,7 @@ fn plan(ui: &mut Ui, r: Rect, p: &Plan) {
         ui.text(&t, q.cut_top(LINE), 12.0, 400, c.warn);
     }
     if p.spare > 0 {
-        ui.text(&plural(p.spare as u64, "renovação para usar", "renovações para usar"), q.cut_top(LINE), 12.0, 400, c.dim);
+        ui.text(&plural(p.spare as u64, "reset to use", "resets to use"), q.cut_top(LINE), 12.0, 400, c.dim);
     }
 }
 

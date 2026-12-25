@@ -131,6 +131,13 @@ impl List<'_, '_, '_> {
         // Whoever cannot see the row hears which one it is.
         self.ui.out.spots[from..].iter_mut().for_each(|s| s.detail = title.into());
     }
+    fn segments(&mut self, all: &[(String, bool, Act)]) {
+        let r = self.a.cut_top(38.0);
+        self.a.cut_top(4.0);
+        if !self.dry {
+            self.ui.segments(r, all);
+        }
+    }
     fn button(&mut self, title: &str, sub: &str, label: &str, act: Act) {
         let w = self.ui.p.measure(label, 13.0, 600) + 32.0;
         if let Some(q) = self.row(title, sub, w) {
@@ -193,6 +200,13 @@ fn rows(l: &mut List, p: Page) {
     let cfg = &st.cfg;
     match p {
         Page::General => {
+            l.section(tr("Language"));
+            let now = cfg.general.language;
+            let names = [tr("Automatic"), "Português", "English", "Español", "Français", "日本語", "简体中文", "繁體中文"];
+            let all: Vec<_> = Language::ALL.iter().copied().zip(names).map(|(x, name)| (name.to_string(), x == now, Act::Set(Rc::new(move |c: &mut Config| c.general.language = x)))).collect();
+            for part in all.chunks(4) {
+                l.segments(part);
+            }
             l.section(tr("Basics"));
             l.field(tr("What to call you"), "", Field::Name, st.user.split(' ').next().unwrap_or(""));
             l.pick(tr("Size"), "", picks!(cfg.general.size, general.size; tr("Small") => Size::Small, tr("Normal") => Size::Normal, tr("Large") => Size::Large, tr("Larger") => Size::Larger));
@@ -209,9 +223,9 @@ fn rows(l: &mut List, p: Page) {
         }
         Page::Look => {
             l.section(tr("Performance"));
-            l.toggle(tr("Light mode"), tr("No animations, blur or shadows, and fewer measurements"), cfg.look.light, |c| c.look.light ^= true);
+            l.toggle(tr("Lite mode"), tr("No animations, blur or shadows, and fewer measurements"), cfg.look.light, |c| c.look.light ^= true);
             if cfg.look.light {
-                l.note(tr("Background, shadows and motion below wait until you switch light mode off."));
+                l.note(tr("Background, shadows and motion below wait until you switch lite mode off."));
             }
             l.section(tr("Glass"));
             l.pick(tr("Theme"), "", picks!(cfg.look.theme, look.theme; tr("Dark") => Theme::Dark, tr("Light") => Theme::Light, tr("Like Windows") => Theme::Auto));
@@ -397,7 +411,7 @@ fn rows(l: &mut List, p: Page) {
             l.section(tr("Where the numbers come from"));
             match st.found.t3 {
                 Some(n) => {
-                    let sub = format!("{} {}", tr("Found:"), plural(n as u64, "conta com limites", "contas com limites"));
+                    let sub = format!("{} {}", tr("Found:"), plural(n as u64, "account with limits", "accounts with limits"));
                     l.toggle("T3 Code", &sub, cfg.ai.t3, |c| c.ai.t3 ^= true)
                 }
                 None => {
@@ -414,7 +428,7 @@ fn rows(l: &mut List, p: Page) {
                 let name = if s.starts_with("https://") { short_url(s) } else { smooth_platform::util::file_stem(s) };
                 let sub = match st.found.own.get(i) {
                     Some(0) => tr("No limits in there").to_string(),
-                    Some(n) => plural(*n as u64, "conta com limites", "contas com limites"),
+                    Some(n) => plural(*n as u64, "account with limits", "accounts with limits"),
                     None => String::new(),
                 };
                 let gone = s.clone();

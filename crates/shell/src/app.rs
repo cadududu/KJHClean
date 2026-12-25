@@ -14,7 +14,7 @@ use smooth_core::agents::{Agent, Phase};
 use smooth_core::color::{Color, Palette};
 use smooth_core::config::{Agents, Config, Edge, Glass, Hide, Island, MotionSpeed, MotionStyle, Seat, Theme, Updates};
 use smooth_core::edit::TextBox;
-use smooth_core::i18n::tr;
+use smooth_core::i18n::{self, tr};
 use smooth_core::stash::StashKind;
 use smooth_core::store::KeptTimer;
 use smooth_core::usage::{self, Turn};
@@ -227,6 +227,8 @@ impl App {
         let host = win::host()?;
         let (link, rx) = Link::new(host);
         let gfx = Gfx::new()?;
+        i18n::speak(cfg.general.language, &util::language());
+        gfx.shared.set_locale(i18n::locale());
         gfx.shared.set_family(&cfg.look.font);
         let mut st = State::new(cfg, look);
         st.user = util::user_name();
@@ -1892,7 +1894,11 @@ impl App {
             }
             self.after(Tick::Restyle, 25);
         }
-        if was.general.size != now.general.size || was.bar.edge != now.bar.edge || was.bar.all_screens != now.bar.all_screens {
+        if was.general.language != now.general.language {
+            i18n::speak(now.general.language, &util::language());
+            self.gfx.shared.set_locale(i18n::locale());
+        }
+        if was.general.language != now.general.language || was.general.size != now.general.size || was.bar.edge != now.bar.edge || was.bar.all_screens != now.bar.all_screens {
             let open = self.shown.panel.clone();
             self.start_over();
             // Stay in the settings while trying things out.

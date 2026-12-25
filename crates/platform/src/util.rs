@@ -88,6 +88,13 @@ pub fn local_now() -> i64 {
     to_local(now())
 }
 
+/// What people have chosen to read in Windows, such as `pt-BR`.
+pub fn language() -> String {
+    let mut b = [0u16; 85];
+    let n = unsafe { windows::Win32::Globalization::LCIDToLocaleName(windows::Win32::Globalization::GetUserDefaultUILanguage() as u32, Some(&mut b), 0) };
+    String::from_utf16_lossy(&b[..(n.max(1) - 1) as usize])
+}
+
 pub fn reg_u32(root: HKEY, path: &str, name: &str) -> Option<u32> {
     let (mut v, mut n) = (0u32, 4u32);
     unsafe { RegGetValueW(root, &HSTRING::from(path), &HSTRING::from(name), RRF_RT_REG_DWORD, None, Some(&mut v as *mut _ as _), Some(&mut n)) }.is_ok().then_some(v)

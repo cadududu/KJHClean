@@ -15,6 +15,10 @@ macro_rules! choice {
     };
 }
 
+choice!(
+    /// `Auto`: the one of Windows.
+    Language { Auto, Portuguese, English, Spanish, French, Japanese, Simplified, Traditional }
+);
 choice!(Edge { Bottom, Top });
 choice!(
     /// When the bar leaves by itself.
@@ -236,6 +240,7 @@ pub enum Updates {
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct General {
+    pub language: Language,
     pub name: String,
     pub size: Size,
     pub replace_taskbar: bool,
@@ -442,6 +447,7 @@ pub struct Ai {
 impl Default for General {
     fn default() -> Self {
         Self {
+            language: Language::Auto,
             name: String::new(),
             size: Size::Normal,
             replace_taskbar: true,

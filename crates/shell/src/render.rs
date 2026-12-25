@@ -39,6 +39,10 @@ pub fn run(args: &[String]) -> Result<()> {
         if let Some(s) = val("start") {
             st.cfg.bar.icons.insert(crate::views::bar::START.into(), s.into());
         }
+        if let Some(l) = val("lang") {
+            smooth_core::i18n::speak(Default::default(), l);
+            gfx.shared.set_locale(smooth_core::i18n::locale());
+        }
         st.cfg.look.light = has("lite");
         st.cfg.general.seconds = args.iter().any(|a| a == "seconds");
         if let Some(d) = val("weather") {

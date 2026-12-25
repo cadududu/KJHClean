@@ -99,7 +99,7 @@ fn detail(st: &State, i: Island) -> String {
         }
         Island::ScreenTime => span(st.screen.total(Date::of(st.now))),
         Island::Agenda => st.upcoming().map_or(tr("Nothing more today").into(), |(at, what)| format!("{}, {what}", st.clock(minutes(at)))),
-        Island::Todo => plural(st.todos.iter().filter(|t| !t.done).count() as u64, "tarefa", "tarefas"),
+        Island::Todo => plural(st.todos.iter().filter(|t| !t.done).count() as u64, "task", "tasks"),
         Island::Clocks => st.cfg.bar.clocks.iter().filter_map(|k| Some(format!("{}: {}", tr(k.zone().0), st.clock(minutes(there(st, *k)?))))).collect::<Vec<_>>().join(", "),
         Island::Battery => st.battery.as_ref().map_or(String::new(), |b| format!("{}%", b.percent)),
         Island::Volume => percent(st.sound.volume),
@@ -681,7 +681,7 @@ fn apps(f: &mut Flow, st: &State, ctx: Ctx) {
             let on = e.tasks.iter().any(|t| t.windows.contains(&st.active));
             let alert = e.tasks.iter().any(|t| st.alert(t));
             let windows: usize = e.tasks.iter().map(|t| t.windows.len()).sum();
-            let open = if windows == 0 { String::new() } else { format!(", {}", plural(windows as u64, "janela", "janelas")) };
+            let open = if windows == 0 { String::new() } else { format!(", {}", plural(windows as u64, "window", "windows")) };
             if st.merge.as_deref() == Some(e.id()) {
                 // Let go here and they share a folder.
                 ui.p.fill(r.center(slot - 2.0, 36.0), 12.0, c.accent.alpha(0.4));
@@ -785,8 +785,8 @@ fn pill(f: &mut Flow, st: &State) {
             let n = list.len() as u64;
             let title = match n {
                 1 => a.title.clone(),
-                _ if waits => plural(n, "agente espera você", "agentes esperam você"),
-                _ => plural(n, "agente trabalhando", "agentes trabalhando"),
+                _ if waits => plural(n, "agent is waiting for you", "agents are waiting for you"),
+                _ => plural(n, "agent working", "agents working"),
             };
             let w = f.sh.measure(&title, 13.0, 600, None).0.ceil() + 2.0;
             f.add(w.clamp(60.0, 230.0), |ui, r| {

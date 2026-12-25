@@ -41,7 +41,7 @@ pub fn extract(json: &str, path: &str) -> Option<String> {
 fn format_value(v: &Value) -> Option<String> {
     let s = match v {
         Value::String(s) => s.trim().to_string(),
-        Value::Bool(b) => if *b { "Sim" } else { "Não" }.to_string(),
+        Value::Bool(b) => if *b { crate::i18n::tr("Yes") } else { crate::i18n::tr("No") }.to_string(),
         Value::Number(n) => {
             if let Some(i) = n.as_i64() {
                 group(i)
