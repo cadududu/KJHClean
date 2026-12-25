@@ -1,6 +1,7 @@
 //! Newer versions, from the releases of this project on GitHub and from nowhere else. The download is the same
 //! installer people fetch by hand; it is started only when it is exactly the file its release describes.
 use crate::install;
+use smooth_core::config::Updates;
 use smooth_core::store::write_atomic;
 use smooth_platform::{util, web};
 use std::path::PathBuf;
@@ -84,6 +85,22 @@ fn download(v: &str) -> Option<PathBuf> {
     write_atomic(&to, &file).ok()?;
     Some(to)
 }
+/// What to do with a version that is here and waits for a good moment.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Moment {
+    /// Nobody wants it installed by itself any more.
+    Never,
+    Later,
+    Now,
+}
+/// `mode` is what the settings say at this moment, not when it was fetched.
+pub fn moment(mode: Updates, idle: u32, busy: bool) -> Moment {
+    match mode {
+        Updates::Off | Updates::Tell => Moment::Never,
+        Updates::Install if idle >= 120 && !busy => Moment::Now,
+        Updates::Install => Moment::Later,
+    }
+}
 /// Start the installer. It asks this copy to leave, takes its place and starts the new one.
 pub fn start(v: &str, file: &PathBuf) -> bool {
     write_atomic(&note(), v.as_bytes()).is_ok() && Command::new(file).current_dir(util::data_dir()).spawn().is_ok()
@@ -105,6 +122,18 @@ pub fn now() -> windows::core::Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn the_last_choice_counts() {
+        // It was fetched to be installed, then somebody changed their mind.
+        for mode in [Updates::Off, Updates::Tell] {
+            for (idle, busy) in [(0, true), (0, false), (120, false), (90_000, false)] {
+                assert_eq!(moment(mode, idle, busy), Moment::Never);
+            }
+        }
+        assert_eq!(moment(Updates::Install, 119, false), Moment::Later);
+        assert_eq!(moment(Updates::Install, 9000, true), Moment::Later);
+        assert_eq!(moment(Updates::Install, 120, false), Moment::Now);
+    }
     #[test]
     fn only_newer_versions_count() {
         let page = |v: &str| format!("https://github.com/a/b/releases/tag/{v}");

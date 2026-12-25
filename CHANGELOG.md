@@ -1,5 +1,17 @@
 # Mudanças
 
+## KJH Clean 0.5.14
+
+### Melhor
+
+- Alt+Tab com muitas janelas abertas: em vez de prévias minúsculas, elas ficam em páginas, com o número da página embaixo. Tab e as setas passam de
+  uma para a outra.
+
+### Corrigido
+
+- Levar a barra para outro lado da tela podia trocar a ordem das ilhas pelo caminho. Agora a ordem fica como estava, também quando você desiste.
+- Uma versão nova já baixada ainda podia se instalar sozinha depois de você trocar para *Só avisar* ou *Desativado*. Agora vale a última escolha.
+
 ## KJH Clean 0.5.13
 
 ### Novo

@@ -18,6 +18,9 @@ use std::sync::atomic::Ordering::Relaxed;
 use std::time::{Duration, Instant};
 use windows::Win32::UI::Input::KeyboardAndMouse::*;
 
+/// The islands of the main screen and those of the others.
+type Order = (Vec<Island>, Option<Vec<Island>>);
+
 /// What the held mouse button is doing. Screens are given by their input window.
 pub enum Grab {
     None,
@@ -38,7 +41,8 @@ pub enum Grab {
     Text(Field, Slot),
     /// An app being moved along the bar.
     App(String, isize),
-    Island(Island),
+    /// And the islands as they were, here and on the other screens.
+    Island(Island, Order),
     /// Pressed on an empty part of an island.
     Edge(Island, f32, f32),
     /// An edge of the pill or the apps being pulled.
@@ -222,7 +226,7 @@ impl App {
                 self.place_caret(n, slot, f, x, true);
             }
             Grab::App(..) => self.drag_app(n, along),
-            Grab::Island(i) => {
+            Grab::Island(i, _) => {
                 let i = *i;
                 self.drag_island(n, i, (x, y));
             }
@@ -622,10 +626,11 @@ impl App {
                     self.drop_app(n, &id);
                 }
             }
-            Grab::Island(..) => {
+            Grab::Island(_, was) => {
                 self.shown.held = None;
                 self.screens.iter_mut().for_each(|s| s.toward = None);
                 self.dirty |= topic::VIEW;
+                self.put_back(was);
             }
             Grab::Window => {
                 self.shown.cargo = None;
@@ -824,8 +829,13 @@ impl App {
     fn lift_island(&mut self, n: usize, i: Island, at: (f32, f32)) {
         self.hide_tip();
         self.close(false);
-        self.grab = Grab::Island(i);
+        let bar = &self.st.cfg.bar;
+        self.grab = Grab::Island(i, (bar.order.clone(), bar.others.clone()));
         self.drag_island(n, i, at);
+    }
+    /// The islands stand as they did before one was picked up.
+    fn put_back(&mut self, was: Order) {
+        self.set(|c| (c.bar.order, c.bar.others) = was);
     }
     fn drag_island(&mut self, n: usize, i: Island, at: (f32, f32)) {
         let x = self.st.cfg.bar.edge.along(at.0, at.1);
@@ -836,6 +846,11 @@ impl App {
         let ctx = self.screens[n].ctx;
         self.screens[n].toward = crate::layout::toward(ctx, edge, at.0, at.1);
         if crate::layout::away(ctx, edge, at.0, at.1) {
+            // It is about the whole bar now. Whatever it passed on its way out keeps its place.
+            if let Grab::Island(_, was) = &self.grab {
+                let was = was.clone();
+                self.put_back(was);
+            }
             return;
         }
         // The first island past the pointer comes after it.
@@ -1338,12 +1353,14 @@ impl App {
     fn go_switcher(&mut self, dy: f32) {
         let Some((n, slot)) = self.front() else { return };
         let Some(s) = self.screens[n].surface(slot) else { return };
-        let Some(here) = s.page.out.spots.get(self.st.selected).map(|s| s.r) else { return };
-        let best = s.page.out.spots.iter().enumerate().filter(|(_, s)| (s.r.y - here.y) * dy > 1.0).min_by(|a, b| {
-            let d = |r: &Rect| (r.y - here.y).abs() * 10.0 + (r.cx() - here.cx()).abs();
-            d(&a.1.r).total_cmp(&d(&b.1.r))
-        });
-        if let Some((i, _)) = best {
+        let all = &self.st.switch;
+        let tiles: Vec<_> = s.page.out.spots.iter().filter_map(|s| if let Act::Window(w) = s.act { Some((all.iter().position(|x| *x == w)?, s.r)) } else { None }).collect();
+        let Some(here) = tiles.iter().find(|t| t.0 == self.st.selected).map(|t| t.1) else { return };
+        let d = |r: &Rect| (r.y - here.y).abs() * 10.0 + (r.cx() - here.cx()).abs();
+        let best = tiles.iter().filter(|t| (t.1.y - here.y) * dy > 1.0).min_by(|a, b| d(&a.1).total_cmp(&d(&b.1))).map(|t| t.0);
+        // Past the last row there may be another page.
+        let next = || if dy > 0.0 { tiles.last().map(|t| t.0 + 1).filter(|i| *i < all.len()) } else { tiles.first()?.0.checked_sub(1) };
+        if let Some(i) = best.or_else(next) {
             self.st.selected = i;
             self.dirty |= topic::VIEW;
         }

@@ -7,6 +7,22 @@ use smooth_core::rect;
 const PAD: f32 = 16.0;
 const HEAD: f32 = 32.0;
 
+/// Narrower than this nobody can tell what is on a picture.
+const LEAST: f32 = 120.0;
+/// Says which part of the windows this is.
+const FOOT: f32 = 24.0;
+
+/// How many windows are shown at once: all of them, or as many as can still be told apart.
+pub fn per_page(n: usize, ctx: Ctx) -> usize {
+    if grid(n, ctx).1 >= LEAST {
+        return n.max(1);
+    }
+    let room = (ctx.w * 0.86 - 2.0 * PAD, ctx.h * 0.74 - 2.0 * PAD);
+    let cols = ((room.0 / LEAST) as usize).clamp(1, 9);
+    let rows = ((room.1 / (LEAST / 1.6 + HEAD)) as usize).max(1);
+    (cols * rows).min(n.max(1))
+}
+
 /// Columns and tile size for `n` windows on this screen.
 fn grid(n: usize, ctx: Ctx) -> (usize, f32, f32) {
     let n = n.max(1);
@@ -29,8 +45,10 @@ pub fn size(st: &State, ctx: Ctx) -> (f32, f32) {
     if n == 0 {
         return (380.0, 130.0 + filter);
     }
-    let (cols, w, h) = grid(n, ctx);
-    ((cols as f32 * w + 2.0 * PAD).max(260.0), n.div_ceil(cols) as f32 * h + 2.0 * PAD + filter)
+    let per = per_page(n, ctx);
+    let (cols, w, h) = grid(per, ctx);
+    let foot = if per < n { FOOT } else { 0.0 };
+    ((cols as f32 * w + 2.0 * PAD).max(260.0), per.div_ceil(cols) as f32 * h + 2.0 * PAD + filter + foot)
 }
 
 pub fn draw(ui: &mut Ui) {
@@ -45,12 +63,19 @@ pub fn draw(ui: &mut Ui) {
     if st.switch.is_empty() {
         return ui.empty(a, g::WINDOW, tr("No windows"), if st.draft(Field::Filter).is_empty() { "" } else { tr("Nothing matches") });
     }
-    let (cols, w, h) = grid(st.switch.len(), ui.ctx);
+    let n = st.switch.len();
+    let per = per_page(n, ui.ctx);
+    let page = st.selected / per;
+    if per < n {
+        ui.center(&format!("{} / {}", page + 1, n.div_ceil(per)), a.cut_bottom(FOOT), 12.0, 600, c.dim);
+    }
+    let (cols, w, h) = grid(per, ui.ctx);
     let left = a.cx() - cols as f32 * w / 2.0;
-    for (i, hwnd) in st.switch.iter().enumerate() {
+    for (i, hwnd) in st.switch.iter().enumerate().skip(page * per).take(per) {
         let Some(win) = st.wins.iter().find(|x| x.hwnd == *hwnd) else { continue };
         let id = st.owner.get(hwnd).cloned().unwrap_or_default();
-        let r = rect(left + (i % cols) as f32 * w, a.y + (i / cols) as f32 * h, w, h).inset(4.0, 4.0);
+        let at = i - page * per;
+        let r = rect(left + (at % cols) as f32 * w, a.y + (at / cols) as f32 * h, w, h).inset(4.0, 4.0);
         let on = i == st.selected;
         if on {
             ui.out.ring = Some((r, 16.0));
@@ -88,6 +113,22 @@ mod tests {
                 assert!(tw > 40.0, "{n} on {w}x{h}: {tw}");
             }
         }
+    }
+
+    #[test]
+    fn pictures_stay_big_enough_to_tell_apart() {
+        // The last ones are 1366x768 at 150% and 175%.
+        for (w, h) in [(1920.0, 1080.0), (1366.0, 768.0), (1080.0, 1920.0), (911.0, 512.0), (781.0, 439.0)] {
+            let ctx = Ctx { apps: 0, monitor: 0, other: false, w, h };
+            for n in (1..=100).chain([500]) {
+                let per = per_page(n, ctx);
+                let (cols, tw, th) = grid(per, ctx);
+                assert!(per >= 1 && per <= n && tw >= LEAST, "{n} on {w}x{h}: {per} of {tw}");
+                assert!(cols as f32 * tw + 2.0 * PAD <= w && per.div_ceil(cols) as f32 * th + 2.0 * PAD + FOOT + 40.0 <= h, "{n} on {w}x{h}");
+            }
+        }
+        let ctx = Ctx { apps: 0, monitor: 0, other: false, w: 1920.0, h: 1080.0 };
+        assert_eq!(per_page(40, ctx), 40, "no pages while everything fits");
     }
 
     #[test]

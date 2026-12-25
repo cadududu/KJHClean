@@ -165,6 +165,12 @@ fn pick(st: &mut State, name: &str) -> Option<Vec<What>> {
             }
         }
         "switcher" => What::Switcher,
+        "switcher-many" => {
+            // More than one page, and the second one open.
+            st.switch = st.switch.iter().copied().cycle().take(100).collect();
+            st.selected = 70;
+            What::Switcher
+        }
         "folder" => What::Folder("folder:1".into()),
         "menu-folder" => What::Menu(Menu::Folder("folder:1".into())),
         "windows" => What::Windows("Notes".into()),

@@ -6,7 +6,7 @@ use crate::jobs::{self, Link, Loader, Msg};
 use crate::overlay::{in_the_middle, Overlay, Panel, Scene, Shown, Side, Slot};
 use crate::state::*;
 use crate::surface::{Place, Poke, LEAP};
-use crate::update::Update;
+use crate::update::{Moment, Update};
 use crate::views::topic;
 use crate::win::{self, Call, Ev};
 use smooth_compose::{Bitmap, Gfx};
@@ -672,10 +672,11 @@ impl App {
             Tick::Quiet => {
                 let Update::Ready(v, file) = self.st.update.clone() else { return };
                 // The bar is gone for a second or two, so not while somebody is looking.
-                if util::idle_seconds() >= 120 && !self.game && self.covered.is_empty() && self.shown.panel.is_none() {
-                    self.install_update(&v, &file);
-                } else {
-                    self.after(Tick::Quiet, 30_000);
+                let busy = self.game || !self.covered.is_empty() || self.shown.panel.is_some();
+                match crate::update::moment(self.st.cfg.general.updates, util::idle_seconds(), busy) {
+                    Moment::Now => self.install_update(&v, &file),
+                    Moment::Later => self.after(Tick::Quiet, 30_000),
+                    Moment::Never => {}
                 }
             }
             Tick::Github => {
@@ -1938,6 +1939,13 @@ impl App {
         }
         if was.bar.typing != now.bar.typing {
             self.after(Tick::Typing, 0);
+        }
+        if was.general.updates != now.general.updates {
+            self.cancel(Tick::Quiet);
+            // What was already fetched need not be fetched again.
+            if now.general.updates == Updates::Install && matches!(self.st.update, Update::Ready(..)) {
+                self.after(Tick::Quiet, 30_000);
+            }
         }
         if was.weather.town != now.weather.town {
             self.st.weather = None;

@@ -105,8 +105,9 @@ As ilhas são ligadas em *Configurações → Ilhas*. Arraste-as para mudar a or
 
 ## A barra do Windows sempre volta
 
-O estado da barra é gravado **antes** de ela ser escondida. Um segundo processo, bem pequeno, espera o principal: se ele fechar, travar
-ou for encerrado, esse processo devolve a barra do Windows. Nenhum arquivo do sistema é alterado, nada é injetado em outros programas
+O estado da barra é gravado **antes** de ela ser escondida. Um segundo processo, bem pequeno, espera o principal: se ele fechar, der
+erro ou for encerrado, esse processo devolve a barra do Windows. Se a barra congelar sem fechar, encerre o KJH Clean no Gerenciador de
+Tarefas (Ctrl+Shift+Esc) e a do Windows volta. Nenhum arquivo do sistema é alterado, nada é injetado em outros programas
 e não é preciso ser administrador.
 
 ## Privacidade e segurança
