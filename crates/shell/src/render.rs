@@ -65,6 +65,10 @@ pub fn run(args: &[String]) -> Result<()> {
         if let Some(w) = val("pill").and_then(|w| w.parse().ok()) {
             st.cfg.bar.pill_width = w;
         }
+        if has("controls") {
+            st.controls = true;
+            (st.code, st.timer) = (None, None);
+        }
         if let Some(n) = val("small").and_then(|v| v.parse().ok()) {
             st.cfg.bar.small = Island::ALL.iter().map(|i| (*i, n)).collect();
         }

@@ -49,6 +49,8 @@ pub enum Tick {
     Typing,
     Cover,
     Tip,
+    /// The pointer has rested on the song, or left it.
+    Controls,
     /// The pointer left a preview.
     Unhover,
     /// Nothing has come of what was started.
@@ -606,6 +608,7 @@ impl App {
             Tick::Typing => self.typing(),
             Tick::Cover => taskbar::cover(),
             Tick::Tip => self.show_tip(),
+            Tick::Controls => self.controls(),
             Tick::Unhover => {
                 if self.soft {
                     self.close(false);

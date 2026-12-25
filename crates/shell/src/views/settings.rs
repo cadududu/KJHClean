@@ -21,12 +21,14 @@ fn page(p: Page) -> (char, &'static str) {
         Page::Look => (g::BRUSH, tr("Appearance")),
         Page::Bar => (g::APPS, tr("Bar")),
         Page::Islands => (g::PIECES, tr("Islands")),
-        Page::Home => (g::HOME, tr("Home panel")),
+        Page::Home => (g::HOME, tr("Pill and panel")),
+        Page::Windows => (g::WINDOW, "Windows"),
         Page::Search => (g::SEARCH, tr("Start and search")),
         Page::Alerts => (g::BELL, tr("Notifications")),
         Page::Keys => (g::KEYBOARD, tr("Shortcuts")),
         Page::Ai => (g::BOLT, tr("AI limits")),
-        Page::Feeds => (g::GLOBE, tr("Weather and accounts")),
+        Page::Feeds => (g::GLOBE, tr("Calendars and accounts")),
+        Page::Weather => (g::SUN, tr("Weather")),
         Page::Privacy => (g::SHIELD, tr("Privacy")),
         Page::About => (g::INFO, tr("About")),
     }
@@ -42,8 +44,10 @@ pub fn draw(ui: &mut Ui, p: Page) {
     top.cut_left(10.0);
     ui.text(smooth_core::APP, top, 15.0, 600, c.text);
     nav.cut_top(6.0);
+    // On a low screen they stand closer together.
+    let step = (nav.h / Page::ALL.len() as f32).min(40.0);
     for x in Page::ALL {
-        let r = nav.cut_top(40.0).inset(0.0, 1.5);
+        let r = nav.cut_top(step).inset(0.0, 1.5);
         let on = x == p;
         let (gl, name) = page(x);
         if on {
@@ -118,6 +122,25 @@ impl List<'_, '_, '_> {
             // The whole card answers and lights up, not a box inside of it.
             if let Some(s) = self.ui.out.spots.last_mut() {
                 (s.r, s.glow) = (q.inset(-16.0, 0.0), Some(14.0));
+            }
+        }
+    }
+    /// Many things that are simply on or off, two in a row.
+    fn grid(&mut self, all: Vec<(&str, bool, Act)>) {
+        let mut all = all.into_iter();
+        while let Some(one) = all.next() {
+            let line = self.a.cut_top(48.0).inset(0.0, 3.0);
+            for ((title, on, act), r) in [Some(one), all.next()].into_iter().flatten().zip(line.columns(2, 6.0)) {
+                if self.dry {
+                    continue;
+                }
+                self.ui.p.fill(r, 14.0, self.ui.c.card);
+                let q = r.inset(16.0, 0.0);
+                self.ui.text(title, rect(q.x, q.y, q.w - 52.0, q.h), 13.5, 400, self.ui.c.text);
+                self.ui.toggle(q, on, title, act);
+                if let Some(s) = self.ui.out.spots.last_mut() {
+                    (s.r, s.glow) = (r, Some(14.0));
+                }
             }
         }
     }
@@ -244,13 +267,6 @@ fn rows(l: &mut List, p: Page) {
                 tr("Many desktop monitors do not obey it"),
                 picks!(cfg.bar.brightness, bar.brightness; tr("Only on laptops") => Light::Laptop, tr("Always") => Light::Always, tr("Never") => Light::Never),
             );
-            l.section("Windows");
-            l.switch(tr("Start with Windows"), "", st.autostart, Act::Autostart(!st.autostart));
-            let clean = cfg.general.clean_start && st.autostart;
-            l.switch(tr("Start without the old taskbar"), tr("From the next time you sign in, only this bar appears"), clean, Act::CleanStart(!clean));
-            l.note(tr("With this on, Windows no longer makes programs wait their turn at the start. All of them open at once, so signing in may be slower."));
-            l.toggle(tr("Replace the taskbar"), tr("The Windows taskbar hides while this runs"), cfg.general.replace_taskbar, |c| c.general.replace_taskbar ^= true);
-            l.toggle(tr("Step aside for games"), tr("Hides everything and lets go of the keyboard while a game is full screen"), cfg.games.step_aside, |c| c.games.step_aside ^= true);
         }
         Page::Look => {
             l.section(tr("Performance"));
@@ -275,8 +291,6 @@ fn rows(l: &mut List, p: Page) {
             l.section(tr("Motion"));
             l.pick(tr("Character"), "", picks!(cfg.look.style, look.style; tr("Springy") => MotionStyle::Springy, tr("Calm") => MotionStyle::Calm));
             l.pick(tr("Speed"), "", picks!(cfg.look.speed, look.speed; tr("Relaxed") => MotionSpeed::Relaxed, tr("Normal") => MotionSpeed::Normal, tr("Snappy") => MotionSpeed::Snappy));
-            l.toggle(tr("Scroll long titles"), "", cfg.look.marquee, |c| c.look.marquee ^= true);
-            l.toggle(tr("Colour from the album cover"), "", cfg.look.album_colour, |c| c.look.album_colour ^= true);
             if !st.look.animations {
                 l.note(tr("Animation effects are switched off in Windows, so everything appears at once here too."));
             }
@@ -291,11 +305,6 @@ fn rows(l: &mut List, p: Page) {
             let (start, end) = if cfg.bar.edge.upright() { (tr("Top"), tr("Bottom")) } else { (tr("Left"), tr("Right")) };
             l.pick(tr("Alignment"), "", picks!(cfg.bar.along, bar.along; start => Along::Left, tr("Centre") => Along::Middle, end => Along::Right));
             l.pick(tr("Spacing"), "", picks!(cfg.bar.spacing, bar.spacing; tr("Compact") => Spacing::Compact, tr("Normal") => Spacing::Normal, tr("Wide") => Spacing::Wide));
-            if cfg.bar.pill_width > 0.0 {
-                l.button(tr("Width of the pill"), tr("Pull its edge on the bar to change it"), tr("Automatic"), Act::Set(Rc::new(|c| c.bar.pill_width = 0.0)));
-            } else {
-                l.row(tr("Width of the pill"), tr("Pull its edge on the bar to change it"), 0.0);
-            }
             l.toggle(tr("On every screen"), "", cfg.bar.all_screens, |c| c.bar.all_screens ^= true);
             l.section(tr("Behaviour"));
             l.pick(
@@ -329,13 +338,14 @@ fn rows(l: &mut List, p: Page) {
                     c.bar.others = if c.bar.others.is_some() { None } else { Some(c.bar.order.clone()) }
                 });
             }
-            for i in Island::ALL.iter().copied().filter(|i| !i.fixed()) {
+            let all = Island::ALL.iter().copied().filter(|i| !i.fixed()).map(|i| {
                 let on = cfg.bar.order.contains(&i);
-                l.switch(island_name(i), "", on, Act::Set(Rc::new(move |c| if on { c.bar.order.retain(|x| *x != i) } else { c.bar.order.push(i) })));
-            }
+                (island_name(i), on, Act::Set(Rc::new(move |c: &mut Config| if on { c.bar.order.retain(|x| *x != i) } else { c.bar.order.push(i) })))
+            });
+            l.grid(all.collect());
             if let (Some(own), true) = (&cfg.bar.others, cfg.bar.all_screens) {
                 l.section(tr("Islands on the other screens"));
-                for i in Island::ALL.iter().copied().filter(|i| !i.fixed() || *i == Island::Apps) {
+                let all = Island::ALL.iter().copied().filter(|i| !i.fixed() || *i == Island::Apps).map(|i| {
                     let on = own.contains(&i);
                     let flip = move |c: &mut Config| {
                         let v = c.bar.islands_mut(true);
@@ -345,21 +355,44 @@ fn rows(l: &mut List, p: Page) {
                             v.push(i)
                         }
                     };
-                    l.switch(island_name(i), "", on, Act::Set(Rc::new(flip)));
-                }
+                    (island_name(i), on, Act::Set(Rc::new(flip)))
+                });
+                l.grid(all.collect());
             }
         }
         Page::Home => {
+            l.section(tr("Pill"));
+            l.pick(tr("Music buttons"), tr("Rest the pointer on the song"), picks!(cfg.bar.music_keys, bar.music_keys; tr("Off") => 0, "1 s" => 1, "2 s" => 2, "3 s" => 3));
+            if cfg.bar.pill_width > 0.0 {
+                l.button(tr("Width of the pill"), tr("Pull its edge on the bar to change it"), tr("Automatic"), Act::Set(Rc::new(|c| c.bar.pill_width = 0.0)));
+            } else {
+                l.row(tr("Width of the pill"), tr("Pull its edge on the bar to change it"), 0.0);
+            }
+            l.toggle(tr("Scroll long titles"), "", cfg.look.marquee, |c| c.look.marquee ^= true);
+            l.toggle(tr("Colour from the album cover"), "", cfg.look.album_colour, |c| c.look.album_colour ^= true);
             l.section(tr("What the pill opens"));
-            l.toggle(tr("Music"), "", cfg.home.media, |c| c.home.media ^= true);
+            let flip = |f: fn(&mut Config)| Act::Set(Rc::new(f));
+            l.grid(vec![
+                (tr("Music"), cfg.home.media, flip(|c| c.home.media ^= true)),
+                (tr("Timer and focus"), cfg.home.timer, flip(|c| c.home.timer ^= true)),
+                (tr("Stash"), cfg.home.stash, flip(|c| c.home.stash ^= true)),
+                (tr("To do"), cfg.home.todo, flip(|c| c.home.todo ^= true)),
+                (tr("Notifications"), cfg.home.notifications, flip(|c| c.home.notifications ^= true)),
+                (tr("Calendar"), cfg.home.calendar, flip(|c| c.home.calendar ^= true)),
+            ]);
             l.toggle(tr("Lyrics"), tr("Synced words from LRCLIB; sends the song title and artist"), cfg.home.lyrics, |c| c.home.lyrics ^= true);
-            l.toggle(tr("Timer and focus"), "", cfg.home.timer, |c| c.home.timer ^= true);
-            l.toggle(tr("Stash"), tr("Remembers what you copied"), cfg.home.stash, |c| c.home.stash ^= true);
-            l.toggle(tr("To do"), "", cfg.home.todo, |c| c.home.todo ^= true);
-            l.toggle(tr("Notifications"), "", cfg.home.notifications, |c| c.home.notifications ^= true);
-            l.toggle(tr("Calendar"), "", cfg.home.calendar, |c| c.home.calendar ^= true);
             l.section(tr("Focus"));
             l.pick(tr("Length"), "", picks!(cfg.home.focus_minutes, home.focus_minutes; "15" => 15, "25" => 25, "45" => 45, "60" => 60, "90" => 90));
+        }
+        Page::Windows => {
+            l.section(tr("Start"));
+            l.switch(tr("Start with Windows"), "", st.autostart, Act::Autostart(!st.autostart));
+            let clean = cfg.general.clean_start && st.autostart;
+            l.switch(tr("Start without the old taskbar"), tr("From the next time you sign in, only this bar appears"), clean, Act::CleanStart(!clean));
+            l.note(tr("With this on, Windows no longer makes programs wait their turn at the start. All of them open at once, so signing in may be slower."));
+            l.section(tr("Behaviour"));
+            l.toggle(tr("Replace the taskbar"), tr("The Windows taskbar hides while this runs"), cfg.general.replace_taskbar, |c| c.general.replace_taskbar ^= true);
+            l.toggle(tr("Step aside for games"), tr("Hides everything and lets go of the keyboard while a game is full screen"), cfg.games.step_aside, |c| c.games.step_aside ^= true);
         }
         Page::Search => {
             l.section(tr("Search"));
@@ -486,7 +519,7 @@ fn rows(l: &mut List, p: Page) {
             l.section(tr("Notifications"));
             l.toggle(tr("Tell me about my limits"), tr("When one is nearly used up, and when it is back"), cfg.ai.warn, |c| c.ai.warn ^= true);
         }
-        Page::Feeds => {
+        Page::Weather => {
             l.section(tr("Weather"));
             match &cfg.weather.town {
                 Some(t) => l.button(&t.name, &t.region, tr("Remove"), Act::Set(Rc::new(|c| c.weather.town = None))),
@@ -501,7 +534,7 @@ fn rows(l: &mut List, p: Page) {
             l.switch(tr("Show on the bar"), "", on, Act::Set(Rc::new(move |c| if on { c.bar.order.retain(|x| *x != Island::Weather) } else { c.bar.order.insert(0, Island::Weather) })));
             l.pick(tr("What it shows"), "", picks!(cfg.weather.detail, weather.detail; tr("Minimal") => Detailed::Simple, tr("Detailed") => Detailed::Full, tr("My choice") => Detailed::Own));
             if cfg.weather.detail == Detailed::Own {
-                for p in Part::ALL.iter().copied() {
+                let all = Part::ALL.iter().copied().map(|p| {
                     let name = match p {
                         Part::Town => tr("Town"),
                         Part::Sky => tr("Sky"),
@@ -512,10 +545,13 @@ fn rows(l: &mut List, p: Page) {
                         Part::Humidity => tr("Humidity"),
                     };
                     let on = cfg.weather.parts.contains(&p);
-                    l.switch(name, "", on, Act::Set(Rc::new(move |c| if on { c.weather.parts.retain(|x| *x != p) } else { c.weather.parts.push(p) })));
-                }
+                    (name, on, Act::Set(Rc::new(move |c: &mut Config| if on { c.weather.parts.retain(|x| *x != p) } else { c.weather.parts.push(p) })))
+                });
+                l.grid(all.collect());
             }
             l.pick(tr("Units"), "", picks!(cfg.weather.units, weather.units; "°C" => Units::Celsius, "°F" => Units::Fahrenheit));
+        }
+        Page::Feeds => {
             l.section(tr("Calendars"));
             for (i, u) in cfg.feeds.calendars.iter().enumerate() {
                 l.button(

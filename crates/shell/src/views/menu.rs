@@ -105,7 +105,7 @@ fn items(st: &State, m: &Menu) -> Vec<Option<Item>> {
             if let Some(x) = of.filter(|x| !x.fixed()) {
                 v.push(i(g::CLOSE, &tr("Take {} off the bar").replace("{}", super::settings::island_name(x)), Act::TakeOff(x)));
                 if x == Island::Weather {
-                    v.push(i(g::GLOBE, tr("Weather options"), Act::Open(What::Settings(Page::Feeds))));
+                    v.push(i(g::GLOBE, tr("Weather options"), Act::Open(What::Settings(Page::Weather))));
                 }
                 v.push(None);
             }

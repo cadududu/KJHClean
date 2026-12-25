@@ -52,6 +52,7 @@ O programa ainda não tem assinatura digital, então o Windows pode avisar na pr
 - **Entende o que você digita**, em português e em inglês: `timer 10`, `15% de 80`, `10 km em milhas`, `dentista amanhã às 15h`.
 - **Idioma do teclado na barra**, para quem usa mais de um: um clique troca.
 - **Ilhas do tamanho que você quiser**: puxe a borda de uma ilha na própria barra para mostrar mais ou menos.
+- **Música sem abrir nada**: pare o mouse na música da barra para voltar, pausar ou pular.
 - **Barra em qualquer lado da tela**: embaixo, em cima, na esquerda ou na direita.
 - **Pastas na barra**: arraste um aplicativo sobre outro e segure um instante, como no celular. Clique para abrir, digite para renomear
   e arraste para fora para tirar.

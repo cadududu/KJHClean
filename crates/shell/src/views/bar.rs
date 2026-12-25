@@ -11,6 +11,7 @@ use smooth_core::feeds::Sky;
 use smooth_core::i18n::{plural, tr, weekday_short};
 use smooth_core::tasks::Entry;
 use smooth_core::{rect, Rect};
+use smooth_platform::media::Cmd;
 
 pub const H: f32 = 40.0;
 pub const PILL_H: f32 = 46.0;
@@ -217,8 +218,8 @@ fn whole(st: &State, i: Island) -> Option<(String, Act)> {
         Island::Battery => Some((tr("Battery").into(), Act::Toggle(What::Quick(Quick::Power)))),
         Island::Volume => Some((tr("Volume").into(), Act::Toggle(What::Quick(Quick::Sound)))),
         // Without a town there is nothing to open but the place to choose one.
-        Island::Weather if st.cfg.weather.town.is_none() => Some((tr("Choose your town").into(), Act::Open(What::Settings(Page::Feeds)))),
-        Island::Weather => Some((tr("Weather").into(), if st.weather.is_some() { Act::Toggle(What::Weather) } else { Act::Open(What::Settings(Page::Feeds)) })),
+        Island::Weather if st.cfg.weather.town.is_none() => Some((tr("Choose your town").into(), Act::Open(What::Settings(Page::Weather)))),
+        Island::Weather => Some((tr("Weather").into(), if st.weather.is_some() { Act::Toggle(What::Weather) } else { Act::Open(What::Settings(Page::Weather)) })),
         Island::Status | Island::Apps | Island::Tray => None,
     }
 }
@@ -868,6 +869,13 @@ pub fn shot_place(st: &State) -> Option<Rect> {
     Some(rect(SHOT_GAP, (PILL_H - SHOT_H) / 2.0, w, SHOT_H))
 }
 
+const MUSIC_KEY: f32 = 30.0;
+/// What can be done with the song from the pill.
+fn music_keys(t: &smooth_platform::media::Track) -> Vec<(char, &'static str, Cmd)> {
+    let play = if t.playing { (g::PAUSE, tr("Pause"), Cmd::Toggle) } else { (g::PLAY, tr("Play"), Cmd::Toggle) };
+    [t.can_prev.then(|| (g::PREV, tr("Previous"), Cmd::Prev)), Some(play), t.can_next.then(|| (g::NEXT, tr("Next"), Cmd::Next))].into_iter().flatten().collect()
+}
+
 /// The pill at the side of the screen, for what needs no words.
 fn standing(f: &mut Flow, st: &State) {
     let c = f.c;
@@ -882,8 +890,17 @@ fn standing(f: &mut Flow, st: &State) {
                 }
             });
             f.gap(8.0);
-            f.add(20.0, |ui, r| ui.out.wave = Some((r.center(26.0, 20.0), music_color(st))));
-            f.gap(15.0);
+            if st.controls {
+                for (gl, name, cmd) in music_keys(t) {
+                    f.add(MUSIC_KEY, |ui, r| {
+                        ui.icon_button(r.center(MUSIC_KEY, MUSIC_KEY), gl, name, Act::Media(cmd));
+                    });
+                }
+                f.gap(9.0);
+            } else {
+                f.add(20.0, |ui, r| ui.out.wave = Some((r.center(26.0, 20.0), music_color(st))));
+                f.gap(15.0);
+            }
         }
         (Pill::Timer, _, Some(t)) => {
             let left = t.left().as_secs_f32();
@@ -977,6 +994,8 @@ fn pill(f: &mut Flow, st: &State) {
             let w = f.sh.measure(&t.title, 13.0, 600, None).0.max(f.sh.measure(second, 11.5, 400, None).0).ceil() + 2.0;
             // The cover, the wave and what is around them take the rest.
             let shown = if st.cfg.bar.pill_width > 0.0 { st.cfg.bar.pill_width - 104.0 } else { w.clamp(60.0, 210.0) };
+            // The buttons take their room from the words, so that the pill stays as it is under the pointer.
+            let shown = if st.controls { (shown - music_keys(t).len() as f32 * MUSIC_KEY + 34.0).max(60.0) } else { shown };
             f.add(shown, |ui, r| {
                 let full = ui.p.measure(&t.title, 13.0, 600);
                 let second = st.lyric().unwrap_or(&t.artist);
@@ -991,9 +1010,19 @@ fn pill(f: &mut Flow, st: &State) {
                     ui.text(second, a, 11.5, 400, if st.lyric().is_some() { music_color(st) } else { c.dim });
                 }
             });
-            f.gap(14.0);
-            f.add(26.0, |ui, r| ui.out.wave = Some((r.center(26.0, 20.0), music_color(st))));
-            f.gap(16.0);
+            if st.controls {
+                f.gap(10.0);
+                for (gl, name, cmd) in music_keys(t) {
+                    f.add(MUSIC_KEY, |ui, r| {
+                        ui.icon_button(r.center(MUSIC_KEY, MUSIC_KEY), gl, name, Act::Media(cmd));
+                    });
+                }
+                f.gap(12.0);
+            } else {
+                f.gap(14.0);
+                f.add(26.0, |ui, r| ui.out.wave = Some((r.center(26.0, 20.0), music_color(st))));
+                f.gap(16.0);
+            }
         }
         Pill::Device => {
             let Some(d) = &st.device else { return };

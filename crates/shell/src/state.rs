@@ -81,16 +81,19 @@ pub enum Page {
     Bar,
     Islands,
     Home,
+    Windows,
     Search,
     Alerts,
     Keys,
     Ai,
+    Weather,
     Feeds,
     Privacy,
     About,
 }
 impl Page {
-    pub const ALL: [Page; 12] = [Page::General, Page::Look, Page::Bar, Page::Islands, Page::Home, Page::Search, Page::Alerts, Page::Keys, Page::Ai, Page::Feeds, Page::Privacy, Page::About];
+    pub const ALL: [Page; 14] =
+        [Page::General, Page::Look, Page::Bar, Page::Islands, Page::Home, Page::Windows, Page::Search, Page::Alerts, Page::Keys, Page::Ai, Page::Weather, Page::Feeds, Page::Privacy, Page::About];
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -395,6 +398,8 @@ pub struct State {
     pub code: Option<Code>,
     pub shot: Option<Shot>,
     pub volume_until: Option<Instant>,
+    /// The pill offers to pause and skip the song.
+    pub controls: bool,
     pub tray: Vec<os::tray::Icon>,
 
     pub weather: Option<Weather>,
@@ -486,6 +491,7 @@ impl State {
             code: None,
             shot: None,
             volume_until: None,
+            controls: false,
             tray: vec![],
             weather: None,
             towns: vec![],

@@ -1,5 +1,17 @@
 # Mudanças
 
+## KJH Clean 0.5.13
+
+### Novo
+
+- Pare o mouse por 2 segundos na música, na pílula da barra, e aparecem os botões de voltar, pausar e pular. O tempo muda (1, 2 ou 3 segundos) ou
+  desliga em *Configurações → Pílula e painel → Botões da música*.
+
+### Melhor
+
+- Configurações mais leves: o que é do Windows e o clima ganharam páginas próprias, tudo da pílula ficou em um lugar só e as listas longas, como a
+  das ilhas, agora têm duas colunas.
+
 ## KJH Clean 0.5.12
 
 ### Novo

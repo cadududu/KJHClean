@@ -335,6 +335,15 @@ impl App {
                 self.screens[n].magnify(edge, at.map(|(x, y)| edge.along(x, y)), self.motion);
             }
         }
+        let on_pill = |h: Option<(isize, Slot, Option<Place>)>| h.filter(|h| h.1 == Slot::Bar(Island::Pill)).map(|h| h.0);
+        let wait = self.st.cfg.bar.music_keys * 1000;
+        match (on_pill(was), on_pill(hit)) {
+            (a, b) if a == b => {}
+            (_, Some(_)) if wait > 0 => self.later(Tick::Controls, wait),
+            // A moment longer, for a pointer that slips off.
+            (_, None) if self.st.controls => self.later(Tick::Controls, 500),
+            _ => self.cancel(Tick::Controls),
+        }
         let spot = hit.and_then(|(_, s, p)| self.screens[n].spot(s, p?)).map(|(s, _)| s.clone());
         win::text_cursor(spot.as_ref().is_some_and(|s| s.role == Role::Field));
         // Pointing chooses in the switcher.
@@ -345,6 +354,18 @@ impl App {
             }
         }
         self.previews(hit, spot.map(|s| (s.act, s.tip)));
+    }
+
+    /// The buttons for the song come and go with the pointer.
+    pub fn controls(&mut self) {
+        if !matches!(self.grab, Grab::None) {
+            // Not under a finger that is already down.
+            return self.later(Tick::Controls, 300);
+        }
+        let on = self.st.cfg.bar.music_keys > 0 && matches!(self.hover, Some((_, Slot::Bar(Island::Pill), _)));
+        if std::mem::replace(&mut self.st.controls, on) != on {
+            self.dirty |= topic::VIEW;
+        }
     }
 
     /// Tooltips, and pictures of an app's windows when pointing at it.

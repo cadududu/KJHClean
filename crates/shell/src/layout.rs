@@ -212,6 +212,34 @@ mod tests {
         }
     }
     #[test]
+    fn the_song_keeps_its_place_when_its_buttons_come() {
+        let sh = shared();
+        let (ctx, mut st) = screen(1920.0, 1080.0);
+        st.track = Some(smooth_platform::media::Track {
+            app: String::new(),
+            title: "A song with quite a long name".into(),
+            artist: "Somebody".into(),
+            cover: None,
+            playing: true,
+            position: 0.0,
+            duration: 200.0,
+            at: std::time::Instant::now(),
+            can_next: true,
+            can_prev: true,
+            can_seek: false,
+            sources: 1,
+        });
+        assert!(st.pill() == crate::state::Pill::Media);
+        for width in [0.0, 320.0] {
+            st.cfg.bar.pill_width = width;
+            st.controls = false;
+            let was = bar::size(&st, &sh, ctx, Island::Pill).0;
+            st.controls = true;
+            let now = bar::size(&st, &sh, ctx, Island::Pill).0;
+            assert!((now - was).abs() <= 1.0 || was < 200.0 && now > was, "{was} to {now}");
+        }
+    }
+    #[test]
     fn the_bar_goes_where_an_island_is_pulled() {
         let ctx = screen(1920.0, 1080.0).0;
         for (now, x, y, to) in [
