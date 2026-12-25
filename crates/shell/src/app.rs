@@ -36,6 +36,8 @@ use windows::Win32::UI::WindowsAndMessaging::*;
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Tick {
     Minute,
+    /// The clock counts seconds.
+    Clock,
     Second,
     Stats,
     /// Something the pill shows has run out.
@@ -404,8 +406,17 @@ impl App {
         }
     }
 
+    /// The next second of a clock that somebody can see.
+    fn count(&mut self) {
+        if self.st.cfg.general.seconds && self.visible && !self.waiting(Tick::Clock) && self.screens.iter().any(|s| !self.covered.contains(&s.m.id)) {
+            let into = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.subsec_millis()) as u64;
+            self.after(Tick::Clock, 1000 - into + 5);
+        }
+    }
+
     fn settle(&mut self) -> Option<Instant> {
         self.announce();
+        self.count();
         if self.dirty != 0 {
             self.aside();
             let dirty = std::mem::take(&mut self.dirty);
@@ -526,6 +537,10 @@ impl App {
                     self.forget_pictures(gone);
                 }
                 self.after(Tick::Minute, (60 - self.st.now.rem_euclid(60)) as u64 * 1000 + 20);
+            }
+            Tick::Clock => {
+                self.st.now = util::local_now();
+                self.dirty |= topic::SECONDS;
             }
             Tick::Second => {
                 if self.st.timer.as_ref().is_some_and(|t| t.paused.is_none() && t.left().is_zero()) {

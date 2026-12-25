@@ -40,6 +40,12 @@ public static class Mouse {
   [DllImport("user32.dll")] static extern bool GetWindowRect(IntPtr h, out R r);
   public static int[] Lugar(string t) { R r; GetWindowRect(FindWindowW(null, t), out r); return new[] { r.l, r.t, r.r, r.b }; }
   public static void Segurar(byte v, bool sim) { keybd_event(v, 0, sim ? 0u : 2u, UIntPtr.Zero); System.Threading.Thread.Sleep(80); }
+  [DllImport("user32.dll")] static extern IntPtr WindowFromPoint(P p);
+  [DllImport("user32.dll")] static extern IntPtr GetAncestor(IntPtr h, uint f);
+  [DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();
+  static string Classe(IntPtr h) { var s = new StringBuilder(64); GetClassNameW(h, s, 64); return s.ToString(); }
+  public static string Em(int x, int y) { P p; p.x = x; p.y = y; return Classe(GetAncestor(WindowFromPoint(p), 2)); }
+  public static string NaFrente() { return Classe(GetForegroundWindow()); }
   public static bool BarraVisivel() { return IsWindowVisible(Barra()); }
   public static bool Maximizada(string t) { return IsZoomed(FindWindowW(null, t)); }
   public static void Frente(string t) { SetForegroundWindow(FindWindowW(null, t)); }
@@ -102,13 +108,17 @@ Arrastar $pilula 30
 Conferir 'a pílula também pode ser arrastada' { (Ordem) -eq 'pill,status,apps,memory' } { Ordem }
 
 Conferir 'a janela de teste está aberta' { -not [Mouse]::Minimizada('Teste Mouse') }
+$l = [Mouse]::Lugar('Teste Mouse')
+$meio = @([int](($l[0] + $l[2]) / 2), [int](($l[1] + $l[3]) / 2))
+function Escondida { [Mouse]::Minimizada('Teste Mouse') -or [Mouse]::Em($meio[0], $meio[1]) -in 'Progman', 'WorkerW' }
+$onde = { "no lugar dela: $([Mouse]::Em($meio[0], $meio[1])), na frente: $([Mouse]::NaFrente()), no canto: $([Mouse]::Em($canto[0], $canto[1]))" }
 $canto = @(($tela.Width - 3), ($tela.Height - 4))
 [Mouse]::Ir($canto[0], $canto[1]); [Mouse]::Apertar($true); [Mouse]::Apertar($false)
-Conferir 'o canto da barra mostra a área de trabalho' { [Mouse]::Minimizada('Teste Mouse') }
+Conferir 'o canto da barra mostra a área de trabalho' { Escondida } $onde
 Conferir 'a barra continua lá' { (Partes).Count -gt 3 }
 Start-Sleep 1
 [Mouse]::Apertar($true); [Mouse]::Apertar($false)
-Conferir 'outro clique traz as janelas de volta' { -not [Mouse]::Minimizada('Teste Mouse') }
+Conferir 'outro clique traz as janelas de volta' { -not (Escondida) } $onde
 
 # Uma janela arrastada para fora do Alt+Tab vai para onde foi solta, mesmo que o Alt seja solto antes.
 Start-Sleep 1

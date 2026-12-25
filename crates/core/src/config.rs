@@ -245,6 +245,8 @@ pub struct General {
     /// Win+V opens our list of copied things.
     pub clips_key: bool,
     pub clock: Clock,
+    /// The clock on the bar and in Home counts them.
+    pub seconds: bool,
     pub week_starts_monday: bool,
     pub updates: Updates,
     pub welcomed: bool,
@@ -444,6 +446,7 @@ impl Default for General {
             media_keys: true,
             clips_key: true,
             clock: Clock::Auto,
+            seconds: false,
             week_starts_monday: true,
             updates: Updates::Install,
             welcomed: false,

@@ -520,6 +520,14 @@ impl State {
     pub fn clock(&self, minutes: i64) -> String {
         smooth_core::date::clock(minutes, self.h24())
     }
+    /// The time at `secs`, with seconds for those who want them.
+    pub fn time(&self, secs: i64) -> String {
+        if self.cfg.general.seconds {
+            smooth_core::date::clock_to_the_second(secs, self.h24())
+        } else {
+            self.clock(smooth_core::date::minutes(secs))
+        }
+    }
     pub fn draft(&self, f: Field) -> &str {
         self.drafts.get(&f).map_or("", |t| t.text.as_str())
     }

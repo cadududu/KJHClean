@@ -39,6 +39,7 @@ pub fn run(args: &[String]) -> Result<()> {
         if let Some(s) = val("start") {
             st.cfg.bar.icons.insert(crate::views::bar::START.into(), s.into());
         }
+        st.cfg.general.seconds = args.iter().any(|a| a == "seconds");
         if let Some(d) = val("weather") {
             st.cfg.bar.order.insert(0, Island::Weather);
             st.cfg.weather.detail = match d {
