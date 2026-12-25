@@ -78,7 +78,14 @@ $memoria = (Partes | Where-Object Nome -like 'Mem*' | Select-Object -First 1).R
 Arrastar $memoria ($tela.Width - 30)
 Conferir 'uma ilha vai para o fim da barra' { (Ordem) -eq 'status,pill,apps,memory' } { Ordem }
 # A pílula é a mais alta.
-$pilula = (Partes | Sort-Object { -$_.R.Height } | Select-Object -First 1).R
+function Pilula { (Partes | Sort-Object { -$_.R.Height } | Select-Object -First 1).R }
+$antes = Pilula
+$y = [int]($antes.Y + $antes.Height / 2)
+[Mouse]::Ir([int]$antes.Right - 4, $y); Start-Sleep -Milliseconds 300
+[Mouse]::Apertar($true); [Mouse]::Ir([int]$antes.Right + 60, $y); Start-Sleep -Milliseconds 300; [Mouse]::Apertar($false)
+Conferir 'puxar a borda alarga a pílula' { (Pilula).Width -gt $antes.Width + 80 } { "$($antes.Width) para $((Pilula).Width)" }
+Start-Sleep 1
+$pilula = Pilula
 Arrastar $pilula 30
 Conferir 'a pílula também pode ser arrastada' { (Ordem) -eq 'pill,status,apps,memory' } { Ordem }
 

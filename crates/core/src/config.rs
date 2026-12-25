@@ -73,6 +73,12 @@ impl Size {
 }
 
 impl Spacing {
+    /// This many steps wider, or narrower.
+    pub fn step(self, by: i32) -> Spacing {
+        const ALL: [Spacing; 3] = [Spacing::Compact, Spacing::Normal, Spacing::Wide];
+        let at = ALL.iter().position(|s| *s == self).unwrap_or(1) as i32;
+        ALL[(at + by).clamp(0, 2) as usize]
+    }
     /// Between two islands.
     pub fn gap(self) -> f32 {
         match self {
@@ -293,6 +299,8 @@ pub struct Bar {
     /// The end of the bar shows the desktop.
     pub corner: bool,
     pub brightness: Light,
+    /// How wide the pill is with a song or a greeting on it; 0 follows what it says.
+    pub pill_width: f32,
     pub hide: Hide,
     /// Only while the bar never hides.
     pub reserve_space: bool,
@@ -454,6 +462,7 @@ impl Default for Bar {
             others: None,
             corner: true,
             brightness: Light::Laptop,
+            pill_width: 0.0,
             hide: Hide::Never,
             reserve_space: true,
             magnify: true,
@@ -512,6 +521,8 @@ impl Ai {
         }
     }
 }
+/// The narrowest and the widest the pill can be made.
+pub const PILL: (f32, f32) = (170.0, 640.0);
 /// What the ids of folders start with.
 pub const FOLDER: &str = "folder:";
 
@@ -602,6 +613,8 @@ impl Config {
                 }
             }
         }
+        let w = self.bar.pill_width;
+        self.bar.pill_width = if w.is_finite() && w > 0.0 { w.clamp(PILL.0, PILL.1) } else { 0.0 };
         // An app is in one folder at most, and a folder with a single app is just that app.
         let (mut apps, mut ids) = (std::collections::HashSet::new(), std::collections::HashSet::new());
         self.bar.folders.retain_mut(|f| {

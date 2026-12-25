@@ -226,6 +226,11 @@ fn rows(l: &mut List, p: Page) {
             l.pick(tr("Place on the screen"), "", picks!(cfg.bar.edge, bar.edge; tr("Bottom") => Edge::Bottom, tr("Top") => Edge::Top));
             l.pick(tr("Alignment"), "", picks!(cfg.bar.along, bar.along; tr("Left") => Along::Left, tr("Centre") => Along::Middle, tr("Right") => Along::Right));
             l.pick(tr("Spacing"), "", picks!(cfg.bar.spacing, bar.spacing; tr("Compact") => Spacing::Compact, tr("Normal") => Spacing::Normal, tr("Wide") => Spacing::Wide));
+            if cfg.bar.pill_width > 0.0 {
+                l.button(tr("Width of the pill"), tr("Pull its edge on the bar to change it"), tr("Automatic"), Act::Set(Rc::new(|c| c.bar.pill_width = 0.0)));
+            } else {
+                l.row(tr("Width of the pill"), tr("Pull its edge on the bar to change it"), 0.0);
+            }
             l.toggle(tr("On every screen"), "", cfg.bar.all_screens, |c| c.bar.all_screens ^= true);
             if cfg.bar.all_screens {
                 l.toggle(tr("Other screens have their own islands"), tr("Choose them below, or drag them there"), cfg.bar.others.is_some(), |c| {

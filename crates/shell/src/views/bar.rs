@@ -697,11 +697,15 @@ fn pill(f: &mut Flow, st: &State) {
     let c = f.c;
     match st.pill() {
         Pill::Idle => {
-            f.gap(18.0);
+            let words = greeting(st);
+            // Made wider by hand, it stays in the middle.
+            let own = 55.0 + f.sh.measure(&words, 13.5, 600, None).0;
+            let more = ((st.cfg.bar.pill_width - own) / 2.0).max(0.0).floor();
+            f.gap(18.0 + more);
             f.add(8.0, |ui, r| ui.p.circle(r.cx(), r.cy(), 3.5, c.accent));
             f.gap(9.0);
-            f.text(&greeting(st), 13.5, 600, c.text);
-            f.gap(20.0);
+            f.text(&words, 13.5, 600, c.text);
+            f.gap(20.0 + more);
         }
         Pill::Agents => {
             let list = st.busy_agents();
@@ -742,7 +746,8 @@ fn pill(f: &mut Flow, st: &State) {
             f.gap(10.0);
             let second = st.lyric().unwrap_or(&t.artist);
             let w = f.sh.measure(&t.title, 13.0, 600, None).0.max(f.sh.measure(second, 11.5, 400, None).0).ceil() + 2.0;
-            let shown = w.clamp(60.0, 210.0);
+            // The cover, the wave and what is around them take the rest.
+            let shown = if st.cfg.bar.pill_width > 0.0 { st.cfg.bar.pill_width - 104.0 } else { w.clamp(60.0, 210.0) };
             f.add(shown, |ui, r| {
                 let full = ui.p.measure(&t.title, 13.0, 600);
                 let second = st.lyric().unwrap_or(&t.artist);

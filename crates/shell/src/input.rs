@@ -8,7 +8,7 @@ use crate::ui::Role;
 use crate::uia::Ask;
 use crate::views::topic;
 use crate::win::{self, Button, Ev};
-use smooth_core::config::{Island, FOLDER};
+use smooth_core::config::{Along, Island, Spacing, FOLDER, PILL};
 use smooth_core::edit::{Move, TextBox};
 use smooth_core::i18n::tr;
 use smooth_core::layout::drop_index;
@@ -41,9 +41,27 @@ pub enum Grab {
     Island(Island),
     /// Pressed on an empty part of an island.
     Edge(Island, f32),
+    /// An edge of the pill or the apps being pulled.
+    Width(Pull),
     /// A window hanging on the pointer by its picture.
     Window,
 }
+
+/// Pulling an edge outwards makes an island wider.
+#[derive(Clone, Copy)]
+pub struct Pull {
+    what: Island,
+    /// 1 for the right edge, -1 for the left one.
+    side: f32,
+    /// Where it began, and what it was then.
+    x: f32,
+    width: f32,
+    spacing: Spacing,
+}
+/// How far from its end an island can be pulled by it.
+const EDGE: f32 = 9.0;
+/// The apps have three sizes, this far apart.
+const PULL_STEP: f32 = 36.0;
 
 /// Pointer travel that turns a click into a drag.
 const APP_DRAG: f32 = 5.0;
@@ -68,6 +86,7 @@ impl App {
                     if let Some(n) = self.index(h) {
                         self.point(n, None);
                         self.at_corner(n, None);
+                        win::size_cursor(false);
                     }
                 }
             }
@@ -106,6 +125,8 @@ impl App {
         match &self.grab {
             Grab::None => {
                 self.at_corner(n, Some((x, y)));
+                let pull = self.screens[n].hit(&self.st, x, y).and_then(|(s, _)| self.edge(n, s, x));
+                win::size_cursor(pull.is_some());
                 self.point(n, Some((x, y)));
                 self.point_clip();
             }
@@ -122,6 +143,18 @@ impl App {
             Grab::Press { slot, place, x: px, y: py, drag, button, .. } => {
                 let far = (x - px).hypot(y - py);
                 if *button != Button::Left {
+                    return;
+                }
+                if let Some(p) = self.edge(n, *slot, *px).filter(|_| drag.is_none()) {
+                    if (x - px).abs() > APP_DRAG {
+                        let (slot, place) = (*slot, *place);
+                        self.squeeze(n, slot, false);
+                        self.feel(n, slot, place, None);
+                        self.hide_tip();
+                        self.close(false);
+                        self.grab = Grab::Width(p);
+                        self.pull(p, x);
+                    }
                     return;
                 }
                 match (slot, drag.clone()) {
@@ -176,7 +209,18 @@ impl App {
                 let i = *i;
                 self.drag_island(n, i, x);
             }
+            Grab::Width(p) => {
+                let p = *p;
+                self.pull(p, x);
+            }
             Grab::Edge(i, px) => {
+                if let Some(p) = self.edge(n, Slot::Bar(*i), *px) {
+                    if (x - px).abs() > APP_DRAG {
+                        self.grab = Grab::Width(p);
+                        self.pull(p, x);
+                    }
+                    return;
+                }
                 if (x - px).abs() > ISLAND_DRAG {
                     let i = *i;
                     self.lift_island(n, i, x);
@@ -523,10 +567,43 @@ impl App {
                 self.shown.cargo = None;
                 self.dirty |= topic::VIEW;
             }
-            Grab::Text(..) | Grab::Edge(..) => {}
+            Grab::Text(..) | Grab::Edge(..) | Grab::Width(..) => {}
         }
     }
 
+    /// The edge at `x`, if it is one that can be pulled.
+    fn edge(&self, n: usize, slot: Slot, x: f32) -> Option<Pull> {
+        let Slot::Bar(what @ (Island::Pill | Island::Apps)) = slot else { return None };
+        // Only what follows the setting: a notification is as wide as it needs to be.
+        if !self.is_island(n, slot) || what == Island::Pill && !matches!(self.st.pill(), Pill::Media | Pill::Idle) {
+            return None;
+        }
+        let r = self.screens[n].surface(slot)?.rect;
+        let side = if x - r.x < EDGE {
+            -1.0
+        } else if r.right() - x < EDGE {
+            1.0
+        } else {
+            return None;
+        };
+        Some(Pull { what, side, x, width: r.w, spacing: self.st.cfg.bar.spacing })
+    }
+    fn pull(&mut self, p: Pull, x: f32) {
+        // In the middle of the screen both ends move, so that the edge stays under the pointer.
+        let both = if self.st.cfg.bar.along == Along::Middle { 2.0 } else { 1.0 };
+        let more = (x - p.x) * p.side;
+        if p.what == Island::Apps {
+            let s = p.spacing.step((more / PULL_STEP).round() as i32);
+            if s != self.st.cfg.bar.spacing {
+                self.set(|c| c.bar.spacing = s);
+            }
+        } else {
+            let w = (p.width + more * both).round().clamp(PILL.0, PILL.1);
+            if w != self.st.cfg.bar.pill_width {
+                self.set(|c| c.bar.pill_width = w);
+            }
+        }
+    }
     fn in_corner(&self, n: usize, x: f32, y: f32) -> bool {
         self.screens[n].corner(&self.st).is_some_and(|r| r.contains(x, y)) && self.screens[n].hit(&self.st, x, y).is_none()
     }
