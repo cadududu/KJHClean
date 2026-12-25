@@ -818,7 +818,7 @@ fn pill(f: &mut Flow, st: &State) {
                 let second = st.lyric().unwrap_or(&t.artist);
                 let (title, artist) = if second.is_empty() { (r, None) } else { (rect(r.x, 6.0, r.w, 18.0), Some(rect(r.x, 23.0, r.w, 16.0))) };
                 let style = Ui::style(13.0, 600, c.text, Align::Left);
-                if full > r.w && st.cfg.look.marquee && st.look.animations {
+                if full > r.w && st.cfg.look.marquee && st.look.animations && !st.cfg.look.light {
                     ui.out.marquee = Some((title, t.title.clone(), style));
                 } else {
                     ui.p.text(&t.title, title, style);

@@ -485,6 +485,8 @@ impl App {
                     250
                 } else if widget.is_some() {
                     1000
+                } else if self.st.cfg.look.light {
+                    5000
                 } else {
                     2000
                 },
@@ -1151,18 +1153,18 @@ impl App {
                 MotionSpeed::Normal => Speed::Normal,
                 MotionSpeed::Snappy => Speed::Snappy,
             },
-            reduced: !sys.animations,
+            reduced: !sys.animations || cfg.look.light,
         };
         self.st.pal = Palette::new(dark, accent, cfg.look.tint);
     }
     /// Without transparency in Windows there is nothing to blur.
     fn solid(&self) -> bool {
-        !self.st.look.transparency || self.st.cfg.look.glass == Glass::Solid
+        !self.st.look.transparency || self.st.cfg.look.light || self.st.cfg.look.glass == Glass::Solid
     }
     pub fn restyle(&mut self) {
         let solid = self.solid();
         for s in &mut self.screens {
-            let wall = self.walls.get(&s.m.id).filter(|_| self.st.cfg.look.glass == Glass::Wallpaper);
+            let wall = self.walls.get(&s.m.id).filter(|_| self.st.cfg.look.glass == Glass::Wallpaper && !solid);
             let _ = s.restyle(&self.st, self.motion, solid, wall);
         }
         self.dirty = topic::ALL;

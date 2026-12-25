@@ -255,6 +255,8 @@ pub struct General {
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Look {
+    /// As little work as possible: no motion, blur or shadows, whatever else is chosen here.
+    pub light: bool,
     pub theme: Theme,
     pub glass: Glass,
     /// 0.3 (clear) – 0.95 (nearly solid).
@@ -456,6 +458,7 @@ impl Default for General {
 impl Default for Look {
     fn default() -> Self {
         Self {
+            light: false,
             theme: Theme::Auto,
             glass: Glass::Live,
             tint: 0.62,

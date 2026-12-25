@@ -205,6 +205,11 @@ fn rows(l: &mut List, p: Page) {
             l.toggle(tr("Step aside for games"), tr("Hides everything and lets go of the keyboard while a game is full screen"), cfg.games.step_aside, |c| c.games.step_aside ^= true);
         }
         Page::Look => {
+            l.section(tr("Performance"));
+            l.toggle(tr("Light mode"), tr("No animations, blur or shadows, and fewer measurements"), cfg.look.light, |c| c.look.light ^= true);
+            if cfg.look.light {
+                l.note(tr("Background, shadows and motion below wait until you switch light mode off."));
+            }
             l.section(tr("Glass"));
             l.pick(tr("Theme"), "", picks!(cfg.look.theme, look.theme; tr("Dark") => Theme::Dark, tr("Light") => Theme::Light, tr("Like Windows") => Theme::Auto));
             l.pick(

@@ -226,6 +226,7 @@ impl Overlay {
     }
     fn shadow(st: &State) -> f32 {
         let much = match st.cfg.look.shadow {
+            _ if st.cfg.look.light => return 0.0,
             Shadow::Off => return 0.0,
             Shadow::Soft => 1.0,
             Shadow::Strong => 1.9,
