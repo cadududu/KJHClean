@@ -191,17 +191,17 @@ pub fn activate(h: isize) {
     }
     front(h);
 }
-/// Everything out of the way of the desktop, or back again. Explorer does it, so it may take a while.
+/// Everything out of the way of the desktop, or back again.
 pub fn toggle_desktop() {
+    /// What Win+D sends to the taskbar.
+    const TOGGLE_DESKTOP: usize = 407;
     crate::util::earn_foreground();
-    crate::util::thread("desktop", || unsafe {
-        use windows::Win32::System::Com::*;
-        let _ = CoInitializeEx(None, COINIT_APARTMENTTHREADED);
-        if let Ok(shell) = CoCreateInstance::<_, windows::Win32::UI::Shell::IShellDispatch4>(&windows::Win32::UI::Shell::Shell, None, CLSCTX_ALL) {
-            let _ = shell.ToggleDesktop();
+    // Straight to the one of Explorer: a search by class would find our tray host first.
+    if let Some(h) = crate::taskbar::explorer_bars().into_iter().find(|h| class(*h) == "Shell_TrayWnd") {
+        unsafe {
+            let _ = PostMessageW(Some(h), WM_COMMAND, WPARAM(TOGGLE_DESKTOP), LPARAM(0));
         }
-        CoUninitialize();
-    });
+    }
 }
 /// Give it the keyboard, whatever state it is in.
 pub fn front(h: isize) {
