@@ -6,6 +6,7 @@ use windows::Win32::Foundation::*;
 use windows::Win32::Graphics::DirectComposition::*;
 use windows::Win32::Graphics::Dwm::*;
 use windows::Win32::System::LibraryLoader::*;
+use windows::Win32::UI::WindowsAndMessaging::IsIconic;
 use windows_numerics::Matrix3x2;
 
 type Shared = unsafe extern "system" fn(HWND, HWND, u32, *const DWM_THUMBNAIL_PROPERTIES, *mut c_void, *mut *mut c_void, *mut isize) -> HRESULT;
@@ -40,6 +41,18 @@ struct Pic {
     id: isize,
     /// Only with rounded corners.
     page: Option<IDCompositionVisual2>,
+}
+
+/// Whether there is a picture of a window to show. Windows keeps the last one of a minimised window, but not always:
+/// then there is only the stub of a title bar. `win` is any window of ours.
+pub fn has_picture(win: isize, source: isize) -> bool {
+    unsafe {
+        let source = HWND(source as _);
+        let Ok(id) = DwmRegisterThumbnail(HWND(win as _), source) else { return false };
+        let size = DwmQueryThumbnailSourceSize(id).unwrap_or_default();
+        let _ = DwmUnregisterThumbnail(id);
+        size.cx > 0 && size.cy > if IsIconic(source).as_bool() { 60 } else { 0 }
+    }
 }
 
 impl Thumbs {

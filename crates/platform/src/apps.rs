@@ -11,6 +11,7 @@ use windows::Win32::Graphics::Gdi::DeleteObject;
 use windows::Win32::Storage::EnhancedStorage::*;
 use windows::Win32::Storage::FileSystem::{FindCloseChangeNotification, FindFirstChangeNotificationW, FindNextChangeNotification, FILE_NOTIFY_CHANGE_DIR_NAME, FILE_NOTIFY_CHANGE_FILE_NAME};
 use windows::Win32::Storage::Packaging::Appx::{GetStagedPackageOrigin, PackageOrigin, PackageOrigin_Inbox};
+use windows::Win32::System::ApplicationInstallationAndServicing::{MsiGetComponentPathW, MsiGetShortcutTargetW, INSTALLSTATE_LOCAL};
 use windows::Win32::System::Com::*;
 use windows::Win32::System::Registry::{RegCloseKey, RegNotifyChangeKeyValue, RegOpenKeyExW, HKEY, HKEY_CURRENT_USER, HKEY_LOCAL_MACHINE, KEY_NOTIFY, KEY_READ, REG_NOTIFY_CHANGE_NAME};
 use windows::Win32::System::Threading::{CreateEventW, WaitForMultipleObjects, INFINITE};
@@ -56,6 +57,41 @@ fn own_targets(v: Vec<(App, bool)>) -> Vec<App> {
         .collect()
 }
 
+/// Some installers write shortcuts that name a part of a product instead of a program. Without knowing the
+/// program its windows would belong to nobody, and stand on the bar next to their own pin.
+fn installer_target(lnk: &Path) -> Option<String> {
+    let (mut product, mut feature, mut part) = ([0u16; 39], [0u16; 39], [0u16; 39]);
+    unsafe {
+        let ok = MsiGetShortcutTargetW(&HSTRING::from(lnk.as_os_str()), Some(PWSTR(product.as_mut_ptr())), Some(PWSTR(feature.as_mut_ptr())), Some(PWSTR(part.as_mut_ptr())));
+        if ok != 0 {
+            return None;
+        }
+        let (mut path, mut n) = ([0u16; 1024], 1024);
+        let state = MsiGetComponentPathW(PCWSTR(product.as_ptr()), PCWSTR(part.as_ptr()), Some(PWSTR(path.as_mut_ptr())), Some(&mut n));
+        let path = crate::util::text(&path);
+        (state == INSTALLSTATE_LOCAL && path.to_lowercase().ends_with(".exe")).then_some(path)
+    }
+}
+/// The shortcuts in the Start menu by their name.
+fn shortcuts() -> std::collections::HashMap<String, PathBuf> {
+    let mut out = std::collections::HashMap::new();
+    let mut dirs: Vec<(PathBuf, u8)> = [&FOLDERID_StartMenu, &FOLDERID_CommonStartMenu].into_iter().filter_map(|id| Some((known_dir(id)?, 0))).collect();
+    while let Some((dir, deep)) = dirs.pop() {
+        for f in std::fs::read_dir(dir).into_iter().flatten().flatten() {
+            let p = f.path();
+            // Not `is_dir`: a link to a folder may lead in circles.
+            if f.file_type().is_ok_and(|t| t.is_dir()) {
+                if deep < 6 {
+                    dirs.push((p, deep + 1));
+                }
+            } else if p.extension().is_some_and(|e| e.eq_ignore_ascii_case("lnk")) {
+                out.insert(p.file_stem().unwrap_or_default().to_string_lossy().to_lowercase(), p);
+            }
+        }
+    }
+    out
+}
+
 /// Everything in the Start menu's app list.
 pub fn installed() -> Vec<App> {
     let read = || -> Result<Vec<(App, bool)>> {
@@ -84,7 +120,14 @@ pub fn installed() -> Vec<App> {
             Ok(out)
         }
     };
-    let mut v = own_targets(read().unwrap_or_default());
+    let mut v = read().unwrap_or_default();
+    let (icons, mut links) = (r"\installer\{", None);
+    for (a, _) in v.iter_mut().filter(|a| !a.0.id.contains('!') && (a.0.target.is_empty() || a.0.target.to_lowercase().contains(icons))) {
+        if let Some(t) = links.get_or_insert_with(shortcuts).get(&a.name.to_lowercase()).and_then(|l| installer_target(l)) {
+            a.target = t;
+        }
+    }
+    let mut v = own_targets(v);
     // Manuals and web links next to programs only get in the way.
     v.retain(|a| {
         let t = a.target.to_lowercase();
@@ -515,6 +558,36 @@ mod tests {
         let cmd = format!("{}\\system32\\cmd.exe", std::env::var("SystemRoot").unwrap());
         let v = own_targets(vec![(a("Build prompt", &cmd), true), (a("Mail", r"C:\B\brave.exe"), true), (a("Brave", r"C:\B\brave.exe"), false), (a("Discord", r"C:\D\Update.exe"), true)]);
         assert_eq!(v.iter().map(|a| a.target.is_empty()).collect::<Vec<_>>(), [true, true, false, false]);
+    }
+    /// For looking at this computer: `cargo test pins_here -- --ignored --nocapture`.
+    #[test]
+    #[ignore = "reads what is pinned here"]
+    fn pins_here() {
+        let _ = unsafe { CoInitializeEx(None, COINIT_APARTMENTTHREADED) };
+        let (pins, apps) = (taskbar_pins(), installed());
+        let known: Vec<(&str, &str)> = apps.iter().map(|a| (a.id.as_str(), a.target.as_str())).collect();
+        let ids: Vec<String> = pins.iter().map(|p| p.0.clone()).collect();
+        for p in &pins {
+            println!("{p:?}");
+        }
+        let mended = smooth_core::tasks::mend(&ids, &pins, &known);
+        // No titles: they are nobody's business.
+        for w in crate::wins::Lister::default().list() {
+            let id = smooth_core::tasks::match_app(&w.aumid, &w.exe, &known).map(|i| known[i].0);
+            println!("{} -> {id:?}, pinned {}", w.exe, id.is_some_and(|id| mended.iter().any(|m| m == id)));
+        }
+        for id in mended {
+            println!("{id} | known {} | icon {}", known.iter().any(|a| a.0 == id), icon(&id, 48).is_some());
+        }
+    }
+    #[test]
+    fn an_ordinary_shortcut_is_no_installers() {
+        let _ = unsafe { CoInitializeEx(None, COINIT_APARTMENTTHREADED) };
+        let p = std::env::temp_dir().join(format!("kjh-link-{}.lnk", std::process::id()));
+        write_link(&p, &crate::util::windows_file("notepad.exe"), "", "").unwrap();
+        assert_eq!(installer_target(&p), None);
+        std::fs::remove_file(&p).unwrap();
+        assert_eq!(installer_target(&p), None, "nor one that is gone");
     }
     #[test]
     fn dir_watcher_hears_added_and_removed_shortcuts() {

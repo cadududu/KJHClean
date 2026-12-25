@@ -550,7 +550,7 @@ fn preview(ui: &mut Ui, w: &Win, r: Rect, closes: bool) {
     ui.text(&w.title, h, 12.0, 400, ui.c.text);
     let shot = rect(r.x + 8.0, r.y + 34.0, r.w - 16.0, r.h - 42.0);
     ui.p.fill(shot, 9.0, ui.c.card);
-    if !w.minimized {
+    if !ui.st.flat.contains(&w.hwnd) {
         ui.out.thumbs.push((w.hwnd, shot));
     } else if let Some(id) = ui.st.owner.get(&w.hwnd) {
         ui.picture(&IconRef::App(id.clone()), shot.center(40.0, 40.0));

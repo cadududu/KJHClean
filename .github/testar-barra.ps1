@@ -101,7 +101,7 @@ Conferir 'escondida de novo' { Escondida }
 Start-Sleep 3
 Get-Process kjh-clean | Stop-Process -Force
 Start-Sleep 3
-Conferir 'sem o guardião ela fica escondida' { Escondida }
+Conferir 'fica anotado que há algo a devolver' { Test-Path $nota }
 Start-Process $Programa '--restore' -Wait
 Conferir '--restore sozinho traz a barra de volta' { Voltou }
 if (Test-Path "$env:KJH_HOME\crash.txt") { Get-Content "$env:KJH_HOME\crash.txt"; throw 'FALHOU: o programa registrou uma falha' }

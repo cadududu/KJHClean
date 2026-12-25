@@ -329,6 +329,8 @@ pub struct State {
 
     pub apps: Vec<os::apps::App>,
     pub wins: Vec<os::wins::Win>,
+    /// Windows without a picture: their icon stands for them.
+    pub flat: HashSet<isize>,
     /// Window → app id.
     pub owner: HashMap<isize, String>,
     pub names: HashMap<String, String>,
@@ -425,6 +427,7 @@ impl State {
             user: String::new(),
             apps: vec![],
             wins: vec![],
+            flat: Default::default(),
             owner: Default::default(),
             names: Default::default(),
             active: 0,

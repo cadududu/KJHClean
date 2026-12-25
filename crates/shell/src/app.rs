@@ -1468,6 +1468,9 @@ impl App {
         self.st.monitor = monitor;
         self.focus = None;
         self.set_field(None);
+        if fresh {
+            self.st.flat = self.st.wins.iter().map(|w| w.hwnd).filter(|h| !smooth_compose::has_picture(self.host, *h)).collect();
+        }
         if fresh || was {
             self.prepare(&what);
         }

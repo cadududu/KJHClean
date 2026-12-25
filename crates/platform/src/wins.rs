@@ -37,7 +37,11 @@ struct Owner {
     aumid: String,
     exe: String,
     pid: u32,
+    asked: Instant,
 }
+
+/// A program may say who it is only after its window is there. So one that did not is asked again for a while.
+const UNSURE: Duration = Duration::from_secs(10);
 
 /// Remembers who owns which window, so listing them is cheap.
 #[derive(Default)]
@@ -121,7 +125,7 @@ fn owner_of(h: HWND) -> Owner {
                 GetWindowThreadProcessId(c, Some(&mut pid));
             }
         }
-        Owner { aumid: window_aumid(h).or_else(|| process_aumid(pid)).unwrap_or_default(), exe: process_path(pid).unwrap_or_default(), pid }
+        Owner { aumid: window_aumid(h).or_else(|| process_aumid(pid)).unwrap_or_default(), exe: process_path(pid).unwrap_or_default(), pid, asked: Instant::now() }
     }
 }
 
@@ -145,7 +149,11 @@ impl Lister {
                 if t.is_empty() {
                     return None;
                 }
-                let o = owners.entry(id(h)).or_insert_with(|| owner_of(h)).clone();
+                let o = owners.entry(id(h)).or_insert_with(|| owner_of(h));
+                if o.aumid.is_empty() && o.asked.elapsed() < UNSURE {
+                    *o = Owner { asked: o.asked, ..owner_of(h) };
+                }
+                let o = o.clone();
                 let monitor = unsafe { MonitorFromWindow(h, MONITOR_DEFAULTTONEAREST).0 as isize };
                 Some(Win { hwnd: id(h), title: t, aumid: o.aumid, exe: o.exe, pid: o.pid, minimized: unsafe { IsIconic(h).as_bool() }, monitor })
             })

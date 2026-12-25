@@ -405,6 +405,9 @@ fn demo(dark: bool, wall: Option<&str>, accent: Option<Color>) -> State {
                 62 => "Receitas",
                 _ => "Ideias para o jardim",
             };
+            if w % 4 == 3 {
+                st.flat.insert(*w);
+            }
             st.wins.push(os::wins::Win { hwnd: *w, title: title.into(), aumid: t.id.clone(), exe: String::new(), pid: 1, minimized: w % 4 == 3, monitor: 1 });
         }
     }
