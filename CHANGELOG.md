@@ -1,7 +1,36 @@
-# Changes
+# Mudanças
 
-What is under a version here becomes the text of its release, and what the program shows before it updates. So it is written for
-those who use Smooth: what they will notice, in plain words.
+## KJH Clean 0.5.0
+
+### Novo
+
+- Pastas na barra: solte um aplicativo sobre outro. Dá para renomear, tirar aplicativos arrastando e desfazer a pasta.
+- Ilhas novas: bandeja do sistema, próximo compromisso, tarefas, foco, relógio mundial, volume e bateria.
+- Sombras, espaçamento e alinhamento da barra podem ser escolhidos nas configurações.
+- Letras de música sincronizadas, aviso de aparelho Bluetooth conectado e widgets em JSON (PR 11 do Smooth).
+- Tudo em português do Brasil: textos, números, datas e o que você digita na pesquisa e na agenda.
+
+### Segurança
+
+- O atualizador automático foi removido.
+- Tarefas, compromissos, textos copiados e tempo de tela são criptografados com a proteção de dados do Windows.
+- Códigos de login nunca vão para o disco, e o que foi copiado expira.
+- A desinstalação e a integração com o Claude Code não abrem mais terminais escondidos.
+- Ler os limites do Codex e do T3 Code agora vem desligado.
+
+### Corrigido
+
+- A sombra de uma ilha não escurece mais a vizinha, e os espaços internos são iguais dos dois lados.
+- A barra volta sempre que o mouse encosta na borda, também com programas que desenham a própria barra de título (PR 48 do Smooth).
+- Sobreposições transparentes não contam mais como tela cheia (PR 49).
+- Trocar de aba não faz o painel piscar (PR 41), e o destaque dos ícones ampliados sumiu (PR 53).
+- O Iniciar percebe na hora o que foi instalado ou removido (PR 54).
+- Aparelhos Bluetooth já conectados não são anunciados ao abrir o programa.
+- Dois widgets com o mesmo nome mostram cada um o seu valor.
+
+# Histórico do Smooth
+
+O que segue é o histórico do projeto original.
 
 ## 0.4.1
 

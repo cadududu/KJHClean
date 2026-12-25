@@ -394,9 +394,11 @@ pub fn draw_sprite(p: &Painter, c: &Palette, d: &Drawn, r: Rect) {
             p.fill(r, r.h * 0.28, c.raised);
             p.stroke(r, r.h * 0.28, 1.0, c.line);
             let (s, gap) = (r.h * 0.34, r.h * 0.08);
+            // One row alone stands in the middle.
+            let down = if list.len() > 2 { 0.0 } else { (s + gap) / 2.0 };
             for (i, d) in list.iter().take(4).enumerate() {
                 let at = |n: usize, mid: f32| mid + if n == 0 { -s - gap / 2.0 } else { gap / 2.0 };
-                draw_sprite(p, c, d, rect(at(i % 2, r.cx()), at(i / 2, r.cy()), s, s));
+                draw_sprite(p, c, d, rect(at(i % 2, r.cx()), at(i / 2, r.cy()) + down, s, s));
             }
         }
         // Four drops around a point.

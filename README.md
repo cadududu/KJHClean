@@ -1,209 +1,92 @@
-<p align="center"><img src="docs/images/banner.webp" width="100%" alt="The bar over three wallpapers: its glass takes their colours while the pill shows music, a message and the volume"></p>
-<h1 align="center">Smooth</h1>
-<p align="center">A shell for Windows 11: a floating bar of glass islands, and one pill that grows into whatever you need.</p>
+<p align="center"><img src="docs/images/barra.png" width="100%" alt="A barra do KJH Clean: ilhas de vidro com clima, relógio, processador, memória, aplicativos e uma pasta"></p>
+<h1 align="center">KJH Clean</h1>
+<p align="center">Uma barra de tarefas nova para o Windows 11: ilhas de vidro, pastas de aplicativos, widgets e tudo em português.</p>
 
-![Dark theme: quick settings, home panel and Start above the bar](docs/images/dark.jpg)
+O KJH Clean é uma versão modificada do **[Smooth](https://github.com/fursonek/smooth)**, criado por fursonek e colaboradores
+e distribuído sob a GPL 3.0. Ele substitui a barra de tarefas, o menu Iniciar, o Alt+Tab e as configurações rápidas.
+É um único programa nativo, escrito em Rust: sem navegador embutido, sem serviço em segundo plano e sem conta.
 
-Smooth takes the place of the taskbar, the Start menu, Alt+Tab and the quick settings. It is one native program
-written in Rust, drawn by the compositor that Windows itself uses. No browser engine, no background service, no account.
+> **Ainda é uma versão inicial.** Use `kjh-clean --try` para experimentar ao lado da barra normal do Windows, sem mudar nada.
 
-> **State: 0.4, early.** It runs, and it is careful with your taskbar, but it has been used on very few computers so
-> far. `smooth --try` starts it next to the normal taskbar and changes nothing.
+## O que muda em relação ao Smooth
 
-## What it does
+- **Tudo em português do Brasil**, inclusive o que você digita: `timer 10`, `15% de 80`, `10 km em milhas`, `dentista amanhã às 15h`.
+- **Pastas na barra**: arraste um aplicativo sobre outro e segure um instante, como no celular. Clique para abrir, digite para renomear
+  e arraste para fora para tirar.
+- **Bandeja do sistema na barra**: os ícones dos programas em segundo plano, com o clique direito de cada um.
+- **Mais widgets**: próximo compromisso, tarefas, foco, relógio mundial, volume e bateria.
+- **Mais personalização**: sombras (desativadas, suaves ou fortes), espaçamento (compacto, normal ou amplo) e alinhamento
+  (esquerda, centro ou direita).
+- **Sombras e espaços refeitos**: a sombra de uma ilha não escurece mais a vizinha.
+- **Mais segurança**: sem atualizador automático, dados locais criptografados e nenhum terminal aberto escondido.
+- **Correções**: a barra que sumia e não voltava, painéis que piscavam e o Iniciar que não percebia aplicativos instalados ou removidos.
 
-**The bar** has one island per thing: apps, date and weather, memory, processor, disks, network, AI plan limits, GitHub
-activity, screen time, wallpaper, and custom JSON metric widgets. Drag islands and apps to reorder them. Icons grow under the pointer, windows show live
-previews that can be dragged to where the window should go, a program that wants you turns amber. It appears on every
-screen, at the bottom or at the top, and always in the middle, whatever is on it. It can hide by itself, always or only
-while a window reaches it: touch the edge of the screen and it comes out from under the pointer, spreading to both
-sides.
+A lista completa está em [CHANGELOG.md](CHANGELOG.md).
 
-**It answers to the touch.** Icons give way when pressed and hop when they open something, until its window is there. Buttons
-light up from the point of the click, islands rise to meet the pointer. There is a calm style without the bounces, and
-three speeds.
+<p align="center"><img src="docs/images/inicio.png" width="48%" alt="Painel principal com música, foco, itens copiados e agenda"> <img src="docs/images/pasta.png" width="40%" alt="Uma pasta de aplicativos aberta"></p>
 
-**The pill** in the middle shows what matters now: the music with a live sound wave, a running timer, the next event, a
-notification, a volume change, a microphone or camera in use, a login code to copy, a Bluetooth device and its battery when it connects. Click it and it becomes the home panel:
+## Como usar
 
-- player with seeking, timer and focus mode;
-- stash: the last things you copied, and files you dropped on the pill, ready to be dragged out again into any program;
-- to-do list, notifications, calendar. “Dentist at 3 pm tomorrow” is enough to add an event.
-
-**What you copied** opens with <kbd>Win</kbd>+<kbd>V</kbd>: texts, links, colours, files, and pictures you can actually see.
-Type to search, arrows to choose, and <kbd>Enter</kbd> puts it right where you were typing. What you use often can be kept for good.
-
-**A screenshot** flies into the pill and waits there for a few seconds. Drag it straight into a chat or a folder, or point at it for a
-closer look and draw on it. If you do nothing, it goes away by itself, and is in the list if you need it later.
-
-![The clipboard list and a screenshot in the pill](docs/images/clipboard.jpg)
-
-**Start and search** open with the Windows key: apps, Steam games, settings, files, sums, a few words with a meaning
-of their own (`timer 10`, `focus 25`, `10 km to miles`, `yt lo-fi`, `gh rust`), and the web. A right click on an app pins it, runs it as administrator, shows where
-its file is, or uninstalls it.
-
-**Alt+Tab** shows live windows. Type to filter, press a number to jump, Delete to close.
-
-**AI plan limits** of all your accounts are one small mark on the bar, a ring for each that empties as the plan is used,
-quiet until little is left. A click shows how much of every limit is left, when it starts over, and whether it will last at
-this pace. The numbers come from what other programs keep on your computer: [T3 Code](https://github.com/pingdotgg/t3code)
-(every account you use in it), Claude Code, Codex, or [any file or address of your own](#limits-from-anywhere).
-
-**Agents.** If you let several of them work in T3 Code, the pill can tell you when one is done, has a question or needs your
-permission, and a click opens that thread. Off until you switch it on under *Notifications*.
-
-**Lyrics** are optional and off by default. Switch them on under *Settings → Home* and the pill and player show the synced line
-from [LRCLIB](https://lrclib.net) for the song that is playing. Only the title, artist and duration are sent, once per song.
-
-**Custom widgets** cover the long tail of account widgets without storing anyone's API keys in the shell. Add up to twelve
-entries to `config.toml`; each names a JSON file or HTTPS address and a dotted path into it. They are read only while the
-custom island is on the bar or its panel is open, at most every five minutes, and each answer is capped at a megabyte.
-
-```toml
-[[widgets]]
-name = "Sales today"
-source = "C:\\Users\\you\\sales.json" # or an https:// address
-path = "sales.today"
-unit = "USD"
-link = "https://example.com/dashboard"
-refresh_minutes = 15
+```
+kjh-clean.exe --try        abre ao lado da barra do Windows, sem pegar atalhos
+kjh-clean.exe              substitui a barra do Windows
+kjh-clean.exe --install    copia para os seus programas e cria um atalho
+kjh-clean.exe --quit       fecha
+kjh-clean.exe --restore    devolve a barra do Windows, se algo der errado
+kjh-clean.exe --uninstall  remove
 ```
 
-**Quick settings** hold Wi-Fi, Bluetooth, sound output, a volume for every app, brightness (external monitors too), power
-mode, colour picker, night light, and the icons other programs keep in the notification area.
-
-![Light theme: weather, home panel and Start](docs/images/light.jpg)
-
-Colours follow the wallpaper. There is a dark and a light theme, English and Polish, keyboard control everywhere, names
-and values for screen readers, and no movement when Windows is told to show no animations.
-
-| Keys | |
+| Teclas | |
 |---|---|
-| <kbd>Win</kbd> | Start and search |
-| <kbd>Win</kbd>+<kbd>1</kbd>…<kbd>9</kbd> | that app on the bar; with <kbd>Shift</kbd> a new window |
-| <kbd>Win</kbd>+<kbd>A</kbd> | quick settings |
-| <kbd>Win</kbd>+<kbd>B</kbd> | focus the first notification-area icon in quick settings. Use the arrows to choose one and <kbd>Shift</kbd>+<kbd>F10</kbd> or the Menu key to open its menu |
-| <kbd>Win</kbd>+<kbd>V</kbd> | what you copied; <kbd>Ctrl</kbd>+<kbd>Enter</kbd> copies it without pasting, <kbd>Ctrl</kbd>+<kbd>P</kbd> keeps it, <kbd>Ctrl</kbd>+<kbd>Tab</kbd> shows only pictures, texts or files |
-| <kbd>Alt</kbd>+<kbd>Tab</kbd> | windows |
-| middle click on an app | new window |
-| drag a window's preview | move the window there, also to another screen; <kbd>Esc</kbd> puts it back |
-| right click | menu; <kbd>Shift</kbd>+right click on a notification-area icon ends its program |
+| <kbd>Win</kbd> | Iniciar e pesquisa |
+| <kbd>Win</kbd>+<kbd>1</kbd>…<kbd>9</kbd> | o aplicativo ou a pasta naquela posição |
+| <kbd>Win</kbd>+<kbd>A</kbd> | configurações rápidas |
+| <kbd>Win</kbd>+<kbd>B</kbd> | ícones da bandeja |
+| <kbd>Win</kbd>+<kbd>V</kbd> | o que você copiou |
+| <kbd>Alt</kbd>+<kbd>Tab</kbd> | janelas abertas |
 
-Each of these can be handed back to Windows in the settings.
+As ilhas são ligadas em *Configurações → Barra*. Arraste-as para mudar a ordem.
 
-To show the bar on the main monitor alone, turn off *Settings → Bar → On every screen*.
+## A barra do Windows sempre volta
 
-## Your taskbar always comes back
+O estado da barra é gravado **antes** de ela ser escondida. Um segundo processo, bem pequeno, espera o principal: se ele fechar, travar
+ou for encerrado, esse processo devolve a barra do Windows. Nenhum arquivo do sistema é alterado, nada é injetado em outros programas
+e não é preciso ser administrador.
 
-Replacing a part of the system is only acceptable if it can never leave you without one.
+## Privacidade e segurança
 
-- What the taskbar was like is written down **before** it is hidden.
-- A second, tiny process waits for the first. When Smooth quits, crashes or is killed, even together with its process tree, that one
-  puts the taskbar back. After a crash it also starts Smooth again, unless it had been running for less than a minute.
-- No system file is touched, nothing is injected into other programs, no administrator rights are needed.
-- If all else fails: `smooth --restore`.
-
-## Getting it
-
-Download `smooth.exe` from the [latest release](https://github.com/fursonek/smooth/releases/latest). It is one file:
-
-```
-smooth.exe --try        beside the Windows taskbar, no keys taken
-smooth.exe              the real thing
-smooth.exe --install    copies it to your programs, with a shortcut
-```
-
-The file is not signed, so Windows may warn about it the first time. To build it yourself, get [Rust](https://rustup.rs) and the
-Visual Studio C++ build tools, and run `cargo build --release`; the program is then in `target\release`.
-
-`--quit` ends it, and `--uninstall` (or *Installed apps* in Windows) removes it. Settings, to-dos and the rest live in
-`%LOCALAPPDATA%\Smooth`; `config.toml` can be edited by hand.
-
-Needs Windows 11 on x64. So far it has run on one build of Windows, 26300.
-
-**Updates** come from inside. When there is a new version, the pill says so; a click shows what is new, and *Update now* brings
-it. Smooth is back within a second or two, with a running timer still running. If the new version does not start, the old one takes its place
-again. Nothing is installed without that click, and *Settings → About* has a switch to stop looking.
-
-## What it costs
-
-Release build, Ryzen 7 9800X3D, Radeon RX 7900 XTX, Windows 11 build 26300, December 2026:
+Não há telemetria, conta nem atualizador. O programa só usa a internet para o que você ligar:
 
 | | |
 |---|---|
-| Program file | 3.1 MB, nothing beside it |
-| From starting it to seeing the bar | 120–150 ms |
-| Private memory, one 1080p screen | 25 MB; 36 MB after Start has shown its apps |
-| Private memory, three screens | 37 MB |
-| Processor while nothing is touched | 0.4–0.9 % of one core (of sixteen), with the memory, processor and disk islands on |
-| The guard process | under 1 MB |
+| Clima | a cidade que você digitou e as coordenadas dela, para o [Open-Meteo](https://open-meteo.com) |
+| Letras de música | título, artista e duração, para o [LRCLIB](https://lrclib.net) |
+| GitHub | a página pública de contribuições do usuário que você informar |
+| Calendários, limites de IA e widgets próprios | os endereços `https://` que você adicionar |
 
-The interface sleeps between events, and the compositor moves things at the refresh rate of each screen without it. Processor
-time at rest comes from reading the load for the islands every two seconds, and from the sound wave while music plays.
+Tarefas, compromissos, textos copiados e tempo de tela ficam em `%LOCALAPPDATA%\KJH Clean`, criptografados para o seu usuário do
+Windows. Códigos de login nunca são gravados, e o que você copiou é esquecido depois de 7 dias (dá para mudar).
 
-## Privacy
+O que essa proteção **não** cobre:
 
-There is no telemetry and no account. One thing is on from the start, and can be switched off under *Settings → About*: a few times a
-day Smooth asks GitHub whether there is a new version. GitHub sees what it sees of every visitor, an address and the name of the program. Everything
-else talks to the network only once you switch it on:
+- um vírus que já esteja rodando com o seu usuário consegue ler o que você consegue ler;
+- as **imagens** copiadas e as configurações ficam em arquivos comuns, sem criptografia;
+- o executável não tem assinatura digital, então o Windows pode avisar na primeira vez.
 
-| | |
-|---|---|
-| New versions | nothing about you or your computer, to [GitHub](https://github.com/fursonek/smooth/releases) |
-| Weather | what you type to find your town, then its coordinates, to [Open-Meteo](https://open-meteo.com) |
-| GitHub activity | your public contributions page, once you enter a user name |
-| Calendars | the `.ics` addresses you add |
-| AI plan limits | the `https://` addresses you add, if any |
-| Lyrics | song title, artist and duration, to LRCLIB, only if switched on |
-| Custom widgets | the JSON files or `https://` addresses you add, if any |
+## Compilar
 
-Login codes are found by looking at notifications on your computer, and stay there. The clipboard list, pictures included, is
-a folder on your computer and nothing else. It can be switched off, and leaves out what password managers mark as private. AI plan limits come from files T3 Code and Codex keep on your computer and from the
-status line of Claude Code, which you can connect in the settings; Smooth never signs in anywhere for them. The pictures of
-people in notifications come from the list of notifications Windows keeps.
+São necessários o [Rust](https://rustup.rs) e as ferramentas C++ do Visual Studio.
 
-## Limits from anywhere
-
-*Settings → AI limits → Something else* takes the path of a JSON file or an `https://` address. Whatever can write this
-can put a limit on the bar:
-
-```json
-{
-  "name": "Budget",
-  "windows": [{ "label": "Tokens", "used": 40, "of": 200, "resets_at": "2027-02-01", "minutes": 43200 }]
-}
+```
+cargo build --release -p smooth-shell
 ```
 
-`used` is a percentage unless there is an `of`. `resets_at` is a date or Unix seconds, `minutes` is how long the limit runs; both
-may be left out. For several accounts, give a list of these, or `{"accounts": [...]}`. The file is read again every few minutes.
+O programa fica em `target\release\kjh-clean.exe`. O funcionamento interno está em [docs/DESIGN.md](docs/DESIGN.md) (em inglês, do projeto original).
 
-## Known limits
+## Licença
 
-- Virtual desktops and Win+Tab stay with Windows.
-- Night light and casting have no public interface, so those tiles open the page Windows has for them.
-- While a program that runs as administrator is in front, Windows keeps its keys from normal programs, so the Windows key and
-  Alt+Tab behave as usual there.
-- Some parts have only been tested with made-up data, because the computer they were written on does not have the hardware:
-  battery, laptop brightness, joining a Wi-Fi network.
-- Not tried at all: touch screens, input method editors, games in exclusive full screen, ARM64.
+Software livre sob a [GNU GPL, versão 3](LICENSE), como o projeto original. Baseado no [Smooth](https://github.com/fursonek/smooth),
+© seus colaboradores, modificado em dezembro de 2026. As partes `motion`, `shapes` e `compose` também podem ser usadas sob MIT ou Apache 2.0.
+Dados de clima do [Open-Meteo](https://open-meteo.com), CC BY 4.0.
 
-## The code
-
-| | |
-|---|---|
-| [`crates/motion`](crates/motion) | springs that can be interrupted at any moment |
-| [`crates/shapes`](crates/shapes) | colours, palettes from a wallpaper, rectangles |
-| [`crates/compose`](crates/compose) | glass, shadows, text and springs on the Windows compositor |
-| [`crates/core`](crates/core) | everything decided without asking Windows; fully unit-tested |
-| [`crates/platform`](crates/platform) | windows, sound, media, notifications, network, taskbar |
-| [`crates/shell`](crates/shell) | the program |
-
-[docs/DESIGN.md](docs/DESIGN.md) explains how it works and why. [CONTRIBUTING.md](CONTRIBUTING.md) says how to change it.
-The film and the banner above are code too: see [`film`](film).
-
-## Licence
-
-The program is free software under the [GNU GPL, version 3](LICENSE). `motion`, `shapes` and `compose` can be used in anything, under
-MIT or Apache 2.0. Weather data by [Open-Meteo](https://open-meteo.com), CC BY 4.0.
-
-Smooth is an independent project, not affiliated with or endorsed by Microsoft. Windows is a trademark of Microsoft.
+Projeto independente, sem ligação com a Microsoft. Windows é uma marca da Microsoft.
