@@ -397,7 +397,10 @@ fn rows(l: &mut List, p: Page) {
             l.note(tr("With this on, Windows no longer makes programs wait their turn at the start. All of them open at once, so signing in may be slower."));
             l.section(tr("Behaviour"));
             l.toggle(tr("Replace the taskbar"), tr("The Windows taskbar hides while this runs"), cfg.general.replace_taskbar, |c| c.general.replace_taskbar ^= true);
-            l.toggle(tr("Step aside for games"), tr("Hides everything and lets go of the keyboard while a game is full screen"), cfg.games.step_aside, |c| c.games.step_aside ^= true);
+            l.toggle(tr("Step aside for games"), tr("Hides everything while a game is full screen"), cfg.games.step_aside, |c| c.games.step_aside ^= true);
+            if cfg.games.step_aside && cfg.general.win_key {
+                l.toggle(tr("Windows key in games"), tr("Opens this Start menu over the game. Off, the whole keyboard is left to the game"), cfg.games.win_key, |c| c.games.win_key ^= true);
+            }
         }
         Page::Search => {
             l.section(tr("Search"));

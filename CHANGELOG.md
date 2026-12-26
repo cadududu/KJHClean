@@ -1,5 +1,14 @@
 # Mudanças
 
+## KJH Clean 0.5.21
+
+### Mudou
+
+- Dentro de um jogo em tela cheia, a tecla Windows agora abre o Iniciar do KJH Clean, e não mais o do Windows. A barra vem junto, e as duas coisas
+  somem quando você volta ao jogo.
+- Durante o jogo, o KJH Clean só responde à tecla Windows e aos atalhos com ela. Quem preferir deixar o teclado todo com o jogo pode desligar
+  *Tecla Windows nos jogos* em Configurações → Windows.
+
 ## KJH Clean 0.5.20
 
 ### Corrigido

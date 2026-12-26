@@ -422,6 +422,8 @@ pub struct Alerts {
 #[serde(default)]
 pub struct Games {
     pub step_aside: bool,
+    /// The Windows key opens our Start menu during a game too. Otherwise the keyboard is let go of entirely.
+    pub win_key: bool,
     pub exes: Vec<String>,
 }
 
@@ -563,7 +565,7 @@ impl Default for Alerts {
 }
 impl Default for Games {
     fn default() -> Self {
-        Self { step_aside: true, exes: vec![] }
+        Self { step_aside: true, win_key: true, exes: vec![] }
     }
 }
 impl Default for Feeds {

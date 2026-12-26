@@ -220,10 +220,10 @@ Conferir 'a barra some com uma janela em tela cheia' { -not [Mouse]::BarraVisive
 $cheia | Stop-Process -Force
 Conferir 'a barra volta quando a janela fecha' { [Mouse]::BarraVisivel() }
 
-# Num jogo, o teclado fica com o Windows. A tecla Windows abre o Iniciar dele, e a barra vem junto.
+# Num jogo, a tecla Windows abre o nosso Iniciar, e a barra vem junto. Quem desliga isso tem o do Windows, também com a barra.
 $config = "$env:KJH_HOME\config.toml"
 Start-Process $Programa '--quit' -Wait
-$texto = (Get-Content $config -Raw) -replace '(?m)^exes = \[\]', 'exes = ["powershell.exe"]'
+$texto = (Get-Content $config -Raw) -replace '(?m)^exes = \[\]', "exes = [`"powershell.exe`"]"
 if ($texto -notmatch 'exes = \["powershell') { $texto += "`n[games]`nexes = [`"powershell.exe`"]`n" }
 [IO.File]::WriteAllText($config, $texto)
 $p = Start-Process $Programa -PassThru
@@ -231,6 +231,24 @@ Conferir 'a barra abre de novo' { [Mouse]::BarraVisivel() }
 Start-Sleep 5
 $cheia = Start-Process powershell -PassThru -NoNewWindow -ArgumentList '-NoProfile', '-Command', "`"Add-Type -AssemblyName System.Windows.Forms; `$f = New-Object Windows.Forms.Form; `$f.Text = 'Jogo de Teste'; `$f.FormBorderStyle = 'None'; `$f.StartPosition = 'Manual'; `$f.Bounds = [Windows.Forms.Screen]::PrimaryScreen.Bounds; `$f.BackColor = 'Black'; `$f.Add_Shown({ `$f.Activate() }); [Windows.Forms.Application]::Run(`$f)`""
 Conferir 'a barra some no jogo' { [Mouse]::Cheia('Jogo de Teste', $tela.Width, $tela.Height) -and -not [Mouse]::BarraVisivel() } { [Mouse]::Conta('Jogo de Teste') }
+Start-Sleep 3
+$antes = (Partes).Count
+[Mouse]::Tecla(0x5B)
+Conferir 'a tecla Windows abre o nosso Iniciar por cima do jogo' { [Mouse]::BarraVisivel() -and (Partes).Count -gt $antes -and [Mouse]::NaFrente() -ne 'Windows.UI.Core.CoreWindow' } { "$([Mouse]::Conta('Jogo de Teste')); $((Partes).Nome -join '; ')" }
+Start-Sleep 3
+Conferir 'e ele fica aberto' { [Mouse]::BarraVisivel() -and (Partes).Count -gt $antes } { [Mouse]::Conta('Jogo de Teste') }
+[Mouse]::Tecla(0x5B)
+Conferir 'apertar de novo volta ao jogo' { -not [Mouse]::BarraVisivel() } { [Mouse]::Conta('Jogo de Teste') }
+$cheia | Stop-Process -Force
+Start-Process $Programa '--quit' -Wait
+$texto = Get-Content $config -Raw
+$texto = if ($texto -match '(?m)^\[games\]') { ($texto -replace '(?m)^win_key = \w+\r?\n(?=exes)', '') -replace '(?m)^exes = \["powershell', "win_key = false`nexes = [`"powershell" } else { throw 'FALHOU: sem a parte dos jogos na configuração' }
+[IO.File]::WriteAllText($config, $texto)
+$p = Start-Process $Programa -PassThru
+Conferir 'a barra abre outra vez' { [Mouse]::BarraVisivel() }
+Start-Sleep 5
+$cheia = Start-Process powershell -PassThru -NoNewWindow -ArgumentList '-NoProfile', '-Command', "`"Add-Type -AssemblyName System.Windows.Forms; `$f = New-Object Windows.Forms.Form; `$f.Text = 'Jogo de Teste'; `$f.FormBorderStyle = 'None'; `$f.StartPosition = 'Manual'; `$f.Bounds = [Windows.Forms.Screen]::PrimaryScreen.Bounds; `$f.BackColor = 'Black'; `$f.Add_Shown({ `$f.Activate() }); [Windows.Forms.Application]::Run(`$f)`""
+Conferir 'a barra some no jogo outra vez' { [Mouse]::Cheia('Jogo de Teste', $tela.Width, $tela.Height) -and -not [Mouse]::BarraVisivel() } { [Mouse]::Conta('Jogo de Teste') }
 Start-Sleep 3
 [Mouse]::Tecla(0x5B)
 Conferir 'a tecla Windows mostra a barra por cima do jogo' { [Mouse]::BarraVisivel() } { [Mouse]::Conta('Jogo de Teste') }

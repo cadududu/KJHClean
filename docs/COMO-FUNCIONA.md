@@ -90,6 +90,9 @@ O gancho de teclado tem uma thread só para ele e executa apenas uma pequena má
 reconhece os atalhos: nada do que você digita é guardado. Para o idioma do teclado, ele só avisa que Win+Espaço, Alt+Shift ou Ctrl+Shift foi solto, e
 o programa pergunta ao Windows qual é o idioma (`platform/typing.rs`). Soltar uma tecla sempre vai para quem a recebeu, senão o Ctrl ficaria preso em todos os programas.
 
+Com um jogo em tela cheia, ele só responde à tecla Windows e aos atalhos com ela (`App::hold_keys`). Com *Tecla Windows nos jogos* desligada, o gancho é
+removido por completo; quem abre então é o Iniciar do Windows, e a barra aparece junto com ele (`App::wanted_over`).
+
 Ao abrir algo pelo Iniciar, a primeira janela nova é trazida para a frente (`App::expect`). Se o teclado já foi para outro lugar, nada acontece.
 
 ## O que foi copiado

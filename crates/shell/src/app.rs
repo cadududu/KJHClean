@@ -1301,19 +1301,9 @@ impl App {
 
     /// Hide the taskbar, take the keys: whatever the settings say.
     pub fn take_over(&mut self) {
+        self.hold_keys();
         let g = &self.st.cfg.general;
         let on = !self.run.trial;
-        keys::WIN.store(on && g.win_key, Relaxed);
-        keys::ALT_TAB.store(on && g.alt_tab, Relaxed);
-        keys::VOLUME.store(on && g.media_keys, Relaxed);
-        // The list of Windows does the job when ours has nothing to show.
-        let clips = g.clips_key && self.st.cfg.feeds.clipboard;
-        keys::CLIPS.store(on && clips, Relaxed);
-        if on && !self.game && (g.win_key || g.alt_tab || g.media_keys || clips) {
-            keys::start(self.link.post(Msg::Key));
-        } else {
-            keys::stop();
-        }
         win::CLEAN_START.store(on && g.replace_taskbar && g.clean_start, std::sync::atomic::Ordering::SeqCst);
         if on && g.replace_taskbar {
             taskbar::hide();
@@ -1327,6 +1317,23 @@ impl App {
             self.st.tray.clear();
         }
         self.reserve();
+    }
+    /// Answer the keys that are ours. During a game that is the Windows key at most.
+    fn hold_keys(&self) {
+        let (g, on) = (&self.st.cfg.general, !self.run.trial);
+        let all = on && !self.game;
+        let win = on && g.win_key && (!self.game || self.st.cfg.games.win_key);
+        // The list of Windows does the job when ours has nothing to show.
+        let clips = all && g.clips_key && self.st.cfg.feeds.clipboard;
+        keys::WIN.store(win, Relaxed);
+        keys::ALT_TAB.store(all && g.alt_tab, Relaxed);
+        keys::VOLUME.store(all && g.media_keys, Relaxed);
+        keys::CLIPS.store(clips, Relaxed);
+        if win || all && (g.alt_tab || g.media_keys) || clips {
+            keys::start(self.link.post(Msg::Key));
+        } else {
+            keys::stop();
+        }
     }
     /// Keep maximised windows off the bar, or keep an eye on whether they reach it.
     fn reserve(&mut self) {
@@ -1435,7 +1442,7 @@ impl App {
             wins::fullscreen(front).is_some() && known || wins::game_running()
         };
         let called = if covered.is_empty() { None } else { self.wanted_over() };
-        // The game goes on behind the Start menu, and the keys stay with Windows.
+        // The game goes on behind the Start menu.
         let game = game || self.game && called.is_some();
         let (was, now) = (self.called.map(|c| c.0), called.map(|c| c.0));
         self.called = called;
@@ -1444,7 +1451,7 @@ impl App {
             self.game = game;
             if game {
                 self.close(false);
-                keys::stop();
+                self.hold_keys();
             } else {
                 self.take_over();
             }
@@ -1474,9 +1481,12 @@ impl App {
             s.raise();
         }
     }
-    /// The screen on which the Start menu of Windows brings the bar along. It closes as soon as the bar is clicked,
-    /// so the bar waits for the click to do something, and stays with what that opened.
+    /// The screen on which a menu brings the bar along over something full screen: one of ours, or the Start menu of
+    /// Windows. That one closes as soon as the bar is clicked, so the bar waits for the click to do something.
     fn wanted_over(&self) -> Option<(isize, Instant)> {
+        if let Some(p) = self.shown.panel.as_ref().filter(|p| !in_the_middle(&p.what)) {
+            return Some((p.monitor, Instant::now()));
+        }
         if let Some(m) = wins::taskbar_wanted() {
             return Some((m, Instant::now()));
         }
@@ -1652,6 +1662,10 @@ impl App {
                     win::focus(h);
                 }
             }
+        }
+        if !self.covered.is_empty() {
+            // Over a game or a video: the bar comes along at once.
+            self.look_around();
         }
     }
     /// Where an app or a folder stands on the bar of a screen.
@@ -2000,7 +2014,7 @@ impl App {
         }
         let g = |c: &Config| {
             let g = &c.general;
-            (g.replace_taskbar, g.win_key, g.alt_tab, g.media_keys, g.clips_key && c.feeds.clipboard, c.bar.reserve_space, c.bar.hide, c.bar.over_full)
+            (g.replace_taskbar, g.win_key, g.alt_tab, g.media_keys, g.clips_key && c.feeds.clipboard, c.bar.reserve_space, c.bar.hide, c.bar.over_full, c.games.win_key)
         };
         if g(&was) != g(&now) {
             self.take_over();
