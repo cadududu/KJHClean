@@ -135,6 +135,8 @@ pub struct Overlay {
     style: GlassStyle,
     wall: Option<Layer>,
     lens: Lens,
+    /// The glass the light is on.
+    lit: Option<Slot>,
     thumbs: Thumbs,
     thumbs_at: Option<Instant>,
     strip: Option<Strip>,
@@ -201,6 +203,7 @@ impl Overlay {
             style: GlassStyle::new(gfx, Backdrop::Solid, scale, Self::shadow(st))?,
             wall: None,
             lens: Lens::new(gfx)?,
+            lit: None,
             thumbs: Thumbs::new(show),
             thumbs_at: None,
             strip: None,
@@ -797,6 +800,24 @@ impl Overlay {
             Edge::Right => (w, x),
         };
         let _ = self.touch.at(x, y, time);
+    }
+    /// The light in the glass goes where the pointer is, or out.
+    pub fn shine(&mut self, st: &State, at: Option<(f32, f32)>) {
+        let at = at.and_then(|(x, y)| Some((self.hit(st, x, y)?.0, x * self.scale, y * self.scale)));
+        let slot = at.map(|a| a.0);
+        if at.is_none() && self.lit.is_none() {
+            return;
+        }
+        let white = smooth_core::color::Color::WHITE;
+        // Light glass needs more of it to be seen at all.
+        let colours = if st.pal.dark { (white.alpha(0.15), white.alpha(0.75)) } else { (white.alpha(0.6), white) };
+        if let Some(s) = self.lit.filter(|l| Some(*l) != slot).and_then(|l| self.surface(l)) {
+            let _ = s.glass.shine(None, 0.0, colours);
+        }
+        if let Some((s, (_, x, y))) = at.and_then(|a| Some((self.surface(a.0)?, a))) {
+            let _ = s.glass.shine(Some((x, y)), (s.rect.h * 1.4).clamp(80.0, 180.0) * self.scale, colours);
+        }
+        self.lit = slot;
     }
     /// An island rises to meet the pointer.
     pub fn lift(&self, st: &State, i: Island, up: bool, motion: Motion) {

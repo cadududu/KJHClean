@@ -162,6 +162,11 @@ O Windows entrega o texto de uma notificação, mas não a imagem. Ela vem de `w
 O Windows não liga a lista de aplicativos à de desinstaladores. `core/removal.rs` faz essa ligação pelo nome, pelo programa e pela pasta; em caso de dúvida,
 o menu leva a *Aplicativos instalados*. O KJH Clean sempre pergunta antes, e o aplicativo só é dado como removido quando o registro dele some.
 
+## Luz no vidro
+
+A luz (`compose/glass.rs`, `shine`) são dois degradês que mudam de lugar: um dentro do vidro e outro na borda. Quem move é o compositor do Windows, então nada
+é redesenhado. Vem desligada (`shine` em `config.toml`). Ligada, é criada na primeira vez que o mouse passa por um vidro, muda no máximo cerca de cem vezes por segundo e se apaga quando ele sai.
+
 ## Temas
 
 Um tema (`core/themes.rs`) é um arquivo TOML pequeno, com `kjh-theme = 1` e só os campos de aparência: tema, vidro, tintura, destaque, sombras, fonte e

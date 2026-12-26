@@ -293,6 +293,8 @@ pub struct Look {
     pub light: bool,
     pub theme: Theme,
     pub glass: Glass,
+    /// A light in the glass that follows the pointer. Only for those who ask for it.
+    pub shine: bool,
     /// 0.3 (clear) – 0.95 (nearly solid).
     pub tint: f32,
     /// `#rrggbb`; empty follows the wallpaper.
@@ -507,6 +509,7 @@ impl Default for Look {
             light: false,
             theme: Theme::Auto,
             glass: Glass::Live,
+            shine: false,
             tint: 0.62,
             accent: String::new(),
             shadow: Shadow::Soft,

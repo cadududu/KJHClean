@@ -52,6 +52,7 @@ O programa ainda não tem assinatura digital, então o Windows pode avisar na pr
   segue o Windows; para trocar, *Configurações → Geral → Idioma*. As traduções foram feitas com ajuda de IA: se algo soar estranho, avise.
 - **Entende o que você digita**, em português e em inglês: `timer 10`, `15% de 80`, `10 km em milhas`, `dentista amanhã às 15h`.
 - **Idioma do teclado na barra**, para quem usa mais de um: um clique troca.
+- **Vidro com luz**: um brilho suave acompanha o mouse no vidro e na borda. Vem desligado; ligue em *Configurações → Aparência*.
 - **Ilhas do tamanho que você quiser**: puxe a borda de uma ilha na própria barra para mostrar mais ou menos.
 - **Música sem abrir nada**: pare o mouse na música da barra para voltar, pausar ou pular.
 - **Modo apresentação**: um clique nas configurações rápidas esconde notificações, itens copiados e prévias enquanto você mostra a tela.

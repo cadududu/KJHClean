@@ -117,6 +117,16 @@ pub struct Glass {
     fade_until: Cell<Option<Instant>>,
     /// Blurs what other glass of the same window shows underneath.
     frost: RefCell<Option<SpriteVisual>>,
+    /// Only on glass the pointer has been over.
+    shine: RefCell<Option<Shine>>,
+}
+
+/// A light in the glass, and the edge that catches it. Both only change their place, so nothing is painted again.
+struct Shine {
+    spot: SpriteVisual,
+    edge: ShapeVisual,
+    ring: CompositionRadialGradientBrush,
+    on: Cell<bool>,
 }
 
 const NAMES: [&HSTRING; 5] = [h!("px"), h!("py"), h!("w"), h!("h"), h!("r")];
@@ -192,6 +202,7 @@ impl Glass {
             lifted: Cell::new(0.0),
             fade_until: Cell::new(None),
             frost: RefCell::new(None),
+            shine: RefCell::new(None),
         })
     }
 
@@ -205,6 +216,59 @@ impl Glass {
         self.frost.replace(Some(v));
         Ok(())
     }
+    /// Let light fall on the glass at a point of the overlay, `reach` pixels around it, or go out again.
+    /// The colours are those of the glass and of its edge right there.
+    pub fn shine(&self, at: Option<(f32, f32)>, reach: f32, colours: (Color, Color)) -> Result<()> {
+        let mut shine = self.shine.borrow_mut();
+        let Some((x, y)) = at else {
+            // At no opacity at all the compositor leaves it out.
+            if let Some(s) = shine.as_ref().filter(|s| s.on.replace(false)) {
+                fade(&s.spot, None, 0.0, Duration::from_millis(320), Duration::ZERO)?;
+                fade(&s.edge, None, 0.0, Duration::from_millis(320), Duration::ZERO)?;
+            }
+            return Ok(());
+        };
+        if shine.is_none() {
+            *shine = Some(self.lamp(colours)?);
+        }
+        let s = shine.as_ref().unwrap();
+        s.spot.SetSize(Vector2 { X: reach * 2.0, Y: reach * 2.0 })?;
+        s.spot.SetOffset(Vector3 { X: x - reach, Y: y - reach, Z: 0.0 })?;
+        s.ring.SetEllipseRadius(Vector2 { X: reach, Y: reach })?;
+        s.ring.SetEllipseCenter(Vector2 { X: x, Y: y })?;
+        if !s.on.replace(true) {
+            fade(&s.spot, None, 1.0, Duration::from_millis(180), Duration::ZERO)?;
+            fade(&s.edge, None, 1.0, Duration::from_millis(180), Duration::ZERO)?;
+        }
+        Ok(())
+    }
+    fn lamp(&self, (inside, edge): (Color, Color)) -> Result<Shine> {
+        let c = &self.gfx.compositor;
+        let light = |col: Color| -> Result<CompositionRadialGradientBrush> {
+            let b = c.CreateRadialGradientBrush()?;
+            for (at, k) in [(0.0, 1.0), (0.3, 0.62), (0.65, 0.17), (1.0, 0.0)] {
+                b.ColorStops()?.Append(&c.CreateColorGradientStopWithOffsetAndColor(at, ui_color(col.alpha(col.a * k)))?)?;
+            }
+            Ok(b)
+        };
+        let spot = c.CreateSpriteVisual()?;
+        spot.SetBrush(&light(inside)?)?;
+        spot.SetOpacity(0.0)?;
+        self.tint.Parent()?.Children()?.InsertAbove(&spot, &self.tint)?;
+        let ring = light(edge)?;
+        ring.SetMappingMode(CompositionMappingMode::Absolute)?;
+        // The same line as the rim, so it follows the shape by itself.
+        let line = self.rim.Shapes()?.GetAt(0)?.cast::<CompositionSpriteShape>()?.Geometry()?;
+        let shape = c.CreateSpriteShapeWithGeometry(&line)?;
+        shape.SetStrokeThickness(1.0)?;
+        shape.SetStrokeBrush(&ring)?;
+        let edge = c.CreateShapeVisual()?;
+        edge.SetSize(self.rim.Size()?)?;
+        edge.SetOpacity(0.0)?;
+        edge.Shapes()?.Append(&shape)?;
+        self.root.Children()?.InsertAbove(&edge, &self.rim)?;
+        Ok(Shine { spot, edge, ring, on: Cell::new(false) })
+    }
     /// A formula in which `g` is the shape.
     fn expr(&self, e: &HSTRING) -> Result<ExpressionAnimation> {
         let x = self.gfx.compositor.CreateExpressionAnimationWithExpression(e)?;
@@ -214,6 +278,11 @@ impl Glass {
 
     pub fn style(&self, s: &GlassStyle, p: &Palette) -> Result<()> {
         let c = &self.gfx.compositor;
+        // Its colours may have changed too. The next movement brings it back.
+        if let Some(s) = self.shine.take() {
+            s.spot.Parent()?.Children()?.Remove(&s.spot)?;
+            s.edge.Parent()?.Children()?.Remove(&s.edge)?;
+        }
         match &s.backdrop {
             Backdrop::Live => {
                 // Raw blur washes colours out; put some life back.
@@ -276,6 +345,9 @@ impl Glass {
     pub fn resize_overlay(&self, w: f32, h: f32) -> Result<()> {
         let s = Vector2 { X: w, Y: h };
         self.rim.SetSize(s)?;
+        if let Some(l) = &*self.shine.borrow() {
+            l.edge.SetSize(s)?;
+        }
         self.content.Parent()?.cast::<Visual>()?.SetSize(s)
     }
 

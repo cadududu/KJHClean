@@ -173,6 +173,8 @@ pub struct App {
     pub last: (i32, i32),
     /// Parts of a wheel step not used yet.
     pub turned: i32,
+    /// When the light in the glass last moved.
+    pub shone: Instant,
     /// The app or folder in the bar that a dragged app is over right now.
     pub over: Option<String>,
     pub grab: crate::input::Grab,
@@ -287,6 +289,7 @@ impl App {
             pointer: None,
             last: (0, 0),
             turned: 0,
+            shone: Instant::now(),
             over: None,
             grab: crate::input::Grab::None,
             focus_tray: false,

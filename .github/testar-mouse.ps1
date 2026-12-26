@@ -357,5 +357,46 @@ $x = [int]($memoria.X + $memoria.Width / 2)
 [Mouse]::Apertar($true); [Mouse]::Ir($x, $tela.Height - 30); Start-Sleep -Milliseconds 400; [Mouse]::Apertar($false)
 Conferir 'uma ilha em pé vai para o fim da barra' { (Ordem) -eq 'status,pill,apps,memory' } { Ordem }
 Start-Process $Programa '--quit' -Wait
+
+# A luz que segue o mouse: quanto ela custa, parada e em movimento, e se aparece e some.
+Add-Type 'using System; using System.Runtime.InteropServices; public static class Efeitos { [DllImport("user32.dll")] static extern bool SystemParametersInfoW(uint a, uint n, IntPtr v, uint f); public static void Ligar() { SystemParametersInfoW(0x1043, 0, (IntPtr)1, 0); } }'
+[Efeitos]::Ligar()
+Add-Type -AssemblyName System.Drawing
+function Gasto { foreach ($n in 'kjh-clean', 'dwm') { (Get-Process $n -ErrorAction SilentlyContinue | ForEach-Object { $_.TotalProcessorTime.TotalMilliseconds } | Measure-Object -Sum).Sum } }
+# Em porcentagem de um núcleo.
+function Medir([scriptblock]$fazer) {
+    $a = @(Gasto); $t = [Diagnostics.Stopwatch]::StartNew(); & $fazer; $ms = $t.ElapsedMilliseconds; $b = @(Gasto)
+    0, 1 | ForEach-Object { [math]::Round(($b[$_] - $a[$_]) / $ms * 100, 1) }
+}
+function Brilho($r) {
+    $b = New-Object Drawing.Bitmap ([int]$r.Width), ([int]$r.Height); $g = [Drawing.Graphics]::FromImage($b)
+    $g.CopyFromScreen([int]$r.X, [int]$r.Y, 0, 0, $b.Size); $soma = 0; $n = 0
+    for ($x = 2; $x -lt $b.Width; $x += 3) { for ($y = 2; $y -lt $b.Height; $y += 3) { $c = $b.GetPixel($x, $y); $soma += ($c.R + $c.G + $c.B) / 3; $n++ } }
+    $g.Dispose(); $b.Dispose(); [math]::Round($soma / $n, 1)
+}
+$luz = @{}
+foreach ($ligada in 'false', 'true') {
+    [IO.File]::WriteAllText("$env:KJH_HOME\config.toml", "[general]`nwelcomed = true`n[look]`ntheme = `"dark`"`nshine = $ligada`n[bar]`norder = [`"memory`", `"status`", `"pill`", `"apps`"]`n")
+    [Mouse]::Ir(300, 200)
+    $p = Start-Process $Programa -PassThru
+    Start-Sleep 8
+    Conferir "a barra abre com a luz em $ligada" { Achar '^Mem' }
+    $m = (Achar '^Mem').R; $fim = (Partes | Select-Object -Last 1).R; $y = [int]($m.Y + $m.Height / 2)
+    $parada = Medir { Start-Sleep 5 }
+    $andando = Medir {
+        $ate = (Get-Date).AddSeconds(6)
+        while ((Get-Date) -lt $ate) { [Mouse]::Ir([int]$fim.X, $y); [Mouse]::Ir([int]$m.X + 10, $y) }
+    }
+    $mb = [math]::Round((Get-Process kjh-clean | Measure-Object PrivateMemorySize64 -Sum).Sum / 1MB, 1)
+    [Mouse]::Ir([int]($m.X + $m.Width / 2), $y); Start-Sleep 1; $em = Brilho $m
+    [Mouse]::Ir([int]($fim.X + $fim.Width / 2), $y); Start-Sleep 1; $fora = Brilho $m
+    $luz[$ligada] = @{ Parada = $parada; Andando = $andando; MB = $mb; Em = $em; Fora = $fora }
+    Start-Process $Programa '--quit' -Wait
+}
+$conta = foreach ($l in 'false', 'true') { $v = $luz[$l]; "$(if ($l -eq 'true') { 'ligada' } else { 'desligada' }) parada $($v.Parada -join '+')%, andando $($v.Andando -join '+')%, $($v.MB) MB, brilho $($v.Em) e $($v.Fora)" }
+Write-Host "::notice::Luz: $($conta -join '; ') (KJH Clean+Windows, de um núcleo, sem placa de vídeo)"
+Conferir 'a luz aparece sob o mouse' { $luz['true'].Em -gt $luz['false'].Em + 2 } { $conta -join '; ' }
+Conferir 'a luz some quando o mouse vai para outra ilha' { [math]::Abs($luz['true'].Fora - $luz['false'].Fora) -lt 3 } { $conta -join '; ' }
+Conferir 'a luz quase não custa no programa' { $luz['true'].MB -lt $luz['false'].MB + 8 -and $luz['true'].Andando[0] -lt $luz['false'].Andando[0] + 8 -and $luz['true'].Parada[0] -lt $luz['false'].Parada[0] + 3 } { $conta -join '; ' }
 $janela | Stop-Process -Force -ErrorAction SilentlyContinue
 $global:LASTEXITCODE = 0

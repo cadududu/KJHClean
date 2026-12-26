@@ -133,6 +133,7 @@ impl App {
         }
         self.at_the_edge(n);
         let (x, y) = self.screens[n].point(x, y);
+        self.shine(n, Some((x, y)));
         let along = self.st.cfg.bar.edge.along(x, y);
         match &self.grab {
             Grab::None => {
@@ -320,8 +321,22 @@ impl App {
         }
     }
 
+    /// The light in the glass follows the pointer, a hundred times a second and no more, however fast the mouse talks.
+    fn shine(&mut self, n: usize, at: Option<(f32, f32)>) {
+        let on = self.st.cfg.look.shine && !self.motion.reduced;
+        if on && at.is_some() {
+            if self.shone.elapsed() < Duration::from_millis(8) {
+                return;
+            }
+            self.shone = Instant::now();
+        }
+        self.screens[n].shine(&self.st, at.filter(|_| on));
+    }
     /// The pointer is at a point of screen `n`, or has left it.
     pub fn point(&mut self, n: usize, at: Option<(f32, f32)>) {
+        if at.is_none() {
+            self.shine(n, None);
+        }
         let (win, edge) = (self.screens[n].input, self.st.cfg.bar.edge);
         let hit = at.and_then(|(x, y)| self.screens[n].hit(&self.st, x, y)).map(|(s, p)| (win, s, p));
         self.pointer = at.map(|(x, y)| (win, x, y));

@@ -521,6 +521,7 @@ fn rows(l: &mut List, p: Page) {
                 l.ui.slider(r, (cfg.look.tint - 0.3) / 0.65, None, tr("Tint"), Slide::Tint);
             }
             l.pick(tr("Shadows"), "", picks!(cfg.look.shadow, look.shadow; tr("Off") => Shadow::Off, tr("Soft") => Shadow::Soft, tr("Strong") => Shadow::Strong));
+            l.toggle(tr("Light that follows the mouse"), tr("A soft glow in the glass under the pointer"), cfg.look.shine, |c| c.look.shine ^= true);
             accent(l);
             l.field(tr("Typeface"), tr("Name of an installed font; empty for the system one"), Field::Font, "Segoe UI");
             l.section(tr("Motion"));

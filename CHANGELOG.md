@@ -1,5 +1,14 @@
 # Mudanças
 
+## KJH Clean 0.5.26
+
+### Novo
+
+- **Luz no vidro que segue o mouse.** Um brilho suave aparece embaixo do ponteiro, e a borda do vidro acende perto dele. Vale para as ilhas, os painéis e as
+  configurações, no tema claro e no escuro.
+- Vem desligada. Para ligar: *Configurações → Aparência → Luz que segue o mouse*. Desligada, no modo leve ou sem as animações do Windows, ela nem é criada.
+- A luz só existe no vidro que está embaixo do mouse. Os testes comparam o consumo com ela ligada e desligada a cada versão.
+
 ## KJH Clean 0.5.25
 
 ### Novo
