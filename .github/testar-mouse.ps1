@@ -300,20 +300,20 @@ CtrlAlt 0x50
 CtrlAlt 0x50
 Conferir 'as configurações abrem para as ilhas' { Achar '^(Islands|Ilhas)$' } { (Partes).Nome -join '; ' }
 ClicarEm '^(Islands|Ilhas)$'
-Conferir 'o editor de ilhas abre' { (Achar '^(World clock|Relógio mundial)$') -and (Achar '^(Pill|Pílula)$') } { (Partes).Nome -join '; ' }
+Conferir 'o editor de ilhas abre' { (Achar '^(World clock|Relógio mundial),') -and (Achar '^(Pill|Pílula),') } { (Partes).Nome -join '; ' }
 $ordem = Ordem
 function LevarAtePilula {
-    $r = (Achar '^(World clock|Relógio mundial)$').R; $p = (Achar '^(Pill|Pílula)$').R; $y = [int]($p.Y + $p.Height / 2)
+    $r = (Achar '^(World clock|Relógio mundial),').R; $p = (Achar '^(Pill|Pílula),').R; $y = [int]($p.Y + $p.Height / 2)
     [Mouse]::Ir([int]($r.X + $r.Width / 2), [int]($r.Y + $r.Height / 2)); Start-Sleep -Milliseconds 300
     [Mouse]::Apertar($true); [Mouse]::Ir([int]($p.X + 40), $y); Start-Sleep -Milliseconds 200; [Mouse]::Ir([int]($p.X + 6), $y); Start-Sleep -Milliseconds 300
 }
 LevarAtePilula
 [Mouse]::Tecla(0x1B); Start-Sleep -Milliseconds 300; [Mouse]::Apertar($false); Start-Sleep 1
-Conferir 'Esc desiste do arraste e não fecha nada' { (Ordem) -eq $ordem -and (Achar '^(Pill|Pílula)$') } { "$ordem para $(Ordem)" }
+Conferir 'Esc desiste do arraste e não fecha nada' { (Ordem) -eq $ordem -and (Achar '^(Pill|Pílula),') } { "$ordem para $(Ordem)" }
 LevarAtePilula
 [Mouse]::Apertar($false)
 Conferir 'uma ilha solta antes da pílula fica ali' { (Ordem) -match 'clocks,pill' } { "$ordem para $(Ordem)" }
-ClicarEm '^(Undo|Desfazer)$'
+ClicarEm '^(Undo|Desfazer)\b'
 Conferir 'desfazer volta à ordem anterior' { (Ordem) -eq $ordem } { "$ordem para $(Ordem)" }
 CtrlAlt 0x50
 
