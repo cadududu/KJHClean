@@ -33,6 +33,14 @@ impl Db {
         let ok = unsafe { sqlite3_open_v2(path.as_ptr(), &mut db.0, READONLY, null()) } == 0;
         ok.then_some(db)
     }
+    /// One of our own, to try things with.
+    #[cfg(test)]
+    pub fn create(path: &Path) -> Option<Db> {
+        let path = CString::new(path.to_string_lossy().as_bytes()).ok()?;
+        let mut db = Db(null_mut());
+        let ok = unsafe { sqlite3_open_v2(path.as_ptr(), &mut db.0, 2 | 4, null()) } == 0;
+        ok.then_some(db)
+    }
     /// Every value as text, nothing as an empty one. `arg` stands for `?1`. `None` when the
     /// question makes no sense there, for example after an update of that program.
     pub fn rows(&self, sql: &CStr, arg: i64) -> Option<Vec<Vec<String>>> {

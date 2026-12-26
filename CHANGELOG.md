@@ -1,5 +1,13 @@
 # Mudanças
 
+## KJH Clean 0.5.19
+
+### Mais leve
+
+- Ver se chegou notificação era o que mais gastava processador com o KJH Clean parado. Agora ele só pede a lista ao Windows quando algo mudou nela.
+- Com música tocando, as barrinhas do som não fazem mais o programa refazer trabalho que não tem a ver com elas.
+- Barrinhas que quase não mudaram de altura não são redesenhadas.
+
 ## KJH Clean 0.5.18
 
 ### Melhorado

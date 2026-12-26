@@ -216,6 +216,8 @@ pub struct App {
     pub reveal: bool,
     apps_at: Option<Instant>,
     born: Instant,
+    /// This time it was only the music.
+    beat: bool,
     /// The pins the order of the apps was made for.
     pins_were: Vec<String>,
     quit: bool,
@@ -310,6 +312,7 @@ impl App {
             reveal: false,
             apps_at: None,
             born: Instant::now(),
+            beat: false,
             pins_were: vec![],
             quit: false,
         };
@@ -393,19 +396,24 @@ impl App {
                     DispatchMessageW(&m);
                 }
             }
+            let (mut beat, mut more) = (false, false);
             while let Some(e) = win::next() {
+                more = true;
                 self.event(e);
             }
             self.link.awake();
             while let Ok(m) = self.rx.try_recv() {
+                *if matches!(m, Msg::Levels(_)) { &mut beat } else { &mut more } = true;
                 self.message(m);
             }
             let now = Instant::now();
             let due: Vec<Tick> = self.timers.iter().filter(|t| t.1 <= now).map(|t| t.0).collect();
             for t in due {
+                more = true;
                 self.cancel(t);
                 self.tick(t);
             }
+            self.beat = beat && !more;
         }
         self.leave();
     }
@@ -429,12 +437,20 @@ impl App {
     }
 
     fn settle(&mut self) -> Option<Instant> {
-        self.announce();
+        // The bars that dance to the music come here thirty times a second, and nothing else has changed then.
+        let stirred = !std::mem::take(&mut self.beat) || self.dirty != 0;
+        if stirred {
+            self.announce();
+        }
         self.count();
         if self.dirty != 0 {
             self.aside();
             let dirty = std::mem::take(&mut self.dirty);
             self.refresh(dirty);
+        }
+        if stirred {
+            // What was painted just now is what can be read out.
+            crate::uia::publish(self);
         }
         let now = Instant::now();
         let mut next = None::<Instant>;
@@ -479,7 +495,6 @@ impl App {
         }
         self.check_focus();
         self.demand();
-        crate::uia::publish(self);
     }
 
     /// Start and stop whatever costs something, depending on what is on show.
