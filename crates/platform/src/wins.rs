@@ -415,6 +415,21 @@ pub fn reaches(h: isize, monitor: isize, (l, t, r, b): (i32, i32, i32, i32)) -> 
         q.left < r && q.right > l && q.top < b && q.bottom > t
     }
 }
+/// Is this program one of those that draw the Start menu, the search and the quick settings of Windows?
+fn of_the_taskbar(path: &str) -> bool {
+    let path = path.to_lowercase();
+    let ours = std::env::var("SystemRoot").is_ok_and(|r| path.starts_with(&format!("{}\\", r.to_lowercase())));
+    ours && matches!(path.rsplit('\\').next(), Some("startmenuexperiencehost.exe" | "searchhost.exe" | "searchapp.exe" | "shellexperiencehost.exe" | "shellhost.exe"))
+}
+/// The monitor on which something of Windows is open that its taskbar comes along with, even over a game.
+pub fn taskbar_wanted() -> Option<isize> {
+    unsafe {
+        let h = GetForegroundWindow();
+        let mut pid = 0;
+        GetWindowThreadProcessId(h, Some(&mut pid));
+        crate::util::process_path(pid).is_some_and(|p| of_the_taskbar(&p)).then(|| MonitorFromWindow(h, MONITOR_DEFAULTTONEAREST).0 as isize)
+    }
+}
 /// Windows itself says a full-screen game is running.
 pub fn game_running() -> bool {
     unsafe { SHQueryUserNotificationState().is_ok_and(|s| s == QUNS_RUNNING_D3D_FULL_SCREEN) }
@@ -428,6 +443,8 @@ pub enum Change {
     Moved,
     /// A taskbar window of Explorer was shown.
     Taskbar,
+    /// Another window is in front.
+    Front,
 }
 
 /// Report `Change::Moved` as well.
@@ -449,7 +466,10 @@ pub fn watch(post: Post<Change>) {
             return;
         }
         let what = match ev {
-            EVENT_SYSTEM_FOREGROUND => return follow(h),
+            EVENT_SYSTEM_FOREGROUND => {
+                follow(h);
+                Change::Front
+            }
             EVENT_SYSTEM_MOVESIZEEND if !FOLLOW.load(Relaxed) => return,
             EVENT_SYSTEM_MOVESIZEEND => Change::Moved,
             EVENT_OBJECT_LOCATIONCHANGE => {
@@ -543,6 +563,20 @@ pub fn describe(exe: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn what_brings_the_taskbar_along() {
+        let root = std::env::var("SystemRoot").unwrap();
+        for p in [
+            r"SystemApps\Microsoft.Windows.StartMenuExperienceHost_cw5n1h2txyewy\StartMenuExperienceHost.exe",
+            r"SystemApps\MicrosoftWindows.Client.CBS_cw5n1h2txyewy\SearchHost.exe",
+            r"System32\ShellHost.exe",
+        ] {
+            assert!(of_the_taskbar(&format!(r"{root}\{p}")), "{p}");
+        }
+        assert!(!of_the_taskbar(r"E:\SteamLibrary\steamapps\common\Terraria\Terraria.exe"));
+        assert!(!of_the_taskbar(r"C:\Games\SearchHost.exe"), "only those of Windows itself");
+        assert!(!of_the_taskbar(&format!(r"{root}\explorer.exe")));
+    }
 
     #[test]
     fn borderless_maximised_windows_are_not_full_screen() {

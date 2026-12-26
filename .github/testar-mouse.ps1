@@ -220,6 +220,28 @@ Conferir 'a barra some com uma janela em tela cheia' { -not [Mouse]::BarraVisive
 $cheia | Stop-Process -Force
 Conferir 'a barra volta quando a janela fecha' { [Mouse]::BarraVisivel() }
 
+# Num jogo, o teclado fica com o Windows. A tecla Windows abre o Iniciar dele, e a barra vem junto.
+$config = "$env:KJH_HOME\config.toml"
+Start-Process $Programa '--quit' -Wait
+$texto = (Get-Content $config -Raw) -replace '(?m)^exes = \[\]', 'exes = ["powershell.exe"]'
+if ($texto -notmatch 'exes = \["powershell') { $texto += "`n[games]`nexes = [`"powershell.exe`"]`n" }
+[IO.File]::WriteAllText($config, $texto)
+$p = Start-Process $Programa -PassThru
+Conferir 'a barra abre de novo' { [Mouse]::BarraVisivel() }
+Start-Sleep 5
+$cheia = Start-Process powershell -PassThru -NoNewWindow -ArgumentList '-NoProfile', '-Command', "`"Add-Type -AssemblyName System.Windows.Forms; `$f = New-Object Windows.Forms.Form; `$f.Text = 'Jogo de Teste'; `$f.FormBorderStyle = 'None'; `$f.StartPosition = 'Manual'; `$f.Bounds = [Windows.Forms.Screen]::PrimaryScreen.Bounds; `$f.BackColor = 'Black'; `$f.Add_Shown({ `$f.Activate() }); [Windows.Forms.Application]::Run(`$f)`""
+Conferir 'a barra some no jogo' { [Mouse]::Cheia('Jogo de Teste', $tela.Width, $tela.Height) -and -not [Mouse]::BarraVisivel() } { [Mouse]::Conta('Jogo de Teste') }
+Start-Sleep 3
+[Mouse]::Tecla(0x5B)
+Conferir 'a tecla Windows mostra a barra por cima do jogo' { [Mouse]::BarraVisivel() } { [Mouse]::Conta('Jogo de Teste') }
+Conferir 'e quem abriu foi o Iniciar do Windows, não o nosso' { [Mouse]::NaFrente() -eq 'Windows.UI.Core.CoreWindow' } { [Mouse]::Conta('Jogo de Teste') }
+Start-Sleep 3
+Conferir 'e ela fica enquanto o Iniciar está aberto' { [Mouse]::BarraVisivel() } { [Mouse]::Conta('Jogo de Teste') }
+[Mouse]::Tecla(0x5B)
+Conferir 'de volta ao jogo, a barra some' { -not [Mouse]::BarraVisivel() } { [Mouse]::Conta('Jogo de Teste') }
+$cheia | Stop-Process -Force
+Conferir 'sem o jogo, a barra volta' { [Mouse]::BarraVisivel() }
+
 # Tela cheia a partir de um navegador maximizado, como um vídeo.
 $edge = @("${env:ProgramFiles(x86)}\Microsoft\Edge\Application\msedge.exe", "$env:ProgramFiles\Microsoft\Edge\Application\msedge.exe") | Where-Object { Test-Path $_ } | Select-Object -First 1
 $html = "$env:RUNNER_TEMP\cheia.html"

@@ -1,5 +1,12 @@
 # Mudanças
 
+## KJH Clean 0.5.20
+
+### Corrigido
+
+- Apertar a tecla Windows dentro de um jogo em tela cheia agora mostra a barra junto com o Iniciar, como no Windows. Ela pode ser clicada, e some
+  quando você volta ao jogo. Durante o jogo, o teclado continua todo com ele.
+
 ## KJH Clean 0.5.19
 
 ### Mais leve

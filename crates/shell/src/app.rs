@@ -191,6 +191,8 @@ pub struct App {
     reached: Vec<isize>,
     /// The screen where the pointer called the bar back.
     pub revealed: Option<isize>,
+    /// Shown over something full screen because the Start menu of Windows is open there, and when it last was.
+    called: Option<(isize, Instant)>,
     pub game: bool,
     visible: bool,
     listening: bool,
@@ -295,6 +297,7 @@ impl App {
             covered: vec![],
             reached: vec![],
             revealed: None,
+            called: None,
             game: false,
             visible: true,
             listening: false,
@@ -1018,6 +1021,12 @@ impl App {
             Msg::Tray(e) => self.tray(e),
             Msg::Windows(wins::Change::List) => self.after(Tick::Windows, 40),
             Msg::Windows(wins::Change::Moved) => self.after(Tick::Look, 60),
+            Msg::Windows(wins::Change::Front) => {
+                // The Start menu over a game, or the game again.
+                if !self.covered.is_empty() {
+                    self.look_around();
+                }
+            }
             Msg::Windows(wins::Change::Taskbar) => {
                 if !self.run.trial {
                     taskbar::cover();
@@ -1425,6 +1434,12 @@ impl App {
             let known = exe.contains("\\steamapps\\common\\") || self.st.cfg.games.exes.iter().any(|e| exe.ends_with(&e.to_lowercase()));
             wins::fullscreen(front).is_some() && known || wins::game_running()
         };
+        let called = if covered.is_empty() { None } else { self.wanted_over() };
+        // The game goes on behind the Start menu, and the keys stay with Windows.
+        let game = game || self.game && called.is_some();
+        let (was, now) = (self.called.map(|c| c.0), called.map(|c| c.0));
+        self.called = called;
+        let held = self.game;
         if game != self.game {
             self.game = game;
             if game {
@@ -1433,10 +1448,15 @@ impl App {
             } else {
                 self.take_over();
             }
-            for s in &self.screens {
-                s.vanish(game);
-            }
             self.dirty |= topic::CLOCK;
+        }
+        if was != now || game != held {
+            for s in &self.screens {
+                s.vanish(game && now != Some(s.m.id));
+            }
+        }
+        if now.is_some() {
+            self.after(Tick::Look, 400);
         }
         if let Some(m) = self.revealed {
             // Shown by the pointer at the edge; hidden again once the pointer is elsewhere.
@@ -1450,12 +1470,27 @@ impl App {
         }
         self.covered = if self.st.cfg.bar.over_full && !game { vec![] } else { covered };
         self.aside();
+        if let Some(s) = self.screens.iter().find(|s| was != now && Some(s.m.id) == now) {
+            s.raise();
+        }
+    }
+    /// The screen on which the Start menu of Windows brings the bar along. It closes as soon as the bar is clicked,
+    /// so the bar waits for the click to do something, and stays with what that opened.
+    fn wanted_over(&self) -> Option<(isize, Instant)> {
+        if let Some(m) = wins::taskbar_wanted() {
+            return Some((m, Instant::now()));
+        }
+        let (m, at) = self.called?;
+        let busy = self.shown.panel.is_some() || self.shown.menu.is_some() || !matches!(self.grab, crate::input::Grab::None);
+        let near = at.elapsed() < Duration::from_millis(600) && self.screens.iter().any(|s| s.m.id == m && self.near(s));
+        (busy || near).then_some((m, at))
     }
     /// Show as much of the bar on each screen as is wanted there.
     pub fn aside(&mut self) {
         for n in 0..self.screens.len() {
             let id = self.screens[n].m.id;
-            let full = self.covered.contains(&id);
+            let called = self.called.is_some_and(|c| c.0 == id);
+            let full = self.covered.contains(&id) && !called;
             self.screens[n].keep_off(&self.st, full);
             let s = &self.screens[n];
             let away = full || self.st.cfg.bar.hide == Hide::Always || self.reached.contains(&id);
@@ -1474,7 +1509,7 @@ impl App {
             let pointed = s.side == Side::Pill && matches!(self.hover, Some((w, Slot::Bar(Island::Pill), _)) if w == s.input);
             let side = Side::of(Scene {
                 away,
-                revealed: self.revealed == Some(id),
+                revealed: called || self.revealed == Some(id),
                 used: panel == Some(false) && !shot || panel.is_none() && menu,
                 middle: panel == Some(true) || cargo,
                 news: pointed || shot || self.news(full),
