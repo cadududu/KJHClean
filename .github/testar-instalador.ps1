@@ -32,6 +32,8 @@ public static class Barras {
   [DllImport("user32.dll", CharSet=CharSet.Unicode)] static extern IntPtr FindWindowEx(IntPtr p, IntPtr a, string c, string t);
   [DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr h);
   [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr h, out uint p);
+  [DllImport("user32.dll")] static extern bool GetLayeredWindowAttributes(IntPtr h, out uint k, out byte a, out uint f);
+  static bool Aparece(IntPtr h) { uint k, f; byte a; return IsWindowVisible(h) && !(GetLayeredWindowAttributes(h, out k, out a, out f) && (f & 2) != 0 && a == 0); }
   static volatile bool fim; static Thread t; static int vezes; static bool antes;
   public static int Quantas(bool visiveis) {
     int n = 0;
@@ -40,7 +42,7 @@ public static class Barras {
       while ((h = FindWindowEx(IntPtr.Zero, h, c, null)) != IntPtr.Zero) {
         uint p; GetWindowThreadProcessId(h, out p); string nome = "";
         try { nome = Process.GetProcessById((int)p).ProcessName; } catch { }
-        if (nome == "explorer" && (!visiveis || IsWindowVisible(h))) n++;
+        if (nome == "explorer" && (!visiveis || Aparece(h))) n++;
       }
     }
     return n;

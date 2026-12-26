@@ -126,6 +126,49 @@ pub fn take_back(running: bool) {
     }
 }
 
+/// Has this taskbar been made invisible?
+fn veiled(h: HWND) -> bool {
+    unsafe {
+        let (mut alpha, mut how) = (255, LAYERED_WINDOW_ATTRIBUTES_FLAGS::default());
+        GetLayeredWindowAttributes(h, None, Some(&mut alpha), Some(&mut how)).is_ok() && how.contains(LWA_ALPHA) && alpha == 0
+    }
+}
+/// Explorer shows its taskbar again whenever screens, strips or programs come and go. It is hidden again at once, but
+/// the eye sees that. So it is transparent too, for as long as it is hidden. May wait for Explorer.
+fn veil() {
+    if RETURNED.load(SeqCst) || !hidden() {
+        return;
+    }
+    for h in explorer_bars().into_iter().filter(|h| !veiled(*h)) {
+        unsafe {
+            let ex = GetWindowLongPtrW(h, GWL_EXSTYLE);
+            // Layered windows are drawn in another way. One that is so by itself is left alone.
+            if ex & WS_EX_LAYERED.0 as isize == 0 {
+                SetWindowLongPtrW(h, GWL_EXSTYLE, ex | WS_EX_LAYERED.0 as isize);
+                let _ = SetLayeredWindowAttributes(h, COLORREF(0), 0, LWA_ALPHA);
+            }
+        }
+    }
+}
+/// Visible again. This part needs no answer from Explorer; returns those that are to become ordinary windows again.
+fn unveil(bars: &[HWND]) -> Vec<HWND> {
+    let ours: Vec<HWND> = bars.iter().copied().filter(|h| veiled(*h)).collect();
+    for h in &ours {
+        unsafe {
+            let _ = SetLayeredWindowAttributes(*h, COLORREF(0), 255, LWA_ALPHA);
+        }
+    }
+    ours
+}
+fn ordinary(bars: Vec<HWND>) {
+    for h in bars {
+        unsafe {
+            SetWindowLongPtrW(h, GWL_EXSTYLE, GetWindowLongPtrW(h, GWL_EXSTYLE) & !(WS_EX_LAYERED.0 as isize));
+            let _ = RedrawWindow(Some(h), None, None, RDW_INVALIDATE | RDW_FRAME | RDW_ALLCHILDREN);
+        }
+    }
+}
+
 /// It is being given back, so nobody may hide it again.
 static RETURNED: AtomicBool = AtomicBool::new(false);
 
@@ -141,6 +184,7 @@ pub fn hide() {
         RETURNED.store(false, SeqCst);
         // Out of sight first: that needs no answer.
         cover();
+        veil();
         if state.is_some() {
             set_state(ABS_AUTOHIDE);
             cover();
@@ -152,7 +196,12 @@ pub fn cover() {
     if RETURNED.load(SeqCst) || !hidden() {
         return;
     }
-    for h in explorer_bars() {
+    let bars = explorer_bars();
+    if bars.iter().any(|h| !veiled(*h)) {
+        // A new one, of another screen or another Explorer.
+        ask(veil);
+    }
+    for h in bars {
         unsafe {
             if IsWindowVisible(h).as_bool() {
                 // Not waiting: if Explorer hangs, the bar must not hang with it.
@@ -190,6 +239,7 @@ pub fn restore() {
         return;
     }
     RETURNED.store(true, SeqCst);
+    let ours = unveil(&bars);
     let show = || {
         for h in &bars {
             unsafe {
@@ -200,6 +250,7 @@ pub fn restore() {
     show();
     // There are only two switches, whatever the file says.
     set_state(t.trim().parse().map_or(ABS_ALWAYSONTOP, |s: u32| s & (ABS_AUTOHIDE | ABS_ALWAYSONTOP)));
+    ordinary(ours);
     // Not before Explorer has answered. If it never does, there still is something for the guard to go by.
     let _ = std::fs::remove_file(note());
     let _ = std::fs::remove_file(leave_note());

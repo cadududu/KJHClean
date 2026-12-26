@@ -6,7 +6,8 @@
 
 - A atualização automática podia se instalar logo depois de ligar o PC, com tudo ainda abrindo: a barra piscava em todos os monitores e o computador
   engasgava. Agora ela espera o KJH Clean estar aberto há 10 minutos, além dos 2 minutos sem você mexer no PC.
-- Durante a atualização, a barra do Windows não aparece mais por um instante. Se a troca falhar, ela volta.
+- A barra do Windows não pisca mais atrás do KJH Clean quando o próprio Windows tenta mostrá-la: durante uma atualização ou ao ligar um monitor,
+  por exemplo. Se uma atualização falhar, ela volta.
 
 ## KJH Clean 0.5.16
 

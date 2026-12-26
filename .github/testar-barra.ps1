@@ -12,6 +12,7 @@ $env:KJH_TEST = '1'
 $env:KJH_HOME = "$env:RUNNER_TEMP\kjh-barra"
 $nota = "$env:KJH_HOME\taskbar.txt"
 $Programa = (Resolve-Path $Programa).Path
+Add-Type -AssemblyName System.Drawing, System.Windows.Forms
 Add-Type @'
 using System; using System.Text; using System.Runtime.InteropServices;
 public static class Barra {
@@ -20,15 +21,28 @@ public static class Barra {
   [DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr h);
   [StructLayout(LayoutKind.Sequential)] struct D { public int size; public IntPtr h; public uint m, e; public int l, t, r, b; public IntPtr p; }
   [DllImport("shell32.dll")] static extern IntPtr SHAppBarMessage(uint m, ref D d);
-  // -1: não existe. 0: escondida. 1: visível.
-  public static int Ver() {
+  [DllImport("user32.dll")] static extern int GetWindowLong(IntPtr h, int i);
+  [DllImport("user32.dll")] static extern int SetWindowLong(IntPtr h, int i, int v);
+  [DllImport("user32.dll")] static extern bool GetLayeredWindowAttributes(IntPtr h, out uint k, out byte a, out uint f);
+  [DllImport("user32.dll")] static extern bool SetLayeredWindowAttributes(IntPtr h, uint k, byte a, uint f);
+  static IntPtr Dela() {
     IntPtr h = IntPtr.Zero;
     while ((h = FindWindowExW(IntPtr.Zero, h, "Shell_TrayWnd", null)) != IntPtr.Zero) {
       uint pid; GetWindowThreadProcessId(h, out pid);
-      try { if (System.Diagnostics.Process.GetProcessById((int)pid).ProcessName.ToLower() == "explorer") return IsWindowVisible(h) ? 1 : 0; } catch (ArgumentException) { }
+      try { if (System.Diagnostics.Process.GetProcessById((int)pid).ProcessName.ToLower() == "explorer") return h; } catch (ArgumentException) { }
     }
-    return -1;
+    return h;
   }
+  // Do jeito que o Explorer a fez: sem nada nosso.
+  public static bool Comum() { return (GetWindowLong(Dela(), -20) & 0x80000) == 0; }
+  public static bool Transparente() { uint k, f; byte a; return GetLayeredWindowAttributes(Dela(), out k, out a, out f) && (f & 2) != 0 && a == 0; }
+  public static void Transparencia(bool sim) {
+    IntPtr h = Dela(); int e = GetWindowLong(h, -20);
+    if (sim) { SetWindowLong(h, -20, e | 0x80000); SetLayeredWindowAttributes(h, 0, 0, 2); }
+    else { SetLayeredWindowAttributes(h, 0, 255, 2); SetWindowLong(h, -20, e & ~0x80000); }
+  }
+  // -1: não existe. 0: não se vê. 1: visível.
+  public static int Ver() { IntPtr h = Dela(); return h == IntPtr.Zero ? -1 : IsWindowVisible(h) && !Transparente() ? 1 : 0; }
   [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern IntPtr FindWindowW(string c, string t);
   [DllImport("user32.dll")] static extern IntPtr SendMessageTimeoutW(IntPtr h, uint m, IntPtr w, IntPtr l, uint f, uint t, out IntPtr r);
   // O mesmo aviso que o Windows dá ao desligar.
@@ -56,12 +70,38 @@ function Abrir($opcoes) {
     if ($opcoes) { $a.ArgumentList = $opcoes }
     Start-Process @a
 }
-function Voltou { [Barra]::Ver() -eq 1 -and [Barra]::Estado() -eq $script:estado -and -not (Test-Path $nota) }
+function Voltou { [Barra]::Ver() -eq 1 -and [Barra]::Comum() -and [Barra]::Estado() -eq $script:estado -and -not (Test-Path $nota) }
 function Escondida { [Barra]::Ver() -eq 0 -and (Test-Path $nota) }
 
 if (-not (Get-Process explorer -ErrorAction SilentlyContinue)) { Start-Process explorer.exe }
 Conferir 'o Windows tem uma barra visível' { [Barra]::Ver() -eq 1 } 60
 $estado = [Barra]::Estado()
+
+# O que se vê na faixa da barra, ponto por ponto, e quanto disso mudou.
+function Foto {
+    $t = [Windows.Forms.Screen]::PrimaryScreen.Bounds
+    $f = New-Object Drawing.Bitmap $t.Width, 40
+    $g = [Drawing.Graphics]::FromImage($f)
+    $g.CopyFromScreen(0, $t.Height - 40, 0, 0, $f.Size)
+    $g.Dispose()
+    $f
+}
+function Mudou($a, $b) {
+    $n = 0; $total = 0
+    for ($x = 0; $x -lt $a.Width; $x += 4) { for ($y = 0; $y -lt 40; $y += 4) { $total++; if ($a.GetPixel($x, $y).ToArgb() -ne $b.GetPixel($x, $y).ToArgb()) { $n++ } } }
+    [int](100 * $n / $total)
+}
+Start-Sleep 3
+$antes = Foto
+[Barra]::Transparencia($true)
+Start-Sleep 1
+$durante = Foto
+[Barra]::Transparencia($false)
+Start-Sleep 2
+$depois = Foto
+Write-Host "::notice::Transparência: some $(Mudou $antes $durante)% da faixa, e depois $(Mudou $antes $depois)% ficou diferente"
+Conferir 'transparente, a barra do Windows não aparece na tela' { (Mudou $antes $durante) -ge 50 }
+Conferir 'e depois ela volta igual' { (Mudou $antes $depois) -le 10 }
 
 # Quem só experimenta não muda nada no próprio perfil.
 function Perfil { (Get-ChildItem $env:KJH_HOME -Recurse -File | Sort-Object FullName | ForEach-Object { "$($_.FullName) $((Get-FileHash $_.FullName).Hash)" }) -join "`n" }
@@ -84,8 +124,10 @@ Remove-Item $env:KJH_HOME -Recurse -Force
 
 $p = Abrir
 Conferir 'a barra é escondida' { Escondida }
+Conferir 'e está transparente, para não piscar se o Windows a mostrar' { [Barra]::Transparente() }
 Start-Process $Programa '--quit' -Wait
 Conferir 'volta ao fechar' { Voltou }
+Conferir 'com a mesma aparência' { (Mudou $antes (Foto)) -le 10 }
 
 $p = Abrir
 Conferir 'escondida de novo' { Escondida }
