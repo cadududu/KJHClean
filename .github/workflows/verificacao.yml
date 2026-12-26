@@ -137,6 +137,10 @@ jobs:
       - name: Testar se a barra do Windows volta
         timeout-minutes: 8
         run: ./.github/testar-barra.ps1 target/release/kjh-clean.exe
+      - name: Testar a recuperação de um congelamento
+        if: ${{ !cancelled() && steps.abre.outcome == 'success' }}
+        timeout-minutes: 8
+        run: ./.github/testar-congelamento.ps1 target/release/kjh-clean.exe
       - name: Testar o Alt+Tab e travamentos
         if: ${{ !cancelled() && steps.abre.outcome == 'success' }}
         timeout-minutes: 8

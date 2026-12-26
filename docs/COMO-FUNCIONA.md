@@ -110,8 +110,10 @@ Arrastar um item para fora usa uma thread própria (`shell/take.rs`). Só a cóp
 1. `hide` grava o estado atual em `taskbar.txt` e só então esconde a barra. Enquanto esse arquivo existe, há algo a devolver.
 2. Um processo guardião espera o principal terminar, por qualquer motivo, e devolve a barra. Ele não pertence à árvore do principal, então
    "Finalizar árvore de processos" não o alcança. Se o Explorer estiver fora do ar, ele insiste por dez minutos.
-3. Se os dois morrerem, a próxima abertura (ou `kjh-clean --restore`) encontra o arquivo.
-4. Se o Explorer reiniciar, a barra nova é escondida de novo.
+3. O guardião também pergunta à janela principal, a cada dez segundos, se ela está viva. Depois de cinco silêncios seguidos, uns 25 segundos, ele a
+   encerra, devolve a barra do Windows e abre o programa de novo. Se ela congelar antes de dois minutos aberta, fica só a barra do Windows.
+4. Se os dois morrerem, a próxima abertura (ou `kjh-clean --restore`) encontra o arquivo.
+5. Se o Explorer reiniciar, a barra nova é escondida de novo.
 
 Os pedidos ao Explorer saem por uma thread separada: a interface nunca espera por ele.
 

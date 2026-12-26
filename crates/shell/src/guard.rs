@@ -1,4 +1,4 @@
-//! A second, tiny process that waits for the first one to end. However that happens, the
+//! A second, tiny process that waits for the first one to end, or to freeze. However that happens, the
 //! Windows taskbar comes back.
 use smooth_platform::{taskbar, util};
 use std::os::windows::process::CommandExt;
@@ -7,9 +7,83 @@ use std::time::Duration;
 use windows::core::HSTRING;
 use windows::Win32::Foundation::*;
 use windows::Win32::System::Threading::*;
+use windows::Win32::UI::WindowsAndMessaging::*;
 
 /// What a program that has panicked ends with.
 pub const PANIC: u32 = 101;
+/// What one ends with that did not answer any more.
+const FROZEN: u32 = 102;
+
+/// How the other process is doing, from what it answered so far.
+#[derive(Default)]
+struct Pulse {
+    seen: bool,
+    missed: u32,
+}
+#[derive(Clone, Copy, Debug, PartialEq)]
+enum Health {
+    Fine,
+    Doubtful,
+    Frozen,
+}
+impl Pulse {
+    /// So many times in a row, each with a few seconds to think about it, about 25 seconds in all. A busy computer
+    /// or one that just woke up is not mistaken for a frozen program.
+    const PATIENCE: u32 = 5;
+    /// `None` when there was nobody to ask.
+    fn heard(&mut self, answer: Option<bool>) -> Health {
+        match answer {
+            Some(true) => *self = Pulse { seen: true, missed: 0 },
+            // It is only starting.
+            None if !self.seen => {}
+            _ => self.missed += 1,
+        }
+        match self.missed {
+            0 => Health::Fine,
+            n if n < Self::PATIENCE => Health::Doubtful,
+            _ => Health::Frozen,
+        }
+    }
+}
+/// Does the window all messages go through answer? Costs next to nothing when it does.
+fn answers(pid: u32) -> Option<bool> {
+    unsafe {
+        let mut after = None;
+        while let Ok(h) = FindWindowExW(None, after, crate::win::HOST, None) {
+            let mut owner = 0;
+            GetWindowThreadProcessId(h, Some(&mut owner));
+            if owner == pid {
+                return Some(SendMessageTimeoutW(h, WM_NULL, WPARAM(0), LPARAM(0), SMTO_NORMAL, 3000, None).0 != 0);
+            }
+            after = Some(h);
+        }
+        None
+    }
+}
+/// Wait until the process has ended. If it freezes, end it: nobody else would, and there would be no taskbar at all.
+unsafe fn wait(p: HANDLE, pid: u32) {
+    let mut pulse = Pulse::default();
+    let mut pause = 10_000;
+    while WaitForSingleObject(p, pause) == WAIT_TIMEOUT {
+        let answer = answers(pid);
+        pause = match pulse.heard(answer) {
+            Health::Fine => 10_000,
+            Health::Doubtful => 2000,
+            // Windows is ending and takes care of everything itself.
+            Health::Frozen if taskbar::left_hidden() => 10_000,
+            Health::Frozen => {
+                // Without its window it was about to end anyway, so it does not come back.
+                let code = if answer.is_some() { FROZEN } else { 0 };
+                if code == FROZEN {
+                    let text = format!("{} {}\nThe interface stopped answering and was ended by the guard.\n", smooth_core::APP, env!("CARGO_PKG_VERSION"));
+                    let _ = std::fs::write(util::data_dir().join("crash.txt"), text);
+                }
+                let _ = TerminateProcess(p, code);
+                10_000
+            }
+        };
+    }
+}
 
 fn spawn(how: &str, pid: u32) {
     if let Ok(exe) = std::env::current_exe() {
@@ -29,13 +103,13 @@ pub fn detach(pid: u32) {
 /// The guard itself.
 pub fn watch(pid: u32) {
     let code = unsafe {
-        let Ok(p) = OpenProcess(PROCESS_SYNCHRONIZE | PROCESS_QUERY_LIMITED_INFORMATION, false, pid) else {
+        let Ok(p) = OpenProcess(PROCESS_SYNCHRONIZE | PROCESS_QUERY_LIMITED_INFORMATION | PROCESS_TERMINATE, false, pid) else {
             return taskbar::restore();
         };
         // Holds almost nothing in memory while it waits.
         let _ = SetProcessWorkingSetSize(GetCurrentProcess(), usize::MAX, usize::MAX);
         let started = util::now();
-        WaitForSingleObject(p, INFINITE);
+        wait(p, pid);
         let mut code = 0;
         let _ = GetExitCodeProcess(p, &mut code);
         let _ = CloseHandle(p);
@@ -77,7 +151,8 @@ pub fn watch(pid: u32) {
 
 /// Whether a program that ended with this code after so many seconds is started again.
 fn comes_back(code: u32, lived: i64) -> bool {
-    (code == PANIC || code >= 0xC000_0000) && lived > 60
+    // It takes a while to be sure that one is frozen, so that has to count for less.
+    (code == PANIC || code >= 0xC000_0000) && lived > 60 || code == FROZEN && lived > 120
 }
 
 /// Stands for a data folder, however its name is written.
@@ -119,9 +194,36 @@ mod tests {
     #[test]
     fn only_a_crash_brings_it_back() {
         let hour = 3600;
-        for (code, lived, back) in [(0, hour, false), (1, hour, false), (PANIC, hour, true), (0xC000_0005, hour, true), (0xC000_0409, hour, true), (PANIC, 60, false), (0xC000_0005, 5, false)] {
+        for (code, lived, back) in [
+            (0, hour, false),
+            (1, hour, false),
+            (PANIC, hour, true),
+            (0xC000_0005, hour, true),
+            (0xC000_0409, hour, true),
+            (PANIC, 60, false),
+            (0xC000_0005, 5, false),
+            (FROZEN, hour, true),
+            (FROZEN, 100, false),
+        ] {
             assert_eq!(comes_back(code, lived), back, "{code:x} after {lived} s");
         }
+    }
+    #[test]
+    fn frozen_only_after_a_long_silence() {
+        let mut p = Pulse::default();
+        // Starting up takes as long as it takes.
+        assert!((0..100).all(|_| p.heard(None) == Health::Fine));
+        assert_eq!(p.heard(Some(true)), Health::Fine);
+        // Busy for a while, and back.
+        assert!((1..Pulse::PATIENCE).all(|_| p.heard(Some(false)) == Health::Doubtful));
+        assert_eq!(p.heard(Some(true)), Health::Fine);
+        assert!((1..Pulse::PATIENCE).all(|_| p.heard(Some(false)) == Health::Doubtful));
+        assert_eq!(p.heard(Some(false)), Health::Frozen);
+        // The window is gone, but the process does not end.
+        let mut p = Pulse { seen: true, missed: 0 };
+        assert!((1..Pulse::PATIENCE).all(|_| p.heard(None) == Health::Doubtful));
+        assert_eq!(p.heard(None), Health::Frozen);
+        assert_eq!(answers(0), None);
     }
     #[test]
     fn notices_a_process_that_is_ended() {

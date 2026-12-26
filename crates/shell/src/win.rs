@@ -253,7 +253,7 @@ const HERALD: PCWSTR = w!("MultitaskingViewFrame");
 /// Versions up to 0.5.1 look for `KjhCleanHost` and send it messages, which this one does not take.
 /// The next session of Windows begins without the old taskbar.
 pub static CLEAN_START: AtomicBool = AtomicBool::new(false);
-const HOST: PCWSTR = w!("KjhCleanHost2");
+pub const HOST: PCWSTR = w!("KjhCleanHost2");
 const OLD_HOST: PCWSTR = w!("KjhCleanHost");
 
 pub fn register() -> Result<()> {

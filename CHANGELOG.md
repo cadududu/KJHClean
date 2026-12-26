@@ -1,5 +1,12 @@
 # Mudanças
 
+## KJH Clean 0.5.22
+
+### Novo
+
+- **Recuperação de travamentos.** Se a barra congelar sem fechar, o KJH Clean percebe em cerca de meio minuto, encerra a parte travada e abre de novo
+  sozinho. Se ela congelar logo depois de abrir, fica a barra do Windows, em vez de tentar em círculos.
+
 ## KJH Clean 0.5.21
 
 ### Mudou
