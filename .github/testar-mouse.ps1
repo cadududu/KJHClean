@@ -66,6 +66,9 @@ public static class Mouse {
   }
   public static void Frente(string t) { SetForegroundWindow(FindWindowW(null, t)); }
   public static void Tecla(byte v) { keybd_event(v, 0, 0, UIntPtr.Zero); keybd_event(v, 0, 2, UIntPtr.Zero); }
+  [DllImport("user32.dll")] static extern bool PostMessageW(IntPtr h, uint m, IntPtr w, IntPtr l);
+  // Nos testes o programa nunca pega o teclado, então a tecla vai direto para a janela dele.
+  public static void TeclaNaBarra(byte v) { PostMessageW(Barra(), 0x100, (IntPtr)v, IntPtr.Zero); }
   public static bool Minimizada(string t) { return IsIconic(FindWindowW(null, t)); }
   public static void Ir(int x, int y) {
     P p; GetCursorPos(out p);
@@ -308,7 +311,7 @@ function LevarAtePilula {
     [Mouse]::Apertar($true); [Mouse]::Ir([int]($p.X + 40), $y); Start-Sleep -Milliseconds 200; [Mouse]::Ir([int]($p.X + 6), $y); Start-Sleep -Milliseconds 300
 }
 LevarAtePilula
-[Mouse]::Tecla(0x1B); Start-Sleep -Milliseconds 300; [Mouse]::Apertar($false); Start-Sleep 1
+[Mouse]::TeclaNaBarra(0x1B); Start-Sleep -Milliseconds 300; [Mouse]::Apertar($false); Start-Sleep 1
 Conferir 'Esc desiste do arraste e não fecha nada' { (Ordem) -eq $ordem -and (Achar '^(Pill|Pílula),') } { "$ordem para $(Ordem)" }
 LevarAtePilula
 [Mouse]::Apertar($false)
