@@ -97,11 +97,32 @@ pub fn leave_hidden() {
 pub fn left_hidden() -> bool {
     leave_note().exists()
 }
-/// The next session has begun: from here on everything is as always.
+/// The next session has begun, or the next version: from here on everything is as always.
 pub fn carry_on() {
+    let same = smooth_core::store::text_limited(&leave_note(), 16).is_ok_and(|t| t == NEXT);
     let _ = std::fs::remove_file(leave_note());
-    if hidden() {
+    if !hidden() {
+        return;
+    }
+    if same {
+        // Still the same Explorer, which knows already. Asking again could bring its taskbar into view.
+        cover();
+    } else {
         cover_again();
+    }
+}
+/// What the note says when another version takes over at once.
+const NEXT: &str = "next";
+/// The running copy is about to make room for another version. It leaves the taskbar hidden, and the next one finds
+/// it so: otherwise every update would flash the taskbar on all screens. Whoever calls this watches over it.
+pub fn hand_over() -> bool {
+    hidden() && std::fs::write(leave_note(), NEXT).is_ok()
+}
+/// Nobody took over. If nobody is there at all, the taskbar comes back.
+pub fn take_back(running: bool) {
+    let _ = std::fs::remove_file(leave_note());
+    if !running {
+        restore();
     }
 }
 

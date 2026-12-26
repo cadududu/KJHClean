@@ -85,6 +85,8 @@ fn download(v: &str) -> Option<PathBuf> {
     write_atomic(&to, &file).ok()?;
     Some(to)
 }
+/// Seconds until the start of a session is over.
+const SETTLED: u64 = 600;
 /// What to do with a version that is here and waits for a good moment.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Moment {
@@ -93,11 +95,13 @@ pub enum Moment {
     Later,
     Now,
 }
-/// `mode` is what the settings say at this moment, not when it was fetched.
-pub fn moment(mode: Updates, idle: u32, busy: bool) -> Moment {
+/// `mode` is what the settings say at this moment, not when it was fetched. `up` is for how many seconds this program
+/// has been running: right after somebody signed in Windows knows of no input yet and calls that hours of silence,
+/// while everything is still starting.
+pub fn moment(mode: Updates, idle: u32, up: u64, busy: bool) -> Moment {
     match mode {
         Updates::Off | Updates::Tell => Moment::Never,
-        Updates::Install if idle >= 120 && !busy => Moment::Now,
+        Updates::Install if idle >= 120 && up >= SETTLED && !busy => Moment::Now,
         Updates::Install => Moment::Later,
     }
 }
@@ -127,12 +131,15 @@ mod tests {
         // It was fetched to be installed, then somebody changed their mind.
         for mode in [Updates::Off, Updates::Tell] {
             for (idle, busy) in [(0, true), (0, false), (120, false), (90_000, false)] {
-                assert_eq!(moment(mode, idle, busy), Moment::Never);
+                assert_eq!(moment(mode, idle, 9000, busy), Moment::Never);
             }
         }
-        assert_eq!(moment(Updates::Install, 119, false), Moment::Later);
-        assert_eq!(moment(Updates::Install, 9000, true), Moment::Later);
-        assert_eq!(moment(Updates::Install, 120, false), Moment::Now);
+        assert_eq!(moment(Updates::Install, 119, 9000, false), Moment::Later);
+        assert_eq!(moment(Updates::Install, 9000, 9000, true), Moment::Later);
+        assert_eq!(moment(Updates::Install, 120, 9000, false), Moment::Now);
+        // The computer has just been switched on.
+        assert_eq!(moment(Updates::Install, 180_000, 83, false), Moment::Later);
+        assert_eq!(moment(Updates::Install, 180_000, SETTLED, false), Moment::Now);
     }
     #[test]
     fn only_newer_versions_count() {

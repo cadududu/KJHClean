@@ -213,6 +213,7 @@ pub struct App {
     /// Bring what is selected into view after the next painting.
     pub reveal: bool,
     apps_at: Option<Instant>,
+    born: Instant,
     /// The pins the order of the apps was made for.
     pins_were: Vec<String>,
     quit: bool,
@@ -306,6 +307,7 @@ impl App {
             taking: None,
             reveal: false,
             apps_at: None,
+            born: Instant::now(),
             pins_were: vec![],
             quit: false,
         };
@@ -677,7 +679,7 @@ impl App {
                 let Update::Ready(v, file) = self.st.update.clone() else { return };
                 // The bar is gone for a second or two, so not while somebody is looking.
                 let busy = self.game || !self.covered.is_empty() || self.shown.panel.is_some();
-                match crate::update::moment(self.st.cfg.general.updates, util::idle_seconds(), busy) {
+                match crate::update::moment(self.st.cfg.general.updates, util::idle_seconds(), self.born.elapsed().as_secs(), busy) {
                     Moment::Now => self.install_update(&v, &file),
                     Moment::Later => self.after(Tick::Quiet, 30_000),
                     Moment::Never => {}

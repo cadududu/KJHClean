@@ -9,7 +9,7 @@ use smooth_platform::{apps, taskbar, util};
 use std::io::Read;
 use std::path::{Path, PathBuf};
 use std::process::Command;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 use windows::core::{w, Error, HSTRING};
 use windows::Win32::Foundation::E_FAIL;
 use windows::Win32::System::Com::{CoInitializeEx, COINIT_APARTMENTTHREADED};
@@ -124,11 +124,25 @@ pub fn install() -> Done {
     // Shortcuts are written by a COM object.
     unsafe { CoInitializeEx(None, COINIT_APARTMENTTHREADED).ok()? };
     let (from, to) = (exe(), home().join("kjh-clean.exe"));
-    if from != to {
-        stop(&to)?;
-        std::fs::create_dir_all(home()).map_err(wrong)?;
-        put(&from, &to).map_err(wrong)?;
+    if from == to {
+        return register(&from, &to);
     }
+    let handed = taskbar::hand_over();
+    let done = stop(&to).and_then(|()| std::fs::create_dir_all(home()).map_err(wrong)).and_then(|()| put(&from, &to).map_err(wrong)).and_then(|()| register(&from, &to));
+    if handed {
+        // The new copy clears the note as the first thing it does.
+        let since = Instant::now();
+        while done.is_ok() && taskbar::left_hidden() && since.elapsed() < Duration::from_secs(10) {
+            std::thread::sleep(Duration::from_millis(20));
+        }
+        if taskbar::left_hidden() {
+            taskbar::take_back(guard::running());
+        }
+    }
+    done
+}
+/// The shortcut and the entry in Installed apps, and then the copy itself.
+fn register(from: &Path, to: &Path) -> Done {
     let path = to.to_string_lossy();
     apps::write_link(&shortcut(), &path, "", tr("A shell for Windows 11"))?;
     let size = to.metadata().map(|m| m.len() / 1024).unwrap_or(0) as u32;
@@ -152,7 +166,7 @@ pub fn install() -> Done {
             util::reg_set_text(HKEY_CURRENT_USER, RUN, APP, &format!("\"{path}\""))?;
         }
         // Not in the folder of the download, which could then not be moved.
-        Command::new(&to).current_dir(home()).spawn().map_err(wrong)?;
+        Command::new(to).current_dir(home()).spawn().map_err(wrong)?;
     }
     Ok(())
 }
