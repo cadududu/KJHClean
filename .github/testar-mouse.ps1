@@ -285,6 +285,17 @@ CtrlAlt 0x48
 Conferir 'o atalho novo abre o painel principal' { (Partes).Count -gt $antes } { (Partes).Nome -join '; ' }
 CtrlAlt 0x48
 
+# Um clique na galeria muda a aparência, e outro a traz de volta.
+CtrlAlt 0x50
+Conferir 'as configurações abrem para os temas' { Achar '^(Themes|Temas)$' } { (Partes).Nome -join '; ' }
+ClicarEm '^(Themes|Temas)$'
+Conferir 'a galeria de temas abre' { Achar '^(Midnight|Meia-noite)$' } { (Partes).Nome -join '; ' }
+ClicarEm '^(Midnight|Meia-noite)$'
+Conferir 'o tema escolhido vale' { (Get-Content $config -Raw) -match 'accent = "#7aa2f7"' } { Get-Content $config -Raw }
+ClicarEm '^Original$'
+Conferir 'e o original volta' { (Get-Content $config -Raw) -match 'accent = ""' } { Get-Content $config -Raw }
+CtrlAlt 0x50
+
 # Tela cheia a partir de um navegador maximizado, como um vídeo.
 $edge = @("${env:ProgramFiles(x86)}\Microsoft\Edge\Application\msedge.exe", "$env:ProgramFiles\Microsoft\Edge\Application\msedge.exe") | Where-Object { Test-Path $_ } | Select-Object -First 1
 $html = "$env:RUNNER_TEMP\cheia.html"

@@ -2,6 +2,7 @@
 use crate::color::Color;
 use crate::feeds::Town;
 use crate::keys::Keys;
+use crate::themes::Skin;
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 use std::path::Path;
@@ -248,6 +249,8 @@ pub struct Config {
     pub ai: Ai,
     /// User-defined JSON metric widgets; empty means no fetching at all.
     pub widgets: Vec<WidgetCfg>,
+    /// Themes the user saved or got from somebody.
+    pub themes: Vec<Skin>,
 }
 
 /// What happens when there is a newer version.
@@ -630,25 +633,28 @@ impl Bar {
         self.order.contains(&i) || self.all_screens && self.islands(true).contains(&i)
     }
 }
+/// Drop the keys that do not parse, keep the rest.
+pub(crate) fn lenient<T: for<'a> Deserialize<'a> + Default>(v: &toml::Value) -> T {
+    if let Ok(x) = v.clone().try_into() {
+        return x;
+    }
+    let mut good = toml::Table::new();
+    for (key, val) in v.as_table().into_iter().flatten() {
+        let mut one = toml::Table::new();
+        one.insert(key.clone(), val.clone());
+        if toml::Value::Table(one).try_into::<T>().is_ok() {
+            good.insert(key.clone(), val.clone());
+        }
+    }
+    toml::Value::Table(good).try_into().unwrap_or_default()
+}
+
 impl Config {
     /// One bad value must not throw away the whole file, so each section is read on its own.
     pub fn parse(text: &str) -> Config {
         let Ok(t) = text.parse::<toml::Table>() else { return Config::default() };
-        fn section<T: for<'a> Deserialize<'a> + Default + Serialize>(t: &toml::Table, k: &str) -> T {
-            let Some(v) = t.get(k) else { return T::default() };
-            if let Ok(x) = v.clone().try_into() {
-                return x;
-            }
-            // Drop the keys that do not parse, keep the rest.
-            let mut good = toml::Table::new();
-            for (key, val) in v.as_table().into_iter().flatten() {
-                let mut one = toml::Table::new();
-                one.insert(key.clone(), val.clone());
-                if toml::Value::Table(one).try_into::<T>().is_ok() {
-                    good.insert(key.clone(), val.clone());
-                }
-            }
-            toml::Value::Table(good).try_into().unwrap_or_default()
+        fn section<T: for<'a> Deserialize<'a> + Default>(t: &toml::Table, k: &str) -> T {
+            t.get(k).map(lenient).unwrap_or_default()
         }
         let mut c = Config {
             general: section(&t, "general"),
@@ -664,12 +670,16 @@ impl Config {
             ai: section(&t, "ai"),
             // One bad entry must not take the others with it.
             widgets: t.get("widgets").and_then(|v| v.as_array()).into_iter().flatten().filter_map(|w| w.clone().try_into().ok()).collect(),
+            themes: t.get("themes").and_then(|v| v.as_array()).into_iter().flatten().filter(|v| v.is_table()).map(lenient).collect(),
         };
         c.repair();
         c
     }
     pub fn repair(&mut self) {
         self.keys.repair();
+        self.themes.truncate(crate::themes::MOST);
+        self.themes.iter_mut().for_each(Skin::repair);
+        self.themes.retain(|t| !t.name.is_empty());
         let mut seen = std::collections::HashSet::new();
         self.bar.order.retain(|i| seen.insert(*i));
         for (must, at) in [(Island::Pill, self.bar.order.len() / 2), (Island::Status, 0), (Island::Apps, usize::MAX)] {
@@ -741,6 +751,7 @@ mod tests {
         c.bar.icons.insert("app".into(), "C:\\x.png".into());
         c.weather.town = Some(Town { name: "Łódź".into(), region: "PL".into(), lat: 51.7, lon: 19.4 });
         c.bar.pins = Some(vec!["a".into()]);
+        c.themes = crate::themes::ready();
         assert_eq!(Config::parse(&toml::to_string_pretty(&c).unwrap()), c);
     }
     #[test]

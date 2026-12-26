@@ -81,6 +81,7 @@ pub enum Menu {
 pub enum Page {
     General,
     Look,
+    Themes,
     Bar,
     Islands,
     Home,
@@ -95,8 +96,23 @@ pub enum Page {
     About,
 }
 impl Page {
-    pub const ALL: [Page; 14] =
-        [Page::General, Page::Look, Page::Bar, Page::Islands, Page::Home, Page::Windows, Page::Search, Page::Alerts, Page::Keys, Page::Ai, Page::Weather, Page::Feeds, Page::Privacy, Page::About];
+    pub const ALL: [Page; 15] = [
+        Page::General,
+        Page::Look,
+        Page::Themes,
+        Page::Bar,
+        Page::Islands,
+        Page::Home,
+        Page::Windows,
+        Page::Search,
+        Page::Alerts,
+        Page::Keys,
+        Page::Ai,
+        Page::Weather,
+        Page::Feeds,
+        Page::Privacy,
+        Page::About,
+    ];
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -123,6 +139,8 @@ pub enum Field {
     /// The name of the folder that is open.
     Folder,
     Font,
+    /// What the look of now is to be called.
+    Theme,
     Filter,
     /// The search in what was copied.
     Clips,
@@ -238,6 +256,12 @@ pub enum Act {
     Copy(String),
     Town(Town),
     Set(Change),
+    /// Put on this theme.
+    Wear(smooth_core::themes::Skin),
+    OpenTheme,
+    /// Write one's own theme with this number to a file.
+    KeepTheme(usize),
+    DropTheme(usize),
     /// Choose new keys for this.
     Record(smooth_core::keys::Shortcut),
     Autostart(bool),
@@ -441,6 +465,8 @@ pub struct State {
     pub sort: Sort,
     /// Which of them, in search, in that list and in the switcher.
     pub selected: usize,
+    /// The look before the last theme, if it is saved nowhere.
+    pub worn: Option<smooth_core::themes::Skin>,
     /// New keys are being chosen for this, and what was wrong with the last ones.
     pub recording: Option<(smooth_core::keys::Shortcut, Option<smooth_core::keys::Trouble>)>,
     pub screen_day: i64,
@@ -531,6 +557,7 @@ impl State {
             clips: vec![],
             sort: Sort::All,
             selected: 0,
+            worn: None,
             recording: None,
             screen_day: 0,
             wifi_ask: None,

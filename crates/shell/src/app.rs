@@ -18,6 +18,7 @@ use smooth_core::i18n::{self, tr};
 use smooth_core::keys::{Combo, Shortcut, WIN};
 use smooth_core::stash::StashKind;
 use smooth_core::store::KeptTimer;
+use smooth_core::themes::{self, Skin};
 use smooth_core::usage::{self, Turn};
 use smooth_core::{rect, Rect};
 use smooth_motion::{Motion, Speed, Style};
@@ -1195,6 +1196,15 @@ impl App {
                 c.bar.icons.insert(id.clone(), path.clone());
             }),
             Msg::Picked(p) => self.picked(p),
+            Msg::Theme(Some(s)) => {
+                if self.add_theme(s.clone()) {
+                    self.wear(&s);
+                }
+                self.open(What::Settings(Page::Themes), None, None);
+            }
+            Msg::Theme(None) => self.say(tr("This is not a KJH Clean theme"), tr("Nothing was changed")),
+            Msg::ThemeKept(Ok(file)) => self.say(tr("The theme was saved"), &file),
+            Msg::ThemeKept(Err(e)) => self.say(tr("That did not work"), &e),
         }
     }
 
@@ -1219,6 +1229,28 @@ impl App {
             reduced: !sys.animations || cfg.look.light,
         };
         self.st.pal = Palette::new(dark, accent, cfg.look.tint);
+    }
+    /// Put on a theme. A look that is in no list yet would be lost, so it can be had back.
+    pub fn wear(&mut self, s: &Skin) {
+        let now = Skin::of(&self.st.cfg.look, "");
+        if !themes::ready().iter().chain(&self.st.cfg.themes).any(|t| t.alike(&now)) {
+            self.st.worn = Some(now);
+        }
+        self.set(|c| s.wear(&mut c.look));
+    }
+    /// Among one's own, unless it is there already. `false` when there is no room.
+    pub fn add_theme(&mut self, mut s: Skin) -> bool {
+        let own = &self.st.cfg.themes;
+        if own.iter().any(|t| t.alike(&s) && t.name == s.name) {
+            return true;
+        }
+        if own.len() >= themes::MOST {
+            self.say(tr("There is no room for more themes"), tr("Delete one first"));
+            return false;
+        }
+        s.name = themes::free_name(own, &s.name);
+        self.set(|c| c.themes.push(s));
+        true
     }
     /// Without transparency in Windows there is nothing to blur.
     fn solid(&self) -> bool {

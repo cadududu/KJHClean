@@ -18,6 +18,7 @@ pub mod search;
 pub mod stash;
 pub mod store;
 pub mod tasks;
+pub mod themes;
 pub mod toast;
 pub mod usage;
 pub mod widgets;

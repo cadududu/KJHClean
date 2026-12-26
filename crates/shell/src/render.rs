@@ -192,6 +192,16 @@ fn pick(st: &mut State, name: &str) -> Option<Vec<What>> {
         "welcome0" => What::Welcome(0),
         "welcome1" => What::Welcome(1),
         "welcome2" => What::Welcome(2),
+        "themes" => {
+            let mut own = smooth_core::themes::ready().split_off(5);
+            own.truncate(2);
+            (own[0].name, own[1].name) = ("Praia".into(), "Do meu amigo".into());
+            (own[0].accent, own[1].theme) = ("#2dd4bf".into(), smooth_core::config::Theme::Light);
+            st.worn = Some(own[1].clone());
+            st.cfg.themes = own;
+            smooth_core::themes::ready()[1].wear(&mut st.cfg.look);
+            What::Settings(Page::Themes)
+        }
         "recording" => {
             st.cfg.keys.home = Combo { with: CTRL | ALT, key: 0x48 };
             st.cfg.keys.todo = Combo::win('D');
@@ -320,7 +330,9 @@ pub fn view(p: &mut Painter, st: &State, ctx: Ctx, w: &What, r: Rect) -> Out {
         }
         if let Some((r, h)) = out.body {
             p.clip(r);
-            p.inner(rect(r.x, r.y, r.w, h), |p| {
+            // `KJH_SCROLL` in the environment shows what is further down.
+            let down = std::env::var("KJH_SCROLL").ok().and_then(|s| s.parse::<f32>().ok()).unwrap_or(0.0).clamp(0.0, (h - r.h).max(0.0));
+            p.inner(rect(r.x, r.y - down, r.w, h), |p| {
                 let mut ui = Ui::new(p, st, ctx);
                 views::body(&mut ui, w);
                 let o = ui.out;

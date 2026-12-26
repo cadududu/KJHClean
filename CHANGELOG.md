@@ -1,5 +1,13 @@
 # Mudanças
 
+## KJH Clean 0.5.24
+
+### Novo
+
+- **Galeria de temas.** Em *Configurações → Temas* há nove prontos, cada um com uma prévia. Um clique usa o tema, e dá para voltar à aparência que você tinha.
+- **Temas para compartilhar.** Salve a sua aparência com um nome e guarde como arquivo `.kjhtheme` para passar a alguém. Quem recebe abre em *Abrir um tema*.
+- Um tema muda só a aparência. O arquivo não leva nenhum dado seu e não consegue mexer em mais nada.
+
 ## KJH Clean 0.5.23
 
 ### Novo

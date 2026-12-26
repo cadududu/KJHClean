@@ -74,6 +74,10 @@ A lista completa está em [CHANGELOG.md](CHANGELOG.md).
 |:-:|:-:|:-:|
 | <img src="docs/images/inicio.png" width="270" alt="Painel principal com música, foco, itens copiados e agenda"> | <img src="docs/images/pasta.png" width="270" alt="Uma pasta de aplicativos aberta"> | <img src="docs/images/relogio.png" width="270" alt="Cidades do relógio mundial"> |
 
+| Galeria de temas |
+|:-:|
+| <img src="docs/images/temas.png" width="640" alt="Galeria de temas, cada um com uma prévia da barra"> |
+
 | Tema escuro | Tema claro |
 |:-:|:-:|
 | <img src="docs/images/ajustes-escuro.png" alt="Configurações de aparência no tema escuro"> | <img src="docs/images/ajustes-claro.png" alt="Configurações da barra no tema claro"> |
@@ -104,6 +108,8 @@ kjh-clean.exe --uninstall  remove
 | <kbd>Alt</kbd>+<kbd>Tab</kbd> | janelas abertas |
 
 As combinações com <kbd>A</kbd>, <kbd>B</kbd>, <kbd>S</kbd> e <kbd>V</kbd> podem ser trocadas em *Configurações → Atalhos*, onde também dá para criar outras.
+
+Em *Configurações → Temas* há aparências prontas. A sua pode ser salva como arquivo `.kjhtheme` e passada a outra pessoa.
 
 As ilhas são ligadas em *Configurações → Ilhas*. Arraste-as para mudar a ordem.
 

@@ -8,6 +8,7 @@ use crate::views::bar::{PANES, START};
 use smooth_core::config::*;
 use smooth_core::i18n::{plural, tr};
 use smooth_core::keys::{Keys, Shortcut, Trouble, WIN};
+use smooth_core::themes::{self, Skin};
 use smooth_core::usage::seats;
 use smooth_core::{rect, Rect};
 use std::rc::Rc;
@@ -20,6 +21,7 @@ fn page(p: Page) -> (char, &'static str) {
     match p {
         Page::General => (g::SETTINGS, tr("General")),
         Page::Look => (g::BRUSH, tr("Appearance")),
+        Page::Themes => (g::COLOUR, tr("Themes")),
         Page::Bar => (g::APPS, tr("Bar")),
         Page::Islands => (g::PIECES, tr("Islands")),
         Page::Home => (g::HOME, tr("Pill and panel")),
@@ -145,6 +147,35 @@ impl List<'_, '_, '_> {
             }
         }
     }
+    /// Themes, three in a row. One's own can be written to a file or thrown away.
+    fn skins(&mut self, all: &[Skin], own: bool) {
+        let (st, c) = (self.ui.st, self.ui.c);
+        let now = Skin::of(&st.cfg.look, "");
+        for (row, some) in all.chunks(3).enumerate() {
+            let line = self.a.cut_top(118.0).inset(0.0, 4.0);
+            if self.dry {
+                continue;
+            }
+            for ((n, s), r) in some.iter().enumerate().map(|(i, s)| (row * 3 + i, s)).zip(line.columns(3, 8.0)) {
+                let on = s.alike(&now);
+                let name = if own { s.name.as_str() } else { ready_name(n) };
+                self.ui.p.fill(r, 14.0, c.card);
+                self.ui.spot(r, name, 14.0, Act::Wear(s.clone())).role = Role::Radio(on);
+                let mut q = r.inset(6.0, 6.0);
+                miniature(self.ui, q.cut_top(66.0), s);
+                let mut q = q.inset(8.0, 0.0);
+                if own {
+                    for (gl, what, act) in [(g::DELETE, tr("Delete"), Act::DropTheme(n)), (g::SAVE, tr("Save as a file"), Act::KeepTheme(n))] {
+                        self.ui.icon_button(q.cut_right(26.0).center(26.0, 26.0), gl, what, act).detail = name.into();
+                    }
+                }
+                self.ui.text(name, q, 13.0, if on { 600 } else { 400 }, c.text);
+                if on {
+                    self.ui.p.stroke(r.inset(1.0, 1.0), 13.0, 2.0, c.accent);
+                }
+            }
+        }
+    }
     fn pick(&mut self, title: &str, sub: &str, items: &[Pick]) {
         let w = items.iter().map(|i| self.ui.p.measure(i.0, 12.5, 600)).fold(0.0, f32::max) + 26.0;
         let w = (w * items.len() as f32).min((self.a.w - 32.0) * 0.62);
@@ -254,6 +285,44 @@ pub fn language_name(l: Language) -> &'static str {
         Language::Russian => "Русский",
     }
 }
+/// In the order of `themes::ready`.
+fn ready_name(n: usize) -> &'static str {
+    let all = [tr("Original"), tr("Midnight"), tr("Snow"), tr("Clear glass"), tr("Graphite"), tr("Sunset"), tr("Forest"), tr("Lavender"), tr("Cherry")];
+    all.get(n).copied().unwrap_or_default()
+}
+/// A desktop with the bar on it, as this theme shows it.
+fn miniature(ui: &mut Ui, r: Rect, s: &Skin) {
+    use smooth_core::color::{rgb, Color, Palette};
+    let dark = match s.theme {
+        Theme::Dark => true,
+        Theme::Light => false,
+        Theme::Auto => ui.st.look.dark,
+    };
+    let c = Palette::new(dark, Color::parse(&s.accent).unwrap_or(ui.st.accent), s.tint);
+    ui.p.fill_gradient(r, 10.0, &[(0.0, rgb(0x3d5a99)), (0.55, rgb(0x8a6aa8)), (1.0, rgb(0xd98a7a))], true);
+    let bar = rect(r.x + 10.0, r.cy() - 11.0, r.w - 20.0, 22.0);
+    let glass = if s.glass == Glass::Solid { c.solid } else { c.tint.0 };
+    let deep = match s.shadow {
+        Shadow::Off => 0.0,
+        Shadow::Soft => 0.12,
+        Shadow::Strong => 0.28,
+    };
+    let island = |x: f32, w: f32| {
+        let i = rect(x, bar.y, w, bar.h);
+        ui.p.fill(rect(i.x - 1.0, i.y + 1.0, i.w + 2.0, i.h + 2.0), 12.0, Color::BLACK.alpha(deep));
+        ui.p.fill(i, 11.0, glass);
+        i
+    };
+    let clock = island(bar.x, 38.0);
+    ui.p.fill(rect(clock.x + 9.0, clock.cy() - 2.0, 20.0, 4.0), 2.0, c.text);
+    let apps = island(bar.right() - 50.0, 50.0);
+    for (i, col) in [c.accent, c.dim, c.dim].into_iter().enumerate() {
+        ui.p.circle(apps.x + 13.0 + i as f32 * 12.0, apps.cy(), 4.0, col);
+    }
+    let pill = island(clock.right() + 6.0, apps.x - clock.right() - 12.0);
+    ui.p.circle(pill.x + 12.0, pill.cy(), 5.0, c.accent);
+    ui.p.fill(rect(pill.x + 22.0, pill.cy() - 2.0, (pill.w - 32.0).max(0.0), 4.0), 2.0, c.dim);
+}
 fn shortcut_name(s: Shortcut) -> &'static str {
     match s {
         Shortcut::Search => tr("Start and search"),
@@ -350,6 +419,21 @@ fn rows(l: &mut List, p: Page) {
             l.pick(tr("Speed"), "", picks!(cfg.look.speed, look.speed; tr("Relaxed") => MotionSpeed::Relaxed, tr("Normal") => MotionSpeed::Normal, tr("Snappy") => MotionSpeed::Snappy));
             if !st.look.animations {
                 l.note(tr("Animation effects are switched off in Windows, so everything appears at once here too."));
+            }
+        }
+        Page::Themes => {
+            l.note(tr("A theme changes colours, glass, shadows, typeface and motion, and nothing else."));
+            if let Some(w) = st.worn.as_ref().filter(|w| !w.alike(&Skin::of(&cfg.look, ""))) {
+                l.button(tr("Your look from before the theme"), "", tr("Restore"), Act::Wear(w.clone()));
+            }
+            l.section(tr("Ready to use"));
+            l.skins(&themes::ready(), false);
+            l.section(tr("Your themes"));
+            l.skins(&cfg.themes, true);
+            l.field(tr("Save the look you have now"), tr("Write a name and press Enter"), Field::Theme, tr("Name of the theme"));
+            l.button(tr("Open a theme"), tr("A .kjhtheme file that somebody gave you"), tr("Choose…"), Act::OpenTheme);
+            if !cfg.themes.is_empty() {
+                l.note(tr("To give one to somebody, save it as a file. It holds the look only, nothing about you."));
             }
         }
         Page::Bar => {

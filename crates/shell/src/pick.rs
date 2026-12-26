@@ -2,6 +2,7 @@
 use crate::jobs::{Link, Msg};
 use smooth_core::color::Color;
 use smooth_core::i18n::tr;
+use smooth_core::themes::ENDING;
 use std::sync::atomic::{AtomicI64, AtomicU8, Ordering::SeqCst};
 use windows::core::*;
 use windows::Win32::Foundation::*;
@@ -12,16 +13,34 @@ use windows::Win32::UI::Shell::Common::COMDLG_FILTERSPEC;
 use windows::Win32::UI::Shell::*;
 use windows::Win32::UI::WindowsAndMessaging::*;
 
-/// Blocks, so call it on its own thread.
+/// A picture. Blocks, so call it on its own thread.
 pub fn file() -> Option<String> {
+    ask(&FileOpenDialog, tr("Picture"), "*.png;*.ico;*.jpg;*.jpeg;*.webp;*.bmp", None)
+}
+/// A theme to open, or the place for one with this file name. Blocks as well.
+pub fn theme(save: Option<&str>) -> Option<String> {
+    ask(if save.is_some() { &FileSaveDialog } else { &FileOpenDialog }, tr("KJH Clean theme"), &format!("*.{ENDING}"), save)
+}
+fn ask(dialog: &GUID, kind: &str, files: &str, name: Option<&str>) -> Option<String> {
+    unsafe {
+        let d = prepare(dialog, kind, files, name).ok()?;
+        d.Show(None).ok()?;
+        d.GetResult().ok()?.GetDisplayName(SIGDN_FILESYSPATH).ok().map(smooth_platform::util::take)
+    }
+}
+/// Everything but showing it.
+fn prepare(dialog: &GUID, kind: &str, files: &str, name: Option<&str>) -> Result<IFileDialog> {
     unsafe {
         CoUninitialize();
         let _ = CoInitializeEx(None, COINIT_APARTMENTTHREADED);
-        let d: IFileOpenDialog = CoCreateInstance(&FileOpenDialog, None, CLSCTX_ALL).ok()?;
-        let name = HSTRING::from(tr("Picture"));
-        d.SetFileTypes(&[COMDLG_FILTERSPEC { pszName: PCWSTR(name.as_ptr()), pszSpec: w!("*.png;*.ico;*.jpg;*.jpeg;*.webp;*.bmp") }]).ok()?;
-        d.Show(None).ok()?;
-        d.GetResult().ok()?.GetDisplayName(SIGDN_FILESYSPATH).ok().map(smooth_platform::util::take)
+        let d: IFileDialog = CoCreateInstance(dialog, None, CLSCTX_ALL)?;
+        let (kind, files) = (HSTRING::from(kind), HSTRING::from(files));
+        d.SetFileTypes(&[COMDLG_FILTERSPEC { pszName: PCWSTR(kind.as_ptr()), pszSpec: PCWSTR(files.as_ptr()) }])?;
+        if let Some(n) = name {
+            d.SetDefaultExtension(&HSTRING::from(ENDING))?;
+            d.SetFileName(&HSTRING::from(n))?;
+        }
+        Ok(d)
     }
 }
 
@@ -116,4 +135,20 @@ pub fn colour(link: &Link) {
         }
         STATE.store(IDLE, SeqCst);
     });
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn dialogs_for_themes() {
+        // On a thread of its own, as in the program. Nothing appears on the screen.
+        std::thread::spawn(|| unsafe {
+            prepare(&FileOpenDialog, "x", "*.kjhtheme", None).unwrap();
+            let d = prepare(&FileSaveDialog, "x", "*.kjhtheme", Some("Praia.kjhtheme")).unwrap();
+            assert!(smooth_platform::util::take(d.GetFileName().unwrap()).starts_with("Praia"));
+        })
+        .join()
+        .unwrap();
+    }
 }

@@ -421,6 +421,22 @@ impl App {
                 self.set(|c| c.weather.town = Some(t));
             }
             Act::Set(f) => self.set(|c| f(c)),
+            Act::Wear(s) => self.wear(&s),
+            Act::OpenTheme => {
+                self.close(false);
+                jobs::open_theme(&self.link);
+            }
+            Act::KeepTheme(n) => {
+                if let Some(s) = self.st.cfg.themes.get(n).cloned() {
+                    self.close(false);
+                    jobs::keep_theme(&self.link, s);
+                }
+            }
+            Act::DropTheme(n) => self.set(|c| {
+                if n < c.themes.len() {
+                    c.themes.remove(n);
+                }
+            }),
             // A second click changes one's mind.
             Act::Record(s) => self.record(Some(s).filter(|s| self.st.recording.is_none_or(|r| r.0 != *s))),
             Act::Leave => {
@@ -631,6 +647,13 @@ impl App {
                     });
                 } else if !from.is_empty() {
                     self.say(tr("There is no such file"), &from);
+                }
+            }
+            Field::Theme => {
+                let s = smooth_core::themes::Skin::of(&self.st.cfg.look, &text);
+                if !s.name.is_empty() && self.add_theme(s) {
+                    clear(self);
+                    self.set_field(None);
                 }
             }
             Field::Name | Field::Folder | Field::Font | Field::Github => self.set_field(None),

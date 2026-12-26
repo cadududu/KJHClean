@@ -10,6 +10,7 @@ use smooth_core::lyrics::{self, Lyrics};
 use smooth_core::removal::Remove;
 use smooth_core::stash::{is_shot, Picture, StashKind};
 use smooth_core::store::text_limited;
+use smooth_core::themes::{self, Skin};
 use smooth_core::usage::{self, Plan};
 use smooth_core::widgets::{self, Reading};
 use smooth_platform as os;
@@ -68,6 +69,10 @@ pub enum Msg {
     Wallpaper(Pixels, Option<Color>, Vec<(isize, Pixels)>),
     Wallpapers(Vec<String>),
     ChosenIcon(String, String),
+    /// Out of a file; `None` if that was no theme.
+    Theme(Option<Skin>),
+    /// The name of the file it was written to, or what went wrong.
+    ThemeKept(Result<String, String>),
     /// Colour under the pointer while picking; `true` when it was clicked.
     Picked(Option<(Color, i32, i32, bool)>),
 }
@@ -480,6 +485,29 @@ pub fn choose_icon(link: &Link, id: String) {
             // The picture of Start is kept, whatever becomes of the file.
             let p = if id == crate::views::bar::START { keep_start(&p).unwrap_or(p) } else { p };
             link.send(Msg::ChosenIcon(id, p));
+        }
+    });
+}
+
+/// Let the user open a theme.
+pub fn open_theme(link: &Link) {
+    let link = link.clone();
+    thread("theme", move || {
+        if let Some(p) = crate::pick::theme(None) {
+            let p = std::path::Path::new(&p);
+            let name = p.file_stem().unwrap_or_default().to_string_lossy();
+            link.send(Msg::Theme(smooth_core::store::text_limited(p, themes::LARGEST).ok().and_then(|t| Skin::parse(&t, &name))));
+        }
+    });
+}
+/// Let the user say where this one goes.
+pub fn keep_theme(link: &Link, s: Skin) {
+    let link = link.clone();
+    thread("theme", move || {
+        if let Some(p) = crate::pick::theme(Some(&s.file())) {
+            let p = std::path::Path::new(&p);
+            let done = smooth_core::store::write_atomic(p, s.text().as_bytes());
+            link.send(Msg::ThemeKept(done.map(|_| p.file_name().unwrap_or_default().to_string_lossy().into_owned()).map_err(|e| e.to_string())));
         }
     });
 }
