@@ -44,6 +44,8 @@ pub enum Grab {
     App(String, isize),
     /// And the islands as they were, here and on the other screens.
     Island(Island, Order),
+    /// An island in the editor of the settings.
+    Piece(Island),
     /// Pressed on an empty part of an island.
     Edge(Island, f32, f32),
     /// An edge of the pill or the apps being pulled.
@@ -183,6 +185,14 @@ impl App {
                         self.feel(n, Slot::Bar(i), place, None);
                         self.lift_island(n, i, (x, y));
                     }
+                    (Slot::Sheet, None) if far > APP_DRAG && self.piece(n, *place).is_some() => {
+                        let place = *place;
+                        let Some(i) = self.piece(n, place) else { return };
+                        self.feel(n, Slot::Sheet, place, None);
+                        self.hide_tip();
+                        self.grab = Grab::Piece(i);
+                        self.drag_piece(n, i, x, y);
+                    }
                     // Pulled out of its folder, it is on the bar at once.
                     (Slot::Pop, Some(key)) if far > WINDOW_DRAG && matches!(self.panel(), Some(What::Folder(_))) => {
                         let place = *place;
@@ -230,6 +240,10 @@ impl App {
             Grab::Island(i, _) => {
                 let i = *i;
                 self.drag_island(n, i, (x, y));
+            }
+            Grab::Piece(i) => {
+                let i = *i;
+                self.drag_piece(n, i, x, y);
             }
             Grab::Width(p) => {
                 let p = *p;
@@ -599,6 +613,10 @@ impl App {
                     self.set(|c| c.bar.edge = e);
                 }
             }
+            Grab::Piece(i) => {
+                self.drag_piece(n, i, x, y);
+                self.drop_piece(n);
+            }
             Grab::Window => self.drop_window(),
             // On its way nobody was told where it is; screen readers have to know now.
             Grab::Sheet(..) => self.dirty |= topic::VIEW,
@@ -632,6 +650,10 @@ impl App {
                 self.screens.iter_mut().for_each(|s| s.toward = None);
                 self.dirty |= topic::VIEW;
                 self.put_back(was);
+            }
+            Grab::Piece(_) => {
+                self.st.pieces.held = None;
+                self.dirty |= topic::VIEW;
             }
             Grab::Window => {
                 self.shown.cargo = None;
@@ -871,6 +893,48 @@ impl App {
         }
     }
 
+    /// The island in the editor at that place.
+    fn piece(&self, n: usize, p: Place) -> Option<Island> {
+        match self.screens[n].spot(Slot::Sheet, p)?.0.act {
+            Act::Piece(i) => Some(i),
+            _ => None,
+        }
+    }
+    fn drag_piece(&mut self, n: usize, i: Island, x: f32, y: f32) {
+        let at = self.screens[n].surface(Slot::Sheet).and_then(|s| s.page.inside(x - s.rect.x, y - s.rect.y));
+        self.st.pieces.held = at.map(|(x, y)| (i, x, y));
+        self.dirty |= topic::VIEW;
+    }
+    fn drop_piece(&mut self, n: usize) {
+        self.dirty |= topic::VIEW;
+        let Some((i, x, y)) = self.st.pieces.held.take() else { return };
+        let to = self.screens[n].surface(Slot::Sheet).and_then(|s| s.page.bins()?.at(x, y));
+        if let Some(to) = to {
+            self.arrange(i, to.map(|t| t.0));
+            self.st.pieces.chosen = Some(i);
+        }
+    }
+    /// Put an island before the one with that number on the bar that is being edited, or take it off.
+    pub fn arrange(&mut self, i: Island, to: Option<usize>) {
+        let other = self.st.arranging_other();
+        let bar = &self.st.cfg.bar;
+        if to.is_none() && !bar.loose(i, other) {
+            return;
+        }
+        let was = bar.islands(other).to_vec();
+        let mut now = was.clone();
+        smooth_core::layout::arrange(&mut now, i, to);
+        if now != was {
+            let undo = &mut self.st.pieces.undo;
+            // Twenty steps back are plenty.
+            if undo.len() == 20 {
+                undo.remove(0);
+            }
+            undo.push([was, now.clone()]);
+            self.set(|c| *c.bar.islands_mut(other) = now);
+        }
+    }
+
     fn wheel(&mut self, h: isize, delta: i32, x: i32, y: i32) {
         let Some(n) = self.index(h) else { return };
         let (x, y) = self.screens[n].point(x, y);
@@ -1012,6 +1076,11 @@ impl App {
         let menu = self.shown.menu.is_some();
         let searching = self.panel() == Some(&What::Start) && !self.st.draft(Field::Search).trim().is_empty();
         match k {
+            // What is being dragged stays where it was, and nothing closes.
+            VK_ESCAPE if matches!(self.grab, Grab::Piece(_)) => {
+                win::capture(None);
+                return self.let_go();
+            }
             VK_ESCAPE if menu => return self.close_menu(),
             VK_ESCAPE => {
                 match self.st.field {

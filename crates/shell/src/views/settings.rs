@@ -147,6 +147,115 @@ impl List<'_, '_, '_> {
             }
         }
     }
+    /// The islands as blocks: those on the bar, in order, and the others below. All of them can be dragged.
+    fn islands(&mut self) {
+        const H: f32 = 34.0;
+        let (st, c) = (self.ui.st, self.ui.c);
+        let (bar, held, other) = (&st.cfg.bar, st.pieces.held, st.arranging_other());
+        let on = bar.islands(other);
+        let off: Vec<Island> = Island::ALL.iter().copied().filter(|i| !on.contains(i)).collect();
+        let mut bins = Bins::default();
+        for (all, title) in [(on, tr("On the bar")), (&off[..], tr("Not on the bar"))] {
+            let here = std::ptr::eq(all, on);
+            self.section(title);
+            let room = self.a.w - 24.0;
+            let wide = |i: &Island| self.ui.p.measure(island_name(*i), 13.0, 600) + if bar.loose(*i, other) { 28.0 } else { 46.0 };
+            let widths: Vec<f32> = all.iter().map(|i| wide(i).ceil()).collect();
+            let places = smooth_core::layout::flow(&widths, room, H, Bins::GAP);
+            let zone = self.a.cut_top(places.last().map_or(H, |r| r.bottom()) + 24.0);
+            if self.dry {
+                continue;
+            }
+            if here {
+                use smooth_core::color::rgb;
+                self.ui.p.fill_gradient(zone, 16.0, &[(0.0, rgb(0x3d5a99)), (0.55, rgb(0x8a6aa8)), (1.0, rgb(0xd98a7a))], true);
+            } else {
+                self.ui.p.fill(zone, 16.0, c.well);
+            }
+            let places: Vec<Rect> = places.iter().map(|r| r.offset(zone.x + 12.0, zone.y + 12.0)).collect();
+            for (i, r) in all.iter().copied().zip(&places) {
+                let name = island_name(i);
+                let gone = held.is_some_and(|h| h.0 == i);
+                if !gone {
+                    self.block(i, *r, here, other);
+                } else {
+                    self.ui.p.stroke(r.inset(1.0, 1.0), H / 2.0, 1.5, c.dim);
+                }
+                let s = self.ui.spot(*r, name, H / 2.0, Act::Piece(i));
+                s.detail = title.into();
+                if here {
+                    s.role = Role::Radio(st.pieces.chosen == Some(i));
+                }
+            }
+            if all.is_empty() {
+                self.ui.center(tr("All of them are on the bar"), zone, 12.5, 400, c.faint);
+            }
+            if here {
+                (bins.bar, bins.on) = (zone, places);
+            } else {
+                bins.shelf = zone;
+            }
+        }
+        if self.dry {
+            return;
+        }
+        if let Some((i, x, y)) = held {
+            match bins.at(x, y) {
+                Some(Some((_, line))) => self.ui.p.fill(line.center(3.0, line.h), 1.5, smooth_core::color::Color::WHITE),
+                Some(None) if bar.loose(i, other) => self.ui.p.stroke(bins.shelf.inset(1.0, 1.0), 15.0, 2.0, c.accent),
+                _ => {}
+            }
+        }
+        self.ui.out.bins = Some(bins);
+    }
+    fn block(&mut self, i: Island, r: Rect, on: bool, other: bool) {
+        let (st, c) = (self.ui.st, self.ui.c);
+        let q = r.h / 2.0;
+        self.ui.p.fill(r, q, if on { c.solid } else { c.raised });
+        if on && st.pieces.chosen == Some(i) {
+            self.ui.p.stroke(r.inset(1.0, 1.0), q - 1.0, 2.0, c.accent);
+        }
+        let mut a = r.inset(14.0, 0.0);
+        if !st.cfg.bar.loose(i, other) {
+            self.ui.p.icon(g::LOCK, a.cut_right(12.0), 11.0, c.dim);
+        }
+        self.ui.text(island_name(i), a, 13.0, 600, c.text);
+    }
+    /// What can be done with the island that was clicked, without dragging anything.
+    fn chosen(&mut self) {
+        let st = self.ui.st;
+        let (bar, other) = (&st.cfg.bar, st.arranging_other());
+        let on = bar.islands(other);
+        let Some((i, at)) = st.pieces.chosen.and_then(|i| Some((i, on.iter().position(|x| *x == i)?))) else {
+            return self.note(tr("Drag them where you want them, here or on the bar itself. Click one for more."));
+        };
+        let loose = bar.loose(i, other);
+        let off = tr("Remove");
+        let w = if loose { self.ui.p.measure(off, 13.0, 600) + 32.0 } else { 0.0 };
+        if let Some(mut q) = self.row(island_name(i), if loose { "" } else { tr("Always on the bar") }, w + 84.0) {
+            if loose {
+                self.ui.button(q.cut_right(w).center(w, 32.0), None, off, Kind::Normal, Act::Arrange(i, None)).detail = island_name(i).into();
+                q.cut_right(8.0);
+            }
+            for (gl, what, to) in [(g::RIGHT, tr("Move forward"), at + 2), (g::LEFT, tr("Move back"), at.saturating_sub(1))] {
+                self.ui.icon_button(q.cut_right(34.0).center(32.0, 32.0), gl, what, Act::Arrange(i, Some(to))).detail = island_name(i).into();
+            }
+        }
+        // Down the side of a screen all of them are as wide as the bar.
+        if i.steps() > 0 && !bar.edge.upright() {
+            let now = bar.small(i);
+            let all = [tr("Normal"), tr("Small"), tr("Smallest")];
+            let all: Vec<Pick> = (0..=i.steps())
+                .map(|n| {
+                    let to = move |c: &mut Config| {
+                        c.bar.small.insert(i, n);
+                    };
+                    (all[n as usize], n == now, Rc::new(to) as Change)
+                })
+                .collect();
+            self.pick(tr("Size"), "", &all);
+        }
+    }
     /// Themes, three in a row. One's own can be written to a file or thrown away.
     fn skins(&mut self, all: &[Skin], own: bool) {
         let (st, c) = (self.ui.st, self.ui.c);
@@ -472,33 +581,31 @@ fn rows(l: &mut List, p: Page) {
             }
         }
         Page::Islands => {
-            l.section(tr("Islands"));
-            l.note(tr("Drag islands along the bar to arrange them."));
+            if cfg.bar.all_screens && cfg.bar.others.is_some() {
+                let other = st.arranging_other();
+                let r = l.a.cut_top(42.0).inset(0.0, 3.0);
+                if !l.dry {
+                    l.ui.segments(r, &[(tr("Main screen").into(), !other, Act::ArrangeOther(false)), (tr("Other screens").into(), other, Act::ArrangeOther(true))]);
+                }
+            }
+            l.islands();
+            l.a.cut_top(6.0);
+            l.chosen();
+            // Only while nothing else has changed them since.
+            if st.pieces.undo.last().is_some_and(|u| u[1] == cfg.bar.islands(st.arranging_other())) {
+                l.button(tr("Last change"), "", tr("Undo"), Act::ArrangeUndo);
+            }
             if cfg.bar.all_screens {
-                l.toggle(tr("Other screens have their own islands"), tr("Choose them below, or drag them there"), cfg.bar.others.is_some(), |c| {
+                l.toggle(tr("Other screens have their own islands"), tr("Choose them above, or drag them there"), cfg.bar.others.is_some(), |c| {
                     c.bar.others = if c.bar.others.is_some() { None } else { Some(c.bar.order.clone()) }
                 });
             }
-            let all = Island::ALL.iter().copied().filter(|i| !i.fixed()).map(|i| {
-                let on = cfg.bar.order.contains(&i);
-                (island_name(i), on, Act::Set(Rc::new(move |c: &mut Config| if on { c.bar.order.retain(|x| *x != i) } else { c.bar.order.push(i) })))
-            });
-            l.grid(all.collect());
-            if let (Some(own), true) = (&cfg.bar.others, cfg.bar.all_screens) {
-                l.section(tr("Islands on the other screens"));
-                let all = Island::ALL.iter().copied().filter(|i| !i.fixed() || *i == Island::Apps).map(|i| {
-                    let on = own.contains(&i);
-                    let flip = move |c: &mut Config| {
-                        let v = c.bar.islands_mut(true);
-                        if on {
-                            v.retain(|x| *x != i)
-                        } else {
-                            v.push(i)
-                        }
-                    };
-                    (island_name(i), on, Act::Set(Rc::new(flip)))
-                });
-                l.grid(all.collect());
+            if let (Some((i, x, y)), false) = (st.pieces.held, l.dry) {
+                // On top of everything, but the line that shows where it goes stays in sight.
+                let w = l.ui.p.measure(island_name(i), 13.0, 600) + if cfg.bar.loose(i, st.arranging_other()) { 28.0 } else { 46.0 };
+                let r = rect(x - w / 2.0, y + 8.0, w, 34.0);
+                l.ui.p.fill(rect(r.x - 2.0, r.y + 2.0, r.w + 4.0, r.h + 2.0), 19.0, smooth_core::color::Color::BLACK.alpha(0.3));
+                l.block(i, r, true, st.arranging_other());
             }
         }
         Page::Home => {

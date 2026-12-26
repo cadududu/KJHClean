@@ -599,6 +599,10 @@ pub const PILL: (f32, f32) = (170.0, 640.0);
 pub const FOLDER: &str = "folder:";
 
 impl Bar {
+    /// Whether an island can be taken off the bar, of the main screen or of the others.
+    pub fn loose(&self, i: Island, other: bool) -> bool {
+        !i.fixed() || other && i == Island::Apps
+    }
     pub fn small(&self, i: Island) -> u8 {
         self.small.get(&i).copied().unwrap_or(0).min(i.steps())
     }

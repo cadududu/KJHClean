@@ -643,6 +643,13 @@ impl Page {
             _ => r,
         })
     }
+    /// A point of the page in the scrolled part, whether it can be seen or not.
+    pub fn inside(&self, x: f32, y: f32) -> Option<(f32, f32)> {
+        self.body.as_ref().map(|b| (x - b.area.x, y - b.area.y + b.scroll))
+    }
+    pub fn bins(&self) -> Option<&crate::ui::Bins> {
+        self.body.as_ref()?.out.bins.as_ref()
+    }
     /// Whether something in the scrolled part can be seen.
     pub fn in_view(&self, r: Rect) -> bool {
         self.body.as_ref().is_none_or(|b| r.bottom() > b.area.y + 2.0 && r.y < b.area.bottom() - 2.0)

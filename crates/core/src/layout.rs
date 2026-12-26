@@ -83,6 +83,43 @@ pub fn move_item<T>(v: &mut Vec<T>, from: usize, to: usize) {
     }
 }
 
+/// Things of these widths from left to right, in as many rows as they need.
+pub fn flow(widths: &[f32], width: f32, h: f32, gap: f32) -> Vec<Rect> {
+    let (mut x, mut y) = (0.0, 0.0);
+    let mut out = Vec::with_capacity(widths.len());
+    for w in widths {
+        let w = w.min(width);
+        if x > 0.0 && x + w > width {
+            (x, y) = (0.0, y + h + gap);
+        }
+        out.push(rect(x, y, w, h));
+        x += w + gap;
+    }
+    out
+}
+
+/// Where something dropped at a point goes among things that stand in rows: how many come before it,
+/// and the line between its neighbours, `gap` wide.
+pub fn among(all: &[Rect], x: f32, y: f32, gap: f32) -> (usize, Rect) {
+    let off = |r: &Rect| (r.cy() - y).abs();
+    let Some(row) = all.iter().min_by(|a, b| off(a).total_cmp(&off(b))).map(|r| r.y) else { return (0, Rect::default()) };
+    let here = || all.iter().enumerate().filter(|r| r.1.y == row);
+    match here().find(|r| r.1.cx() > x) {
+        Some((i, r)) => (i, rect(r.x - gap, r.y, gap, r.h)),
+        None => here().next_back().map_or((0, Rect::default()), |(i, r)| (i + 1, rect(r.right(), r.y, gap, r.h))),
+    }
+}
+
+/// Put `who` before the thing that is at `to` now, or take it out.
+pub fn arrange<K: PartialEq>(order: &mut Vec<K>, who: K, to: Option<usize>) {
+    let from = order.iter().position(|k| *k == who);
+    order.retain(|k| *k != who);
+    if let Some(to) = to {
+        let to = to - from.is_some_and(|f| f < to) as usize;
+        order.insert(to.min(order.len()), who);
+    }
+}
+
 /// Where a window of that size goes when it is dropped at a point: around it, but never over the
 /// edges of `work`, and no larger than that.
 pub fn land(size: (f32, f32), at: (f32, f32), work: Rect) -> Rect {
@@ -94,6 +131,32 @@ pub fn land(size: (f32, f32), at: (f32, f32), work: Rect) -> Rect {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn things_in_rows() {
+        let all = flow(&[100.0, 100.0, 100.0, 400.0], 250.0, 30.0, 10.0);
+        assert_eq!(all, [rect(0.0, 0.0, 100.0, 30.0), rect(110.0, 0.0, 100.0, 30.0), rect(0.0, 40.0, 100.0, 30.0), rect(0.0, 80.0, 250.0, 30.0)]);
+        let to = |x, y| among(&all, x, y, 10.0);
+        assert_eq!(to(-50.0, -50.0).0, 0);
+        assert_eq!(to(60.0, 10.0), (1, rect(100.0, 0.0, 10.0, 30.0)));
+        // Past the end of a row it still belongs to that row.
+        assert_eq!(to(240.0, 10.0), (2, rect(210.0, 0.0, 10.0, 30.0)));
+        assert_eq!(to(10.0, 52.0).0, 2);
+        assert_eq!(to(900.0, 900.0).0, 4);
+        assert_eq!(among(&[], 5.0, 5.0, 10.0).0, 0);
+    }
+    #[test]
+    fn things_change_places() {
+        let go = |who, to| {
+            let mut v = vec!['a', 'b', 'c'];
+            arrange(&mut v, who, to);
+            v.into_iter().collect::<String>()
+        };
+        // Before or after itself nothing changes.
+        for (who, to, then) in [('a', 0, "abc"), ('a', 1, "abc"), ('a', 2, "bac"), ('a', 3, "bca"), ('c', 0, "cab"), ('c', 99, "abc"), ('x', 1, "axbc"), ('x', 99, "abcx")] {
+            assert_eq!(go(who, Some(to)), then, "{who} {to}");
+        }
+        assert_eq!((go('b', None), go('x', None)), ("ac".into(), "abc".into()));
+    }
     #[test]
     fn a_dropped_window_stays_on_its_screen() {
         let work = rect(-1920.0, 360.0, 1920.0, 1040.0);

@@ -202,6 +202,20 @@ fn pick(st: &mut State, name: &str) -> Option<Vec<What>> {
             smooth_core::themes::ready()[1].wear(&mut st.cfg.look);
             What::Settings(Page::Themes)
         }
+        "islands" | "islands-drag" | "islands-other" => {
+            use smooth_core::config::Island;
+            st.cfg.bar.order = vec![Island::Weather, Island::Status, Island::Pill, Island::Apps, Island::Memory, Island::Volume];
+            let was = vec![Island::Status, Island::Pill, Island::Apps];
+            st.pieces.undo = vec![[was.clone(), st.cfg.bar.order.clone()]];
+            st.pieces.chosen = Some(Island::Memory);
+            if name == "islands-drag" {
+                st.pieces.held = Some((Island::Battery, 330.0, 75.0));
+            }
+            if name == "islands-other" {
+                (st.cfg.bar.all_screens, st.cfg.bar.others, st.pieces.other, st.pieces.chosen) = (true, Some(was), true, None);
+            }
+            What::Settings(Page::Islands)
+        }
         "recording" => {
             st.cfg.keys.home = Combo { with: CTRL | ALT, key: 0x48 };
             st.cfg.keys.todo = Combo::win('D');

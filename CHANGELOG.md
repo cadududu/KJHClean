@@ -1,5 +1,14 @@
 # Mudanças
 
+## KJH Clean 0.5.25
+
+### Novo
+
+- **Editor visual de ilhas.** Em *Configurações → Ilhas*, cada ilha é um bloco. Arraste para a barra, para fora dela ou para outra posição; um traço mostra
+  onde vai cair, e Esc desiste. A barra de verdade muda na hora.
+- Um clique em uma ilha mostra os botões para mover, mudar o tamanho e remover, sem precisar arrastar.
+- **Desfazer** volta até vinte mudanças. Com uma barra diferente nos outros monitores, um seletor escolhe qual delas arrumar.
+
 ## KJH Clean 0.5.24
 
 ### Novo

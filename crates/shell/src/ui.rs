@@ -159,9 +159,30 @@ impl PartialEq for Drawn {
     }
 }
 
+/// The places of the editor of the islands.
+#[derive(Clone, Default)]
+pub struct Bins {
+    pub bar: Rect,
+    pub shelf: Rect,
+    /// What is on the bar, in order.
+    pub on: Vec<Rect>,
+}
+impl Bins {
+    pub const GAP: f32 = 8.0;
+    /// Where something dropped there goes: before one on the bar, off the bar, or nowhere.
+    pub fn at(&self, x: f32, y: f32) -> Option<Option<(usize, Rect)>> {
+        if self.bar.contains(x, y) {
+            Some(Some(smooth_core::layout::among(&self.on, x, y, Self::GAP)))
+        } else {
+            self.shelf.contains(x, y).then_some(None)
+        }
+    }
+}
+
 /// Everything a view declares besides what it paints.
 #[derive(Default, Clone)]
 pub struct Out {
+    pub bins: Option<Bins>,
     pub spots: Vec<Spot>,
     /// Where the scrolled part goes and how tall it is.
     pub body: Option<(Rect, f32)>,

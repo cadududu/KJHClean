@@ -145,6 +145,26 @@ impl App {
                 let other = self.screens.iter().any(|s| s.m.id == at.monitor && s.ctx.other);
                 self.set(|c| c.bar.islands_mut(other).retain(|x| *x != i));
             }
+            Act::Piece(i) => {
+                let other = self.st.arranging_other();
+                if !self.st.cfg.bar.islands(other).contains(&i) {
+                    self.arrange(i, Some(usize::MAX));
+                }
+                self.st.pieces.chosen = Some(i);
+                self.dirty |= topic::VIEW;
+            }
+            Act::Arrange(i, to) => self.arrange(i, to),
+            Act::ArrangeUndo => {
+                let other = self.st.arranging_other();
+                if let Some([was, _]) = self.st.pieces.undo.pop() {
+                    self.set(|c| *c.bar.islands_mut(other) = was);
+                }
+                self.dirty |= topic::VIEW;
+            }
+            Act::ArrangeOther(other) => {
+                self.st.pieces = Pieces { other, ..Default::default() };
+                self.dirty |= topic::VIEW;
+            }
             Act::Update | Act::Leave | Act::Autostart(_) | Act::CleanStart(_) | Act::ClaudeSetup if self.run.trial => {
                 self.say(tr("Only trying"), tr("This would change your computer, so it waits until you start KJH Clean for good"));
             }

@@ -78,6 +78,10 @@ A lista completa está em [CHANGELOG.md](CHANGELOG.md).
 |:-:|
 | <img src="docs/images/temas.png" width="640" alt="Galeria de temas, cada um com uma prévia da barra"> |
 
+| Editor de ilhas |
+|:-:|
+| <img src="docs/images/ilhas.png" width="640" alt="Editor de ilhas, com um bloco para cada ilha"> |
+
 | Tema escuro | Tema claro |
 |:-:|:-:|
 | <img src="docs/images/ajustes-escuro.png" alt="Configurações de aparência no tema escuro"> | <img src="docs/images/ajustes-claro.png" alt="Configurações da barra no tema claro"> |
@@ -111,7 +115,7 @@ As combinações com <kbd>A</kbd>, <kbd>B</kbd>, <kbd>S</kbd> e <kbd>V</kbd> pod
 
 Em *Configurações → Temas* há aparências prontas. A sua pode ser salva como arquivo `.kjhtheme` e passada a outra pessoa.
 
-As ilhas são ligadas em *Configurações → Ilhas*. Arraste-as para mudar a ordem.
+Em *Configurações → Ilhas* um editor mostra cada ilha como um bloco: arraste para a barra, para fora dela ou para outra posição. Também dá para arrastar na própria barra.
 
 ## A barra do Windows sempre volta
 

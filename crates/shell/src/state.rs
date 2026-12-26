@@ -199,6 +199,13 @@ pub enum Act {
     Media(os::media::Cmd),
     /// Off the bar with an island, on that screen.
     TakeOff(smooth_core::config::Island),
+    /// Show more about an island in the editor, or put it on the bar.
+    Piece(smooth_core::config::Island),
+    /// Put it before the one with that number, or take it off.
+    Arrange(smooth_core::config::Island, Option<usize>),
+    ArrangeUndo,
+    /// Arrange the bar of the other screens.
+    ArrangeOther(bool),
     /// Look for a newer version, or install the one that was found.
     Update,
     /// Bring the program that plays to the front.
@@ -467,6 +474,7 @@ pub struct State {
     pub selected: usize,
     /// The look before the last theme, if it is saved nowhere.
     pub worn: Option<smooth_core::themes::Skin>,
+    pub pieces: Pieces,
     /// New keys are being chosen for this, and what was wrong with the last ones.
     pub recording: Option<(smooth_core::keys::Shortcut, Option<smooth_core::keys::Trouble>)>,
     pub screen_day: i64,
@@ -558,6 +566,7 @@ impl State {
             sort: Sort::All,
             selected: 0,
             worn: None,
+            pieces: Pieces::default(),
             recording: None,
             screen_day: 0,
             wifi_ask: None,
@@ -773,6 +782,24 @@ impl State {
     }
     pub fn unread(&self) -> usize {
         self.notes.len()
+    }
+}
+
+/// The editor of the islands.
+#[derive(Clone, Default)]
+pub struct Pieces {
+    /// It is about the other screens.
+    pub other: bool,
+    pub chosen: Option<smooth_core::config::Island>,
+    /// What is being dragged, and where the pointer is on the page.
+    pub held: Option<(smooth_core::config::Island, f32, f32)>,
+    /// How the islands stood before and after each change.
+    pub undo: Vec<[Vec<smooth_core::config::Island>; 2]>,
+}
+impl State {
+    /// Whether the islands of the other screens are being arranged.
+    pub fn arranging_other(&self) -> bool {
+        self.pieces.other && self.cfg.bar.all_screens && self.cfg.bar.others.is_some()
     }
 }
 
