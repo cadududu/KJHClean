@@ -391,9 +391,10 @@ fn plan(ui: &mut Ui, r: Rect, p: &Plan) {
         let w = ui.p.measure(&old, 11.5, 400) + 4.0;
         ui.right(&old, h.cut_right(w), 11.5, 400, c.faint);
     }
-    let w = ui.p.measure(&p.name, 14.0, 600).min(h.w) + 7.0;
-    ui.text(&p.name, h.cut_left(w), 14.0, 600, c.text);
-    if p.name != p.maker {
+    let name = st.plan_name(p);
+    let w = ui.p.measure(name, 14.0, 600).min(h.w) + 7.0;
+    ui.text(name, h.cut_left(w), 14.0, 600, c.text);
+    if name != p.maker {
         ui.text(&p.maker, h, 12.0, 400, c.faint);
     }
     for w in &p.windows {
@@ -536,7 +537,7 @@ fn app_windows(ui: &mut Ui, id: &str) {
         if on {
             ui.p.fill(r, 15.0, c.accent.alpha(0.18));
         }
-        ui.spot(r, &w.title, 15.0, Act::Window(w.hwnd)).role = Role::Radio(on);
+        ui.spot(r, &st.called(w), 15.0, Act::Window(w.hwnd)).role = Role::Radio(on);
         preview(ui, w, r, true);
     }
 }
@@ -544,13 +545,14 @@ fn app_windows(ui: &mut Ui, id: &str) {
 fn preview(ui: &mut Ui, w: &Win, r: Rect, closes: bool) {
     let mut h = rect(r.x + 10.0, r.y + 4.0, r.w - 14.0, 28.0);
     let x = h.cut_right(26.0);
+    let name = ui.st.called(w);
     if closes {
-        ui.icon_button(x.center(24.0, 24.0), g::CLOSE, &format!("{} {}", tr("Close"), w.title), Act::CloseWindow(w.hwnd));
+        ui.icon_button(x.center(24.0, 24.0), g::CLOSE, &format!("{} {}", tr("Close"), name), Act::CloseWindow(w.hwnd));
     }
-    ui.text(&w.title, h, 12.0, 400, ui.c.text);
+    ui.text(&name, h, 12.0, 400, ui.c.text);
     let shot = rect(r.x + 8.0, r.y + 34.0, r.w - 16.0, r.h - 42.0);
     ui.p.fill(shot, 9.0, ui.c.card);
-    if !ui.st.flat.contains(&w.hwnd) {
+    if !ui.st.faceless(w.hwnd) {
         ui.out.thumbs.push((w.hwnd, shot));
     } else if let Some(id) = ui.st.owner.get(&w.hwnd) {
         ui.picture(&IconRef::App(id.clone()), shot.center(40.0, 40.0));

@@ -408,7 +408,8 @@ impl App {
             Act::Copy(t) => {
                 if self.copy(&t) {
                     self.close(true);
-                    self.say(tr("Copied"), &t);
+                    let t = if self.st.presenting() { "" } else { &t };
+                    self.say(tr("Copied"), t);
                 }
             }
             Act::Town(t) => {

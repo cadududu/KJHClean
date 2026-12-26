@@ -613,10 +613,41 @@ impl State {
     pub fn pins(&self) -> &[String] {
         self.cfg.bar.pins.as_deref().unwrap_or(&self.taskbar_pins)
     }
+    /// Others see the screen. Whatever is shown of the user's own things goes through the four below.
+    pub fn presenting(&self) -> bool {
+        self.cfg.alerts.presenting
+    }
+    /// What a window is called. Its title may name a document or a person.
+    pub fn called(&self, w: &os::wins::Win) -> String {
+        if self.presenting() {
+            self.owner.get(&w.hwnd).map_or_else(|| os::util::file_stem(&w.exe), |id| self.app_name(id))
+        } else {
+            w.title.clone()
+        }
+    }
+    /// Is there no live picture of this window to show?
+    pub fn faceless(&self, hwnd: isize) -> bool {
+        self.presenting() || self.flat.contains(&hwnd)
+    }
+    /// An account of an AI service, which may carry the name of its owner.
+    pub fn plan_name<'s>(&self, p: &'s smooth_core::usage::Plan) -> &'s str {
+        if self.presenting() {
+            &p.maker
+        } else {
+            &p.name
+        }
+    }
+    /// What the clipboard list shows.
+    pub fn clips_found(&self) -> Vec<u64> {
+        if self.presenting() {
+            return vec![];
+        }
+        self.stash.find(self.draft(Field::Clips), self.sort)
+    }
     pub fn pill(&self) -> Pill {
         let now = Instant::now();
         let toast = self.toast.as_ref().map(|t| t.until).filter(|t| *t > now);
-        let shot = self.shot.map(|s| s.until).filter(|t| *t > now);
+        let shot = self.shot.map(|s| s.until).filter(|t| *t > now && !self.presenting());
         if self.volume_until.is_some_and(|t| t > now) {
             Pill::Volume
         } else if shot.is_some() && shot > toast {
@@ -624,7 +655,7 @@ impl State {
             Pill::Shot
         } else if toast.is_some() {
             Pill::Toast
-        } else if self.code.as_ref().is_some_and(|c| c.until > now) {
+        } else if self.code.as_ref().is_some_and(|c| c.until > now && !self.presenting()) {
             Pill::Code
         } else if self.device.as_ref().is_some_and(|d| d.until > now) {
             Pill::Device
@@ -675,6 +706,11 @@ impl State {
             .collect();
         v.extend(self.own.iter().enumerate().filter(|(_, e)| e.start >= a && e.start < b).map(|(i, e)| (e.start, e.start, e.title.clone(), String::new(), Some(i))));
         v.sort_by(|a, b| a.0.cmp(&b.0).then(a.2.cmp(&b.2)));
+        if self.presenting() {
+            for e in &mut v {
+                (e.2, e.3) = (smooth_core::i18n::tr("Event").into(), String::new());
+            }
+        }
         v
     }
     /// What comes next today: when and what.
@@ -700,6 +736,35 @@ impl State {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn a_presentation_shows_nothing_personal() {
+        use smooth_core::stash::StashKind;
+        let mut st = State::new(Config::default(), os::util::SystemLook { dark: true, transparency: true, animations: true, h24: true });
+        let secret = "Secret salary";
+        let d = Date::new(2026, 12, 25);
+        st.now = d.at(600);
+        st.wins = vec![os::wins::Win { hwnd: 7, exe: r"C:\Apps\writer.exe".into(), title: secret.into(), aumid: String::new(), pid: 1, minimized: false, monitor: 0 }];
+        st.events = vec![Event { title: secret.into(), place: secret.into(), start: d.at(620), end: d.at(660), all_day: false }];
+        st.own = vec![OwnEvent { title: secret.into(), start: d.at(700) }];
+        st.stash.push(StashKind::Text(secret.into()), 0, None);
+        let soon = Instant::now() + std::time::Duration::from_secs(60);
+        st.code = Some(Code { digits: "123456".into(), from: secret.into(), copied: false, until: soon });
+        st.shot = Some(Shot { id: 1, until: soon, away: false });
+        assert!(matches!(st.pill(), Pill::Shot));
+        let told = |st: &State| {
+            let hits: Vec<_> = crate::search::results(st, "secret").into_iter().filter(|h| matches!(h.act, Act::Window(_))).map(|h| h.title).collect();
+            format!("{} {:?} {:?} {hits:?}", st.called(&st.wins[0]), st.agenda(d), st.upcoming())
+        };
+        assert!(told(&st).matches(secret).count() >= 5);
+        assert!(!st.faceless(7) && st.clips_found().len() == 1);
+        st.cfg.alerts.presenting = true;
+        assert!(!told(&st).contains(secret), "{}", told(&st));
+        assert!(st.faceless(7) && st.clips_found().is_empty());
+        assert_eq!(st.called(&st.wins[0]), "writer");
+        assert!(matches!(st.pill(), Pill::Next(0)));
+        // Events can still be told apart and deleted.
+        assert_eq!(st.agenda(d).iter().map(|e| (e.0, e.4)).collect::<Vec<_>>(), [(d.at(620), None), (d.at(700), Some(0))]);
+    }
     #[test]
     fn a_holiday_lasts_all_day() {
         let mut st = State::new(Config::default(), os::util::SystemLook { dark: true, transparency: true, animations: true, h24: true });

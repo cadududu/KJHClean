@@ -103,6 +103,7 @@ pub fn draw(ui: &mut Ui) {
         let rows = rows(st, on);
         if rows == 0 {
             match on {
+                _ if st.presenting() => ui.empty(list, g::HIDE, tr("Hidden while you present"), tr("Switch it off in Quick settings")),
                 Tab::Stash => ui.empty(list, g::STASH, tr("Nothing here yet"), tr("What you copy waits here for you")),
                 Tab::Todo => ui.empty(list, g::TODO, tr("All done"), tr("Write down what you must not forget")),
                 Tab::Notes if st.notes_denied => {
@@ -219,6 +220,7 @@ fn timer(ui: &mut Ui, r: Rect) {
 
 fn rows(st: &State, t: Tab) -> usize {
     match t {
+        _ if st.presenting() => 0,
         Tab::Stash => st.stash.items.len(),
         Tab::Todo => st.todos.len(),
         Tab::Notes => st.notes.len(),

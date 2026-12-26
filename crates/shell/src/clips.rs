@@ -140,7 +140,7 @@ impl App {
     pub fn list_clips(&mut self) {
         let st = &mut self.st;
         let on = st.clips.get(st.selected).copied();
-        st.clips = st.stash.find(st.draft(Field::Clips), st.sort);
+        st.clips = st.clips_found();
         let at = on.and_then(|o| st.clips.iter().position(|c| *c == o));
         st.selected = at.unwrap_or(st.selected.min(st.clips.len().saturating_sub(1)));
         self.dirty |= topic::LISTS;
@@ -295,7 +295,7 @@ impl App {
     // A screenshot on offer.
 
     fn offer(&mut self, id: u64, p: Pixels) {
-        if !self.st.cfg.alerts.shots || self.game {
+        if !self.st.cfg.alerts.shots || self.st.presenting() || self.game {
             return;
         }
         let Some(path) = self.st.stash.get(id).and_then(|i| i.face()).map(str::to_string) else { return };

@@ -73,6 +73,7 @@ pub fn run(args: &[String]) -> Result<()> {
             st.cfg.bar.small = Island::ALL.iter().map(|i| (*i, n)).collect();
         }
         st.trial = has("trial");
+        st.cfg.alerts.presenting = has("present");
         let name = args.first().map_or("bar", |s| s.as_str());
         let Some(list) = pick(&mut st, name) else {
             eprintln!("unknown view: {name}");
@@ -154,7 +155,7 @@ fn pick(st: &mut State, name: &str) -> Option<Vec<What>> {
                 st.stash = Default::default();
             }
             st.field = Some(Field::Clips);
-            st.clips = st.stash.find(st.draft(Field::Clips), st.sort);
+            st.clips = st.clips_found();
             st.selected = st.newest();
             match name {
                 "shot" => What::Shot,

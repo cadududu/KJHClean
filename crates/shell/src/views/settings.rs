@@ -585,6 +585,8 @@ fn rows(l: &mut List, p: Page) {
             l.field("GitHub", tr("Shows public contributions of this user"), Field::Github, tr("User name"));
         }
         Page::Privacy => {
+            l.section(tr("While others see your screen"));
+            l.toggle(tr("Presentation"), tr("Hides notifications, codes, what you copied, lists, window titles and previews"), cfg.alerts.presenting, |c| c.alerts.presenting ^= true);
             l.section(tr("What stays here"));
             l.note(tr("There is no account and no tracking. Notes, codes, clipboard and screen time live in one folder on this PC and are never sent anywhere."));
             l.toggle(tr("Remember what I copy"), tr("Passwords from password managers are always skipped"), cfg.feeds.clipboard, |c| c.feeds.clipboard ^= true);

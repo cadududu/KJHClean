@@ -53,6 +53,9 @@ pub fn draw(ui: &mut Ui) {
     }
 
     if st.clips.is_empty() {
+        if st.presenting() {
+            return ui.empty(a, g::HIDE, tr("Hidden while you present"), tr("Switch it off in Quick settings"));
+        }
         if !st.draft(Field::Clips).trim().is_empty() {
             return ui.empty(a, g::SEARCH, tr("Nothing found"), st.draft(Field::Clips));
         }

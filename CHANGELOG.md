@@ -1,5 +1,15 @@
 # Mudanças
 
+## KJH Clean 0.5.16
+
+### Novo
+
+- *Apresentação*, nas configurações rápidas e em *Configurações → Privacidade*: para quando outras pessoas veem a sua tela. Esconde notificações,
+  códigos, itens copiados, tarefas, nomes de compromissos, arquivos recentes e os títulos e prévias das janelas. Um ícone na barra lembra que está
+  ligada, e nada é apagado: ao desligar, tudo volta.
+
+  Vale para o que o KJH Clean mostra. Os avisos do próprio Windows são desligados nas configurações dele, e os aplicativos abertos continuam visíveis.
+
 ## KJH Clean 0.5.15
 
 ### Novo

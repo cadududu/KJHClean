@@ -1084,7 +1084,7 @@ impl App {
                 self.dirty |= topic::SEARCH;
             }
             Msg::Files(q, v) => {
-                if st.draft(Field::Search).trim() == q {
+                if st.draft(Field::Search).trim() == q && !st.presenting() {
                     st.results.retain(|h| !matches!(h.icon, IconRef::File(_)));
                     st.results.extend(v.iter().map(crate::search::file_hit));
                     crate::search::sort(&mut st.results);
@@ -1759,12 +1759,14 @@ impl App {
             if let Some(d) = smooth_core::codes::find(&format!("{}\n{}", n.title, n.body)) {
                 let from = if n.title.is_empty() { n.app.clone() } else { n.title.clone() };
                 self.keep(StashKind::Code { code: d.clone(), from: from.clone() });
-                self.st.code = Some(Code { digits: d, from, copied: false, until: Instant::now() + CODE });
-                self.dirty |= topic::PILL;
+                if !self.st.presenting() {
+                    self.st.code = Some(Code { digits: d, from, copied: false, until: Instant::now() + CODE });
+                    self.dirty |= topic::PILL;
+                }
                 return;
             }
         }
-        if self.st.cfg.alerts.in_pill && !self.quiet() {
+        if self.st.cfg.alerts.in_pill && !self.st.presenting() && !self.quiet() {
             self.st.toast = Some(Toast { note: n, until: Instant::now() + secs, to: To::Sender });
             self.dirty |= topic::NOTES;
         }
@@ -1830,7 +1832,7 @@ impl App {
                 let is = w.current(now);
                 let was = self.used_up.insert((p.id.clone(), w.label.clone(), w.length), is.used);
                 if let Some(t) = was.and_then(|was| usage::turn(was, is.used)).filter(|_| seat != Seat::Hidden) {
-                    news.push((p.name.clone(), t, is));
+                    news.push((self.st.plan_name(p).to_string(), t, is));
                 }
             }
         }
@@ -1858,7 +1860,7 @@ impl App {
         let Some(a) = news.into_iter().max_by_key(|a| (a.phase.waits(), a.phase == Phase::Failed)).cloned() else { return };
         let app = self.st.t3().map_or(String::new(), |a| a.id.clone());
         let looking = !app.is_empty() && self.st.owner.get(&self.st.active) == Some(&app);
-        if looking || self.quiet() {
+        if looking || self.st.presenting() || self.quiet() {
             return;
         }
         let body = [crate::views::bar::doing(a.phase), a.project.as_str()].into_iter().filter(|t| !t.is_empty()).collect::<Vec<_>>().join(" · ");
@@ -1961,6 +1963,19 @@ impl App {
         if was.feeds.calendars != now.feeds.calendars {
             self.st.events.clear();
             self.later(Tick::Calendars, 0);
+        }
+        if was.alerts.presenting != now.alerts.presenting {
+            // What is already on the screen goes as well.
+            if now.alerts.presenting {
+                (self.st.toast, self.st.code) = (None, None);
+                self.drop_shot();
+                if self.soft && self.panel() == Some(&What::Code) {
+                    self.close(false);
+                }
+            }
+            self.list_clips();
+            self.refresh_search();
+            self.dirty |= topic::ALL;
         }
         if was.alerts.agents != now.alerts.agents {
             self.after(Tick::Agents, 0);

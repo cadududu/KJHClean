@@ -185,7 +185,7 @@ então uma queda de energia deixa a versão antiga ou a nova, nunca metade.
 
 - `kjh-clean --try` abre ao lado da barra do Windows, sem pegar atalhos. Tudo o que ele grava vai para uma pasta temporária, apagada ao fechar
   (`trial.rs`).
-- `kjh-clean --render <tela> saida.png [light] [scale=1.5] [wall=foto.jpg]` desenha uma tela com dados inventados, sem abrir janela: `cover`, `bar`,
+- `kjh-clean --render <tela> saida.png [light] [scale=1.5] [wall=foto.jpg] [present]` desenha uma tela com dados inventados, sem abrir janela: `cover`, `bar`,
   `bar-more`, `home`, `month`, `notes`, `start`, `search`, `clips`, `shot`, `quick`, `wifi`, `sound`, `weather`, `switcher`, `folder`, `settings-look`,
   `widget-clocks`, `pill-timer`…
 - `KJH_HOME` define a pasta de dados. Duas cópias com pastas diferentes podem rodar juntas.
