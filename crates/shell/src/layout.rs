@@ -212,6 +212,37 @@ mod tests {
         }
     }
     #[test]
+    fn a_line_comes_when_it_is_sung() {
+        let (_, mut st) = screen(1920.0, 1080.0);
+        st.cfg.home.lyrics = true;
+        st.lyrics = Some(smooth_core::lyrics::Lyrics { lines: vec![(10.0, "one".into()), (12.0, "two".into()), (14.0, "three".into())] });
+        let playing = |position, playing| smooth_platform::media::Track {
+            app: String::new(),
+            title: "A song".into(),
+            artist: "Somebody".into(),
+            cover: None,
+            playing,
+            position,
+            duration: 13.0,
+            at: std::time::Instant::now(),
+            can_next: true,
+            can_prev: true,
+            can_seek: false,
+            sources: 1,
+        };
+        st.track = Some(playing(11.7, true));
+        assert_eq!(st.lyric(), Some("one"));
+        let wait = st.next_lyric().unwrap();
+        assert!(wait.as_millis() <= 200, "{wait:?}");
+        std::thread::sleep(wait + std::time::Duration::from_millis(1));
+        // Up at once, and not later than it is sung.
+        assert_eq!(st.lyric(), Some("two"));
+        // The last line lies behind the end of the song, and a paused song goes nowhere.
+        assert_eq!(st.next_lyric(), None);
+        st.track = Some(playing(10.5, false));
+        assert_eq!(st.next_lyric(), None);
+    }
+    #[test]
     fn the_song_keeps_its_place_when_its_buttons_come() {
         let sh = shared();
         let (ctx, mut st) = screen(1920.0, 1080.0);

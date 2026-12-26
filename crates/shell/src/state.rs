@@ -21,6 +21,9 @@ use std::rc::Rc;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
+/// Words of a song appear these many seconds early: drawing and reading them takes a moment.
+const AHEAD: f64 = 0.1;
+
 /// Something that can be shown in a piece of glass.
 #[derive(Clone, Debug, PartialEq)]
 pub enum What {
@@ -726,7 +729,15 @@ impl State {
         if !self.cfg.home.lyrics {
             return None;
         }
-        self.lyrics.as_ref()?.at(self.track.as_ref()?.now())
+        self.lyrics.as_ref()?.at(self.track.as_ref()?.now() + AHEAD)
+    }
+    /// How long until another line is sung.
+    pub fn next_lyric(&self) -> Option<Duration> {
+        let t = self.track.as_ref().filter(|t| t.playing && self.cfg.home.lyrics)?;
+        let now = t.now() + AHEAD;
+        let next = self.lyrics.as_ref()?.next(now)?;
+        // The position ends with the song, so what comes after that is never reached.
+        (t.duration <= 0.0 || next < t.duration).then(|| Duration::from_secs_f64(next - now))
     }
     pub fn unread(&self) -> usize {
         self.notes.len()
@@ -747,7 +758,7 @@ mod tests {
         st.events = vec![Event { title: secret.into(), place: secret.into(), start: d.at(620), end: d.at(660), all_day: false }];
         st.own = vec![OwnEvent { title: secret.into(), start: d.at(700) }];
         st.stash.push(StashKind::Text(secret.into()), 0, None);
-        let soon = Instant::now() + std::time::Duration::from_secs(60);
+        let soon = Instant::now() + Duration::from_secs(60);
         st.code = Some(Code { digits: "123456".into(), from: secret.into(), copied: false, until: soon });
         st.shot = Some(Shot { id: 1, until: soon, away: false });
         assert!(matches!(st.pill(), Pill::Shot));

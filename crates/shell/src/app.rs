@@ -39,6 +39,8 @@ pub enum Tick {
     /// The clock counts seconds.
     Clock,
     Second,
+    /// The next line of the song is being sung.
+    Line,
     Stats,
     /// Something the pill shows has run out.
     Pill,
@@ -513,9 +515,15 @@ impl App {
         if let Some(left) = running {
             let ms = left.subsec_millis() as u64 + 2;
             self.after(Tick::Second, if ms > 990 || left.is_zero() { 1 } else { ms });
-        } else if playing && (home || self.st.lyrics.as_ref().is_some_and(|l| !l.lines.is_empty())) {
-            // One repaint a second, only while a song and its words are up.
+        } else if playing && home {
             self.after(Tick::Second, 1000);
+        }
+        // Its words change exactly when they are sung, and cost nothing in between.
+        // One that is due by now has yet to be painted, so that one stays.
+        let now = Instant::now();
+        self.timers.retain(|x| x.0 != Tick::Line || x.1 <= now);
+        if let Some(wait) = self.st.next_lyric() {
+            self.at(Tick::Line, now + wait);
         }
         // When does what the pill shows run out?
         let now = Instant::now();
@@ -561,10 +569,11 @@ impl App {
                     self.timer_done();
                 }
                 self.dirty |= topic::TIMER;
-                if self.panel() == Some(&What::Home) || self.st.lyrics.is_some() {
+                if self.panel() == Some(&What::Home) {
                     self.dirty |= topic::MEDIA;
                 }
             }
+            Tick::Line => self.dirty |= topic::MEDIA,
             Tick::Stats => {
                 let top = match self.shown.panel.as_ref().map(|p| &p.what) {
                     Some(What::Widget(Island::Memory)) => Some(true),

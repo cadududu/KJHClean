@@ -1,5 +1,13 @@
 # Mudanças
 
+## KJH Clean 0.5.18
+
+### Melhorado
+
+- A letra da música troca de verso no instante em que ele é cantado. Antes a barra conferia uma vez por segundo, e cada verso podia chegar até um
+  segundo atrasado.
+- A letra continua no lugar certo depois de pausar, continuar ou pular um trecho.
+
 ## KJH Clean 0.5.17
 
 ### Corrigido

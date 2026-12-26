@@ -8,6 +8,8 @@ use serde_json::Value;
 
 const MAX_LINES: usize = 1_000;
 const MAX_LINE_CHARS: usize = 240;
+/// The first words are up this many seconds before they are sung.
+const INTRO: f64 = 8.0;
 
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Lyrics {
@@ -29,9 +31,18 @@ impl Lyrics {
         let position = position.max(0.0);
         match self.lines.binary_search_by(|(at, _)| at.total_cmp(&position)) {
             Ok(i) => Some(&self.lines[i].1),
-            Err(0) => (self.lines[0].0 - position <= 8.0).then_some(&self.lines[0].1),
+            Err(0) => (self.lines[0].0 - position <= INTRO).then_some(&self.lines[0].1),
             Err(i) => Some(&self.lines[i - 1].1),
         }
+    }
+
+    /// When `at` will answer something else than it does at `position`.
+    pub fn next(&self, position: f64) -> Option<f64> {
+        let first = self.lines.first()?.0 - INTRO;
+        if first > position {
+            return Some(first);
+        }
+        self.lines.get(self.lines.partition_point(|(at, _)| *at <= position)).map(|l| l.0)
     }
 }
 
@@ -108,6 +119,22 @@ mod tests {
         assert_eq!(l.at(6.0), Some("First line"));
         assert_eq!(l.at(16.0), Some("Middle"));
         assert_eq!(l.at(21.0), Some("Again"));
+    }
+
+    #[test]
+    fn knows_when_the_line_changes() {
+        let l = Lyrics { lines: vec![(20.0, "a".into()), (25.5, "b".into()), (25.5, "c".into()), (30.0, "d".into())] };
+        // Following the answers visits every change, and nothing changes in between.
+        let (mut at, mut seen) = (0.0, vec![]);
+        while let Some(n) = l.next(at) {
+            assert!(n > at);
+            assert_eq!(l.at(at), l.at(n - 0.001));
+            seen.push(n);
+            at = n;
+        }
+        assert_eq!(seen, [12.0, 20.0, 25.5, 30.0]);
+        assert_eq!(l.at(at), Some("d"));
+        assert_eq!(Lyrics::default().next(0.0), None);
     }
 
     #[test]

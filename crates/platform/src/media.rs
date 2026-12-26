@@ -48,7 +48,8 @@ impl PartialEq for Track {
         same_cover
             && (&self.app, &self.title, &self.artist, self.playing, self.duration, self.can_next, self.can_prev, self.can_seek, self.sources)
                 == (&o.app, &o.title, &o.artist, o.playing, o.duration, o.can_next, o.can_prev, o.can_seek, o.sources)
-            && (self.now() - o.now()).abs() < 1.5
+            // Words that are sung are shown to the moment, so even little corrections count.
+            && (self.now() - o.now()).abs() < 0.05
     }
 }
 
@@ -113,23 +114,52 @@ impl Drop for Watch {
     }
 }
 
-fn read(s: &Session, song: &(String, String, Option<Arc<Pixels>>), sources: usize) -> Result<Track> {
+/// Where the song is, from what players say now and then.
+#[derive(Default)]
+struct Clock {
+    /// Position and time stamp as last announced.
+    said: Option<(i64, i64)>,
+    playing: bool,
+    /// The song was at `position` at the time `since`, in seconds.
+    position: f64,
+    since: f64,
+}
+impl Clock {
+    fn at(&mut self, said: (i64, i64), playing: bool, now: f64) -> f64 {
+        if self.said != Some(said) {
+            // The position is as old as its time stamp says, if it says anything sensible.
+            let stamp = said.1 as f64 / TICKS - 11_644_473_600.0;
+            self.since = if stamp > 1e9 && now - stamp < 6.0 * 3600.0 { stamp.min(now) } else { now };
+            self.position = said.0 as f64 / TICKS;
+            self.said = Some(said);
+        } else if self.playing != playing {
+            // Stopped or going on, and the player has not said where. The pause itself does not count.
+            self.position = self.reached(now);
+            self.since = now;
+        }
+        self.playing = playing;
+        self.reached(now)
+    }
+    fn reached(&self, now: f64) -> f64 {
+        (self.position + if self.playing { (now - self.since).max(0.0) } else { 0.0 }).max(0.0)
+    }
+}
+
+fn read(s: &Session, song: &(String, String, Option<Arc<Pixels>>), sources: usize, clock: &mut Clock) -> Result<Track> {
     let i = s.GetPlaybackInfo()?;
     let c = i.Controls()?;
     let t = s.GetTimelineProperties()?;
     let playing = i.PlaybackStatus()? == GlobalSystemMediaTransportControlsSessionPlaybackStatus::Playing;
     let end = t.EndTime()?.Duration as f64 / TICKS - t.StartTime()?.Duration as f64 / TICKS;
-    // The position is as old as its timestamp says.
-    let stamp = t.LastUpdatedTime()?.UniversalTime as f64 / TICKS - 11_644_473_600.0;
     let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0.0, |d| d.as_secs_f64());
-    let age = if playing && stamp > 1e9 { (now - stamp).clamp(0.0, 6.0 * 3600.0) } else { 0.0 };
+    let position = clock.at((t.Position()?.Duration, t.LastUpdatedTime()?.UniversalTime), playing, now);
     Ok(Track {
         app: s.SourceAppUserModelId()?.to_string(),
         title: song.0.clone(),
         artist: song.1.clone(),
         cover: song.2.clone(),
         playing,
-        position: (t.Position()?.Duration as f64 / TICKS + age).max(0.0),
+        position,
         duration: end.max(0.0),
         at: Instant::now(),
         can_next: c.IsNextEnabled()?,
@@ -158,6 +188,7 @@ pub fn start(post: Post<Option<Track>>) -> Sender<Cmd> {
         let mut picked: Option<String> = None;
         let mut song = (String::new(), String::new(), None);
         let mut last: Option<Track> = None;
+        let mut clock = Clock::default();
         let mut cmd = Cmd::Sessions;
         loop {
             let all: Vec<Session> = m.GetSessions().map(|v| v.into_iter().collect()).unwrap_or_default();
@@ -170,6 +201,7 @@ pub fn start(post: Post<Option<Track>>) -> Sender<Cmd> {
                 let chosen = picked.as_ref().and_then(|p| all.iter().find(|s| name(s) == *p).cloned()).or_else(|| m.GetCurrentSession().ok());
                 let same = matches!((&watch, &chosen), (Some(w), Some(c)) if w.session == *c);
                 if !same {
+                    clock = Clock::default();
                     watch = chosen.and_then(|c| Watch::new(c, &own).ok());
                     cmd = Cmd::Song;
                 }
@@ -198,7 +230,7 @@ pub fn start(post: Post<Option<Track>>) -> Sender<Cmd> {
             } else {
                 song = Default::default();
             }
-            let now = watch.as_ref().and_then(|w| read(&w.session, &song, all.len()).ok()).filter(|t| !t.title.is_empty());
+            let now = watch.as_ref().and_then(|w| read(&w.session, &song, all.len(), &mut clock).ok()).filter(|t| !t.title.is_empty());
             if now != last {
                 last = now.clone();
                 post(now);
@@ -217,4 +249,32 @@ pub fn start(post: Post<Option<Track>>) -> Sender<Cmd> {
         }
     });
     tx
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_clock_follows_the_player() {
+        let stamp = |unix: f64| ((unix + 11_644_473_600.0) * TICKS) as i64;
+        let secs = |s: f64| (s * TICKS) as i64;
+        let near = |a: f64, b: f64| assert!((a - b).abs() < 0.001, "{a} is not {b}");
+        let t = 1_800_000_000.0;
+        let mut c = Clock::default();
+        // Announced four seconds ago.
+        near(c.at((secs(10.0), stamp(t)), true, t + 4.0), 14.0);
+        // Paused without a word about where, and a minute later it goes on: that minute was not played.
+        near(c.at((secs(10.0), stamp(t)), false, t + 5.0), 15.0);
+        near(c.at((secs(10.0), stamp(t)), false, t + 60.0), 15.0);
+        near(c.at((secs(10.0), stamp(t)), true, t + 65.0), 15.0);
+        near(c.at((secs(10.0), stamp(t)), true, t + 67.0), 17.0);
+        // What the player says counts more.
+        near(c.at((secs(90.0), stamp(t + 70.0)), true, t + 70.5), 90.5);
+        // Players without a usable time stamp: from the moment we heard of it.
+        near(c.at((secs(5.0), 0), true, t + 80.0), 5.0);
+        near(c.at((secs(5.0), 0), true, t + 82.0), 7.0);
+        // Found while it is paused.
+        near(Clock::default().at((secs(30.0), stamp(t)), false, t + 500.0), 30.0);
+    }
 }
