@@ -11,6 +11,7 @@ use crate::win::{self, Button, Ev};
 use smooth_core::config::{Along, Island, Spacing, FOLDER, PILL};
 use smooth_core::edit::{Move, TextBox};
 use smooth_core::i18n::tr;
+use smooth_core::keys::{Combo, Shortcut};
 use smooth_core::layout::drop_index;
 use smooth_core::{rect, Rect};
 use smooth_platform::{audio, clipboard, keys, util, wins};
@@ -1246,14 +1247,22 @@ impl App {
                     toggle(self, What::Start)
                 }
             }
-            Key::Search => toggle(self, What::Start),
-            Key::Clips => toggle(self, What::Clips),
-            Key::Quick => toggle(self, What::Quick(Quick::Main)),
-            Key::Tray => {
-                self.open(What::Quick(Quick::Main), Some(self.here()), None);
-                // The icons only have places once Quick settings has been painted.
-                self.focus_tray = true;
-            }
+            Key::Pressed(n) => self.recorded(Combo::unpack(n)),
+            // What comes after them is another one for the search.
+            Key::Bound(n) => match Shortcut::ALL.get(n).copied().unwrap_or(Shortcut::Search) {
+                Shortcut::Search => toggle(self, What::Start),
+                Shortcut::Clips => toggle(self, What::Clips),
+                Shortcut::Quick => toggle(self, What::Quick(Quick::Main)),
+                Shortcut::Tray => {
+                    self.open(What::Quick(Quick::Main), Some(self.here()), None);
+                    // The icons only have places once Quick settings has been painted.
+                    self.focus_tray = true;
+                }
+                Shortcut::Home => toggle(self, What::Home),
+                Shortcut::Todo => self.act(Act::Todos, self.keyboard()),
+                Shortcut::Settings if matches!(self.panel(), Some(What::Settings(_))) => self.close(true),
+                Shortcut::Settings => self.open(What::Settings(Page::General), Some(self.here()), None),
+            },
             Key::App(n, new) => {
                 let entries = self.st.entries();
                 let Some(e) = entries.get(n) else { return };

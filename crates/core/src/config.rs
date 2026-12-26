@@ -1,6 +1,7 @@
 //! Settings. One TOML file; anything missing or wrong falls back to its default.
 use crate::color::Color;
 use crate::feeds::Town;
+use crate::keys::Keys;
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 use std::path::Path;
@@ -242,6 +243,7 @@ pub struct Config {
     pub search: SearchCfg,
     pub alerts: Alerts,
     pub games: Games,
+    pub keys: Keys,
     pub feeds: Feeds,
     pub ai: Ai,
     /// User-defined JSON metric widgets; empty means no fetching at all.
@@ -657,6 +659,7 @@ impl Config {
             search: section(&t, "search"),
             alerts: section(&t, "alerts"),
             games: section(&t, "games"),
+            keys: section(&t, "keys"),
             feeds: section(&t, "feeds"),
             ai: section(&t, "ai"),
             // One bad entry must not take the others with it.
@@ -666,6 +669,7 @@ impl Config {
         c
     }
     pub fn repair(&mut self) {
+        self.keys.repair();
         let mut seen = std::collections::HashSet::new();
         self.bar.order.retain(|i| seen.insert(*i));
         for (must, at) in [(Island::Pill, self.bar.order.len() / 2), (Island::Status, 0), (Island::Apps, usize::MAX)] {

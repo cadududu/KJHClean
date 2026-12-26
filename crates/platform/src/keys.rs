@@ -1,6 +1,7 @@
 //! The keys the shell answers instead of Windows. The hook has a thread to itself: whatever the
 //! rest of the program does, typing stays immediate.
 use crate::Post;
+use smooth_core::keys::{Combo, ALT as WITH_ALT, CTRL as WITH_CTRL, SHIFT as WITH_SHIFT, WIN as WITH_WIN};
 use std::cell::RefCell;
 use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU64, Ordering::Relaxed};
 use windows::Win32::Foundation::*;
@@ -15,11 +16,10 @@ pub enum Key {
     Win,
     /// Win+1…9, counted from 0; with Shift: a new window.
     App(usize, bool),
-    Quick,
-    Tray,
-    Search,
-    /// Win+V: what was copied.
-    Clips,
+    /// The keys at this place in `BOUND`.
+    Bound(usize),
+    /// Pressed while new keys are being chosen, as `Combo::packed`.
+    Pressed(u32),
     /// Alt+Tab pressed; true goes backwards.
     Switch(bool),
     /// Alt released: go to the chosen window.
@@ -36,7 +36,12 @@ pub enum Key {
 pub static WIN: AtomicBool = AtomicBool::new(false);
 pub static ALT_TAB: AtomicBool = AtomicBool::new(false);
 pub static VOLUME: AtomicBool = AtomicBool::new(false);
-pub static CLIPS: AtomicBool = AtomicBool::new(false);
+/// How many shortcuts can be chosen freely.
+pub const BINDINGS: usize = 8;
+/// Which keys they are now, as `Combo::packed`; 0 for none.
+pub static BOUND: [AtomicU32; BINDINGS] = [const { AtomicU32::new(0) }; BINDINGS];
+/// New keys are being chosen: the next ones go to the settings and nowhere else.
+pub static CHOOSING: AtomicBool = AtomicBool::new(false);
 /// There is more than one keyboard to choose from.
 pub static TYPING: AtomicBool = AtomicBool::new(false);
 /// Set by the shell while the window switcher is open.
@@ -84,7 +89,8 @@ struct On {
     win: bool,
     alt_tab: bool,
     volume: bool,
-    clips: bool,
+    bound: [u32; BINDINGS],
+    choosing: bool,
     typing: bool,
     switching: bool,
 }
@@ -113,6 +119,9 @@ impl Machine {
             self.down[VK_LCONTROL.0 as usize] = false;
             self.down[VK_RCONTROL.0 as usize] = false;
         }
+        if !h.alt {
+            self.down[VK_RMENU.0 as usize] = false;
+        }
         if !h.win {
             self.down[VK_LWIN.0 as usize] = false;
             self.down[VK_RWIN.0 as usize] = false;
@@ -136,6 +145,18 @@ impl Machine {
     fn ctrl(&self) -> bool {
         self.down[VK_LCONTROL.0 as usize] || self.down[VK_RCONTROL.0 as usize]
     }
+    /// This key with everything that is held now. AltGr looks like Ctrl and Alt, but writes characters, so it is neither.
+    fn combo(&self, vk: u16) -> u32 {
+        let plain = !self.down[VK_RMENU.0 as usize];
+        let with = [(self.win, WITH_WIN), (plain && self.ctrl(), WITH_CTRL), (plain && self.alt, WITH_ALT), (self.shift, WITH_SHIFT)];
+        Combo { with: with.iter().filter(|w| w.0).map(|w| w.1).sum(), key: vk }.packed()
+    }
+    /// Kept from Windows. It must not think that Win or Alt was pressed alone.
+    fn keep(&mut self, key: Option<Key>) -> Verdict {
+        self.kept |= self.win;
+        self.alt_kept |= self.alt;
+        Verdict { swallow: true, mask: false, key }
+    }
     fn decide(&mut self, vk: u16, down: bool, was: bool, on: &On) -> Verdict {
         let v = VIRTUAL_KEY(vk);
         let mut out = Verdict::default();
@@ -150,9 +171,9 @@ impl Machine {
                     if std::mem::take(&mut self.space) && on.typing {
                         out.key = Some(Key::Typing);
                     }
-                    if !self.used && (on.win || self.kept) {
+                    if !self.used && (on.win || self.kept || on.choosing) {
                         out.mask = true;
-                        if !self.kept {
+                        if !self.kept && !on.choosing {
                             out.key = Some(Key::Win);
                         }
                     }
@@ -191,6 +212,10 @@ impl Machine {
             }
             _ => {}
         }
+        if on.choosing {
+            let all = self.combo(vk);
+            return self.keep((down && !was).then_some(Key::Pressed(all)));
+        }
         if on.volume && !self.win {
             let k = match v {
                 VK_VOLUME_UP => Some(Key::VolumeUp),
@@ -210,27 +235,19 @@ impl Machine {
             self.alt_kept = true;
             return Verdict { swallow: true, mask: false, key: down.then_some(Key::SwitchKey(vk)) };
         }
-        if self.win {
-            if !self.alt && !self.ctrl() {
-                let k = match vk {
-                    0x56 if on.clips && !self.shift => Some(Key::Clips),
-                    _ if !on.win => None,
-                    0x31..=0x39 => Some(Key::App(vk as usize - 0x31, self.shift)),
-                    0x41 if !self.shift => Some(Key::Quick),
-                    0x42 if !self.shift => Some(Key::Tray),
-                    // Win+Shift+S is a screenshot and stays with Windows.
-                    0x53 | 0x51 if !self.shift => Some(Key::Search),
-                    _ => None,
-                };
-                if let Some(k) = k {
-                    self.kept = true;
-                    return Verdict { swallow: true, mask: false, key: (down && !was).then_some(k) };
-                }
+        if self.win || self.alt && self.ctrl() {
+            let all = self.combo(vk);
+            let k = match vk {
+                0x31..=0x39 if on.win && self.win && !self.alt && !self.ctrl() => Some(Key::App(vk as usize - 0x31, self.shift)),
+                _ => on.bound.iter().position(|b| *b == all).map(Key::Bound),
+            };
+            if k.is_some() {
+                return self.keep(k.filter(|_| down && !was));
             }
-            if down {
-                self.used = true;
-                self.space |= v == VK_SPACE;
-            }
+        }
+        if self.win && down {
+            self.used = true;
+            self.space |= v == VK_SPACE;
         }
         out
     }
@@ -273,7 +290,8 @@ unsafe extern "system" fn hook(code: i32, w: WPARAM, l: LPARAM) -> LRESULT {
                     win: WIN.load(Relaxed),
                     alt_tab: ALT_TAB.load(Relaxed),
                     volume: VOLUME.load(Relaxed),
-                    clips: CLIPS.load(Relaxed),
+                    bound: std::array::from_fn(|i| BOUND[i].load(Relaxed)),
+                    choosing: CHOOSING.load(Relaxed),
                     typing: TYPING.load(Relaxed),
                     switching: SWITCHING.load(Relaxed),
                 };
@@ -354,7 +372,50 @@ pub fn stop() {
 #[cfg(test)]
 mod tests {
     use super::*;
-    const ALL: On = On { win: true, alt_tab: true, volume: true, clips: true, typing: false, switching: false };
+    /// As they are at first: Win+S, Win+A, Win+B, Win+V.
+    const BOUND: [u32; BINDINGS] = [Combo::win('S').packed(), Combo::win('A').packed(), Combo::win('B').packed(), V_ONLY[3], 0, 0, 0, 0];
+    const V_ONLY: [u32; BINDINGS] = [0, 0, 0, Combo::win('V').packed(), 0, 0, 0, 0];
+    const ALL: On = On { win: true, alt_tab: true, volume: true, bound: BOUND, choosing: false, typing: false, switching: false };
+    const OFF: On = On { win: false, alt_tab: false, volume: false, bound: [0; BINDINGS], choosing: false, typing: false, switching: false };
+    #[test]
+    fn keys_of_ones_own() {
+        const CTRL: u16 = VK_LCONTROL.0;
+        const Q: u16 = 0x51;
+        let mut on = ALL;
+        on.bound[4] = Combo { with: WITH_CTRL | WITH_ALT, key: Q }.packed();
+        on.bound[5] = Combo { with: WITH_WIN | WITH_SHIFT, key: Q }.packed();
+        let v = run(&mut Machine::default(), &on, &[(CTRL, true), (ALT, true), (Q, true), (Q, true), (Q, false), (ALT, false), (CTRL, false)]);
+        assert_eq!(v[2], Verdict { swallow: true, mask: false, key: Some(Key::Bound(4)) });
+        assert_eq!((v[3].key, v[3].swallow, v[4].swallow), (None, true, true));
+        assert!(v[5].mask, "no menu opens because of Alt");
+        // AltGr+Q is a character on many keyboards.
+        let v = run(&mut Machine::default(), &on, &[(CTRL, true), (VK_RMENU.0, true), (Q, true), (Q, false), (VK_RMENU.0, false), (CTRL, false)]);
+        assert!(v.iter().all(|v| *v == Verdict::default()));
+        let v = run(&mut Machine::default(), &on, &[(LWIN, true), (VK_LSHIFT.0, true), (Q, true), (Q, false), (VK_LSHIFT.0, false), (LWIN, false)]);
+        assert_eq!(v[2].key, Some(Key::Bound(5)));
+        assert_eq!(v[5], Verdict { swallow: false, mask: true, key: None });
+        // One modifier more or less is something else.
+        for held in [&[CTRL][..], &[ALT], &[LWIN], &[CTRL, ALT, VK_LSHIFT.0]] {
+            let mut m = Machine::default();
+            for k in held {
+                m.step(*k, true, &on);
+            }
+            assert_eq!(m.step(Q, true, &on), Verdict::default(), "{held:?}");
+        }
+    }
+    #[test]
+    fn choosing_new_keys() {
+        let on = On { choosing: true, ..OFF };
+        let v = run(&mut Machine::default(), &on, &[(LWIN, true), (0x44, true), (0x44, true), (0x44, false), (LWIN, false)]);
+        assert_eq!(v[1], Verdict { swallow: true, mask: false, key: Some(Key::Pressed(Combo::win('D').packed())) });
+        assert!(v[2].key.is_none() && v[2].swallow && v[3].swallow && v[4].mask, "Windows does nothing with them");
+        let v = run(&mut Machine::default(), &On { choosing: true, ..ALL }, &[(LWIN, true), (LWIN, false), (VK_ESCAPE.0, true)]);
+        assert_eq!(v[1], Verdict { swallow: false, mask: true, key: None }, "Win alone opens nothing now");
+        assert_eq!(v[2].key, Some(Key::Pressed(VK_ESCAPE.0 as u32)));
+        // What would never answer cannot be chosen either.
+        let v = run(&mut Machine::default(), &on, &[(VK_LCONTROL.0, true), (VK_RMENU.0, true), (0x51, true)]);
+        assert_eq!(v[2].key, Some(Key::Pressed(0x51)));
+    }
     #[test]
     fn a_change_of_language_is_noticed_and_goes_to_windows() {
         let on = On { typing: true, ..ALL };
@@ -406,18 +467,18 @@ mod tests {
         const V: u16 = 0x56;
         let press = [(LWIN, true), (V, true), (V, true), (V, false), (LWIN, false)];
         // With and without the Windows key itself; neither opens the Start menu of Windows afterwards.
-        for on in [ALL, On { win: false, ..ALL }] {
+        for on in [ALL, On { win: false, bound: V_ONLY, ..ALL }] {
             let v = run(&mut Machine::default(), &on, &press);
-            assert_eq!(v[1], Verdict { swallow: true, mask: false, key: Some(Key::Clips) });
+            assert_eq!(v[1], Verdict { swallow: true, mask: false, key: Some(Key::Bound(3)) });
             assert_eq!((v[2].key, v[2].swallow, v[3].swallow), (None, true, true));
             assert_eq!(v[4], Verdict { swallow: false, mask: true, key: None });
         }
         // Otherwise the list of Windows opens, and Win+Shift+V is somebody else's.
-        for (on, keys) in [(On { clips: false, ..ALL }, &press[..]), (ALL, &[(LWIN, true), (VK_LSHIFT.0, true), (V, true), (V, false)])] {
+        for (on, keys) in [(On { bound: [0; BINDINGS], ..ALL }, &press[..]), (ALL, &[(LWIN, true), (VK_LSHIFT.0, true), (V, true), (V, false)])] {
             assert!(run(&mut Machine::default(), &on, keys).iter().all(|v| *v == Verdict::default()));
         }
         // Nothing else is touched when only this is on.
-        let v = run(&mut Machine::default(), &On { win: false, ..ALL }, &[(LWIN, true), (0x33, true), (0x33, false), (LWIN, false)]);
+        let v = run(&mut Machine::default(), &On { win: false, bound: V_ONLY, ..ALL }, &[(LWIN, true), (0x33, true), (0x33, false), (LWIN, false)]);
         assert!(v.iter().all(|v| *v == Verdict::default()));
     }
     #[test]
@@ -457,8 +518,7 @@ mod tests {
     }
     #[test]
     fn everything_off_changes_nothing() {
-        let off = On { win: false, alt_tab: false, volume: false, clips: false, typing: false, switching: false };
-        let v = run(&mut Machine::default(), &off, &[(LWIN, true), (0x31, true), (0x56, true), (LWIN, false), (ALT, true), (TAB, true), (ALT, false), (VK_VOLUME_UP.0, true)]);
+        let v = run(&mut Machine::default(), &OFF, &[(LWIN, true), (0x31, true), (0x56, true), (LWIN, false), (ALT, true), (TAB, true), (ALT, false), (VK_VOLUME_UP.0, true)]);
         assert!(v.iter().all(|v| *v == Verdict::default()));
     }
 }

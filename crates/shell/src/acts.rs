@@ -26,6 +26,9 @@ pub struct At {
 
 impl App {
     pub fn act(&mut self, a: Act, at: At) {
+        if !matches!(a, Act::Record(_)) {
+            self.record(None);
+        }
         // A menu is gone once something was chosen from it.
         if at.slot == Slot::Menu {
             self.close_menu();
@@ -418,6 +421,8 @@ impl App {
                 self.set(|c| c.weather.town = Some(t));
             }
             Act::Set(f) => self.set(|c| f(c)),
+            // A second click changes one's mind.
+            Act::Record(s) => self.record(Some(s).filter(|s| self.st.recording.is_none_or(|r| r.0 != *s))),
             Act::Leave => {
                 if let Err(e) = crate::install::ask_to_leave() {
                     self.say(tr("That did not work"), &e.message());

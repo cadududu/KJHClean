@@ -7,6 +7,7 @@ use crate::update::Update;
 use crate::views::bar::{PANES, START};
 use smooth_core::config::*;
 use smooth_core::i18n::{plural, tr};
+use smooth_core::keys::{Keys, Shortcut, Trouble, WIN};
 use smooth_core::usage::seats;
 use smooth_core::{rect, Rect};
 use std::rc::Rc;
@@ -183,6 +184,46 @@ impl List<'_, '_, '_> {
             }
         }
     }
+    /// What opens with which keys. A click waits for new ones.
+    fn keys(&mut self, s: Shortcut) {
+        let (st, title) = (self.ui.st, shortcut_name(s));
+        let (now, on) = (st.cfg.keys.get(s), st.recording.is_some_and(|r| r.0 == s));
+        let sub = if now.with & WIN != 0 && !st.cfg.general.win_key && s != Shortcut::Clips {
+            tr("Waits for “Windows key” to be switched on below")
+        } else if now.of_windows() && now != Keys::default().get(s) {
+            tr("The Windows shortcut with these keys is replaced")
+        } else {
+            ""
+        };
+        let label = if on {
+            tr("Press the keys…").into()
+        } else if now.some() {
+            now.label()
+        } else {
+            tr("None").to_string()
+        };
+        let w = self.ui.p.measure(&label, 12.5, 600).ceil() + 28.0;
+        if let Some(q) = self.row(title, sub, w) {
+            let c = self.ui.c;
+            let r = rect(q.right() - w, q.cy() - 15.0, w, 30.0);
+            self.ui.p.fill(r, 10.0, if on { c.accent } else { c.track });
+            self.ui.center(
+                &label,
+                r,
+                12.5,
+                600,
+                if on {
+                    c.on_accent
+                } else if now.some() {
+                    c.text
+                } else {
+                    c.faint
+                },
+            );
+            let spot = self.ui.spot(q.inset(-16.0, 0.0), title, 14.0, Act::Record(s));
+            spot.detail = label;
+        }
+    }
     fn note(&mut self, s: &str) {
         let w = self.a.w - 8.0;
         let h = self.ui.p.shared().measure(s, 12.5, 400, Some(w)).1;
@@ -211,6 +252,17 @@ pub fn language_name(l: Language) -> &'static str {
         Language::Simplified => "简体中文",
         Language::Traditional => "繁體中文",
         Language::Russian => "Русский",
+    }
+}
+fn shortcut_name(s: Shortcut) -> &'static str {
+    match s {
+        Shortcut::Search => tr("Start and search"),
+        Shortcut::Quick => tr("Quick settings"),
+        Shortcut::Tray => tr("Apps in the background"),
+        Shortcut::Clips => tr("What you copied"),
+        Shortcut::Home => tr("Main panel"),
+        Shortcut::Todo => tr("To do"),
+        Shortcut::Settings => tr("Settings"),
     }
 }
 pub fn island_name(i: Island) -> &'static str {
@@ -440,24 +492,35 @@ fn rows(l: &mut List, p: Page) {
             l.button(tr("Windows shows its own banners too"), tr("You can switch them off there"), tr("Open settings"), Act::Url("ms-settings:notifications".into()));
         }
         Page::Keys => {
+            l.section(tr("Your shortcuts"));
+            match st.recording {
+                None => l.note(tr("Click on one to change its keys. They need Win, or Ctrl and Alt.")),
+                Some((_, None)) => l.note(tr("Press the new keys. Esc cancels, Delete leaves it without any.")),
+                Some((_, Some(Trouble::Unfit))) => l.note(tr("Not these: hold Win, or Ctrl and Alt, and press a letter, a digit or an F key.")),
+                Some((_, Some(Trouble::Taken))) => l.note(tr("Not these: Windows or the bar needs them. Try others.")),
+                Some((_, Some(Trouble::Used(o)))) => l.note(&tr("Already in use for “{}”. Try others.").replace("{}", shortcut_name(o))),
+            }
+            for s in Shortcut::ALL {
+                l.keys(s);
+            }
+            if cfg.keys != Keys::default() {
+                l.button(tr("Original shortcuts"), "", tr("Restore"), Act::Set(Rc::new(|c| c.keys = Keys::default())));
+            }
             l.section(tr("Taken over from Windows"));
-            l.toggle(tr("Windows key"), tr("Start, Win+1–9, Win+A, Win+B, Win+S"), cfg.general.win_key, |c| c.general.win_key ^= true);
+            l.toggle(tr("Windows key"), tr("Start, Win+1–9 and the shortcuts above that use it"), cfg.general.win_key, |c| c.general.win_key ^= true);
             l.toggle("Alt+Tab", tr("Live window switcher; type to filter, Del closes"), cfg.general.alt_tab, |c| c.general.alt_tab ^= true);
             l.toggle(tr("Volume keys"), tr("The pill shows the volume instead of the Windows bubble"), cfg.general.media_keys, |c| c.general.media_keys ^= true);
             l.toggle(
-                "Win+V",
+                tr("What you copied"),
                 if cfg.feeds.clipboard { tr("What you copied, with pictures and a search") } else { tr("Needs “Remember what I copy”, under Privacy") },
                 cfg.general.clips_key,
                 |c| c.general.clips_key ^= true,
             );
-            l.section(tr("All shortcuts"));
+            l.section(tr("Other shortcuts"));
             for (k, t) in [
                 ("Win", tr("Start and search")),
                 ("Win + 1…9", tr("Open or switch to an app on the bar")),
                 ("Win + Shift + 1…9", tr("New window of that app")),
-                ("Win + A", tr("Quick settings")),
-                ("Win + B", tr("Apps in the background")),
-                ("Win + V", tr("What you copied")),
                 ("Alt + Tab", tr("Switch windows")),
                 ("Ctrl + ↵", tr("Open a result as administrator")),
                 ("Esc", tr("Close")),

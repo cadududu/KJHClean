@@ -1,5 +1,13 @@
 # Mudanças
 
+## KJH Clean 0.5.23
+
+### Novo
+
+- **Atalhos do seu jeito.** Em *Configurações → Atalhos*, clique em um atalho e aperte as teclas que preferir, com Win ou com Ctrl e Alt. Dá para trocar os
+  da pesquisa, das configurações rápidas, da bandeja e do que você copiou, e criar para o painel principal, as tarefas e as configurações.
+- Ele avisa quando as teclas já estão em uso ou são do Windows, e um botão restaura os originais.
+
 ## KJH Clean 0.5.22
 
 ### Novo

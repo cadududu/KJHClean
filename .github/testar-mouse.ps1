@@ -260,6 +260,31 @@ Conferir 'de volta ao jogo, a barra some' { -not [Mouse]::BarraVisivel() } { [Mo
 $cheia | Stop-Process -Force
 Conferir 'sem o jogo, a barra volta' { [Mouse]::BarraVisivel() }
 
+# Atalhos escolhidos: um do arquivo abre as configurações, e nelas se escolhe outro apertando as teclas.
+Start-Process $Programa '--quit' -Wait
+[IO.File]::WriteAllText($config, "[general]`nwelcomed = true`n[keys]`nsettings = `"Ctrl+Alt+P`"`n")
+$p = Start-Process $Programa -PassThru
+Conferir 'a barra abre para os atalhos' { [Mouse]::BarraVisivel() }
+Start-Sleep 5
+function CtrlAlt($v) { [Mouse]::Segurar(0xA2, $true); [Mouse]::Segurar(0xA4, $true); [Mouse]::Tecla($v); [Mouse]::Segurar(0xA4, $false); [Mouse]::Segurar(0xA2, $false) }
+function ClicarEm($nome) { $r = (Achar $nome).R; [Mouse]::Ir([int]($r.X + $r.Width / 2), [int]($r.Y + $r.Height / 2)); Start-Sleep -Milliseconds 300; [Mouse]::Apertar($true); [Mouse]::Apertar($false); Start-Sleep 1 }
+CtrlAlt 0x50
+Conferir 'um atalho do arquivo abre as configurações' { Achar '^(Shortcuts|Atalhos)$' } { (Partes).Nome -join '; ' }
+ClicarEm '^(Shortcuts|Atalhos)$'
+Conferir 'a página de atalhos abre' { Achar '^(Main panel|Painel principal)' } { (Partes).Nome -join '; ' }
+ClicarEm '^(Main panel|Painel principal)'
+CtrlAlt 0x50
+Start-Sleep 1
+Conferir 'teclas já em uso não são aceitas' { (Achar '^(Main panel|Painel principal)') -and (Get-Content $config -Raw) -notmatch 'home = "Ctrl' }
+CtrlAlt 0x48
+Conferir 'as teclas apertadas ficam gravadas' { (Get-Content $config -Raw) -match 'home = "Ctrl\+Alt\+H"' } { Get-Content $config -Raw }
+CtrlAlt 0x50
+Conferir 'o mesmo atalho fecha as configurações' { -not (Achar '^(Main panel|Painel principal)') } { (Partes).Nome -join '; ' }
+$antes = (Partes).Count
+CtrlAlt 0x48
+Conferir 'o atalho novo abre o painel principal' { (Partes).Count -gt $antes } { (Partes).Nome -join '; ' }
+CtrlAlt 0x48
+
 # Tela cheia a partir de um navegador maximizado, como um vídeo.
 $edge = @("${env:ProgramFiles(x86)}\Microsoft\Edge\Application\msedge.exe", "$env:ProgramFiles\Microsoft\Edge\Application\msedge.exe") | Where-Object { Test-Path $_ } | Select-Object -First 1
 $html = "$env:RUNNER_TEMP\cheia.html"

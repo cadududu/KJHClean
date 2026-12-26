@@ -12,6 +12,7 @@ use smooth_core::date::Date;
 use smooth_core::edit::TextBox;
 use smooth_core::feeds::{Sky, Town, Weather};
 use smooth_core::ics::Event;
+use smooth_core::keys::{Combo, Shortcut, Trouble, ALT, CTRL};
 use smooth_core::removal::{Entry, Remove};
 use smooth_core::stash::{Picture, Sort, StashKind};
 use smooth_core::store::{OwnEvent, Todo};
@@ -191,6 +192,12 @@ fn pick(st: &mut State, name: &str) -> Option<Vec<What>> {
         "welcome0" => What::Welcome(0),
         "welcome1" => What::Welcome(1),
         "welcome2" => What::Welcome(2),
+        "recording" => {
+            st.cfg.keys.home = Combo { with: CTRL | ALT, key: 0x48 };
+            st.cfg.keys.todo = Combo::win('D');
+            st.recording = Some((Shortcut::Settings, Some(Trouble::Used(Shortcut::Quick))));
+            What::Settings(Page::Keys)
+        }
         _ => match name.split_once('-') {
             Some(("settings", p)) => What::Settings(page(p)?),
             Some(("widget", i)) => What::Widget(island(i)?),

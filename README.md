@@ -103,13 +103,15 @@ kjh-clean.exe --uninstall  remove
 | <kbd>Win</kbd>+<kbd>V</kbd> | o que você copiou |
 | <kbd>Alt</kbd>+<kbd>Tab</kbd> | janelas abertas |
 
+As combinações com <kbd>A</kbd>, <kbd>B</kbd>, <kbd>S</kbd> e <kbd>V</kbd> podem ser trocadas em *Configurações → Atalhos*, onde também dá para criar outras.
+
 As ilhas são ligadas em *Configurações → Ilhas*. Arraste-as para mudar a ordem.
 
 ## A barra do Windows sempre volta
 
 O estado da barra é gravado **antes** de ela ser escondida. Um segundo processo, bem pequeno, espera o principal: se ele fechar, der
-erro ou for encerrado, esse processo devolve a barra do Windows. Se a barra congelar sem fechar, encerre o KJH Clean no Gerenciador de
-Tarefas (Ctrl+Shift+Esc) e a do Windows volta. Nenhum arquivo do sistema é alterado, nada é injetado em outros programas
+erro ou for encerrado, esse processo devolve a barra do Windows. Se a barra congelar sem fechar, ele percebe
+em cerca de meio minuto, encerra a parte travada e abre o programa de novo. Nenhum arquivo do sistema é alterado, nada é injetado em outros programas
 e não é preciso ser administrador.
 
 ## Privacidade e segurança

@@ -15,6 +15,7 @@ use smooth_core::color::{Color, Palette};
 use smooth_core::config::{Agents, Config, Edge, Glass, Hide, Island, MotionSpeed, MotionStyle, Seat, Theme, Updates};
 use smooth_core::edit::TextBox;
 use smooth_core::i18n::{self, tr};
+use smooth_core::keys::{Combo, Shortcut, WIN};
 use smooth_core::stash::StashKind;
 use smooth_core::store::KeptTimer;
 use smooth_core::usage::{self, Turn};
@@ -64,6 +65,8 @@ pub enum Tick {
     /// What is being dragged hangs straight again.
     Level,
     Reveal,
+    /// No new keys were pressed.
+    Record,
     /// Is the window on the pointer still wanted there?
     Haul,
     /// Icons of what is being started hop again.
@@ -639,6 +642,7 @@ impl App {
                 self.after(Tick::Look, 2000);
             }
             Tick::Typing => self.typing(),
+            Tick::Record => self.record(None),
             Tick::Cover => taskbar::cover(),
             Tick::Tip => self.show_tip(),
             Tick::Controls => self.controls(),
@@ -1323,16 +1327,66 @@ impl App {
         let (g, on) = (&self.st.cfg.general, !self.run.trial);
         let all = on && !self.game;
         let win = on && g.win_key && (!self.game || self.st.cfg.games.win_key);
-        // The list of Windows does the job when ours has nothing to show.
-        let clips = all && g.clips_key && self.st.cfg.feeds.clipboard;
+        let mine = self.st.cfg.keys;
+        // Those with Win go with the Windows key. The list of Windows does the job when ours has nothing to show.
+        let bound = |s: Shortcut| match s {
+            Shortcut::Clips => all && g.clips_key && self.st.cfg.feeds.clipboard,
+            _ if mine.get(s).with & WIN != 0 => win,
+            _ => all,
+        };
+        let mut some = false;
+        for (n, to) in keys::BOUND.iter().enumerate() {
+            let c = match Shortcut::ALL.get(n) {
+                Some(s) if bound(*s) => mine.get(*s),
+                None if win => mine.also_search(),
+                _ => Combo::NONE,
+            };
+            some |= c.some();
+            to.store(c.packed(), Relaxed);
+        }
+        let choosing = self.st.recording.is_some();
+        keys::CHOOSING.store(choosing, Relaxed);
         keys::WIN.store(win, Relaxed);
         keys::ALT_TAB.store(all && g.alt_tab, Relaxed);
         keys::VOLUME.store(all && g.media_keys, Relaxed);
-        keys::CLIPS.store(clips, Relaxed);
-        if win || all && (g.alt_tab || g.media_keys) || clips {
+        if win || all && (g.alt_tab || g.media_keys) || some || choosing {
             keys::start(self.link.post(Msg::Key));
         } else {
             keys::stop();
+        }
+    }
+    /// Wait for new keys for this, or stop waiting.
+    pub fn record(&mut self, s: Option<Shortcut>) {
+        if s.is_none() && self.st.recording.is_none() {
+            return;
+        }
+        self.st.recording = s.map(|s| (s, None));
+        self.cancel(Tick::Record);
+        if s.is_some() {
+            // Nobody should find the keyboard taken after having gone away.
+            self.after(Tick::Record, 10_000);
+        }
+        self.hold_keys();
+        self.dirty |= topic::VIEW;
+    }
+    /// These were pressed while waiting for new keys.
+    pub fn recorded(&mut self, c: Combo) {
+        let Some((s, _)) = self.st.recording else { return };
+        const ESCAPE: Combo = Combo { with: 0, key: 0x1B };
+        const BACK: Combo = Combo { with: 0, key: 0x08 };
+        const DELETE: Combo = Combo { with: 0, key: 0x2E };
+        let c = match c {
+            ESCAPE => return self.record(None),
+            BACK | DELETE => Combo::NONE,
+            _ => c,
+        };
+        let trouble = self.st.cfg.keys.trouble(s, c).filter(|_| c.some());
+        if trouble.is_some() {
+            self.record(Some(s));
+            self.st.recording = Some((s, trouble));
+        } else {
+            self.set(|cfg| cfg.keys.set(s, c));
+            self.record(None);
         }
     }
     /// Keep maximised windows off the bar, or keep an eye on whether they reach it.
@@ -1743,6 +1797,7 @@ impl App {
     }
     /// Close what is open. `back`: return the keyboard to whoever had it.
     pub fn close(&mut self, back: bool) {
+        self.record(None);
         self.close_menu();
         self.shown.tip = None;
         let Some(p) = self.shown.panel.take() else { return };
@@ -2019,6 +2074,9 @@ impl App {
         if g(&was) != g(&now) {
             self.take_over();
             self.look_around();
+        }
+        if was.keys != now.keys {
+            self.hold_keys();
         }
         if was.bar.typing != now.bar.typing {
             self.after(Tick::Typing, 0);
