@@ -327,6 +327,8 @@ pub struct Look {
     pub tint: f32,
     /// `#rrggbb`; empty follows the wallpaper.
     pub accent: String,
+    /// The colour of the glass, `#rrggbb`; empty takes a hint of the accent.
+    pub ground: String,
     pub shadow: Shadow,
     pub corners: Corners,
     pub font: String,
@@ -544,6 +546,7 @@ impl Default for Look {
             shine: false,
             tint: 0.62,
             accent: String::new(),
+            ground: String::new(),
             shadow: Shadow::Soft,
             corners: Corners::Round,
             font: String::new(),
@@ -759,6 +762,9 @@ impl Config {
         self.look.tint = if self.look.tint.is_finite() { self.look.tint.clamp(0.3, 0.95) } else { 0.62 };
         if !self.look.accent.is_empty() && Color::parse(&self.look.accent).is_none() {
             self.look.accent.clear();
+        }
+        if !self.look.ground.is_empty() && Color::parse(&self.look.ground).is_none() {
+            self.look.ground.clear();
         }
         self.alerts.seconds = self.alerts.seconds.clamp(2, 60);
         self.home.focus_minutes = self.home.focus_minutes.clamp(1, 240);

@@ -169,7 +169,7 @@ A luz (`compose/glass.rs`, `shine`) são dois degradês que mudam de lugar: um d
 
 ## Temas
 
-Um tema (`core/themes.rs`) é um arquivo TOML pequeno, com `kjh-theme = 1` e só os campos de aparência: tema, vidro, tintura, destaque, sombras, fonte e
+Um tema (`core/themes.rs`) é um arquivo TOML pequeno, com `kjh-theme = 1` e só os campos de aparência: tema, vidro, tintura, destaque, cor do vidro, sombras, fonte e
 movimento. Ao abrir um, tudo o que não for desses campos é ignorado, valores errados voltam ao padrão e o tamanho é limitado a 64 KB. Um arquivo de um
 desconhecido não consegue, portanto, mudar atalhos, endereços ou qualquer outra configuração.
 

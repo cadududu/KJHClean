@@ -1231,7 +1231,7 @@ impl App {
             },
             reduced: !sys.animations || cfg.look.light,
         };
-        self.st.pal = Palette::new(dark, accent, cfg.look.tint);
+        self.st.pal = Palette::new(dark, accent, cfg.look.tint).over(Color::parse(&cfg.look.ground));
     }
     /// Put on a theme. A look that is in no list yet would be lost, so it can be had back.
     pub fn wear(&mut self, s: &Skin) {

@@ -21,6 +21,7 @@ pub struct Skin {
     pub glass: Glass,
     pub tint: f32,
     pub accent: String,
+    pub ground: String,
     pub shadow: Shadow,
     pub font: String,
     pub style: MotionStyle,
@@ -34,14 +35,25 @@ impl Default for Skin {
 
 impl Skin {
     pub fn of(l: &Look, name: &str) -> Skin {
-        let mut s = Skin { name: name.into(), theme: l.theme, glass: l.glass, tint: l.tint, accent: l.accent.clone(), shadow: l.shadow, font: l.font.clone(), style: l.style, speed: l.speed };
+        let mut s = Skin {
+            name: name.into(),
+            theme: l.theme,
+            glass: l.glass,
+            tint: l.tint,
+            accent: l.accent.clone(),
+            ground: l.ground.clone(),
+            shadow: l.shadow,
+            font: l.font.clone(),
+            style: l.style,
+            speed: l.speed,
+        };
         s.repair();
         s
     }
     /// Everything it does not speak of stays as it is.
     pub fn wear(&self, l: &mut Look) {
         (l.theme, l.glass, l.tint, l.shadow, l.style, l.speed) = (self.theme, self.glass, self.tint, self.shadow, self.style, self.speed);
-        (l.accent, l.font) = (self.accent.clone(), self.font.clone());
+        (l.accent, l.ground, l.font) = (self.accent.clone(), self.ground.clone(), self.font.clone());
     }
     /// The same look, whatever it is called.
     pub fn alike(&self, o: &Skin) -> bool {
@@ -55,6 +67,9 @@ impl Skin {
         self.tint = if self.tint.is_finite() { self.tint.clamp(0.3, 0.95) } else { 0.62 };
         if Color::parse(&self.accent).is_none() {
             self.accent.clear();
+        }
+        if Color::parse(&self.ground).is_none() {
+            self.ground.clear();
         }
     }
     /// What goes into a file.
@@ -87,6 +102,7 @@ impl Skin {
 /// Those that come with the program. The settings have their names in every language, in this order.
 pub fn ready() -> Vec<Skin> {
     let one = |name: &str, theme, glass, tint, accent: &str, shadow, style| Skin { name: name.into(), theme, glass, tint, accent: accent.into(), shadow, style, ..Skin::default() };
+    let on = |ground: &str, s: Skin| Skin { ground: ground.into(), ..s };
     use {Glass::*, MotionStyle::*, Shadow::*};
     let (dark, light) = (Theme::Dark, Theme::Light);
     vec![
@@ -99,6 +115,13 @@ pub fn ready() -> Vec<Skin> {
         one("Forest", dark, Wallpaper, 0.75, "#4ade80", Soft, Calm),
         one("Lavender", light, Live, 0.6, "#a78bfa", Soft, Calm),
         one("Cherry", dark, Live, 0.72, "#fb7185", Soft, Springy),
+        on("#000000", one("Pure black", dark, Solid, 0.95, "#7dd3fc", Off, Springy)),
+        on("#3b2a20", one("Coffee", dark, Live, 0.85, "#e0a878", Soft, Springy)),
+        on("#3a1f3d", one("Plum", dark, Live, 0.85, "#d8a0e8", Soft, Springy)),
+        on("#f3ead8", one("Paper", light, Live, 0.85, "#b4652f", Soft, Calm)),
+        on("#cdeedd", one("Mint", light, Live, 0.85, "#0f8f6a", Soft, Springy)),
+        on("#ffdcc8", one("Peach", light, Live, 0.85, "#e0663c", Soft, Springy)),
+        on("#ffd3e2", one("Pink", light, Live, 0.85, "#d63f7d", Soft, Springy)),
     ]
 }
 
@@ -133,7 +156,7 @@ mod tests {
             assert_eq!(Skin::parse(t, "x"), None, "{t}");
         }
         // Wrong values fall back one by one, and what does not belong there is not even looked at.
-        let t = "\u{feff}kjh-theme = 1\nname = \"  A\\u0007\\nB  \"\ntheme = \"dark\"\nglass = 7\ntint = inf\naccent = \"javascript:\"\nfont = [1]\nstyle = \"calm\"\n[feeds]\ncalendars = [\"https://x\"]\n[general]\nwin_key = false";
+        let t = "\u{feff}kjh-theme = 1\nname = \"  A\\u0007\\nB  \"\ntheme = \"dark\"\nglass = 7\ntint = inf\naccent = \"javascript:\"\nground = \"url(x)\"\nfont = [1]\nstyle = \"calm\"\n[feeds]\ncalendars = [\"https://x\"]\n[general]\nwin_key = false";
         let s = Skin::parse(t, "x").unwrap();
         assert_eq!(s, Skin { name: "AB".into(), theme: Theme::Dark, style: MotionStyle::Calm, ..Skin::default() });
         assert_eq!(Skin::parse("kjh-theme = 1", "From the file").unwrap().name, "From the file");

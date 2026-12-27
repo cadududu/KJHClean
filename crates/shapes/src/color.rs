@@ -202,6 +202,28 @@ impl Palette {
     }
 }
 
+impl Palette {
+    /// The same on glass of a colour of its own. It keeps its hue, and gets dark or light enough to read on.
+    pub fn over(mut self, ground: Option<Color>) -> Self {
+        let Some(g) = ground else { return self };
+        let (h, s, l) = g.hsl();
+        let away = if self.dark { Color::BLACK } else { Color::WHITE };
+        let mut g = Color::from_hsl(h, s, if self.dark { l.min(0.2) } else { l.max(0.8) });
+        while self.text.contrast(g) < 11.0 {
+            g = g.mix(away, 0.08);
+        }
+        // Cards lie on it, and the accent is written on them too.
+        let card = g.mix(Color::WHITE, self.card.a);
+        while self.accent.contrast(g).min(self.accent.contrast(card)) < 4.5 {
+            self.accent = self.accent.mix(if self.dark { Color::WHITE } else { Color::BLACK }, 0.06);
+        }
+        self.on_accent = if self.accent.contrast(rgb(0x101014)) >= self.accent.contrast(Color::WHITE) { rgb(0x101014) } else { Color::WHITE };
+        self.tint = (g.alpha(self.tint.0.a), g.mix(Color::BLACK, if self.dark { 0.18 } else { 0.05 }).alpha(self.tint.1.a));
+        self.solid = g;
+        self
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -222,6 +244,28 @@ mod tests {
         assert!(!(20.0..=330.0).contains(&h), "{h}");
         assert_eq!(accent(&img(0x404040, 100)), None);
         assert_eq!(accent(&[]), None);
+    }
+    #[test]
+    fn text_is_readable_on_every_ground() {
+        let plain = Palette::new(true, rgb(0x7aa2f7), 0.7);
+        assert_eq!(plain.over(None), plain);
+        for h in (0..360).step_by(20) {
+            for l in [0.0, 0.2, 0.5, 0.8, 1.0] {
+                for dark in [true, false] {
+                    for accent in [Color::BLACK, Color::WHITE, rgb(0x7aa2f7), Color::from_hsl(h as f32, 1.0, 0.5)] {
+                        let p = Palette::new(dark, accent, 0.7).over(Some(Color::from_hsl(h as f32, 1.0, l)));
+                        for g in [p.solid, p.tint.1.alpha(1.0)] {
+                            assert!(p.text.contrast(g) >= 9.5, "{h} {l} {dark}: {}", p.text.contrast(g));
+                            assert!(g.mix(p.dim.alpha(1.0), p.dim.a).contrast(g) >= 4.0, "{h} {l} {dark}");
+                            assert!(p.accent.contrast(g) >= 4.0, "{h} {l} {dark}: {}", p.accent.contrast(g));
+                        }
+                        assert!(p.on_accent.contrast(p.accent) >= 4.0);
+                    }
+                }
+            }
+        }
+        // Black stays black.
+        assert_eq!(plain.over(Some(Color::BLACK)).solid, Color::BLACK);
     }
     #[test]
     fn text_is_readable_on_every_accent() {

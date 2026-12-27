@@ -411,8 +411,8 @@ $meio = [int]($tela.Width / 2)
 $falhas = @()
 function Ver($nome, [scriptblock]$certo, $detalhe) { try { Conferir $nome $certo $detalhe } catch { $script:falhas += "$($_.Exception.Message)"; Write-Host $_.Exception.Message } }
 function Quadro($x, $y, $l, $a) { [pscustomobject]@{ X = $x; Y = $y; Width = $l; Height = $a } }
-function Abrir($linhas) {
-    [IO.File]::WriteAllText("$env:KJH_HOME\config.toml", "[general]`nwelcomed = true`n[look]`ntheme = `"dark`"`n[bar]`norder = [`"memory`", `"status`", `"pill`", `"apps`"]`n$linhas")
+function Abrir($linhas, $visual = "theme = `"dark`"") {
+    [IO.File]::WriteAllText("$env:KJH_HOME\config.toml", "[general]`nwelcomed = true`n[look]`n$visual`n[bar]`norder = [`"memory`", `"status`", `"pill`", `"apps`"]`n$linhas")
     [Mouse]::Ir(300, 200)
     Start-Process $Programa | Out-Null
     Start-Sleep 7
@@ -461,6 +461,13 @@ Start-Process $Programa '--quit' -Wait
 Abrir "style = `"classic`"`nthick = 60.0`n"
 Ver 'a barra mais grossa reserva mais espaço' { $tela.Height - [Area]::Livre().b -eq 64 } { "$($tela.Height - [Area]::Livre().b)" }
 Start-Process $Programa '--quit' -Wait
+# A cor do vidro, na barra de verdade: uma escura e uma clara.
+foreach ($t in @{ Tema = 'dark'; Cor = '#000000'; De = 0; A = 12 }, @{ Tema = 'light'; Cor = '#ffd3e2'; De = 205; A = 235 }) {
+    Abrir "" "theme = `"$($t.Tema)`"`nglass = `"solid`"`nshadow = `"off`"`ntint = 0.95`nground = `"$($t.Cor)`""
+    $m = (Achar '^Mem').R; $cor = Quadro ([int]$m.X + 3) ([int]($m.Y + $m.Height / 2) - 3) 5 7
+    Ver "a cor do vidro $($t.Cor) aparece na barra" { $b = Brilho $cor; $b -ge $t.De -and $b -le $t.A } { "brilho $(Brilho $cor)" }
+    Start-Process $Programa '--quit' -Wait
+}
 if ($falhas) { throw "$($falhas -join ' | ')" }
 $janela | Stop-Process -Force -ErrorAction SilentlyContinue
 $global:LASTEXITCODE = 0

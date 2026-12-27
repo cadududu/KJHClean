@@ -65,6 +65,12 @@ pub fn run(args: &[String]) -> Result<()> {
         if let Some(t) = val("thick").and_then(|t| t.parse().ok()) {
             st.cfg.bar.thick = t;
         }
+        // One of the themes that come with the program, by its place in the list.
+        if let Some(s) = val("theme").and_then(|n| smooth_core::themes::ready().into_iter().nth(n.parse().ok()?)) {
+            s.wear(&mut st.cfg.look);
+            let accent = Color::parse(&s.accent).unwrap_or(st.accent);
+            st.pal = Palette::new(s.theme != smooth_core::config::Theme::Light, accent, s.tint).over(Color::parse(&s.ground));
+        }
         if has("all") {
             st.cfg.bar.order = Island::ALL.to_vec();
         }

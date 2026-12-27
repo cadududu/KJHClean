@@ -1,5 +1,15 @@
 # Mudanças
 
+## KJH Clean 0.5.28
+
+### Novo
+
+- **Sete temas com fundo colorido.** Preto puro, Café, Ameixa, Papel, Menta, Pêssego e Rosa, em *Configurações → Temas*.
+- **Cor do vidro.** Em *Configurações → Aparência*, logo abaixo da cor de destaque, escolha a cor da barra e dos painéis. Ela é ajustada sozinha para o texto
+  continuar legível, no tema claro e no escuro, e vai junto quando você salva o tema em um arquivo.
+- **Miniatura fiel.** A prévia de cada tema agora mostra a barra no seu estilo, com os seus cantos e a sua espessura.
+- De fábrica nada muda: a cor do vidro vem na automática, igual a antes.
+
 ## KJH Clean 0.5.27
 
 ### Novo

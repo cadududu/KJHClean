@@ -5,6 +5,7 @@ use crate::state::*;
 use crate::ui::*;
 use crate::update::Update;
 use crate::views::bar::{PANES, START};
+use smooth_core::color::Color;
 use smooth_core::config::*;
 use smooth_core::i18n::{plural, tr};
 use smooth_core::keys::{Keys, Shortcut, Trouble, WIN};
@@ -396,30 +397,61 @@ pub fn language_name(l: Language) -> &'static str {
 }
 /// In the order of `themes::ready`.
 fn ready_name(n: usize) -> &'static str {
-    let all = [tr("Original"), tr("Midnight"), tr("Snow"), tr("Clear glass"), tr("Graphite"), tr("Sunset"), tr("Forest"), tr("Lavender"), tr("Cherry")];
+    let all = [
+        tr("Original"),
+        tr("Midnight"),
+        tr("Snow"),
+        tr("Clear glass"),
+        tr("Graphite"),
+        tr("Sunset"),
+        tr("Forest"),
+        tr("Lavender"),
+        tr("Cherry"),
+        tr("Pure black"),
+        tr("Coffee"),
+        tr("Plum"),
+        tr("Paper"),
+        tr("Mint"),
+        tr("Peach"),
+        tr("Pink"),
+    ];
     all.get(n).copied().unwrap_or_default()
 }
-/// A desktop with the bar on it, as this theme shows it.
+/// A desktop with the bar on it, as this theme shows it: in the style, with the corners and as thick as it is.
 fn miniature(ui: &mut Ui, r: Rect, s: &Skin) {
-    use smooth_core::color::{rgb, Color, Palette};
+    use smooth_core::color::{rgb, Palette};
     let dark = match s.theme {
         Theme::Dark => true,
         Theme::Light => false,
         Theme::Auto => ui.st.look.dark,
     };
-    let c = Palette::new(dark, Color::parse(&s.accent).unwrap_or(ui.st.accent), s.tint);
+    let c = Palette::new(dark, Color::parse(&s.accent).unwrap_or(ui.st.accent), s.tint).over(Color::parse(&s.ground));
+    let (bar, corners) = (&ui.st.cfg.bar, ui.st.cfg.look.corners);
     ui.p.fill_gradient(r, 10.0, &[(0.0, rgb(0x3d5a99)), (0.55, rgb(0x8a6aa8)), (1.0, rgb(0xd98a7a))], true);
-    let bar = rect(r.x + 10.0, r.cy() - 11.0, r.w - 20.0, 22.0);
+    let (style, high) = (bar.style, (bar.thick * 0.48).round());
+    // At half the size corners are half as round.
+    let round = corners.bar(bar.thick / 2.0) * high / bar.thick;
+    let bar = rect(r.x + 10.0, r.cy() - high / 2.0, r.w - 20.0, high);
     let glass = if s.glass == Glass::Solid { c.solid } else { c.tint.0 };
     let deep = match s.shadow {
         Shadow::Off => 0.0,
         Shadow::Soft => 0.12,
         Shadow::Strong => 0.28,
     };
+    let plate = |i: Rect, round: f32| {
+        ui.p.fill(rect(i.x - 1.0, i.y + 1.0, i.w + 2.0, i.h + 2.0), round + 1.0, Color::BLACK.alpha(deep));
+        ui.p.fill(i, round, glass);
+    };
+    match style {
+        Style::Strip => plate(bar, round),
+        Style::Classic => plate(rect(r.x, bar.y, r.w, bar.h), 0.0),
+        Style::Islands | Style::Bare => {}
+    }
     let island = |x: f32, w: f32| {
         let i = rect(x, bar.y, w, bar.h);
-        ui.p.fill(rect(i.x - 1.0, i.y + 1.0, i.w + 2.0, i.h + 2.0), 12.0, Color::BLACK.alpha(deep));
-        ui.p.fill(i, 11.0, glass);
+        if style == Style::Islands {
+            plate(i, round);
+        }
         i
     };
     let clock = island(bar.x, 38.0);
@@ -523,6 +555,7 @@ fn rows(l: &mut List, p: Page) {
             l.pick(tr("Shadows"), "", picks!(cfg.look.shadow, look.shadow; tr("Off") => Shadow::Off, tr("Soft") => Shadow::Soft, tr("Strong") => Shadow::Strong));
             l.toggle(tr("Light that follows the mouse"), tr("A soft glow in the glass under the pointer"), cfg.look.shine, |c| c.look.shine ^= true);
             accent(l);
+            ground(l);
             l.field(tr("Typeface"), tr("Name of an installed font; empty for the system one"), Field::Font, "Segoe UI");
             l.section(tr("Motion"));
             l.pick(tr("Character"), "", picks!(cfg.look.style, look.style; tr("Springy") => MotionStyle::Springy, tr("Calm") => MotionStyle::Calm));
@@ -912,25 +945,45 @@ const EXAMPLE: &str = r#"{"name": "Budget", "windows": [{"label": "Tokens", "use
 
 fn accent(l: &mut List) {
     let st = l.ui.st;
-    let cur = st.cfg.look.accent.clone();
-    let Some(q) = l.row(tr("Accent"), tr("Automatic follows the wallpaper"), 290.0) else { return };
+    let all = ["#7aa2f7", "#a78bfa", "#f472b6", "#fb7185", "#fb923c", "#facc15", "#4ade80", "#2dd4bf"];
+    swatches(l, (tr("Accent"), tr("Automatic follows the wallpaper")), &st.cfg.look.accent, &all, st.accent, |c| &mut c.look.accent);
+}
+/// Dark ones for the dark theme and light ones for the light one; any other would be made to fit.
+fn ground(l: &mut List) {
+    let st = l.ui.st;
+    let all = if st.pal.dark { ["#000000", "#3b2a20", "#3a1f3d", "#1b2a4a", "#16382a", "#451c26", "#2b2b31"] } else { ["#f3ead8", "#cdeedd", "#ffdcc8", "#ffd3e2", "#d3e6fb", "#e2dafa", "#e4e4e8"] };
+    let auto = smooth_core::color::Palette::new(st.pal.dark, st.pal.accent, st.cfg.look.tint).solid;
+    swatches(l, (tr("Colour of the glass"), tr("Automatic takes a hint of the accent")), &st.cfg.look.ground, &all, auto, |c| &mut c.look.ground);
+}
+/// Colours to choose from, after the automatic one.
+fn swatches(l: &mut List, (title, sub): (&str, &str), cur: &str, all: &[&str], auto: Color, at: fn(&mut Config) -> &mut String) {
+    let mut choices = vec![""];
+    choices.extend(all);
+    // One that came with a theme.
+    if !choices.contains(&cur) {
+        choices.push(cur);
+    }
+    let Some(q) = l.row(title, sub, choices.len() as f32 * 31.0 + 11.0) else { return };
     let c = l.ui.c;
-    let choices = ["", "#7aa2f7", "#a78bfa", "#f472b6", "#fb7185", "#fb923c", "#facc15", "#4ade80", "#2dd4bf"];
     let mut x = q.right();
     for hex in choices.iter().rev() {
         let r = rect(x - 28.0, q.cy() - 13.0, 26.0, 26.0);
         x -= 31.0;
-        let col = smooth_core::color::Color::parse(hex).unwrap_or(st.accent);
+        let col = Color::parse(hex).unwrap_or(auto);
         l.ui.p.circle(r.cx(), r.cy(), 10.0, col);
+        // Some are hardly another colour than the card.
+        l.ui.p.ring(r.cx(), r.cy(), 10.0, 1.0, 1.0, c.line, c.line);
         if hex.is_empty() {
-            l.ui.center("A", r, 11.0, 600, smooth_core::color::rgb(0x101014));
+            let ink = smooth_core::color::rgb(0x101014);
+            l.ui.center("A", r, 11.0, 600, if col.contrast(ink) >= col.contrast(Color::WHITE) { ink } else { Color::WHITE });
         }
         if *hex == cur {
             l.ui.p.ring(r.cx(), r.cy(), 12.6, 1.8, 1.0, c.text, c.text);
         }
         let v = hex.to_string();
         let name = if hex.is_empty() { tr("Automatic") } else { hex };
-        l.ui.spot(r, name, 13.0, Act::Set(Rc::new(move |c| c.look.accent = v.clone()))).role = Role::Radio(*hex == cur);
+        let s = l.ui.spot(r, name, 13.0, Act::Set(Rc::new(move |c| *at(c) = v.clone())));
+        (s.role, s.detail) = (Role::Radio(*hex == cur), title.into());
     }
 }
 
