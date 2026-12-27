@@ -655,8 +655,8 @@ fn demo(dark: bool, wall: Option<&str>, accent: Option<Color>) -> State {
             .map(|i| {
                 (
                     day.add(i),
-                    6.0 + i as f32,
-                    15.0 + (i % 3) as f32 * 2.0,
+                    11.0 + i as f32 * 2.0,
+                    21.0 + (i % 5) as f32 * 4.0,
                     [Sky::Partly, Sky::Rain, Sky::Fog, Sky::Storm, Sky::Snow, Sky::Clear, Sky::Cloudy][i as usize],
                     [20.0, 80.0, 0.0, 90.0, 60.0, 0.0, 10.0][i as usize],
                 )

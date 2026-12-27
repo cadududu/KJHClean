@@ -4,8 +4,10 @@
 
 ### Novo
 
-- **Clima mais fácil de ler.** Os ícones do tempo agora são desenhados pelo próprio programa: maiores na previsão dos dias, nítidos em qualquer tamanho e com
-  cores que aparecem no tema claro e no escuro. A neblina, que virava um quadrado claro, agora parece neblina. Valem no painel e na barra.
+- **Clima mais fácil de ler.** Os ícones do tempo agora são desenhados pelo próprio programa: nítidos em qualquer tamanho e com cores que
+  aparecem no tema claro e no escuro. A neblina, que virava um quadrado claro, agora parece neblina. Valem no painel e na barra.
+- **Cores conforme a temperatura.** A faixa de cada dia vai do azul do frio ao vermelho do calor, em tons mais suaves. A mesma temperatura tem sempre a mesma
+  cor.
 - **Chance de chuva em cada dia.** Aparece ao lado do ícone, a partir de 10%, como já era nas horas. A de hoje conta só as horas que faltam.
 - **Onde a temperatura está agora.** Um ponto na faixa de hoje mostra onde ela está entre a mínima e a máxima do dia.
 - Nada novo é pedido à internet: tudo sai da mesma previsão de antes.

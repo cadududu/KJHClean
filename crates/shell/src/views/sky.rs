@@ -41,6 +41,18 @@ impl At {
     }
 }
 
+/// The colour of a temperature in °C, from a cold blue to a warm red. The same one looks the same on every day.
+pub fn warmth(c: &Palette, t: f32) -> Color {
+    const SCALE: [(f32, u32, u32); 6] =
+        [(0.0, 0x86a9e6, 0x4a76c4), (10.0, 0x84c3dc, 0x3f93b5), (18.0, 0x94cfae, 0x4a9e74), (25.0, 0xe9d28a, 0xc29a35), (31.0, 0xeeb07c, 0xcf7a3c), (38.0, 0xe58a7c, 0xc4523f)];
+    let col = |i: usize| rgb(if c.dark { SCALE[i].1 } else { SCALE[i].2 });
+    match SCALE.iter().position(|s| t < s.0) {
+        Some(0) => col(0),
+        Some(i) => col(i - 1).mix(col(i), (t - SCALE[i - 1].0) / (SCALE[i].0 - SCALE[i - 1].0)),
+        None => col(SCALE.len() - 1),
+    }
+}
+
 pub fn draw(p: &Painter, c: &Palette, r: Rect, sky: Sky, day: bool) {
     let k = r.w.min(r.h) / FIELD;
     let at = At { x: r.cx() - FIELD / 2.0 * k, y: r.cy() - FIELD / 2.0 * k, k };
