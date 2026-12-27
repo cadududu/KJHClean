@@ -39,6 +39,9 @@ public static class Mouse {
   [StructLayout(LayoutKind.Sequential)] struct R { public int l, t, r, b; }
   [DllImport("user32.dll")] static extern bool GetWindowRect(IntPtr h, out R r);
   public static int[] Lugar(string t) { R r; GetWindowRect(FindWindowW(null, t), out r); return new[] { r.l, r.t, r.r, r.b }; }
+  [DllImport("user32.dll")] static extern bool SetWindowPos(IntPtr h, IntPtr z, int x, int y, int l, int a, uint f);
+  // Sem mudar o que está na frente do quê.
+  public static void Por(string t, int x, int y, int l, int a) { SetWindowPos(FindWindowW(null, t), IntPtr.Zero, x, y, l, a, 0x14); }
   public static void Segurar(byte v, bool sim) { keybd_event(v, 0, sim ? 0u : 2u, UIntPtr.Zero); System.Threading.Thread.Sleep(80); }
   [DllImport("user32.dll")] static extern IntPtr WindowFromPoint(P p);
   [DllImport("user32.dll")] static extern IntPtr GetAncestor(IntPtr h, uint f);
@@ -413,6 +416,10 @@ function Abrir($linhas) {
     [Mouse]::Ir(300, 200)
     Start-Process $Programa | Out-Null
     Start-Sleep 7
+    # Quando a barra reserva o lugar dela, o Windows tira as outras janelas de lá.
+    Write-Host "fundo em $([Mouse]::Lugar('Fundo Branco') -join ',')"
+    [Mouse]::Por('Fundo Branco', 0, $tela.Height - 300, $tela.Width, 300); Start-Sleep 1
+    Write-Host "agora em $([Mouse]::Lugar('Fundo Branco') -join ',')"
 }
 Conferir 'o fundo branco aparece' { (Brilho (Quadro ($meio - 50) ($tela.Height - 95) 100 30)) -gt 240 } { "brilho $(Brilho (Quadro ($meio - 50) ($tela.Height - 95) 100 30)), lugar $([Mouse]::Lugar('Fundo Branco') -join ','), em cima $([Mouse]::Em($meio, $tela.Height - 80))" }
 $pesos = @()
