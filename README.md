@@ -78,7 +78,7 @@ A lista completa está em [CHANGELOG.md](CHANGELOG.md).
 
 | Estilos da barra |
 |:-:|
-| <img src="docs/images/estilos.png" alt="A barra em ilhas, em faixa, sem fundo, clássica e mais grossa"> |
+| <img src="docs/images/estilos.png" alt="A barra em ilhas, em faixa, sem fundo, clássica, mais grossa e em linha"> |
 
 | Galeria de temas |
 |:-:|

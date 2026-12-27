@@ -306,7 +306,15 @@ Conferir 'refazer põe o tema de volta' { (Get-Content $config -Raw) -match 'acc
 ClicarEm '^Original$'
 Conferir 'e o original volta' { (Get-Content $config -Raw) -match 'accent = ""' } { Get-Content $config -Raw }
 ClicarEm '^(Shape|Formato)$'
-Conferir 'a aba do formato abre' { Achar '^(Classic|Clássica)\b' } { (Partes).Nome -join '; ' }
+Conferir 'a aba do formato abre' { Achar '^(Bar style|Estilo da barra)\b' } { (Partes).Nome -join '; ' }
+# O estilo da barra é escolhido em um menu, e o Desfazer volta ao de fábrica.
+Conferir 'de fábrica a barra é em ilhas' { (Get-Content $config -Raw) -match '(?m)^style = "islands"' } { Get-Content $config -Raw }
+ClicarEm '^(Bar style|Estilo da barra)\b'
+Conferir 'o menu dos estilos abre' { Achar '^(Line|Linha)$' } { (Partes).Nome -join '; ' }
+ClicarEm '^(Line|Linha)$'
+Conferir 'o estilo escolhido vale' { (Get-Content $config -Raw) -match '(?m)^style = "line"' } { Get-Content $config -Raw }
+ClicarEm '^(Undo|Desfazer)\b'
+Conferir 'e volta para as ilhas' { (Get-Content $config -Raw) -match '(?m)^style = "islands"' } { Get-Content $config -Raw }
 CtrlAlt 0x50
 
 # O editor de ilhas: arrastar para a barra, desistir com Esc e desfazer.

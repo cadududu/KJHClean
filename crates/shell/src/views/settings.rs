@@ -463,7 +463,9 @@ fn miniature(ui: &mut Ui, r: Rect, s: &Skin) {
     let (style, high) = (bar.style, (bar.thick * 0.48).round());
     // At half the size corners are half as round.
     let round = corners.bar(bar.thick / 2.0) * high / bar.thick;
-    let bar = rect(r.x + 10.0, r.cy() - high / 2.0, r.w - 20.0, high);
+    // The line belongs to the edge of the screen, so there the bar stands at the bottom.
+    let y = if style == Style::Line { r.bottom() - high - 6.0 } else { r.cy() - high / 2.0 };
+    let bar = rect(r.x + 10.0, y, r.w - 20.0, high);
     let glass = if s.glass == Glass::Solid { c.solid } else { c.tint.0 };
     let deep = match s.shadow {
         Shadow::Off => 0.0,
@@ -479,11 +481,12 @@ fn miniature(ui: &mut Ui, r: Rect, s: &Skin) {
         Style::Classic => plate(rect(r.x, bar.y, r.w, bar.h), 0.0),
         Style::Line => {
             use smooth_compose::line;
-            let floor = bar.bottom() + 5.0;
-            ui.p.fill_gradient(rect(r.x, bar.y - 6.0, r.w, floor - bar.y + 6.0), 0.0, &line::shade(&c), false);
+            let top = bar.y - 14.0;
+            ui.p.fill_gradient(rect(r.x, top, r.w, r.bottom() - top), 10.0, &line::shade(&c), false);
             let (track, full) = line::colours(&c);
-            ui.p.fill(rect(r.x, floor - 2.0, r.w, 1.0), 0.0, track);
-            ui.p.fill(rect(r.x, floor - 2.5, r.w * 0.6, 2.0), 0.0, full);
+            let long = rect(r.x + 9.0, r.bottom() - 4.0, r.w - 18.0, 1.0);
+            ui.p.fill(long, 0.0, track);
+            ui.p.fill(rect(long.x, long.y - 0.5, long.w * 0.6, 2.0), 0.0, full);
         }
         Style::Islands | Style::Bare => {}
     }
