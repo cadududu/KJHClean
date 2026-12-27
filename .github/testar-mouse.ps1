@@ -414,7 +414,7 @@ function Abrir($linhas) {
     Start-Process $Programa | Out-Null
     Start-Sleep 7
 }
-Conferir 'o fundo branco aparece' { (Brilho (Quadro ($meio - 50) ($tela.Height - 60) 100 60)) -gt 240 } { "brilho $(Brilho (Quadro ($meio - 50) ($tela.Height - 60) 100 60)), lugar $([Mouse]::Lugar('Fundo Branco') -join ','), em cima $([Mouse]::Em($meio, $tela.Height - 30))" }
+Conferir 'o fundo branco aparece' { (Brilho (Quadro ($meio - 50) ($tela.Height - 95) 100 30)) -gt 240 } { "brilho $(Brilho (Quadro ($meio - 50) ($tela.Height - 95) 100 30)), lugar $([Mouse]::Lugar('Fundo Branco') -join ','), em cima $([Mouse]::Em($meio, $tela.Height - 80))" }
 $pesos = @()
 foreach ($e in @{ Nome = 'islands'; Vao = $false; Ilha = $true }, @{ Nome = 'strip'; Vao = $true; Ilha = $true }, @{ Nome = 'bare'; Vao = $false; Ilha = $false }, @{ Nome = 'classic'; Vao = $true; Ilha = $true }) {
     Abrir "style = `"$($e.Nome)`"`n"
