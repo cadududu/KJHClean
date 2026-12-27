@@ -35,6 +35,12 @@ impl Carrier {
         glass.rest(&visual.cast()?)?;
         Ok(Carrier { visual, gone: Cell::new(None) })
     }
+    /// For what is no glass. It only slides, so it needs no middle.
+    pub fn of(gfx: &Gfx, v: &ContainerVisual) -> Result<Carrier> {
+        let visual = gfx.compositor.CreateContainerVisual()?;
+        visual.Children()?.InsertAtTop(v)?;
+        Ok(Carrier { visual, gone: Cell::new(None) })
+    }
     /// Out of sight, at once.
     pub fn stow(&self) -> Result<()> {
         self.gone.set(Some(Instant::now()));

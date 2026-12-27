@@ -71,8 +71,9 @@ choice!(
 );
 choice!(
     /// What the islands lie on: each on its own glass, all on one piece of it, nothing at all,
-    /// or one from one end of the screen to the other, like the taskbar of Windows.
-    Style { Islands, Strip, Bare, Classic }
+    /// one from one end of the screen to the other, like the taskbar of Windows, or a shade with a
+    /// glowing line along the edge that fills up while a timer runs.
+    Style { Islands, Strip, Bare, Classic, Line }
 );
 choice!(
     /// The corners of all glass.

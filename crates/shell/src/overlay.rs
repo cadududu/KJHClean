@@ -6,10 +6,11 @@ use crate::surface::{px, Cx, Place, Surface};
 use crate::ui::{Ctx, Spot};
 use crate::views;
 use crate::win;
+use smooth_compose::line::{Along, Line};
 use smooth_compose::parts::{Frame, Lens};
 use smooth_compose::play::{Away, Carrier, Held, Touch};
 use smooth_compose::{Backdrop, Bitmap, Gfx, Glass, GlassStyle, Layer, Shape, Thumbs};
-use smooth_core::config::{Edge, Island, Shadow};
+use smooth_core::config::{Edge, Island, Shadow, Style};
 use smooth_core::{rect, Rect};
 use smooth_motion::{Motion, Spring};
 use smooth_platform::taskbar::{At, Strip};
@@ -152,6 +153,8 @@ pub struct Overlay {
     /// What takes each of them over the edge and back.
     carriers: Vec<(Island, Carrier)>,
     plate: Option<Plate>,
+    /// In the style that has it: the line under all islands, and what takes it over the edge.
+    line: Option<(Line, Carrier)>,
     pop: Option<Surface>,
     sheet: Option<Surface>,
     menu: Option<Surface>,
@@ -219,6 +222,7 @@ impl Overlay {
             bar: vec![],
             carriers: vec![],
             plate: None,
+            line: None,
             pop: None,
             sheet: None,
             menu: None,
@@ -408,6 +412,8 @@ impl Overlay {
         }
 
         self.lay(st, motion, under, edge, if panel.is_some() { motion.panel() } else { motion.retreat() }.filter(|_| !unseen))?;
+        let front = places.iter().find(|p| p.0 == Island::Apps).and_then(|p| Some(st.cfg.bar.edge.along(p.1.x, p.1.y) + views::bar::front(st, self.ctx)?));
+        self.trace(st, motion, front)?;
         if first {
             self.carry(st, motion, None, |i| self.side.shows(i).then_some(true));
         }
@@ -498,13 +504,51 @@ impl Overlay {
         }
         Ok(())
     }
-    /// That glass comes over the edge or goes back. It never swings: there is nothing behind it to be seen.
+    /// The same for the line. `front`: where along the bar the app in use is.
+    fn trace(&mut self, st: &State, motion: Motion, front: Option<f32>) -> Result<()> {
+        if st.cfg.bar.style != Style::Line {
+            if let Some((_, c)) = self.line.take() {
+                self.bars.Children()?.Remove(&c.visual)?;
+            }
+            return Ok(());
+        }
+        let deep = layout::shade(st) * self.scale;
+        if self.line.as_ref().is_none_or(|l| l.0.stale(&st.pal, deep)) {
+            let along = match st.cfg.bar.edge {
+                Edge::Bottom => Along::Bottom,
+                Edge::Top => Along::Top,
+                Edge::Left => Along::Left,
+                Edge::Right => Along::Right,
+            };
+            let line = Line::new(&self.gfx, (self.m.w as f32, self.m.h as f32), along, deep, self.scale, &st.pal)?;
+            match &mut self.line {
+                // Other colours take the place of the old ones, wherever that is just now.
+                Some((old, c)) => {
+                    c.visual.Children()?.RemoveAll()?;
+                    c.visual.Children()?.InsertAtTop(&line.visual)?;
+                    *old = line;
+                }
+                None => {
+                    let c = Carrier::of(&self.gfx, &line.visual)?;
+                    c.stow()?;
+                    self.bars.Children()?.InsertAtBottom(&c.visual)?;
+                    self.line = Some((line, c));
+                    if self.side == Side::Here {
+                        self.bring(st, motion, true);
+                    }
+                }
+            }
+        }
+        let share = st.timer.as_ref().map_or(0.0, |t| t.share());
+        self.line.as_ref().map_or(Ok(()), |l| l.0.set(front.map(|x| x * self.scale), share, motion.follow()))
+    }
+    /// What lies under all islands comes over the edge or goes back. It never swings: there is nothing behind it to be seen.
     fn bring(&self, st: &State, motion: Motion, on: bool) {
-        let Some(p) = &self.plate else { return };
+        let Some(c) = self.plate.as_ref().map(|p| &p.carrier).or(self.line.as_ref().map(|l| &l.1)) else { return };
         let edge = st.cfg.bar.edge;
         let out = self.beyond(st);
         let away = if edge.upright() { Away { x: out, y: 0.0, scale: 1.0 } } else { Away { x: 0.0, y: out, scale: 1.0 } };
-        let _ = if on { p.carrier.enter(away, motion.retreat(), Duration::ZERO, motion.content_out()) } else { p.carrier.leave(away, motion.sink(), Duration::ZERO, motion.popover()) };
+        let _ = if on { c.enter(away, motion.retreat(), Duration::ZERO, motion.content_out()) } else { c.leave(away, motion.sink(), Duration::ZERO, motion.popover()) };
     }
     /// So many pixels take the bar off the screen.
     fn beyond(&self, st: &State) -> f32 {

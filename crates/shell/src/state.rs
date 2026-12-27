@@ -72,6 +72,8 @@ pub enum Menu {
     Bar(Option<smooth_core::config::Island>),
     Power,
     Language,
+    /// What the bar looks like.
+    Style,
     Stash(u64),
     /// A program that may have nothing but its icon in the notification area.
     Tray(u32),
@@ -314,6 +316,10 @@ pub struct Timer {
 impl Timer {
     pub fn left(&self) -> Duration {
         self.paused.unwrap_or_else(|| self.ends.saturating_duration_since(Instant::now()))
+    }
+    /// How much of it is over, 0–1.
+    pub fn share(&self) -> f32 {
+        (1.0 - self.left().as_secs_f32() / self.total.max(1) as f32).clamp(0.0, 1.0)
     }
 }
 

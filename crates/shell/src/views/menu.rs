@@ -3,7 +3,7 @@ use crate::search;
 use crate::state::*;
 use crate::ui::*;
 use smooth_compose::painter::Shared;
-use smooth_core::config::{Island, Language};
+use smooth_core::config::{Island, Language, Style};
 use smooth_core::i18n::tr;
 use smooth_core::rect;
 use smooth_core::removal::{self, Remove};
@@ -143,6 +143,13 @@ fn items(st: &State, m: &Menu) -> Vec<Option<Item>> {
             v.insert(1, None);
             v
         }
+        Menu::Style => Style::ALL
+            .iter()
+            .map(|s| {
+                let s = *s;
+                i(if st.cfg.bar.style == s { g::CHECK } else { BLANK }, super::settings::style_name(s), Act::Set(Rc::new(move |c| c.bar.style = s)))
+            })
+            .collect(),
         Menu::Tray(pid) => vec![bad(g::STOP, tr("End task"), Act::EndProcess(*pid))],
         Menu::Stash(id) => {
             let Some(x) = st.stash.items.iter().find(|i| i.id == *id) else { return vec![] };

@@ -789,11 +789,24 @@ pub fn named(st: &State, e: &Entry) -> (String, Act, Act) {
     }
 }
 
+/// Whether the window in front belongs to it.
+fn in_front(st: &State, e: &Entry) -> bool {
+    e.tasks.iter().any(|t| t.windows.contains(&st.active))
+}
+/// Before the first and after the last app.
+const END: f32 = 5.0;
+/// How far along its island the app in use is, if it can be seen there.
+pub fn front(st: &State, ctx: Ctx) -> Option<f32> {
+    let n = st.entries().iter().take(ctx.apps).position(|e| in_front(st, e))?;
+    // Start comes before all of them.
+    Some(END + slot(st) * (n as f32 + 1.5))
+}
+
 fn apps(f: &mut Flow, st: &State, ctx: Ctx) {
     let c = f.c;
     let (slot, icon, high, round) = (slot(st), icon(st), height(st), st.cfg.look.corners.bar(11.0));
     let (edge, down) = (st.cfg.bar.edge, f.down);
-    f.gap(5.0);
+    f.gap(END);
     f.add(slot, |ui, r| {
         let a = r.center(icon + 10.0, icon + 6.0);
         ui.out.sprites.push(Sprite { key: START.into(), r: a.center(icon, icon), draw: start(st), magnify: true });
@@ -806,7 +819,7 @@ fn apps(f: &mut Flow, st: &State, ctx: Ctx) {
     for e in &all[..n] {
         f.add(slot, |ui, r| {
             let (name, act, menu) = named(st, e);
-            let on = e.tasks.iter().any(|t| t.windows.contains(&st.active));
+            let on = in_front(st, e);
             let alert = e.tasks.iter().any(|t| st.alert(t));
             let windows: usize = e.tasks.iter().map(|t| t.windows.len()).sum();
             let open = if windows == 0 { String::new() } else { format!(", {}", plural(windows as u64, "window", "windows")) };
@@ -853,7 +866,7 @@ fn apps(f: &mut Flow, st: &State, ctx: Ctx) {
             ui.spot(r.center(icon + 10.0, icon + 6.0), tr("More apps"), round, Act::Toggle(What::Widget(Island::Apps)));
         });
     }
-    f.gap(5.0);
+    f.gap(END);
 }
 
 /// What an agent is up to.
