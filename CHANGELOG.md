@@ -1,5 +1,14 @@
 # Mudanças
 
+## KJH Clean 0.5.31
+
+### Novo
+
+- **Formato Linha.** Uma linha brilhante corre de ponta a ponta na borda da tela, sobe um pouco sob o aplicativo em uso e se enche enquanto um timer ou o
+  foco corre. Um sombreado atrás da barra mantém as palavras legíveis. Funciona nos quatro lados da tela e usa a sua cor de destaque.
+- De fábrica nada muda: a barra continua em ilhas. Para trocar, *Configurações → Aparência → Formato → Estilo da barra*.
+- **A escolha do estilo virou um menu**, com todos os formatos em uma lista, para caberem os próximos.
+
 ## KJH Clean 0.5.30
 
 ### Corrigido

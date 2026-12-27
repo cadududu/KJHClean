@@ -27,7 +27,7 @@ use std::time::{Duration, Instant};
 use windows::core::Result;
 use windows::Win32::System::WinRT::*;
 
-/// `what out.png [light] [scale=1.5] [wall=picture.jpg] [accent=#rrggbb] [start=windows] [weather=full] [pill=400] [edge=left] [style=strip] [corners=soft] [thick=56] [all]`.
+/// `what out.png [light] [scale=1.5] [wall=picture.jpg] [accent=#rrggbb] [start=windows] [weather=full] [pill=400] [edge=left] [style=strip] [focus=16] [corners=soft] [thick=56] [all]`.
 pub fn run(args: &[String]) -> Result<()> {
     unsafe {
         RoInitialize(RO_INIT_SINGLETHREADED)?;
@@ -55,6 +55,7 @@ pub fn run(args: &[String]) -> Result<()> {
             Some("strip") => Style::Strip,
             Some("bare") => Style::Bare,
             Some("classic") => Style::Classic,
+            Some("line") => Style::Line,
             _ => Style::Islands,
         };
         st.cfg.look.corners = match val("corners") {
@@ -85,6 +86,10 @@ pub fn run(args: &[String]) -> Result<()> {
         }
         if let Some(w) = val("pill").and_then(|w| w.parse().ok()) {
             st.cfg.bar.pill_width = w;
+        }
+        // So many minutes of 25 are over.
+        if let Some(m) = val("focus").and_then(|m| m.parse::<u64>().ok()) {
+            st.timer = Some(Timer { total: 1500, ends: Instant::now() + Duration::from_secs(1500 - (m * 60).min(1500)), paused: None, focus: true });
         }
         if has("controls") {
             st.controls = true;
@@ -215,6 +220,7 @@ fn pick(st: &mut State, name: &str) -> Option<Vec<What>> {
         "weather" => What::Weather,
         "menu" => What::Menu(Menu::App("Notes".into())),
         "menu-language" => What::Menu(Menu::Language),
+        "menu-style" => What::Menu(Menu::Style),
         "menu-start" => What::Menu(Menu::StartApp("Notes".into())),
         "menu-uninstall" => What::Menu(Menu::Uninstall("Notes".into())),
         "tip" => What::Tip("Visual Studio Code".into()),
@@ -391,6 +397,28 @@ pub fn view(p: &mut Painter, st: &State, ctx: Ctx, w: &What, r: Rect) -> Out {
     });
     out
 }
+/// The line along the edge of the screen; only for a bar at the bottom.
+fn line(p: &mut Painter, st: &State, ctx: Ctx, all: &[(Island, Rect)], off: (f32, f32), scale: f32) {
+    use smooth_compose::line;
+    if st.cfg.bar.edge != Edge::Bottom {
+        return;
+    }
+    let (deep, down) = (layout::shade(st), ctx.h + off.1);
+    p.fill_gradient(rect(0.0, down - deep, ctx.w, deep), 0.0, &line::shade(&st.pal), false);
+    let front = all.iter().find(|i| i.0 == Island::Apps).and_then(|i| Some(i.1.x + views::bar::front(st, ctx)?));
+    let x = front.map_or(-line::WIDE, |x| ((x - line::WIDE / 2.0) * scale).round() / scale);
+    let (track, gold) = line::colours(&st.pal);
+    let full = st.timer.as_ref().map_or(0.0, |t| t.share()) * ctx.w;
+    for (col, glow, end) in [(track, false, ctx.w), (gold, true, full)] {
+        p.clip(rect(0.0, down - line::HIGH, end, line::HIGH));
+        for (from, to, rise) in [(0.0, x, false), (x, x + line::WIDE, true), (x + line::WIDE, ctx.w, false)] {
+            if to > from {
+                p.inner(rect(from, down - line::HIGH, to - from, line::HIGH), |p| line::draw(p, 1.0, rise, col, glow));
+            }
+        }
+        p.unclip();
+    }
+}
 fn paint(gfx: &Rc<Gfx>, st: &State, list: &[What], scale: f32) -> Result<(u32, u32, Vec<u8>)> {
     let sh = &gfx.shared;
     let mut ctx = Ctx { apps: 10, monitor: 1, other: false, w: 1920.0, h: 1080.0 };
@@ -431,6 +459,9 @@ fn paint(gfx: &Rc<Gfx>, st: &State, list: &[What], scale: f32) -> Result<(u32, u
                 let off = (if st.cfg.bar.edge == Edge::Right { w - ctx.w } else { 0.0 }, h - ctx.h);
                 if let Some(r) = layout::plate(st, ctx, &all) {
                     glass(p, st, r.offset(off.0, off.1), layout::plate_round(st), true);
+                }
+                if st.cfg.bar.style == Style::Line {
+                    line(p, st, ctx, &all, off, scale);
                 }
                 for (i, r) in all {
                     let bare = layout::bare(st, r);

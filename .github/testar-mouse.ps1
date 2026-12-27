@@ -430,18 +430,19 @@ function Abrir($linhas, $visual = "theme = `"dark`"") {
 }
 Conferir 'o fundo branco aparece' { (Brilho (Quadro ($meio - 50) ($tela.Height - 95) 100 30)) -gt 240 } { "brilho $(Brilho (Quadro ($meio - 50) ($tela.Height - 95) 100 30)), lugar $([Mouse]::Lugar('Fundo Branco') -join ','), em cima $([Mouse]::Em($meio, $tela.Height - 80))" }
 $pesos = @()
-foreach ($e in @{ Nome = 'islands'; Vao = $false; Ilha = $true }, @{ Nome = 'strip'; Vao = $true; Ilha = $true }, @{ Nome = 'bare'; Vao = $false; Ilha = $false }, @{ Nome = 'classic'; Vao = $true; Ilha = $true }) {
+foreach ($e in @{ Nome = 'islands'; Vao = $false; Ilha = $true }, @{ Nome = 'strip'; Vao = $true; Ilha = $true }, @{ Nome = 'bare'; Vao = $false; Ilha = $false }, @{ Nome = 'classic'; Vao = $true; Ilha = $true }, @{ Nome = 'line'; Vao = $true; Ilha = $true }) {
     Abrir "style = `"$($e.Nome)`"`n"
     Ver "a barra abre no estilo $($e.Nome)" { Achar '^Mem' }
     $m = (Achar '^Mem').R; $y = [int]($m.Y + $m.Height / 2)
     $vao = Quadro ([int]$m.Right + 3) ($y - 5) 5 11; $ilha = Quadro ([int]$m.X + 3) ($y - 3) 5 7; $ponta = Quadro 0 ($y - 5) 3 11
     Ver "$($e.Nome): o vidro entre as ilhas" { ((Brilho $vao) -lt 180) -eq $e.Vao } { "brilho $(Brilho $vao)" }
     Ver "$($e.Nome): o vidro da ilha" { ((Brilho $ilha) -lt 180) -eq $e.Ilha } { "brilho $(Brilho $ilha)" }
-    Ver "$($e.Nome): o vidro na ponta da tela" { ((Brilho $ponta) -lt 180) -eq ($e.Nome -eq 'classic') } { "brilho $(Brilho $ponta)" }
+    Ver "$($e.Nome): o vidro na ponta da tela" { ((Brilho $ponta) -lt 180) -eq ($e.Nome -in 'classic', 'line') } { "brilho $(Brilho $ponta)" }
     $livre = if ($e.Nome -eq 'classic') { 50 } else { 58 }
     Ver "$($e.Nome): as janelas maximizadas param na barra" { $tela.Height - [Area]::Livre().b -eq $livre } { "$($tela.Height - [Area]::Livre().b) em vez de $livre" }
     $pesos += "$($e.Nome) $([math]::Round((Get-Process kjh-clean | Measure-Object PrivateMemorySize64 -Sum).Sum / 1MB, 1)) MB"
-    if ($e.Vao) {
+    # A linha só tem um sombreado entre as ilhas: ali o clique é da janela de trás.
+    if ($e.Vao -and $e.Nome -ne 'line') {
         $n = @(Partes).Count
         [Mouse]::Ir([int]$m.Right + 5, $y); [Mouse]::Direito()
         Ver "$($e.Nome): o clique direito entre as ilhas abre o menu" { Achar '^(Settings|Configurações)$' } { (Partes).Nome -join '; ' }
@@ -467,6 +468,27 @@ Ver 'a barra clássica volta inteira' { (Brilho $ponta) -lt 180 } { "brilho $(Br
 Start-Process $Programa '--quit' -Wait
 Abrir "style = `"classic`"`nthick = 60.0`n"
 Ver 'a barra mais grossa reserva mais espaço' { $tela.Height - [Area]::Livre().b -eq 64 } { "$($tela.Height - [Area]::Livre().b)" }
+Start-Process $Programa '--quit' -Wait
+# A linha se enche com o foco, da esquerda para a direita, e some junto com a barra.
+function Vermelho($x) {
+    $b = New-Object Drawing.Bitmap 12, 6; $g = [Drawing.Graphics]::FromImage($b)
+    $g.CopyFromScreen([int]$x, $tela.Height - 7, 0, 0, $b.Size); $mais = 0
+    for ($i = 0; $i -lt 12; $i++) { for ($j = 0; $j -lt 6; $j++) { $c = $b.GetPixel($i, $j); $mais = [math]::Max($mais, $c.R - ($c.G + $c.B) / 2) } }
+    $g.Dispose(); $b.Dispose(); $mais
+}
+Abrir "style = `"line`"`n[home]`nfocus_minutes = 1`n" "theme = `"dark`"`naccent = `"#ff2020`""
+Ver 'a linha começa vazia' { (Vermelho 60) -lt 60 } { "vermelho $(Vermelho 60)" }
+$p = Pilula; [Mouse]::Ir([int]($p.X + 14), [int]($p.Y + $p.Height / 2)); [Mouse]::Apertar($true); [Mouse]::Apertar($false); Start-Sleep 1
+ClicarEm '^(Focus|Foco|Start focus|Iniciar foco)'
+[Mouse]::Ir(300, 200); [Mouse]::TeclaNaBarra(0x1B); Start-Sleep 18
+Ver 'a linha se enche com o foco' { (Vermelho 60) -gt 120 } { "vermelho $(Vermelho 60); $((Partes).Nome -join '; ')" }
+Ver 'o resto da linha espera' { (Vermelho ($tela.Width - 60)) -lt 60 } { "vermelho $(Vermelho ($tela.Width - 60))" }
+Start-Process $Programa '--quit' -Wait
+Abrir "style = `"line`"`nhide = `"always`"`n"
+$ponta = Quadro 2 ($tela.Height - 30) 8 11
+Ver 'a linha se esconde com a barra' { (Brilho $ponta) -gt 200 } { "brilho $(Brilho $ponta)" }
+[Mouse]::Ir($meio, $tela.Height - 1)
+Ver 'a linha volta com a barra' { (Brilho $ponta) -lt 180 } { "brilho $(Brilho $ponta)" }
 Start-Process $Programa '--quit' -Wait
 # A cor do vidro, na barra de verdade: uma escura e uma clara.
 foreach ($t in @{ Tema = 'dark'; Cor = '#000000'; De = 0; A = 12 }, @{ Tema = 'light'; Cor = '#ffd3e2'; De = 205; A = 235 }) {

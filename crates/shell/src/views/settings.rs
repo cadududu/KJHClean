@@ -404,6 +404,15 @@ macro_rules! picks {
     };
 }
 
+pub fn style_name(s: Style) -> &'static str {
+    match s {
+        Style::Islands => tr("Islands"),
+        Style::Strip => tr("Strip"),
+        Style::Bare => tr("No background"),
+        Style::Classic => tr("Classic"),
+        Style::Line => tr("Line"),
+    }
+}
 /// Each in its own words, so that it can be found by whoever does not understand the one that is on.
 pub fn language_name(l: Language) -> &'static str {
     match l {
@@ -468,6 +477,14 @@ fn miniature(ui: &mut Ui, r: Rect, s: &Skin) {
     match style {
         Style::Strip => plate(bar, round),
         Style::Classic => plate(rect(r.x, bar.y, r.w, bar.h), 0.0),
+        Style::Line => {
+            use smooth_compose::line;
+            let floor = bar.bottom() + 5.0;
+            ui.p.fill_gradient(rect(r.x, bar.y - 6.0, r.w, floor - bar.y + 6.0), 0.0, &line::shade(&c), false);
+            let (track, full) = line::colours(&c);
+            ui.p.fill(rect(r.x, floor - 2.0, r.w, 1.0), 0.0, track);
+            ui.p.fill(rect(r.x, floor - 2.5, r.w * 0.6, 2.0), 0.0, full);
+        }
         Style::Islands | Style::Bare => {}
     }
     let island = |x: f32, w: f32| {
@@ -591,13 +608,12 @@ fn rows(l: &mut List, p: Page) {
                 l.toggle(tr("Light that follows the mouse"), tr("A soft glow in the glass under the pointer"), cfg.look.shine, |c| c.look.shine ^= true);
             }
             Facet::Shape => {
-                l.pick(
-                    tr("Bar style"),
-                    "",
-                    picks!(cfg.bar.style, bar.style; tr("Islands") => Style::Islands, tr("Strip") => Style::Strip, tr("No background") => Style::Bare, tr("Classic") => Style::Classic),
-                );
+                l.choice(tr("Bar style"), style_name(cfg.bar.style), Menu::Style);
                 if cfg.bar.style == Style::Bare {
                     l.note(tr("Without a background, how well the words can be read depends on what is behind them."));
+                }
+                if cfg.bar.style == Style::Line {
+                    l.note(tr("A line along the edge of the screen rises under the app in use and fills up while a timer runs."));
                 }
                 l.pick(
                     tr("Corners"),

@@ -41,7 +41,7 @@ pub fn plate(st: &State, ctx: Ctx, all: &[(Island, Rect)]) -> Option<Rect> {
         Edge::Right => rect(ctx.w - off - thick, from, thick, long),
     };
     match st.cfg.bar.style {
-        Style::Islands | Style::Bare => None,
+        Style::Islands | Style::Bare | Style::Line => None,
         // A little over the edges, so that its rim is only seen where the screen goes on.
         Style::Classic => Some(across(-1.0, edge.along(ctx.w, ctx.h) + 2.0, deep + 1.0, -1.0)),
         Style::Strip => {
@@ -50,6 +50,10 @@ pub fn plate(st: &State, ctx: Ctx, all: &[(Island, Rect)]) -> Option<Rect> {
             (end > start).then(|| across(start, end - start, bar::thick(st), MARGIN))
         }
     }
+}
+/// How far the shade behind the line reaches into the screen.
+pub fn shade(st: &State) -> f32 {
+    reach(st) + 24.0
 }
 /// How round that is.
 pub fn plate_round(st: &State) -> f32 {
@@ -418,6 +422,31 @@ mod tests {
                     assert!(clear, "{tip:?} covers {:?}: {here}", v[0].1);
                 }
             }
+        }
+    }
+    #[test]
+    fn the_line_rises_under_the_app_in_use() {
+        use smooth_core::tasks::Task;
+        let (mut ctx, mut st) = screen(1366.0, 768.0);
+        st.tasks = (0..3).map(|i| Task { id: format!("app{i}"), windows: vec![i + 1], pinned: false }).collect();
+        for edge in [Edge::Bottom, Edge::Left] {
+            st.cfg.bar.edge = edge;
+            let v = islands(&st, &shared(), &mut ctx, None);
+            let apps = v.iter().find(|i| i.0 == Island::Apps).unwrap().1;
+            let (from, to) = (edge.along(apps.x, apps.y), edge.along(apps.right(), apps.bottom()));
+            let mut last = from;
+            for w in 1..=3 {
+                st.active = w;
+                let x = from + bar::front(&st, ctx).unwrap();
+                assert!(x > last && x < to, "{x} in {from}..{to}");
+                last = x;
+            }
+            st.active = 99;
+            assert_eq!(bar::front(&st, ctx), None);
+            // It is among those that found no place.
+            st.active = 3;
+            ctx.apps = 2;
+            assert_eq!(bar::front(&st, ctx), None);
         }
     }
     #[test]
