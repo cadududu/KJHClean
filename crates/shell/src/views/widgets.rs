@@ -1,7 +1,9 @@
 //! The panels that open above the smaller islands.
 use super::bar::*;
+use super::sky;
 use crate::state::*;
 use crate::ui::*;
+use smooth_core::color::Color;
 use smooth_core::config::{City, Count, Island, Seat};
 use smooth_core::date::{minutes, span, Date, DAY};
 use smooth_core::i18n::{capital, plural, tr, weekday, weekday_short};
@@ -18,7 +20,7 @@ pub const PREVIEW: (f32, f32) = (230.0, 170.0);
 pub fn size(st: &State, ctx: Ctx, w: &What) -> (f32, f32) {
     let max = ctx.h - 90.0;
     match w {
-        What::Weather => (400.0, 376.0),
+        What::Weather => (400.0, 394.0),
         What::Windows(id) => {
             let n = windows(st, id).len().max(1);
             let cols = n.min(4) as f32;
@@ -275,7 +277,7 @@ fn weather(ui: &mut Ui, mut a: Rect) {
     let Some(w) = &st.weather else { return };
     let town = st.cfg.weather.town.as_ref().map_or("", |t| t.name.as_str());
     let mut h = a.cut_top(64.0);
-    ui.p.text(sky_glyph(w.sky, w.day), h.cut_left(60.0), Ui::style(42.0, 400, c.text, smooth_compose::Align::Left));
+    sky::draw(ui.p, &c, h.cut_left(60.0).inset(2.0, 4.0), w.sky, w.day);
     h.cut_left(8.0);
     ui.text(&degrees(st, w.temp), h.cut_left(84.0), 38.0, 600, c.text);
     ui.right(town, rect(h.x, h.y + 10.0, h.w, 22.0), 15.0, 600, c.text);
@@ -292,23 +294,39 @@ fn weather(ui: &mut Ui, mut a: Rect) {
     ui.card(hours);
     for (r, (h, t, s, rain)) in hours.inset(8.0, 8.0).columns(7, 0.0).into_iter().zip(w.hours.iter().step_by(2)) {
         ui.center(&st.clock(*h as i64 * 60), rect(r.x, r.y, r.w, 16.0), 10.8, 400, c.faint);
-        ui.p.text(sky_glyph(*s, (6..21).contains(h)), rect(r.x, r.y + 18.0, r.w, 24.0), Ui::style(17.0, 400, c.text, smooth_compose::Align::Center));
+        sky::draw(ui.p, &c, rect(r.x, r.y + 18.0, r.w, 24.0), *s, (6..21).contains(h));
         ui.center(&degrees(st, *t), rect(r.x, r.y + 43.0, r.w, 18.0), 13.0, 600, c.text);
-        ui.center(&if *rain >= 10.0 { format!("{rain:.0}%") } else { String::new() }, rect(r.x, r.y + 61.0, r.w, 14.0), 10.5, 400, c.accent);
+        ui.center(&chance(*rain), rect(r.x, r.y + 61.0, r.w, 14.0), 10.5, 400, c.accent);
     }
     a.cut_top(10.0);
     let (lo, hi) = w.days.iter().take(5).fold((f32::MAX, f32::MIN), |m, d| (m.0.min(d.1), m.1.max(d.2)));
-    for (n, (d, l, h, s)) in w.days.iter().take(5).enumerate() {
-        let mut r = a.cut_top(27.0);
+    for (n, (d, l, h, s, rain)) in w.days.iter().take(5).enumerate() {
+        let mut r = a.cut_top(30.0);
         let name = if n == 0 { tr("Today").to_string() } else { capital(weekday(d.weekday())) };
-        ui.text(&name, r.cut_left(108.0), 13.0, 400, c.text);
-        ui.p.text(sky_glyph(*s, true), r.cut_left(34.0), Ui::style(15.0, 400, c.text, smooth_compose::Align::Center));
-        ui.right(&degrees(st, *l), r.cut_left(38.0), 12.5, 400, c.dim);
+        ui.text(&name, r.cut_left(100.0), 13.0, 400, c.text);
+        sky::draw(ui.p, &c, r.cut_left(28.0).center(28.0, 28.0), *s, true);
+        r.cut_left(6.0);
+        ui.text(&chance(*rain), r.cut_left(34.0), 11.5, 400, c.accent);
+        ui.right(&degrees(st, *l), r.cut_left(34.0), 12.5, 400, c.dim);
         ui.right(&degrees(st, *h), r.cut_right(36.0), 12.5, 600, c.text);
         let b = rect(r.x + 10.0, r.cy() - 2.5, r.w - 14.0, 5.0);
         let k = (hi - lo).max(1.0);
         ui.p.fill(b, 2.5, c.track);
         ui.p.fill_gradient(rect(b.x + b.w * (l - lo) / k, b.y, (b.w * (h - l) / k).max(5.0), 5.0), 2.5, &[(0.0, c.accent), (1.0, c.warn)], true);
+        if n == 0 {
+            // Where it stands right now.
+            let x = b.x + (b.w * (w.temp.clamp(l.min(*h), h.max(*l)) - lo) / k).clamp(2.5, b.w - 2.5);
+            ui.p.circle(x, b.y + 2.5, 6.0, if c.dark { Color::BLACK.alpha(0.55) } else { Color::WHITE });
+            ui.p.circle(x, b.y + 2.5, 4.0, if c.dark { Color::WHITE } else { c.text });
+        }
+    }
+}
+/// A chance of rain that is worth telling.
+fn chance(rain: f32) -> String {
+    if rain >= 10.0 {
+        format!("{rain:.0}%")
+    } else {
+        String::new()
     }
 }
 pub fn sky_name(s: smooth_core::feeds::Sky) -> &'static str {
