@@ -685,3 +685,5 @@ Redo = Rétablir
 Nothing yet = Rien pour l’instant
 Style, corners and thickness = Style, coins et épaisseur
 Under Appearance, with the themes and colours = Dans Apparence, avec les thèmes et les couleurs
+Your name = Votre nom
+In the greeting and in Start; empty shows no name = Dans le message d’accueil et Démarrer ; vide, aucun nom

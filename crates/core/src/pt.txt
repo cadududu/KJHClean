@@ -685,3 +685,5 @@ Redo = Refazer
 Nothing yet = Nada ainda
 Style, corners and thickness = Estilo, cantos e espessura
 Under Appearance, with the themes and colours = Em Aparência, junto dos temas e das cores
+Your name = Seu nome
+In the greeting and in Start; empty shows no name = Na saudação e no Iniciar; vazio não mostra nome

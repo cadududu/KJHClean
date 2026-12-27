@@ -873,7 +873,8 @@ pub fn greeting(st: &State) -> String {
         18..=22 => tr("Good evening"),
         _ => tr("Good night"),
     };
-    let name = if st.cfg.general.name.is_empty() { st.user.split(' ').next().unwrap_or("") } else { &st.cfg.general.name };
+    // Only a name that was given to us. The account of Windows is nobody's business on the bar.
+    let name = &st.cfg.general.name;
     if name.is_empty() {
         hello.into()
     } else {

@@ -382,7 +382,6 @@ pub struct State {
     pub accent: Color,
     /// Local time in seconds.
     pub now: i64,
-    pub user: String,
 
     pub apps: Vec<os::apps::App>,
     pub wins: Vec<os::wins::Win>,
@@ -495,7 +494,6 @@ impl State {
             look,
             accent,
             now,
-            user: String::new(),
             apps: vec![],
             wins: vec![],
             flat: Default::default(),

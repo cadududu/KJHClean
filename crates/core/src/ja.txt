@@ -685,3 +685,5 @@ Redo = やり直す
 Nothing yet = まだありません
 Style, corners and thickness = スタイル、角、太さ
 Under Appearance, with the themes and colours = 「外観」のテーマと色のところにあります
+Your name = お名前
+In the greeting and in Start; empty shows no name = あいさつとスタートに表示。空欄なら表示しません

@@ -1,5 +1,13 @@
 # Mudanças
 
+## KJH Clean 0.5.30
+
+### Corrigido
+
+- **O nome da conta do Windows não aparece mais.** Antes, sem um nome escolhido, a saudação e o Iniciar mostravam o nome da conta. Agora vêm sem nome, e o
+  programa nem lê mais o nome da conta para isso.
+- **O Iniciar respeita o nome que você escolheu** em *Configurações → Geral → Como chamar você*. Antes ele mostrava o do Windows mesmo assim.
+
 ## KJH Clean 0.5.29
 
 ### Novo

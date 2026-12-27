@@ -99,6 +99,9 @@ pub fn run(args: &[String]) -> Result<()> {
             Some("motion") => Facet::Motion,
             _ => Facet::Themes,
         };
+        if has("nameless") {
+            st.cfg.general.name.clear();
+        }
         st.trial = has("trial");
         st.cfg.alerts.presenting = has("present");
         let name = args.first().map_or("bar", |s| s.as_str());
@@ -460,7 +463,6 @@ fn demo(dark: bool, wall: Option<&str>, accent: Option<Color>) -> State {
     let mut st = State::new(cfg, os::util::SystemLook { dark, transparency: true, animations: true, h24: true });
     let day = Date::new(2026, 5, 14);
     (st.now, st.day) = (day.at(16 * 60 + 29), day);
-    st.user = "Ana Souza".into();
     let picture = match wall {
         Some(f) => os::image::load(f, if accent.is_some() { 4096 } else { 480 }).ok(),
         None => None,

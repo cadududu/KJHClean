@@ -342,17 +342,6 @@ pub fn idle_seconds() -> u32 {
     }
 }
 
-pub fn user_name() -> String {
-    use windows::Win32::Security::Authentication::Identity::*;
-    unsafe {
-        let (mut b, mut n) = ([0u16; 256], 256u32);
-        if GetUserNameExW(NameDisplay, Some(PWSTR(b.as_mut_ptr())), &mut n) && n > 0 {
-            return text(&b);
-        }
-    }
-    std::env::var("USERNAME").unwrap_or_default()
-}
-
 pub mod session {
     //! Lock, sleep, sign out, restart, shut down.
     use windows::core::*;

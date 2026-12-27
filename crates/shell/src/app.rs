@@ -250,7 +250,6 @@ impl App {
         gfx.shared.set_family(&cfg.look.font);
         let mut st = State::new(cfg, look);
         st.trial = run.trial;
-        st.user = util::user_name();
         st.todos = vault::load(&file("todos.json"));
         st.own = vault::load(&file("events.json"));
         st.stash = vault::load(&file("stash.json"));

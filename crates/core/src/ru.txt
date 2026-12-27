@@ -685,3 +685,5 @@ Redo = Повторить
 Nothing yet = Пока ничего
 Style, corners and thickness = Стиль, углы и толщина
 Under Appearance, with the themes and colours = В разделе внешнего вида, рядом с темами и цветами
+Your name = Ваше имя
+In the greeting and in Start; empty shows no name = В приветствии и меню «Пуск»; пусто — без имени

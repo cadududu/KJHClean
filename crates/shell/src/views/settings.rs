@@ -535,7 +535,7 @@ fn rows(l: &mut List, p: Page) {
             }
             l.section(tr("Basics"));
             l.choice(tr("Language"), language_name(cfg.general.language), Menu::Language);
-            l.field(tr("What to call you"), "", Field::Name, st.user.split(' ').next().unwrap_or(""));
+            l.field(tr("What to call you"), tr("In the greeting and in Start; empty shows no name"), Field::Name, tr("Your name"));
             l.pick(tr("Size"), "", picks!(cfg.general.size, general.size; tr("Small") => Size::Small, tr("Normal") => Size::Normal, tr("Large") => Size::Large, tr("Larger") => Size::Larger));
             l.pick(tr("Clock"), "", picks!(cfg.general.clock, general.clock; tr("Automatic") => Clock::Auto, "24 h" => Clock::H24, "12 h" => Clock::H12));
             l.toggle(tr("Seconds on the clock"), tr("On the bar and in the main panel"), cfg.general.seconds, |c| c.general.seconds ^= true);
