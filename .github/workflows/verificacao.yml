@@ -180,29 +180,3 @@ jobs:
       - name: Testar a atualização automática
         timeout-minutes: 8
         run: ./.github/testar-atualizacao.ps1 target/fast/kjh-clean.exe
-
-  fotos:
-    name: Fotos
-    runs-on: windows-latest
-    timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
-        with:
-          persist-credentials: false
-      - run: rustup update stable --no-self-update && rustup default stable
-      - run: cargo build --profile fast --locked -p smooth-shell
-      - shell: pwsh
-        run: |
-          New-Item fotos -ItemType Directory | Out-Null
-          $e = 'target\fast\kjh-clean.exe'
-          & $e --render weather fotos\escuro.png lang=pt-BR scale=2 | Out-Host
-          & $e --render weather fotos\claro.png light lang=pt-BR scale=2 | Out-Host
-          & $e --render weather fotos\russo.png lang=ru scale=2 | Out-Host
-          & $e --render bar fotos\barra.png weather=full lang=pt-BR scale=1.5 | Out-Host
-          & $e --render bar fotos\barra-clara.png light weather=simple lang=pt-BR scale=1.5 | Out-Host
-          & $e --render bar fotos\lado.png edge=left weather=full lang=pt-BR scale=1.5 | Out-Host
-          exit 0
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
-        with:
-          name: fotos
-          path: fotos
