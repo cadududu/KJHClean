@@ -8,7 +8,7 @@ use crate::ui::Role;
 use crate::uia::Ask;
 use crate::views::topic;
 use crate::win::{self, Button, Ev};
-use smooth_core::config::{Along, Island, Spacing, FOLDER, PILL};
+use smooth_core::config::{Along, Island, Spacing, FOLDER, PILL, THICK};
 use smooth_core::edit::{Move, TextBox};
 use smooth_core::i18n::tr;
 use smooth_core::keys::{Combo, Shortcut};
@@ -497,6 +497,11 @@ impl App {
             if button == Button::Left && self.in_corner(n, x, y) {
                 self.close(false);
                 wins::toggle_desktop();
+            } else if self.screens[n].on_plate(x, y) {
+                match button {
+                    Button::Right => self.open_menu(What::Menu(Menu::Bar(None)), self.screens[n].m.id, x, y),
+                    _ => self.close(false),
+                }
             }
             return;
         };
@@ -784,12 +789,17 @@ impl App {
                 }
             }
             Slide::Tint => self.set(|c| c.look.tint = 0.3 + 0.65 * v),
+            Slide::Thick => self.set(|c| c.bar.thick = THICK.0 + (THICK.2 - THICK.0) * v),
         }
     }
     fn slide_end(&mut self, s: &Slide) {
         // A song is moved once, when the finger lifts.
         if let (Slide::Seek, Some(t)) = (s, &self.st.track) {
             let _ = self.to.media.send(smooth_platform::media::Cmd::Seek(t.position));
+        }
+        // So do the maximised windows.
+        if *s == Slide::Thick {
+            self.reserve();
         }
     }
 
@@ -806,7 +816,7 @@ impl App {
         let centres: Vec<(String, f32)> = s.page.out.spots.iter().filter_map(|p| Some((p.drag.clone()?, edge.along(p.r.cx() + s.rect.x, p.r.cy() + s.rect.y)))).collect();
         let Some(from) = centres.iter().position(|c| c.0 == id) else { return };
         // Over the middle of another one it may go into a folder with it; only past that they change places.
-        let reach = if id.starts_with(FOLDER) { 0.0 } else { self.st.cfg.bar.spacing.slot() * 0.3 };
+        let reach = if id.starts_with(FOLDER) { 0.0 } else { crate::views::bar::slot(&self.st) * 0.3 };
         let over = centres.iter().find(|c| c.0 != id && (c.1 - x).abs() < reach).map(|c| c.0.clone());
         if over != self.over {
             self.cancel(Tick::Merge);
@@ -882,8 +892,8 @@ impl App {
         let edge = self.st.cfg.bar.edge;
         // Far from the bar it takes all of it along.
         let ctx = self.screens[n].ctx;
-        self.screens[n].toward = crate::layout::toward(ctx, edge, at.0, at.1);
-        if crate::layout::away(ctx, edge, at.0, at.1) {
+        self.screens[n].toward = crate::layout::toward(&self.st, ctx, edge, at.0, at.1);
+        if crate::layout::away(&self.st, ctx, edge, at.0, at.1) {
             // It is about the whole bar now. Whatever it passed on its way out keeps its place.
             if let Grab::Island(_, was) = &self.grab {
                 let was = was.clone();

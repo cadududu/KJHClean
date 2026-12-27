@@ -70,6 +70,15 @@ choice!(
     Spacing { Normal, Compact, Wide }
 );
 choice!(
+    /// What the islands lie on: each on its own glass, all on one piece of it, nothing at all,
+    /// or one from one end of the screen to the other, like the taskbar of Windows.
+    Style { Islands, Strip, Bare, Classic }
+);
+choice!(
+    /// The corners of all glass.
+    Corners { Round, Soft, Sharp }
+);
+choice!(
     /// Where along the edge of the screen the islands gather.
     Along { Middle, Left, Right }
 );
@@ -88,6 +97,25 @@ impl Size {
             Size::Normal => 1.0,
             Size::Large => 1.14,
             Size::Larger => 1.3,
+        }
+    }
+}
+
+impl Corners {
+    /// The radius of what would be this round, on the bar.
+    pub fn bar(self, q: f32) -> f32 {
+        match self {
+            Corners::Round => q,
+            Corners::Soft => q.min(12.0),
+            Corners::Sharp => q.min(3.0),
+        }
+    }
+    /// The same for panels, which are larger.
+    pub fn panel(self, q: f32) -> f32 {
+        match self {
+            Corners::Round => q,
+            Corners::Soft => (q * 0.6).round(),
+            Corners::Sharp => q.min(4.0),
         }
     }
 }
@@ -300,6 +328,7 @@ pub struct Look {
     /// `#rrggbb`; empty follows the wallpaper.
     pub accent: String,
     pub shadow: Shadow,
+    pub corners: Corners,
     pub font: String,
     pub style: MotionStyle,
     pub speed: MotionSpeed,
@@ -333,6 +362,9 @@ pub enum Light {
 pub struct Bar {
     pub edge: Edge,
     pub along: Along,
+    pub style: Style,
+    /// How high the pill is, and with it the whole bar.
+    pub thick: f32,
     pub spacing: Spacing,
     pub order: Vec<Island>,
     pub all_screens: bool,
@@ -513,6 +545,7 @@ impl Default for Look {
             tint: 0.62,
             accent: String::new(),
             shadow: Shadow::Soft,
+            corners: Corners::Round,
             font: String::new(),
             style: MotionStyle::Springy,
             speed: MotionSpeed::Normal,
@@ -527,6 +560,8 @@ impl Default for Bar {
         Self {
             edge: Edge::Bottom,
             along: Along::Middle,
+            style: Style::Islands,
+            thick: THICK.1,
             spacing: Spacing::Normal,
             order: vec![Disk, Memory, Cpu, Status, Pill, Apps, Tray],
             all_screens: true,
@@ -598,6 +633,8 @@ impl Ai {
 }
 /// The narrowest and the widest the pill can be made.
 pub const PILL: (f32, f32) = (170.0, 640.0);
+/// The thinnest the bar can be, how it comes, and the thickest.
+pub const THICK: (f32, f32, f32) = (40.0, 46.0, 64.0);
 /// What the ids of folders start with.
 pub const FOLDER: &str = "folder:";
 
@@ -706,6 +743,8 @@ impl Config {
         }
         let w = self.bar.pill_width;
         self.bar.pill_width = if w.is_finite() && w > 0.0 { w.clamp(PILL.0, PILL.1) } else { 0.0 };
+        let t = self.bar.thick;
+        self.bar.thick = if t.is_finite() { t.round().clamp(THICK.0, THICK.2) } else { THICK.1 };
         // An app is in one folder at most, and a folder with a single app is just that app.
         let (mut apps, mut ids) = (std::collections::HashSet::new(), std::collections::HashSet::new());
         self.bar.folders.retain_mut(|f| {
@@ -811,5 +850,10 @@ mod tests {
     fn values_are_clamped() {
         let c = Config::parse("[look]\ntint = 9.0\naccent = \"red\"\n[alerts]\nseconds = 0\n");
         assert_eq!((c.look.tint, c.look.accent.as_str(), c.alerts.seconds), (0.95, "", 2));
+        for (is, to) in [("99.0", 64.0), ("-1.0", 40.0), ("nan", 46.0), ("\"much\"", 46.0), ("50.4", 50.0)] {
+            assert_eq!(Config::parse(&format!("[bar]\nthick = {is}\n")).bar.thick, to, "{is}");
+        }
+        let c = Config::parse("[bar]\nstyle = \"classic\"\n[look]\ncorners = \"round-ish\"\n");
+        assert_eq!((c.bar.style, c.look.corners), (Style::Classic, Corners::Round));
     }
 }

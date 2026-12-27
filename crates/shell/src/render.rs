@@ -7,7 +7,7 @@ use smooth_compose::glass::shade;
 use smooth_compose::{Bitmap, Gfx, Painter};
 use smooth_core::agents::{Agent, Phase};
 use smooth_core::color::{rgb, Color, Palette};
-use smooth_core::config::{Agents, Config, Detailed, Edge, Folder, Island};
+use smooth_core::config::{Agents, Config, Corners, Detailed, Edge, Folder, Island, Style};
 use smooth_core::date::Date;
 use smooth_core::edit::TextBox;
 use smooth_core::feeds::{Sky, Town, Weather};
@@ -27,7 +27,7 @@ use std::time::{Duration, Instant};
 use windows::core::Result;
 use windows::Win32::System::WinRT::*;
 
-/// `what out.png [light] [scale=1.5] [wall=picture.jpg] [accent=#rrggbb] [start=windows] [weather=full] [pill=400] [edge=left] [all]`.
+/// `what out.png [light] [scale=1.5] [wall=picture.jpg] [accent=#rrggbb] [start=windows] [weather=full] [pill=400] [edge=left] [style=strip] [corners=soft] [thick=56] [all]`.
 pub fn run(args: &[String]) -> Result<()> {
     unsafe {
         RoInitialize(RO_INIT_SINGLETHREADED)?;
@@ -51,6 +51,20 @@ pub fn run(args: &[String]) -> Result<()> {
             Some("right") => Edge::Right,
             _ => Edge::Bottom,
         };
+        st.cfg.bar.style = match val("style") {
+            Some("strip") => Style::Strip,
+            Some("bare") => Style::Bare,
+            Some("classic") => Style::Classic,
+            _ => Style::Islands,
+        };
+        st.cfg.look.corners = match val("corners") {
+            Some("soft") => Corners::Soft,
+            Some("sharp") => Corners::Sharp,
+            _ => Corners::Round,
+        };
+        if let Some(t) = val("thick").and_then(|t| t.parse().ok()) {
+            st.cfg.bar.thick = t;
+        }
         if has("all") {
             st.cfg.bar.order = Island::ALL.to_vec();
         }
@@ -391,7 +405,7 @@ fn paint(gfx: &Rc<Gfx>, st: &State, list: &[What], scale: f32) -> Result<(u32, u
             let mut x = (w - sizes.iter().map(|s| s.0 + GAP).sum::<f32>() + GAP) / 2.0;
             for (what, s) in list.iter().zip(&sizes) {
                 let r = rect(x.round(), h - 90.0 - s.1, s.0, s.1);
-                glass(p, st, r, views::radius(what, r), false);
+                glass(p, st, r, views::radius(st, what, r), false);
                 view(p, st, ctx, what, r);
                 x += s.0 + GAP;
             }
@@ -399,16 +413,23 @@ fn paint(gfx: &Rc<Gfx>, st: &State, list: &[What], scale: f32) -> Result<(u32, u
         match list.first().filter(|_| !many) {
             None => {
                 let all = layout::islands(st, sh, &mut ctx, None);
+                let off = (if st.cfg.bar.edge == Edge::Right { w - ctx.w } else { 0.0 }, h - ctx.h);
+                if let Some(r) = layout::plate(st, ctx, &all) {
+                    glass(p, st, r.offset(off.0, off.1), layout::plate_round(st), true);
+                }
                 for (i, r) in all {
-                    let r = r.offset(if st.cfg.bar.edge == Edge::Right { w - ctx.w } else { 0.0 }, h - ctx.h);
+                    let bare = layout::bare(st, r);
+                    let r = r.offset(off.0, off.1);
                     let what = What::Island(i);
-                    glass(p, st, r, views::radius(&what, r), true);
+                    if !bare {
+                        glass(p, st, r, views::radius(st, &what, r), true);
+                    }
                     view(p, st, ctx, &what, r);
                 }
             }
             Some(x) => {
                 let r = rect(40.0, 40.0, w - 80.0, h - 80.0);
-                glass(p, st, r, views::radius(x, r), false);
+                glass(p, st, r, views::radius(st, x, r), false);
                 view(p, st, ctx, x, r);
             }
         }

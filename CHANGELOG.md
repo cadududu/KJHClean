@@ -1,5 +1,15 @@
 # Mudanças
 
+## KJH Clean 0.5.27
+
+### Novo
+
+- **Estilo da barra.** Além das ilhas soltas, a barra agora pode ser uma faixa única, ficar sem fundo ou ser clássica, de ponta a ponta como a do Windows.
+  Os painéis e as notificações continuam com o vidro deles em qualquer estilo.
+- **Cantos.** Redondos, suaves ou retos, na barra e nos painéis.
+- **Espessura.** Um controle deixa a barra mais fina ou mais grossa. Os ícones acompanham, e as janelas maximizadas param no lugar certo.
+- Tudo em *Configurações → Barra → Formato*. De fábrica nada muda: a barra continua como era até você escolher.
+
 ## KJH Clean 0.5.26
 
 ### Novo

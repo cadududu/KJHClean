@@ -3,27 +3,71 @@ use crate::state::State;
 use crate::ui::Ctx;
 use crate::views::bar;
 use smooth_compose::painter::Shared;
-use smooth_core::config::{Edge, Island};
+use smooth_core::config::{Edge, Island, Style};
 use smooth_core::layout::{fit_apps, grow, row, Item, Placed};
 use smooth_core::{rect, Rect};
 use std::cmp::Ordering;
 
 pub const MARGIN: f32 = 8.0;
-/// The strip kept free for the bar.
-pub const STRIP: f32 = bar::PILL_H + MARGIN * 2.0 - 4.0;
+/// Between the islands and the end of the glass they all lie on.
+const RIM: f32 = 4.0;
 
-/// How much of the screen the bar takes, from the edge.
-pub fn depth(edge: Edge) -> f32 {
-    if edge.upright() {
-        bar::PILL_W + MARGIN * 2.0 - 4.0
+/// Between the pill and the edge of the screen.
+fn air(st: &State) -> f32 {
+    if st.cfg.bar.style == Style::Classic {
+        2.0
     } else {
-        STRIP
+        MARGIN
     }
+}
+/// How much of the screen the bar takes, from the edge.
+pub fn depth(st: &State, edge: Edge) -> f32 {
+    let thick = st.cfg.bar.thick + if edge.upright() { 10.0 } else { 0.0 };
+    thick + if st.cfg.bar.style == Style::Classic { air(st) * 2.0 } else { MARGIN * 2.0 - 4.0 }
+}
+/// The part of that in which there is something to see.
+pub fn reach(st: &State) -> f32 {
+    air(st) + bar::thick(st) + if st.cfg.bar.style == Style::Classic { air(st) } else { 0.0 }
+}
+
+/// The one glass under all islands, in the styles that have it.
+pub fn plate(st: &State, ctx: Ctx, all: &[(Island, Rect)]) -> Option<Rect> {
+    let edge = st.cfg.bar.edge;
+    let deep = reach(st);
+    let across = |from: f32, long: f32, thick: f32, off: f32| match edge {
+        Edge::Bottom => rect(from, ctx.h - off - thick, long, thick),
+        Edge::Top => rect(from, off, long, thick),
+        Edge::Left => rect(off, from, thick, long),
+        Edge::Right => rect(ctx.w - off - thick, from, thick, long),
+    };
+    match st.cfg.bar.style {
+        Style::Islands | Style::Bare => None,
+        // A little over the edges, so that its rim is only seen where the screen goes on.
+        Style::Classic => Some(across(-1.0, edge.along(ctx.w, ctx.h) + 2.0, deep + 1.0, -1.0)),
+        Style::Strip => {
+            let start = all.iter().map(|i| edge.along(i.1.x, i.1.y)).fold(f32::MAX, f32::min) - RIM;
+            let end = all.iter().map(|i| edge.along(i.1.right(), i.1.bottom())).fold(f32::MIN, f32::max) + RIM;
+            (end > start).then(|| across(start, end - start, bar::thick(st), MARGIN))
+        }
+    }
+}
+/// How round that is.
+pub fn plate_round(st: &State) -> f32 {
+    if st.cfg.bar.style == Style::Classic {
+        0.0
+    } else {
+        st.cfg.look.corners.bar(bar::thick(st) / 2.0)
+    }
+}
+/// Whether an island of that size does without glass of its own. What is larger than the bar, like a notification, keeps it.
+pub fn bare(st: &State, r: Rect) -> bool {
+    let across = if st.cfg.bar.edge.upright() { r.w } else { r.h };
+    st.cfg.bar.style != Style::Islands && across <= bar::thick(st) + 0.5
 }
 
 /// The strip along that side, where the bar would be.
-pub fn strip(ctx: Ctx, edge: Edge) -> Rect {
-    let d = depth(edge);
+pub fn strip(st: &State, ctx: Ctx, edge: Edge) -> Rect {
+    let d = depth(st, edge);
     match edge {
         Edge::Bottom => rect(0.0, ctx.h - d, ctx.w, d),
         Edge::Top => rect(0.0, 0.0, ctx.w, d),
@@ -32,17 +76,17 @@ pub fn strip(ctx: Ctx, edge: Edge) -> Rect {
     }
 }
 /// Whether that point is so far from the bar that an island there no longer looks for its place among the others.
-pub fn away(ctx: Ctx, now: Edge, x: f32, y: f32) -> bool {
+pub fn away(st: &State, ctx: Ctx, now: Edge, x: f32, y: f32) -> bool {
     let far = match now {
         Edge::Bottom => ctx.h - y,
         Edge::Top => y,
         Edge::Left => x,
         Edge::Right => ctx.w - x,
     };
-    far >= depth(now) + 60.0
+    far >= depth(st, now) + 60.0
 }
 /// An island was pulled to that point: the side the whole bar goes to, if it is one.
-pub fn toward(ctx: Ctx, now: Edge, x: f32, y: f32) -> Option<Edge> {
+pub fn toward(st: &State, ctx: Ctx, now: Edge, x: f32, y: f32) -> Option<Edge> {
     if x < 0.0 || y < 0.0 || x > ctx.w || y > ctx.h {
         return None;
     }
@@ -52,7 +96,7 @@ pub fn toward(ctx: Ctx, now: Edge, x: f32, y: f32) -> Option<Edge> {
         Edge::Left => x,
         Edge::Right => ctx.w - x,
     };
-    if !away(ctx, now, x, y) {
+    if !away(st, ctx, now, x, y) {
         return None;
     }
     let near = [Edge::Bottom, Edge::Top, Edge::Left, Edge::Right].into_iter().min_by(|a, b| far(*a).total_cmp(&far(*b)))?;
@@ -64,7 +108,7 @@ pub fn toward(ctx: Ctx, now: Edge, x: f32, y: f32) -> Option<Edge> {
 /// `grown`: an island that has turned into a panel of that size; the others make room for it.
 pub fn islands(st: &State, sh: &Shared, ctx: &mut Ctx, grown: Option<(Island, (f32, f32))>) -> Vec<(Island, Rect)> {
     let order = st.cfg.bar.islands(ctx.other);
-    let (gap, slot) = (st.cfg.bar.spacing.gap(), st.cfg.bar.spacing.slot());
+    let (gap, slot) = (st.cfg.bar.spacing.gap(), bar::slot(st));
     let edge = st.cfg.bar.edge;
     let side = edge.upright();
     let len = if side { ctx.h } else { ctx.w };
@@ -100,6 +144,7 @@ pub fn islands(st: &State, sh: &Shared, ctx: &mut Ctx, grown: Option<(Island, (f
         };
         placed = grow(&placed, i, long(s), hold, len, gap, MARGIN);
     }
+    let (thick, air) = (bar::thick(st), air(st));
     if side {
         let place = |p: Placed<Island>| {
             let w = match grown {
@@ -107,19 +152,19 @@ pub fn islands(st: &State, sh: &Shared, ctx: &mut Ctx, grown: Option<(Island, (f
                 _ => bar::size(st, sh, *ctx, p.kind).0,
             };
             // The islands stand on one line, and what is wider than they are reaches into the screen.
-            let in_line = MARGIN + (bar::PILL_W - w.min(bar::PILL_W)) / 2.0;
+            let in_line = air + (thick - w.min(thick)) / 2.0;
             (p.kind, rect(if edge == Edge::Left { in_line } else { ctx.w - in_line - w }, p.x, w, p.w))
         };
         return placed.into_iter().map(place).collect();
     }
     let bottom = edge == Edge::Bottom;
-    let line = if bottom { ctx.h - MARGIN - bar::PILL_H / 2.0 } else { MARGIN + bar::PILL_H / 2.0 };
+    let line = if bottom { ctx.h - air - thick / 2.0 } else { air + thick / 2.0 };
     let place = |p: Placed<Island>| {
-        let rest = if p.kind == Island::Pill { bar::PILL_H } else { bar::H };
+        let rest = if p.kind == Island::Pill { thick } else { bar::height(st) };
         let h = match grown {
             Some((i, s)) if i == p.kind => s.1,
             _ if p.kind == Island::Pill => bar::size(st, sh, *ctx, Island::Pill).1,
-            _ => bar::H,
+            _ => bar::height(st),
         };
         // Panels grow away from the edge.
         (p.kind, rect(p.x, if bottom { line + rest / 2.0 - h } else { line - rest / 2.0 }, p.w, h))
@@ -130,26 +175,27 @@ pub fn islands(st: &State, sh: &Shared, ctx: &mut Ctx, grown: Option<(Island, (f
 /// A panel of size `s` that floats next to `from`, away from the edge.
 pub fn above(st: &State, ctx: Ctx, from: Rect, s: (f32, f32), gap: f32) -> Rect {
     let edge = st.cfg.bar.edge;
+    let bar = air(st) + bar::thick(st);
     if edge.upright() {
-        let reach = MARGIN + bar::PILL_W - 3.0;
+        let reach = bar - 3.0;
         let x = if edge == Edge::Left { from.right().max(reach) + gap } else { from.x.min(ctx.w - reach) - gap - s.0 };
         let y = (from.cy() - s.1 / 2.0).clamp(MARGIN, (ctx.h - s.1 - MARGIN).max(MARGIN));
         return rect(x.clamp(MARGIN, (ctx.w - s.0 - MARGIN).max(MARGIN)), y, s.0, s.1);
     }
     let x = (from.cx() - s.0 / 2.0).clamp(MARGIN, (ctx.w - s.0 - MARGIN).max(MARGIN));
-    let bottom = ctx.h - MARGIN - bar::PILL_H;
-    let y = if st.cfg.bar.edge == Edge::Bottom { from.y.min(bottom + 3.0) - gap - s.1 } else { from.bottom().max(MARGIN + bar::PILL_H - 3.0) + gap };
+    let bottom = ctx.h - bar;
+    let y = if st.cfg.bar.edge == Edge::Bottom { from.y.min(bottom + 3.0) - gap - s.1 } else { from.bottom().max(bar - 3.0) + gap };
     rect(x, y.clamp(MARGIN, (ctx.h - s.1 - MARGIN).max(MARGIN)), s.0, s.1)
 }
 /// A menu at a point: beside the pointer, or next to the bar, never off the screen.
 pub fn at(st: &State, ctx: Ctx, x: f32, y: f32, s: (f32, f32)) -> Rect {
-    let (edge, deep) = (st.cfg.bar.edge, depth(st.cfg.bar.edge));
+    let (edge, deep) = (st.cfg.bar.edge, depth(st, st.cfg.bar.edge));
     if edge == Edge::Left && x < deep || edge == Edge::Right && x > ctx.w - deep {
         return above(st, ctx, rect(if edge == Edge::Left { deep } else { ctx.w - deep }, y, 0.0, 0.0), s, 4.0);
     }
     let bottom = edge == Edge::Bottom;
-    if !edge.upright() && if bottom { y > ctx.h - STRIP } else { y < STRIP } {
-        return above(st, ctx, rect(x, if bottom { ctx.h - STRIP } else { STRIP }, 0.0, 0.0), s, 4.0);
+    if !edge.upright() && if bottom { y > ctx.h - deep } else { y < deep } {
+        return above(st, ctx, rect(x, if bottom { ctx.h - deep } else { deep }, 0.0, 0.0), s, 4.0);
     }
     let top = if y + s.1 > ctx.h - MARGIN { y - s.1 } else { y };
     rect(x.clamp(MARGIN, (ctx.w - s.0 - MARGIN).max(MARGIN)), top.clamp(MARGIN, (ctx.h - s.1 - MARGIN).max(MARGIN)), s.0, s.1)
@@ -272,7 +318,7 @@ mod tests {
     }
     #[test]
     fn the_bar_goes_where_an_island_is_pulled() {
-        let ctx = screen(1920.0, 1080.0).0;
+        let (ctx, st) = screen(1920.0, 1080.0);
         for (now, x, y, to) in [
             (Edge::Bottom, 960.0, 5.0, Some(Edge::Top)),
             (Edge::Bottom, 5.0, 500.0, Some(Edge::Left)),
@@ -288,7 +334,7 @@ mod tests {
             // On another screen.
             (Edge::Bottom, 2000.0, 500.0, None),
         ] {
-            assert_eq!(toward(ctx, now, x, y), to, "from {now:?} to {x}, {y}");
+            assert_eq!(toward(&st, ctx, now, x, y), to, "from {now:?} to {x}, {y}");
         }
     }
     #[test]
@@ -319,7 +365,7 @@ mod tests {
                     assert!(v.windows(2).all(|p| p[0].1.bottom() < p[1].1.y), "one below the other");
                     for (i, r) in &v {
                         assert!(r.x >= 0.0 && r.right() <= w && r.y >= 0.0 && r.bottom() <= h, "{i:?} {r:?} on {w}x{h}");
-                        let wide = grown.filter(|g| g.0 == *i).map_or(bar::PILL_W, |g| g.1 .0);
+                        let wide = grown.filter(|g| g.0 == *i).map_or(bar::thick(&st), |g| g.1 .0);
                         assert!(r.w <= wide && if edge == Edge::Left { r.x < 12.0 } else { r.right() > w - 12.0 }, "{i:?} {r:?}");
                     }
                     let at_the_bar = rect(if edge == Edge::Left { 10.0 } else { w - 50.0 }, h - 60.0, 40.0, 40.0);
@@ -327,6 +373,49 @@ mod tests {
                         assert!(r.x >= MARGIN && r.right() <= w - MARGIN && r.y >= MARGIN && r.bottom() <= h - MARGIN, "{r:?}");
                         assert!(if edge == Edge::Left { r.x > at_the_bar.right() } else { r.right() < at_the_bar.x }, "{r:?} covers the bar");
                     }
+                }
+            }
+        }
+    }
+    #[test]
+    fn every_style_fits_at_every_thickness() {
+        let sh = shared();
+        for style in Style::ALL {
+            for edge in [Edge::Bottom, Edge::Top, Edge::Left, Edge::Right] {
+                for thick in [40.0, 46.0, 64.0] {
+                    let (mut ctx, mut st) = screen(1366.0, 768.0);
+                    (st.cfg.bar.style, st.cfg.bar.edge, st.cfg.bar.thick) = (*style, edge, thick);
+                    let v = islands(&st, &sh, &mut ctx, None);
+                    let here = format!("{style:?} {edge:?} {thick}");
+                    let bar = strip(&st, ctx, edge);
+                    for (i, r) in &v {
+                        assert!(r.x >= bar.x && r.right() <= bar.right() && r.y >= bar.y && r.bottom() <= bar.bottom(), "{i:?} {r:?} leaves {bar:?}: {here}");
+                        assert_eq!(bare(&st, *r), *style != Style::Islands, "{i:?} {here}");
+                    }
+                    let under = plate(&st, ctx, &v);
+                    assert_eq!(under.is_some(), matches!(style, Style::Strip | Style::Classic), "{here}");
+                    if let Some(p) = under {
+                        for (i, r) in &v {
+                            assert!(r.x >= p.x && r.right() <= p.right() && r.y >= p.y && r.bottom() <= p.bottom(), "{i:?} {r:?} leaves {p:?}: {here}");
+                        }
+                    }
+                    if *style == Style::Classic {
+                        let p = under.unwrap();
+                        let long = if edge.upright() { p.y <= 0.0 && p.bottom() >= ctx.h } else { p.x <= 0.0 && p.right() >= ctx.w };
+                        assert!(long, "{p:?} is not as long as the screen: {here}");
+                    }
+                    // A panel that opens from it, and what floats next to the bar, stay on the screen.
+                    let open = islands(&st, &sh, &mut ctx, Some((Island::Pill, (456.0, 600.0))));
+                    let r = open.iter().find(|i| i.0 == Island::Pill).unwrap().1;
+                    assert!(!bare(&st, r) && r.x >= 0.0 && r.right() <= ctx.w && r.y >= 0.0 && r.bottom() <= ctx.h, "{r:?} {here}");
+                    let tip = above(&st, ctx, v[0].1, (120.0, 30.0), 9.0);
+                    let clear = match edge {
+                        Edge::Bottom => tip.bottom() < v[0].1.y,
+                        Edge::Top => tip.y > v[0].1.bottom(),
+                        Edge::Left => tip.x > v[0].1.right(),
+                        Edge::Right => tip.right() < v[0].1.x,
+                    };
+                    assert!(clear, "{tip:?} covers {:?}: {here}", v[0].1);
                 }
             }
         }

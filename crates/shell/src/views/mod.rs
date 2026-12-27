@@ -188,15 +188,16 @@ fn swatch(t: &str) -> Option<smooth_core::color::Color> {
 }
 
 /// Corner radius of the glass.
-pub fn radius(w: &What, r: smooth_core::Rect) -> f32 {
-    match w {
-        What::Island(_) => (r.w.min(r.h) / 2.0).min(24.0),
+pub fn radius(st: &State, w: &What, r: smooth_core::Rect) -> f32 {
+    let q = match w {
+        What::Island(_) => return st.cfg.look.corners.bar((r.w.min(r.h) / 2.0).min(st.cfg.bar.thick / 2.0 + 1.0)),
         What::Menu(_) => 18.0,
         What::Carried(_) => 15.0,
         What::Tip(_) => 11.0,
         What::Widget(_) | What::Weather | What::Windows(_) | What::Folder(_) => 24.0,
         _ => 28.0,
-    }
+    };
+    st.cfg.look.corners.panel(q)
 }
 
 pub fn draw(ui: &mut Ui, w: &What) {

@@ -47,9 +47,10 @@ pub struct GlassStyle {
 }
 
 impl GlassStyle {
-    pub fn new(gfx: &Rc<Gfx>, backdrop: Backdrop, scale: f32, strength: f32) -> Result<GlassStyle> {
-        let high = Self::shadow(gfx, (32.0 * scale).round(), (22.0 * scale).round(), 0.30 * strength, 0.10 * strength)?;
-        let low = Self::shadow(gfx, (9.0 * scale).round(), (20.0 * scale).round(), 0.16 * strength, 0.06 * strength)?;
+    /// `round`: the corners of the shadows, under panels and under the islands.
+    pub fn new(gfx: &Rc<Gfx>, backdrop: Backdrop, scale: f32, strength: f32, round: (f32, f32)) -> Result<GlassStyle> {
+        let high = Self::shadow(gfx, (32.0 * scale).round(), (round.0 * scale).round(), 0.30 * strength, 0.10 * strength)?;
+        let low = Self::shadow(gfx, (9.0 * scale).round(), (round.1 * scale).round(), 0.16 * strength, 0.06 * strength)?;
         Ok(GlassStyle { backdrop, shadow: high, low, scale })
     }
     fn shadow(gfx: &Rc<Gfx>, reach: f32, corner: f32, soft: f32, tight: f32) -> Result<(CompositionNineGridBrush, f32)> {
@@ -114,6 +115,8 @@ pub struct Glass {
     visible: Cell<bool>,
     pressed: Cell<bool>,
     lifted: Cell<f32>,
+    /// Only what is on it can be seen, not the glass.
+    bare: Cell<bool>,
     fade_until: Cell<Option<Instant>>,
     /// Blurs what other glass of the same window shows underneath.
     frost: RefCell<Option<SpriteVisual>>,
@@ -174,7 +177,7 @@ impl Glass {
         let line = c.CreateRoundedRectangleGeometry()?;
         line.StartAnimation(h!("Offset"), &expr(h!("Vector2(g.px - g.w * g.ax + 0.5, g.py - g.h * g.ay + 0.5)"))?)?;
         line.StartAnimation(h!("Size"), &expr(h!("Vector2(Max(g.w - 1, 0), Max(g.h - 1, 0))"))?)?;
-        line.StartAnimation(h!("CornerRadius"), &expr(h!("Vector2(Min(g.r, g.h / 2) - 0.5, Min(g.r, g.h / 2) - 0.5)"))?)?;
+        line.StartAnimation(h!("CornerRadius"), &expr(h!("Vector2(Max(Min(g.r, g.h / 2) - 0.5, 0), Max(Min(g.r, g.h / 2) - 0.5, 0))"))?)?;
         let shape = c.CreateSpriteShapeWithGeometry(&line)?;
         shape.SetStrokeThickness(1.0)?;
         rim.Shapes()?.Append(&shape)?;
@@ -200,6 +203,7 @@ impl Glass {
             visible: Cell::new(false),
             pressed: Cell::new(false),
             lifted: Cell::new(0.0),
+            bare: Cell::new(false),
             fade_until: Cell::new(None),
             frost: RefCell::new(None),
             shine: RefCell::new(None),
@@ -469,6 +473,20 @@ impl Glass {
     /// On its way out, but still to be seen.
     pub fn leaving(&self) -> bool {
         self.fade_until.get().is_some()
+    }
+    /// Take the glass away from under its content, or put it back.
+    pub fn strip(&self, bare: bool, time: Duration) -> Result<()> {
+        if self.bare.replace(bare) == bare {
+            return Ok(());
+        }
+        let to = if bare { 0.0 } else { 1.0 };
+        for v in [&self.backdrop, &self.tint, &self.shadow] {
+            fade(v, None, to, time, Duration::ZERO)?;
+        }
+        fade(&self.rim, None, to, time, Duration::ZERO)
+    }
+    pub fn bare(&self) -> bool {
+        self.bare.get()
     }
     /// Finish a `pop_out`. Returns when to call again.
     pub fn tick(&self, now: Instant) -> Result<Option<Instant>> {

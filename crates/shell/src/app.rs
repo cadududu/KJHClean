@@ -1425,7 +1425,7 @@ impl App {
         }
     }
     /// Keep maximised windows off the bar, or keep an eye on whether they reach it.
-    fn reserve(&mut self) {
+    pub fn reserve(&mut self) {
         let c = &self.st.cfg;
         wins::FOLLOW.store(c.bar.hide == Hide::Covered || !c.bar.over_full, Relaxed);
         let on = c.bar.reserve_space && c.bar.hide == Hide::Never && c.general.replace_taskbar && !self.run.trial;
@@ -1659,7 +1659,7 @@ impl App {
         self.depth(s).is_some_and(|d| (d as f32) <= (6.0 * s.scale).max(4.0))
     }
     fn near(&self, s: &Overlay) -> bool {
-        self.depth(s).is_some_and(|d| (d as f32) < 80.0 * s.scale)
+        self.depth(s).is_some_and(|d| (d as f32) < (crate::layout::depth(&self.st, self.st.cfg.bar.edge) + 22.0).max(80.0) * s.scale)
     }
 
     fn power(&mut self) {
@@ -2100,6 +2100,13 @@ impl App {
             // Stay in the settings while trying things out.
             if let Some(p) = open {
                 self.open(p.what, Some(p.monitor), None);
+            }
+        }
+        if (was.bar.style, was.bar.thick) != (now.bar.style, now.bar.thick) {
+            self.dirty = topic::ALL;
+            // While it is being pulled, other windows wait for the end.
+            if !matches!(self.grab, crate::input::Grab::Slide(Slide::Thick, ..)) {
+                self.reserve();
             }
         }
         let g = |c: &Config| {

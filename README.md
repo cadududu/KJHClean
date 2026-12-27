@@ -52,6 +52,7 @@ O programa ainda não tem assinatura digital, então o Windows pode avisar na pr
   segue o Windows; para trocar, *Configurações → Geral → Idioma*. As traduções foram feitas com ajuda de IA: se algo soar estranho, avise.
 - **Entende o que você digita**, em português e em inglês: `timer 10`, `15% de 80`, `10 km em milhas`, `dentista amanhã às 15h`.
 - **Idioma do teclado na barra**, para quem usa mais de um: um clique troca.
+- **O formato que você preferir**: ilhas soltas, faixa única, sem fundo ou clássica, de ponta a ponta. Os cantos e a espessura também são seus.
 - **Vidro com luz**: um brilho suave acompanha o mouse no vidro e na borda. Vem desligado; ligue em *Configurações → Aparência*.
 - **Ilhas do tamanho que você quiser**: puxe a borda de uma ilha na própria barra para mostrar mais ou menos.
 - **Música sem abrir nada**: pare o mouse na música da barra para voltar, pausar ou pular.
@@ -74,6 +75,10 @@ A lista completa está em [CHANGELOG.md](CHANGELOG.md).
 | Painel principal | Pasta de aplicativos | Relógio mundial |
 |:-:|:-:|:-:|
 | <img src="docs/images/inicio.png" width="270" alt="Painel principal com música, foco, itens copiados e agenda"> | <img src="docs/images/pasta.png" width="270" alt="Uma pasta de aplicativos aberta"> | <img src="docs/images/relogio.png" width="270" alt="Cidades do relógio mundial"> |
+
+| Estilos da barra |
+|:-:|
+| <img src="docs/images/estilos.png" alt="A barra em ilhas, em faixa, sem fundo, clássica e mais grossa"> |
 
 | Galeria de temas |
 |:-:|

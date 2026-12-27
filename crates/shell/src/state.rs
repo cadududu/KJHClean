@@ -153,6 +153,8 @@ pub enum Slide {
     App(String),
     Seek,
     Tint,
+    /// Of the bar.
+    Thick,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

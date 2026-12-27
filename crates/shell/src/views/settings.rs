@@ -547,6 +547,25 @@ fn rows(l: &mut List, p: Page) {
             }
         }
         Page::Bar => {
+            l.section(tr("Shape"));
+            l.pick(
+                tr("Bar style"),
+                "",
+                picks!(cfg.bar.style, bar.style; tr("Islands") => Style::Islands, tr("Strip") => Style::Strip, tr("No background") => Style::Bare, tr("Classic") => Style::Classic),
+            );
+            if cfg.bar.style == Style::Bare {
+                l.note(tr("Without a background, how well the words can be read depends on what is behind them."));
+            }
+            l.pick(
+                tr("Corners"),
+                tr("Of the bar and of the panels"),
+                picks!(cfg.look.corners, look.corners; tr("Round") => Corners::Round, tr("Gentle") => Corners::Soft, tr("Sharp") => Corners::Sharp),
+            );
+            let much = tr("{} pixels, originally 46").replace("{}", &cfg.bar.thick.to_string());
+            if let Some(q) = l.row(tr("Thickness"), &much, 230.0) {
+                let r = rect(q.right() - 220.0, q.cy() - 15.0, 220.0, 30.0);
+                l.ui.slider(r, (cfg.bar.thick - THICK.0) / (THICK.2 - THICK.0), None, tr("Thickness"), Slide::Thick);
+            }
             l.section(tr("Position"));
             l.pick(
                 tr("Place on the screen"),

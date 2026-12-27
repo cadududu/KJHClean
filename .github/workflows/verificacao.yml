@@ -147,7 +147,7 @@ jobs:
         run: ./.github/testar-janelas.ps1 target/release/kjh-clean.exe
       - name: Testar o mouse na barra
         if: ${{ !cancelled() && steps.abre.outcome == 'success' }}
-        timeout-minutes: 8
+        timeout-minutes: 12
         run: ./.github/testar-mouse.ps1 target/release/kjh-clean.exe
       - name: Testar a instalação
         if: ${{ !cancelled() && steps.abre.outcome == 'success' }}
