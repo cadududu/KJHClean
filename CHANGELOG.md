@@ -1,5 +1,14 @@
 # Mudanças
 
+## KJH Clean 0.5.32
+
+### Corrigido
+
+- **A barra fica inteira com o Iniciar aberto.** Com muitos aplicativos na barra, a parte deles não cabia ao lado do Iniciar e sumia toda, dentro e fora
+  dos jogos. Agora ela encolhe: aparecem os que cabem, e os outros ficam no botão *Mais aplicativos*.
+- **O Iniciar abre espaço para as outras ilhas.** Ele se afasta um pouco para o lado quando isso basta para nenhuma sumir. Vale também para os outros painéis
+  que saem da pílula e para as configurações rápidas.
+
 ## KJH Clean 0.5.31
 
 ### Novo

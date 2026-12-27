@@ -122,31 +122,41 @@ pub fn islands(st: &State, sh: &Shared, ctx: &mut Ctx, grown: Option<(Island, (f
     // The apps take what the others leave.
     let apps = order.contains(&Island::Apps);
     let n = if apps { st.entries().len() } else { 0 };
-    loop {
+    let fit = |items: &mut Vec<Item<Island>>| loop {
         let others: f32 = items.iter().filter(|i| i.kind != Island::Apps).map(|i| i.w + gap).sum();
         let (least, room) = (if apps { 10.0 + slot } else { 0.0 }, len - MARGIN * 2.0 - others);
-        ctx.apps = fit_apps(n, slot, least, room);
-        if ctx.apps >= n.min(4) && room >= least {
-            break;
+        let shown = fit_apps(n, slot, least, room);
+        if shown >= n.min(4) && room >= least {
+            break shown;
         }
         // Too tight: apps matter more than the widgets, and those furthest from the pill go first.
         let far = |i: &Item<Island>| order.iter().position(|o| *o == i.kind).unwrap_or(mid).abs_diff(mid);
-        let Some(out) = items.iter().filter(|i| !i.kind.fixed()).max_by_key(|i| far(i)).map(|i| i.kind) else { break };
+        let Some(out) = items.iter().filter(|i| !i.kind.fixed()).max_by_key(|i| far(i)).map(|i| i.kind) else { break shown };
         items.retain(|i| i.kind != out);
-    }
-    for i in items.iter_mut().filter(|i| i.kind == Island::Apps) {
-        i.w = long(bar::size(st, sh, *ctx, Island::Apps));
-    }
+    };
+    let widen = |items: &mut Vec<Item<Island>>, ctx: Ctx| {
+        for i in items.iter_mut().filter(|i| i.kind == Island::Apps) {
+            i.w = long(bar::size(st, sh, ctx, Island::Apps));
+        }
+    };
+    ctx.apps = fit(&mut items);
+    widen(&mut items, *ctx);
     let mut placed = row(&items, len, gap, st.cfg.bar.along.share(), MARGIN);
-    if let Some((i, s)) = grown {
+    if let Some((was, s)) = grown.and_then(|(i, s)| Some((*placed.iter().find(|p| p.kind == i)?, s))) {
+        // Next to a panel there is less room, so some of the apps go behind the button for more of them.
+        for i in items.iter_mut().filter(|i| i.kind == was.kind) {
+            i.w = long(s);
+        }
+        ctx.apps = fit(&mut items);
+        widen(&mut items, *ctx);
         // A panel stays over its island, and one from the side opens away from the pill.
-        let at = order.iter().position(|o| *o == i).unwrap_or(mid);
+        let at = order.iter().position(|o| *o == was.kind).unwrap_or(mid);
         let hold = match at.cmp(&mid) {
             Ordering::Less => 1.0,
             Ordering::Equal => 0.5,
             Ordering::Greater => 0.0,
         };
-        placed = grow(&placed, i, long(s), hold, len, gap, MARGIN);
+        placed = grow(&items, was, hold, len, gap, MARGIN);
     }
     let (thick, air) = (bar::thick(st), air(st));
     if side {
@@ -240,6 +250,35 @@ mod tests {
                 for (i, r) in &v {
                     assert!(r.x >= 0.0 && r.right() <= w && r.y >= 0.0 && r.bottom() <= h, "{i:?} {r:?} on {w}x{h}");
                 }
+            }
+        }
+    }
+    #[test]
+    fn the_whole_bar_stays_next_to_the_start_menu() {
+        use smooth_core::config::Spacing;
+        use smooth_core::tasks::Task;
+        let sh = shared();
+        for (w, h) in [(1920.0, 1080.0), (2560.0, 1440.0), (1366.0, 768.0)] {
+            for many in [3, 13, 16, 30] {
+                let (mut ctx, mut st) = screen(w, h);
+                (st.cfg.bar.spacing, st.cfg.bar.pill_width) = (Spacing::Wide, 410.0);
+                st.cfg.bar.order = vec![Island::Memory, Island::Status, Island::Pill, Island::Apps];
+                st.tasks = (0..many).map(|i| Task { id: format!("app{i}"), windows: vec![i + 1], pinned: false }).collect();
+                let here = format!("{many} apps on {w}x{h}");
+                let rest = islands(&st, &sh, &mut ctx, None);
+                let before = ctx.apps;
+                for grown in [(Island::Pill, (640.0, 700.0)), (Island::Status, (384.0, 500.0))] {
+                    let v = islands(&st, &sh, &mut ctx, Some(grown));
+                    for must in [Island::Status, Island::Pill, Island::Apps] {
+                        assert!(v.iter().any(|i| i.0 == must), "{must:?} is gone: {here}");
+                    }
+                    assert!(w < 1920.0 || v.len() == rest.len(), "{v:?}: {here}");
+                    assert!(ctx.apps <= before && ctx.apps >= (many as usize).min(4), "{} of {before}: {here}", ctx.apps);
+                    assert!(v.windows(2).all(|p| p[0].1.right() < p[1].1.x), "{v:?}: {here}");
+                    assert!(v[0].1.x >= MARGIN && v[v.len() - 1].1.right() <= w - MARGIN, "{v:?}: {here}");
+                }
+                assert_eq!(islands(&st, &sh, &mut ctx, None), rest, "closed, all is as before: {here}");
+                assert_eq!(ctx.apps, before, "{here}");
             }
         }
     }
