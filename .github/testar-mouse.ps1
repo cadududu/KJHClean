@@ -490,7 +490,7 @@ function Foto($nome) {
 }
 foreach ($lado in 'bottom', 'top', 'left', 'right') {
     Abrir "style = `"line`"`nedge = `"$lado`"`n" "theme = `"dark`"`naccent = `"#ff2020`""
-    Foto "linha-$lado"; Start-Process $Programa '--quit' -Wait
+    Foto "linha-$lado"; Write-Host "ativar: $((New-Object -ComObject WScript.Shell).AppActivate('Teste Mouse'))"; Start-Sleep 2; Foto "sobe-$lado"; Start-Process $Programa '--quit' -Wait
 }
 Abrir "style = `"line`"`n[home]`nfocus_minutes = 1`n" "theme = `"dark`"`naccent = `"#ff2020`""
 Ver 'a linha começa vazia' { (Vermelho 60) -lt 60 } { "vermelho $(Vermelho 60)" }
