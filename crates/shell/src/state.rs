@@ -81,7 +81,6 @@ pub enum Menu {
 pub enum Page {
     General,
     Look,
-    Themes,
     Bar,
     Islands,
     Home,
@@ -95,24 +94,18 @@ pub enum Page {
     Privacy,
     About,
 }
+/// The parts of the appearance page.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Facet {
+    #[default]
+    Themes,
+    Colours,
+    Shape,
+    Motion,
+}
 impl Page {
-    pub const ALL: [Page; 15] = [
-        Page::General,
-        Page::Look,
-        Page::Themes,
-        Page::Bar,
-        Page::Islands,
-        Page::Home,
-        Page::Windows,
-        Page::Search,
-        Page::Alerts,
-        Page::Keys,
-        Page::Ai,
-        Page::Weather,
-        Page::Feeds,
-        Page::Privacy,
-        Page::About,
-    ];
+    pub const ALL: [Page; 14] =
+        [Page::General, Page::Look, Page::Bar, Page::Islands, Page::Home, Page::Windows, Page::Search, Page::Alerts, Page::Keys, Page::Ai, Page::Weather, Page::Feeds, Page::Privacy, Page::About];
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -206,6 +199,10 @@ pub enum Act {
     /// Put it before the one with that number, or take it off.
     Arrange(smooth_core::config::Island, Option<usize>),
     ArrangeUndo,
+    /// That part of the appearance page.
+    Facet(Facet),
+    /// Take back a change of the look, or do it again.
+    Restyle(bool),
     /// Arrange the bar of the other screens.
     ArrangeOther(bool),
     /// Look for a newer version, or install the one that was found.
@@ -474,8 +471,9 @@ pub struct State {
     pub sort: Sort,
     /// Which of them, in search, in that list and in the switcher.
     pub selected: usize,
-    /// The look before the last theme, if it is saved nowhere.
-    pub worn: Option<smooth_core::themes::Skin>,
+    pub facet: Facet,
+    /// How it looked before each change since the start.
+    pub looks: smooth_core::dress::Dresses,
     pub pieces: Pieces,
     /// New keys are being chosen for this, and what was wrong with the last ones.
     pub recording: Option<(smooth_core::keys::Shortcut, Option<smooth_core::keys::Trouble>)>,
@@ -567,7 +565,8 @@ impl State {
             clips: vec![],
             sort: Sort::All,
             selected: 0,
-            worn: None,
+            facet: Facet::default(),
+            looks: Default::default(),
             pieces: Pieces::default(),
             recording: None,
             screen_day: 0,

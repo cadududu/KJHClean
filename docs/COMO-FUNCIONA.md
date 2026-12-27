@@ -173,6 +173,8 @@ Um tema (`core/themes.rs`) é um arquivo TOML pequeno, com `kjh-theme = 1` e só
 movimento. Ao abrir um, tudo o que não for desses campos é ignorado, valores errados voltam ao padrão e o tamanho é limitado a 64 KB. Um arquivo de um
 desconhecido não consegue, portanto, mudar atalhos, endereços ou qualquer outra configuração.
 
+Desfazer e refazer (`core/dress.rs`) guardam só esses campos e o formato da barra, até quarenta passos, na memória. Nada disso vai para o disco.
+
 ## Arquivos
 
 Em `%LOCALAPPDATA%\KJH Clean` (ou na pasta indicada em `KJH_HOME`):

@@ -1,5 +1,15 @@
 # Mudanças
 
+## KJH Clean 0.5.29
+
+### Novo
+
+- **Um painel só para a aparência.** Temas, cores, formato e animações agora ficam juntos em *Configurações → Aparência*, em quatro abas curtas. A página *Temas*
+  virou a primeira aba, e o estilo, os cantos e a espessura da barra saíram da página *Barra*, que ganhou um atalho para eles.
+- **Desfazer e refazer.** Dois botões no topo do painel, ou Ctrl+Z e Ctrl+Y, voltam e repetem até quarenta mudanças de aparência. Um arraste no controle
+  deslizante conta como uma mudança só.
+- Desfazer mexe apenas na aparência: ilhas, atalhos, contas e o resto ficam como estão. A lista de mudanças vive na memória e some quando o programa fecha.
+
 ## KJH Clean 0.5.28
 
 ### Novo

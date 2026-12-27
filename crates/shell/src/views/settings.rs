@@ -22,7 +22,6 @@ fn page(p: Page) -> (char, &'static str) {
     match p {
         Page::General => (g::SETTINGS, tr("General")),
         Page::Look => (g::BRUSH, tr("Appearance")),
-        Page::Themes => (g::COLOUR, tr("Themes")),
         Page::Bar => (g::APPS, tr("Bar")),
         Page::Islands => (g::PIECES, tr("Islands")),
         Page::Home => (g::HOME, tr("Pill and panel")),
@@ -69,6 +68,9 @@ pub fn draw(ui: &mut Ui, p: Page) {
     ui.icon_button(head.cut_right(34.0).center(32.0, 32.0), g::CLOSE, tr("Close"), Act::Close);
     ui.text(page(p).1, head, 20.0, 600, c.text);
     a.cut_top(8.0);
+    if p == Page::Look {
+        facets(ui, a.cut_top(46.0));
+    }
     // Measure the page by laying it out without painting.
     let h = {
         let mut l = List { ui, a: rect(0.0, 0.0, a.w, 1e5), dry: true };
@@ -76,6 +78,27 @@ pub fn draw(ui: &mut Ui, p: Page) {
         1e5 - l.a.h
     };
     ui.out.body = Some((a, h + 12.0));
+}
+
+/// The parts of the page, and the way back. They stay while the rest scrolls.
+fn facets(ui: &mut Ui, r: Rect) {
+    let st = ui.st;
+    let mut r = rect(r.x, r.y, r.w, 36.0);
+    let mut way = r.cut_right(76.0);
+    way.cut_left(8.0);
+    let all = [(tr("Themes"), Facet::Themes), (tr("Colours"), Facet::Colours), (tr("Shape"), Facet::Shape), (tr("Motion"), Facet::Motion)];
+    ui.segments(r, &all.map(|(name, f)| (name.to_string(), f == st.facet, Act::Facet(f))));
+    for (gl, name, back) in [(g::UNDO, tr("Undo"), true), (g::REDO, tr("Redo"), false)] {
+        let q = way.cut_left(34.0).center(34.0, 34.0);
+        // Without anything to do it stays in its place, so that the other one does not move.
+        if st.looks.can(back) {
+            ui.icon_button(q, gl, name, Act::Restyle(back));
+        } else {
+            ui.p.icon(gl, q, 15.0, ui.c.faint.alpha(ui.c.faint.a * 0.5));
+            let s = ui.spot(q, name, 17.0, Act::None);
+            (s.glow, s.detail) = (None, tr("Nothing yet").into());
+        }
+    }
 }
 
 pub fn body(ui: &mut Ui, p: Page) {
@@ -535,70 +558,75 @@ fn rows(l: &mut List, p: Page) {
                 picks!(cfg.bar.brightness, bar.brightness; tr("Only on laptops") => Light::Laptop, tr("Always") => Light::Always, tr("Never") => Light::Never),
             );
         }
-        Page::Look => {
-            l.section(tr("Performance"));
-            l.toggle(tr("Lite mode"), tr("No animations, blur or shadows, and fewer measurements"), cfg.look.light, |c| c.look.light ^= true);
-            if cfg.look.light {
-                l.note(tr("Background, shadows and motion below wait until you switch lite mode off."));
+        Page::Look => match st.facet {
+            Facet::Themes => {
+                l.note(tr("A theme changes colours, glass, shadows, typeface and motion, and nothing else."));
+                l.section(tr("Ready to use"));
+                l.skins(&themes::ready(), false);
+                l.section(tr("Your themes"));
+                l.skins(&cfg.themes, true);
+                l.field(tr("Save the look you have now"), tr("Write a name and press Enter"), Field::Theme, tr("Name of the theme"));
+                l.button(tr("Open a theme"), tr("A .kjhtheme file that somebody gave you"), tr("Choose…"), Act::OpenTheme);
+                if !cfg.themes.is_empty() {
+                    l.note(tr("To give one to somebody, save it as a file. It holds the look only, nothing about you."));
+                }
             }
-            l.section(tr("Glass"));
-            l.pick(tr("Theme"), "", picks!(cfg.look.theme, look.theme; tr("Dark") => Theme::Dark, tr("Light") => Theme::Light, tr("Like Windows") => Theme::Auto));
-            l.pick(
-                tr("Background"),
-                tr("Live blurs what is behind; wallpaper costs less"),
-                picks!(cfg.look.glass, look.glass; tr("Live") => Glass::Live, tr("Wallpaper") => Glass::Wallpaper, tr("Solid") => Glass::Solid),
-            );
-            if let Some(q) = l.row(tr("Tint"), tr("How strongly the glass is coloured"), 230.0) {
-                let r = rect(q.right() - 220.0, q.cy() - 15.0, 220.0, 30.0);
-                l.ui.slider(r, (cfg.look.tint - 0.3) / 0.65, None, tr("Tint"), Slide::Tint);
+            Facet::Colours => {
+                if cfg.look.light {
+                    l.note(tr("Background, shadows and motion wait until you switch lite mode off."));
+                }
+                l.pick(tr("Theme"), "", picks!(cfg.look.theme, look.theme; tr("Dark") => Theme::Dark, tr("Light") => Theme::Light, tr("Like Windows") => Theme::Auto));
+                accent(l);
+                ground(l);
+                l.pick(
+                    tr("Background"),
+                    tr("Live blurs what is behind; wallpaper costs less"),
+                    picks!(cfg.look.glass, look.glass; tr("Live") => Glass::Live, tr("Wallpaper") => Glass::Wallpaper, tr("Solid") => Glass::Solid),
+                );
+                if let Some(q) = l.row(tr("Tint"), tr("How strongly the glass is coloured"), 230.0) {
+                    let r = rect(q.right() - 220.0, q.cy() - 15.0, 220.0, 30.0);
+                    l.ui.slider(r, (cfg.look.tint - 0.3) / 0.65, None, tr("Tint"), Slide::Tint);
+                }
+                l.pick(tr("Shadows"), "", picks!(cfg.look.shadow, look.shadow; tr("Off") => Shadow::Off, tr("Soft") => Shadow::Soft, tr("Strong") => Shadow::Strong));
+                l.toggle(tr("Light that follows the mouse"), tr("A soft glow in the glass under the pointer"), cfg.look.shine, |c| c.look.shine ^= true);
             }
-            l.pick(tr("Shadows"), "", picks!(cfg.look.shadow, look.shadow; tr("Off") => Shadow::Off, tr("Soft") => Shadow::Soft, tr("Strong") => Shadow::Strong));
-            l.toggle(tr("Light that follows the mouse"), tr("A soft glow in the glass under the pointer"), cfg.look.shine, |c| c.look.shine ^= true);
-            accent(l);
-            ground(l);
-            l.field(tr("Typeface"), tr("Name of an installed font; empty for the system one"), Field::Font, "Segoe UI");
-            l.section(tr("Motion"));
-            l.pick(tr("Character"), "", picks!(cfg.look.style, look.style; tr("Springy") => MotionStyle::Springy, tr("Calm") => MotionStyle::Calm));
-            l.pick(tr("Speed"), "", picks!(cfg.look.speed, look.speed; tr("Relaxed") => MotionSpeed::Relaxed, tr("Normal") => MotionSpeed::Normal, tr("Snappy") => MotionSpeed::Snappy));
-            if !st.look.animations {
-                l.note(tr("Animation effects are switched off in Windows, so everything appears at once here too."));
+            Facet::Shape => {
+                l.pick(
+                    tr("Bar style"),
+                    "",
+                    picks!(cfg.bar.style, bar.style; tr("Islands") => Style::Islands, tr("Strip") => Style::Strip, tr("No background") => Style::Bare, tr("Classic") => Style::Classic),
+                );
+                if cfg.bar.style == Style::Bare {
+                    l.note(tr("Without a background, how well the words can be read depends on what is behind them."));
+                }
+                l.pick(
+                    tr("Corners"),
+                    tr("Of the bar and of the panels"),
+                    picks!(cfg.look.corners, look.corners; tr("Round") => Corners::Round, tr("Gentle") => Corners::Soft, tr("Sharp") => Corners::Sharp),
+                );
+                let much = tr("{} pixels, originally 46").replace("{}", &cfg.bar.thick.to_string());
+                if let Some(q) = l.row(tr("Thickness"), &much, 230.0) {
+                    let r = rect(q.right() - 220.0, q.cy() - 15.0, 220.0, 30.0);
+                    l.ui.slider(r, (cfg.bar.thick - THICK.0) / (THICK.2 - THICK.0), None, tr("Thickness"), Slide::Thick);
+                }
+                l.field(tr("Typeface"), tr("Name of an installed font; empty for the system one"), Field::Font, "Segoe UI");
             }
-        }
-        Page::Themes => {
-            l.note(tr("A theme changes colours, glass, shadows, typeface and motion, and nothing else."));
-            if let Some(w) = st.worn.as_ref().filter(|w| !w.alike(&Skin::of(&cfg.look, ""))) {
-                l.button(tr("Your look from before the theme"), "", tr("Restore"), Act::Wear(w.clone()));
+            Facet::Motion => {
+                l.section(tr("Performance"));
+                l.toggle(tr("Lite mode"), tr("No animations, blur or shadows, and fewer measurements"), cfg.look.light, |c| c.look.light ^= true);
+                if cfg.look.light {
+                    l.note(tr("Background, shadows and motion wait until you switch lite mode off."));
+                }
+                l.section(tr("Motion"));
+                l.pick(tr("Character"), "", picks!(cfg.look.style, look.style; tr("Springy") => MotionStyle::Springy, tr("Calm") => MotionStyle::Calm));
+                l.pick(tr("Speed"), "", picks!(cfg.look.speed, look.speed; tr("Relaxed") => MotionSpeed::Relaxed, tr("Normal") => MotionSpeed::Normal, tr("Snappy") => MotionSpeed::Snappy));
+                if !st.look.animations {
+                    l.note(tr("Animation effects are switched off in Windows, so everything appears at once here too."));
+                }
             }
-            l.section(tr("Ready to use"));
-            l.skins(&themes::ready(), false);
-            l.section(tr("Your themes"));
-            l.skins(&cfg.themes, true);
-            l.field(tr("Save the look you have now"), tr("Write a name and press Enter"), Field::Theme, tr("Name of the theme"));
-            l.button(tr("Open a theme"), tr("A .kjhtheme file that somebody gave you"), tr("Choose…"), Act::OpenTheme);
-            if !cfg.themes.is_empty() {
-                l.note(tr("To give one to somebody, save it as a file. It holds the look only, nothing about you."));
-            }
-        }
+        },
         Page::Bar => {
-            l.section(tr("Shape"));
-            l.pick(
-                tr("Bar style"),
-                "",
-                picks!(cfg.bar.style, bar.style; tr("Islands") => Style::Islands, tr("Strip") => Style::Strip, tr("No background") => Style::Bare, tr("Classic") => Style::Classic),
-            );
-            if cfg.bar.style == Style::Bare {
-                l.note(tr("Without a background, how well the words can be read depends on what is behind them."));
-            }
-            l.pick(
-                tr("Corners"),
-                tr("Of the bar and of the panels"),
-                picks!(cfg.look.corners, look.corners; tr("Round") => Corners::Round, tr("Gentle") => Corners::Soft, tr("Sharp") => Corners::Sharp),
-            );
-            let much = tr("{} pixels, originally 46").replace("{}", &cfg.bar.thick.to_string());
-            if let Some(q) = l.row(tr("Thickness"), &much, 230.0) {
-                let r = rect(q.right() - 220.0, q.cy() - 15.0, 220.0, 30.0);
-                l.ui.slider(r, (cfg.bar.thick - THICK.0) / (THICK.2 - THICK.0), None, tr("Thickness"), Slide::Thick);
-            }
+            l.button(tr("Style, corners and thickness"), tr("Under Appearance, with the themes and colours"), tr("Open"), Act::Facet(Facet::Shape));
             l.section(tr("Position"));
             l.pick(
                 tr("Place on the screen"),

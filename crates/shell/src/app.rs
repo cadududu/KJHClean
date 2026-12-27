@@ -13,6 +13,7 @@ use smooth_compose::{Bitmap, Gfx};
 use smooth_core::agents::{Agent, Phase};
 use smooth_core::color::{Color, Palette};
 use smooth_core::config::{Agents, Config, Edge, Glass, Hide, Island, MotionSpeed, MotionStyle, Seat, Theme, Updates};
+use smooth_core::dress::Dress;
 use smooth_core::edit::TextBox;
 use smooth_core::i18n::{self, tr};
 use smooth_core::keys::{Combo, Shortcut, WIN};
@@ -1201,9 +1202,10 @@ impl App {
             Msg::Picked(p) => self.picked(p),
             Msg::Theme(Some(s)) => {
                 if self.add_theme(s.clone()) {
-                    self.wear(&s);
+                    self.set(|c| s.wear(&mut c.look));
                 }
-                self.open(What::Settings(Page::Themes), None, None);
+                self.st.facet = Facet::Themes;
+                self.open(What::Settings(Page::Look), None, None);
             }
             Msg::Theme(None) => self.say(tr("This is not a KJH Clean theme"), tr("Nothing was changed")),
             Msg::ThemeKept(Ok(file)) => self.say(tr("The theme was saved"), &file),
@@ -1233,13 +1235,14 @@ impl App {
         };
         self.st.pal = Palette::new(dark, accent, cfg.look.tint).over(Color::parse(&cfg.look.ground));
     }
-    /// Put on a theme. A look that is in no list yet would be lost, so it can be had back.
-    pub fn wear(&mut self, s: &Skin) {
-        let now = Skin::of(&self.st.cfg.look, "");
-        if !themes::ready().iter().chain(&self.st.cfg.themes).any(|t| t.alike(&now)) {
-            self.st.worn = Some(now);
-        }
-        self.set(|c| s.wear(&mut c.look));
+    /// Take back the last change of the look, or do it again.
+    pub fn look_back(&mut self, back: bool) {
+        let Some(d) = self.st.looks.step(back, Dress::of(&self.st.cfg)) else { return };
+        // This is not a change of its own.
+        let looks = std::mem::take(&mut self.st.looks);
+        self.set(|c| d.wear(c));
+        self.st.looks = looks;
+        self.dirty |= topic::VIEW;
     }
     /// Among one's own, unless it is there already. `false` when there is no room.
     pub fn add_theme(&mut self, mut s: Skin) -> bool {
@@ -2080,8 +2083,13 @@ impl App {
         }
         self.unsaved.config = true;
         self.after(Tick::Save, 400);
+        let before = Dress::of(&was);
+        if before != Dress::of(&now) {
+            self.st.looks.record(before, Instant::now());
+        }
         if was.look != now.look {
             if was.look.font != now.look.font {
+                self.st.drafts.insert(Field::Font, TextBox::new(&now.look.font));
                 self.gfx.shared.set_family(&now.look.font);
             }
             self.look();

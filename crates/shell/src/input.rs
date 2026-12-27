@@ -9,6 +9,7 @@ use crate::uia::Ask;
 use crate::views::topic;
 use crate::win::{self, Button, Ev};
 use smooth_core::config::{Along, Island, Spacing, FOLDER, PILL, THICK};
+use smooth_core::dress;
 use smooth_core::edit::{Move, TextBox};
 use smooth_core::i18n::tr;
 use smooth_core::keys::{Combo, Shortcut};
@@ -624,7 +625,10 @@ impl App {
                 self.squeeze(n, slot, false);
                 self.feel(n, slot, place, None);
             }
-            Grab::Slide(s, ..) => self.slide_end(&s),
+            Grab::Slide(s, ..) => {
+                self.slide_end(&s);
+                self.st.looks.rest();
+            }
             Grab::App(id, _) => self.drop_app(n, &id),
             Grab::Island(..) => {
                 self.shown.held = None;
@@ -659,7 +663,10 @@ impl App {
                     self.feel(n, slot, place, None);
                 }
             }
-            Grab::Slide(s, ..) => self.slide_end(&s),
+            Grab::Slide(s, ..) => {
+                self.slide_end(&s);
+                self.st.looks.rest();
+            }
             Grab::App(id, win) => {
                 if let Some(n) = self.index(win) {
                     self.drop_app(n, &id);
@@ -759,6 +766,12 @@ impl App {
         self.slide_to(s, v.clamp(0.0, 1.0));
     }
     pub fn slide_to(&mut self, s: &Slide, v: f32) {
+        let held = matches!(self.grab, Grab::Slide(..));
+        self.st.looks.by = match s {
+            Slide::Tint => Some((dress::Pull::Tint, held)),
+            Slide::Thick => Some((dress::Pull::Thick, held)),
+            _ => None,
+        };
         match s {
             Slide::Volume => {
                 if self.st.sound.muted && v > 0.0 {
@@ -791,6 +804,7 @@ impl App {
             Slide::Tint => self.set(|c| c.look.tint = 0.3 + 0.65 * v),
             Slide::Thick => self.set(|c| c.bar.thick = THICK.0 + (THICK.2 - THICK.0) * v),
         }
+        self.st.looks.by = None;
     }
     fn slide_end(&mut self, s: &Slide) {
         // A song is moved once, when the finger lifts.
@@ -1122,6 +1136,9 @@ impl App {
                     _ => self.close(true),
                 }
                 return;
+            }
+            VK_Z | VK_Y if ctrl && !menu && self.st.field.is_none() && self.panel() == Some(&What::Settings(Page::Look)) => {
+                return self.look_back(k == VK_Z && !shift);
             }
             _ if self.clips_key(k, ctrl) => return,
             VK_TAB => return self.step(if shift { -1 } else { 1 }),

@@ -93,6 +93,12 @@ pub fn run(args: &[String]) -> Result<()> {
         if let Some(n) = val("small").and_then(|v| v.parse().ok()) {
             st.cfg.bar.small = Island::ALL.iter().map(|i| (*i, n)).collect();
         }
+        st.facet = match val("facet") {
+            Some("colours") => Facet::Colours,
+            Some("shape") => Facet::Shape,
+            Some("motion") => Facet::Motion,
+            _ => Facet::Themes,
+        };
         st.trial = has("trial");
         st.cfg.alerts.presenting = has("present");
         let name = args.first().map_or("bar", |s| s.as_str());
@@ -217,10 +223,10 @@ fn pick(st: &mut State, name: &str) -> Option<Vec<What>> {
             own.truncate(2);
             (own[0].name, own[1].name) = ("Praia".into(), "Do meu amigo".into());
             (own[0].accent, own[1].theme) = ("#2dd4bf".into(), smooth_core::config::Theme::Light);
-            st.worn = Some(own[1].clone());
             st.cfg.themes = own;
+            st.looks.record(smooth_core::dress::Dress::of(&st.cfg), std::time::Instant::now());
             smooth_core::themes::ready()[1].wear(&mut st.cfg.look);
-            What::Settings(Page::Themes)
+            What::Settings(Page::Look)
         }
         "islands" | "islands-drag" | "islands-other" => {
             use smooth_core::config::Island;

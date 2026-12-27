@@ -161,6 +161,15 @@ impl App {
                 }
                 self.dirty |= topic::VIEW;
             }
+            Act::Facet(f) => {
+                self.st.facet = f;
+                self.dirty |= topic::VIEW;
+                // From another page.
+                if self.panel() != Some(&What::Settings(Page::Look)) {
+                    self.open(What::Settings(Page::Look), Some(at.monitor), None);
+                }
+            }
+            Act::Restyle(back) => self.look_back(back),
             Act::ArrangeOther(other) => {
                 self.st.pieces = Pieces { other, ..Default::default() };
                 self.dirty |= topic::VIEW;
@@ -441,7 +450,7 @@ impl App {
                 self.set(|c| c.weather.town = Some(t));
             }
             Act::Set(f) => self.set(|c| f(c)),
-            Act::Wear(s) => self.wear(&s),
+            Act::Wear(s) => self.set(|c| s.wear(&mut c.look)),
             Act::OpenTheme => {
                 self.close(false);
                 jobs::open_theme(&self.link);

@@ -293,13 +293,20 @@ CtrlAlt 0x48
 
 # Um clique na galeria muda a aparência, e outro a traz de volta.
 CtrlAlt 0x50
-Conferir 'as configurações abrem para os temas' { Achar '^(Themes|Temas)$' } { (Partes).Nome -join '; ' }
-ClicarEm '^(Themes|Temas)$'
+Conferir 'as configurações abrem para os temas' { Achar '^(Appearance|Aparência)$' } { (Partes).Nome -join '; ' }
+ClicarEm '^(Appearance|Aparência)$'
 Conferir 'a galeria de temas abre' { Achar '^(Midnight|Meia-noite)$' } { (Partes).Nome -join '; ' }
 ClicarEm '^(Midnight|Meia-noite)$'
 Conferir 'o tema escolhido vale' { (Get-Content $config -Raw) -match 'accent = "#7aa2f7"' } { Get-Content $config -Raw }
+# Desfazer e refazer, com os botões.
+ClicarEm '^(Undo|Desfazer)\b'
+Conferir 'desfazer tira o tema' { (Get-Content $config -Raw) -match 'accent = ""' } { Get-Content $config -Raw }
+ClicarEm '^(Redo|Refazer)\b'
+Conferir 'refazer põe o tema de volta' { (Get-Content $config -Raw) -match 'accent = "#7aa2f7"' } { Get-Content $config -Raw }
 ClicarEm '^Original$'
 Conferir 'e o original volta' { (Get-Content $config -Raw) -match 'accent = ""' } { Get-Content $config -Raw }
+ClicarEm '^(Shape|Formato)$'
+Conferir 'a aba do formato abre' { Achar '^(Classic|Clássica)\b' } { (Partes).Nome -join '; ' }
 CtrlAlt 0x50
 
 # O editor de ilhas: arrastar para a barra, desistir com Esc e desfazer.
