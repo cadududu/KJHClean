@@ -400,10 +400,13 @@ Conferir 'a luz some quando o mouse vai para outra ilha' { [math]::Abs($luz['tru
 Conferir 'a luz quase não custa no programa' { $luz['true'].MB -lt $luz['false'].MB + 8 -and $luz['true'].Andando[0] -lt $luz['false'].Andando[0] + 8 -and $luz['true'].Parada[0] -lt $luz['false'].Parada[0] + 3 } { $conta -join '; ' }
 
 # Os estilos da barra, sobre um fundo branco: onde há vidro fica escuro, onde não há continua claro.
-$codigo = "Add-Type -AssemblyName System.Windows.Forms; `$f = New-Object Windows.Forms.Form -Property @{ Text = 'Fundo Branco'; FormBorderStyle = 'None'; BackColor = 'White'; StartPosition = 'Manual'; ShowInTaskbar = `$false; Left = 0; Top = $($tela.Height - 300); Width = $($tela.Width); Height = 300 }; [Windows.Forms.Application]::Run(`$f)"
+$codigo = "Add-Type -AssemblyName System.Windows.Forms; `$f = New-Object Windows.Forms.Form -Property @{ Text = 'Fundo Branco'; FormBorderStyle = 'None'; BackColor = 'White'; StartPosition = 'Manual'; ShowInTaskbar = `$false; TopMost = `$true; ShowIcon = `$false }; `$f.SetBounds(0, $($tela.Height - 300), $($tela.Width), 300); [Windows.Forms.Application]::Run(`$f)"
 $fundo = Start-Process powershell -ArgumentList '-NoProfile', '-Command', "`"$codigo`"" -NoNewWindow -PassThru
 $janela = @($janela) + $fundo
 $meio = [int]($tela.Width / 2)
+# Aqui as falhas são juntadas, para saber de todas de uma vez.
+$falhas = @()
+function Ver($nome, [scriptblock]$certo, $detalhe) { try { Conferir $nome $certo $detalhe } catch { $script:falhas += "$($_.Exception.Message)"; Write-Host $_.Exception.Message } }
 function Quadro($x, $y, $l, $a) { [pscustomobject]@{ X = $x; Y = $y; Width = $l; Height = $a } }
 function Abrir($linhas) {
     [IO.File]::WriteAllText("$env:KJH_HOME\config.toml", "[general]`nwelcomed = true`n[look]`ntheme = `"dark`"`n[bar]`norder = [`"memory`", `"status`", `"pill`", `"apps`"]`n$linhas")
@@ -411,31 +414,32 @@ function Abrir($linhas) {
     Start-Process $Programa | Out-Null
     Start-Sleep 7
 }
+Conferir 'o fundo branco aparece' { (Brilho (Quadro ($meio - 50) ($tela.Height - 60) 100 60)) -gt 240 } { "brilho $(Brilho (Quadro ($meio - 50) ($tela.Height - 60) 100 60)), lugar $([Mouse]::Lugar('Fundo Branco') -join ','), em cima $([Mouse]::Em($meio, $tela.Height - 30))" }
 $pesos = @()
 foreach ($e in @{ Nome = 'islands'; Vao = $false; Ilha = $true }, @{ Nome = 'strip'; Vao = $true; Ilha = $true }, @{ Nome = 'bare'; Vao = $false; Ilha = $false }, @{ Nome = 'classic'; Vao = $true; Ilha = $true }) {
     Abrir "style = `"$($e.Nome)`"`n"
-    Conferir "a barra abre no estilo $($e.Nome)" { Achar '^Mem' }
+    Ver "a barra abre no estilo $($e.Nome)" { Achar '^Mem' }
     $m = (Achar '^Mem').R; $y = [int]($m.Y + $m.Height / 2)
     $vao = Quadro ([int]$m.Right + 3) ($y - 5) 5 11; $ilha = Quadro ([int]$m.X + 3) ($y - 3) 5 7; $ponta = Quadro 0 ($y - 5) 3 11
-    Conferir "$($e.Nome): o vidro entre as ilhas" { ((Brilho $vao) -lt 180) -eq $e.Vao } { "brilho $(Brilho $vao)" }
-    Conferir "$($e.Nome): o vidro da ilha" { ((Brilho $ilha) -lt 180) -eq $e.Ilha } { "brilho $(Brilho $ilha)" }
-    Conferir "$($e.Nome): o vidro na ponta da tela" { ((Brilho $ponta) -lt 180) -eq ($e.Nome -eq 'classic') } { "brilho $(Brilho $ponta)" }
+    Ver "$($e.Nome): o vidro entre as ilhas" { ((Brilho $vao) -lt 180) -eq $e.Vao } { "brilho $(Brilho $vao)" }
+    Ver "$($e.Nome): o vidro da ilha" { ((Brilho $ilha) -lt 180) -eq $e.Ilha } { "brilho $(Brilho $ilha)" }
+    Ver "$($e.Nome): o vidro na ponta da tela" { ((Brilho $ponta) -lt 180) -eq ($e.Nome -eq 'classic') } { "brilho $(Brilho $ponta)" }
     $livre = if ($e.Nome -eq 'classic') { 50 } else { 58 }
-    Conferir "$($e.Nome): as janelas maximizadas param na barra" { $tela.Height - [Area]::Livre().b -eq $livre } { "$($tela.Height - [Area]::Livre().b) em vez de $livre" }
+    Ver "$($e.Nome): as janelas maximizadas param na barra" { $tela.Height - [Area]::Livre().b -eq $livre } { "$($tela.Height - [Area]::Livre().b) em vez de $livre" }
     $pesos += "$($e.Nome) $([math]::Round((Get-Process kjh-clean | Measure-Object PrivateMemorySize64 -Sum).Sum / 1MB, 1)) MB"
     if ($e.Vao) {
         $n = @(Partes).Count
         [Mouse]::Ir([int]$m.Right + 5, $y); [Mouse]::Direito()
-        Conferir "$($e.Nome): o clique direito entre as ilhas abre o menu" { Achar '^(Settings|Configurações)$' } { (Partes).Nome -join '; ' }
+        Ver "$($e.Nome): o clique direito entre as ilhas abre o menu" { Achar '^(Settings|Configurações)$' } { (Partes).Nome -join '; ' }
         [Mouse]::Apertar($true); [Mouse]::Apertar($false)
-        Conferir "$($e.Nome): outro clique fecha o menu" { -not (Achar '^(Settings|Configurações)$') } { (Partes).Nome -join '; ' }
+        Ver "$($e.Nome): outro clique fecha o menu" { -not (Achar '^(Settings|Configurações)$') } { (Partes).Nome -join '; ' }
     }
     # O painel que sai da pílula tem vidro em qualquer estilo, e a pílula volta a ser como era.
     $p = Pilula; $topo = Quadro ([int]($p.X + $p.Width / 2) - 150) ([int]$p.Y - 60) 30 12
     [Mouse]::Ir([int]($p.X + 14), $y); [Mouse]::Apertar($true); [Mouse]::Apertar($false)
-    Conferir "$($e.Nome): o painel abre com vidro" { (Brilho $topo) -lt 180 } { "brilho $(Brilho $topo)" }
+    Ver "$($e.Nome): o painel abre com vidro" { (Brilho $topo) -lt 180 } { "brilho $(Brilho $topo)" }
     [Mouse]::Ir(300, 200); [Mouse]::TeclaNaBarra(0x1B)
-    Conferir "$($e.Nome): a barra volta a ser como era" { (Brilho $topo) -gt 180 -and ((Brilho $ilha) -lt 180) -eq $e.Ilha } { "brilho $(Brilho $topo) e $(Brilho $ilha)" }
+    Ver "$($e.Nome): a barra volta a ser como era" { (Brilho $topo) -gt 180 -and ((Brilho $ilha) -lt 180) -eq $e.Ilha } { "brilho $(Brilho $topo) e $(Brilho $ilha)" }
     Start-Process $Programa '--quit' -Wait
 }
 Write-Host "::notice::Estilos: $($pesos -join ', ')"
@@ -443,12 +447,13 @@ Write-Host "::notice::Estilos: $($pesos -join ', ')"
 # Escondendo sozinha, o vidro de ponta a ponta vai e volta com as ilhas. Mais grossa, ela reserva mais espaço.
 Abrir "style = `"classic`"`nhide = `"always`"`nthick = 60.0`n"
 $ponta = Quadro 2 ($tela.Height - 30) 8 11
-Conferir 'a barra clássica se esconde inteira' { (Brilho $ponta) -gt 200 } { "brilho $(Brilho $ponta)" }
+Ver 'a barra clássica se esconde inteira' { (Brilho $ponta) -gt 200 } { "brilho $(Brilho $ponta)" }
 [Mouse]::Ir($meio, $tela.Height - 1)
-Conferir 'a barra clássica volta inteira' { (Brilho $ponta) -lt 180 } { "brilho $(Brilho $ponta)" }
+Ver 'a barra clássica volta inteira' { (Brilho $ponta) -lt 180 } { "brilho $(Brilho $ponta)" }
 Start-Process $Programa '--quit' -Wait
 Abrir "style = `"classic`"`nthick = 60.0`n"
-Conferir 'a barra mais grossa reserva mais espaço' { $tela.Height - [Area]::Livre().b -eq 64 } { "$($tela.Height - [Area]::Livre().b)" }
+Ver 'a barra mais grossa reserva mais espaço' { $tela.Height - [Area]::Livre().b -eq 64 } { "$($tela.Height - [Area]::Livre().b)" }
 Start-Process $Programa '--quit' -Wait
+if ($falhas) { throw "$($falhas -join ' | ')" }
 $janela | Stop-Process -Force -ErrorAction SilentlyContinue
 $global:LASTEXITCODE = 0
