@@ -1,7 +1,7 @@
 name: verificação
 on:
   push:
-    branches: [main, claude/project-thread-xmq9pk]
+    branches: [main]
   pull_request:
   # Uma falha pode ser descoberta depois, em algo que já usamos.
   schedule:
@@ -149,26 +149,6 @@ jobs:
         if: ${{ !cancelled() && steps.abre.outcome == 'success' }}
         timeout-minutes: 12
         run: ./.github/testar-mouse.ps1 target/release/kjh-clean.exe
-      - name: Fotos
-        if: ${{ !cancelled() }}
-        shell: pwsh
-        run: |
-          $f = "$env:RUNNER_TEMP\fotos"; New-Item $f -ItemType Directory -Force | Out-Null
-          $e = 'target\release\kjh-clean.exe'
-          & $e --render bar "$f\r-escuro.png" style=line focus=16 wall=C:\Windows\Web\Wallpaper\Windows\img0.jpg lang=pt-BR scale=1.5 | Out-Host
-          & $e --render bar "$f\r-claro.png" light style=line focus=16 lang=pt-BR scale=1.5 | Out-Host
-          & $e --render settings-look "$f\r-formato.png" facet=shape style=line lang=pt-BR scale=1.5 | Out-Host
-          & $e --render settings-look "$f\r-temas.png" facet=themes style=line lang=pt-BR scale=1.5 | Out-Host
-          & $e --render menu-style "$f\r-menu.png" style=line lang=pt-BR scale=1.5 | Out-Host
-          foreach ($s in 'islands','strip','bare','classic','line') { & $e --render bar "$f\e-$s.png" style=$s focus=16 lang=pt-BR | Out-Host }
-          & $e --render bar "$f\e-grossa.png" thick=60 lang=pt-BR | Out-Host
-          exit 0
-      - name: Guardar as fotos
-        if: ${{ !cancelled() }}
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
-        with:
-          name: fotos
-          path: ${{ runner.temp }}/fotos
       - name: Testar a instalação
         if: ${{ !cancelled() && steps.abre.outcome == 'success' }}
         timeout-minutes: 8

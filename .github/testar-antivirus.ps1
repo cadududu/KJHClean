@@ -13,13 +13,22 @@ $pasta = New-Item -ItemType Directory "$env:RUNNER_TEMP/antivirus" -Force
 $arquivo = Join-Path $pasta.FullName 'KJH-Clean-Instalar.exe'
 $isca = Join-Path $pasta.FullName 'isca.txt'
 
+# Às vezes a máquina do GitHub começa com o Defender parado. Parado ele não examina nada, e isso não pode parecer um vírus nem um "tudo certo".
+$fim = (Get-Date).AddMinutes(3)
+while (-not (Get-MpComputerStatus -ErrorAction SilentlyContinue).AMServiceEnabled) {
+    if ((Get-Date) -gt $fim) { throw 'O Defender está parado nesta máquina, então o programa não foi examinado. Rode o teste de novo.' }
+    Start-Service WinDefend -ErrorAction SilentlyContinue
+    Start-Sleep 5
+}
 & $defender -SignatureUpdate | Out-Host
 Get-MpComputerStatus | Format-List AMServiceEnabled, AMRunningMode, AntivirusSignatureVersion, AntivirusSignatureLastUpdated | Out-Host
 
 # Um arquivo de teste inofensivo que todo antivírus reconhece. Se nem ele for achado, o teste não vale nada.
 Set-Content $isca -NoNewline -Value ('X5O!P%@AP[4\PZX54(P^)7CC)7}$' + 'EICAR-STANDARD-ANTIVIRUS-TEST-FILE' + '!$H+H*')
-& $defender -Scan -ScanType 3 -File $isca -DisableRemediation | Out-Host
-if ((Test-Path $isca) -and $LASTEXITCODE -ne 2) { throw 'O Defender não está funcionando nesta máquina' }
+$achado = & $defender -Scan -ScanType 3 -File $isca -DisableRemediation | Out-String
+Write-Host $achado
+# O código 2 também quer dizer que o exame falhou, por isso o nome da isca precisa aparecer.
+if ((Test-Path $isca) -and $achado -notmatch 'EICAR') { throw 'O Defender não está funcionando nesta máquina' }
 Remove-Item $isca -ErrorAction SilentlyContinue
 
 Copy-Item $Programa $arquivo

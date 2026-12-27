@@ -484,20 +484,11 @@ function Vermelho($x) {
     for ($i = 0; $i -lt 12; $i++) { for ($j = 0; $j -lt 6; $j++) { $c = $b.GetPixel($i, $j); $mais = [math]::Max($mais, $c.R - ($c.G + $c.B) / 2) } }
     $g.Dispose(); $b.Dispose(); $mais
 }
-function Foto($nome) {
-    $b = New-Object Drawing.Bitmap $tela.Width, $tela.Height; $g = [Drawing.Graphics]::FromImage($b); $g.CopyFromScreen(0, 0, 0, 0, $b.Size); $g.Dispose()
-    New-Item "$env:RUNNER_TEMP\fotos" -ItemType Directory -Force | Out-Null; $b.Save("$env:RUNNER_TEMP\fotos\$nome.png"); $b.Dispose()
-}
-foreach ($lado in 'bottom', 'top', 'left', 'right') {
-    Abrir "style = `"line`"`nedge = `"$lado`"`n" "theme = `"dark`"`naccent = `"#ff2020`""
-    Foto "linha-$lado"; Write-Host "ativar: $((New-Object -ComObject WScript.Shell).AppActivate('Teste Mouse'))"; Start-Sleep 2; Foto "sobe-$lado"; Start-Process $Programa '--quit' -Wait
-}
 Abrir "style = `"line`"`n[home]`nfocus_minutes = 1`n" "theme = `"dark`"`naccent = `"#ff2020`""
 Ver 'a linha começa vazia' { (Vermelho 60) -lt 60 } { "vermelho $(Vermelho 60)" }
 $p = Pilula; [Mouse]::Ir([int]($p.X + 14), [int]($p.Y + $p.Height / 2)); [Mouse]::Apertar($true); [Mouse]::Apertar($false); Start-Sleep 1
 ClicarEm '^(Focus|Foco|Start focus|Iniciar foco)'
 [Mouse]::Ir(300, 200); [Mouse]::TeclaNaBarra(0x1B); Start-Sleep 18
-Foto 'linha-foco'
 Ver 'a linha se enche com o foco' { (Vermelho 60) -gt 120 } { "vermelho $(Vermelho 60); $((Partes).Nome -join '; ')" }
 Ver 'o resto da linha espera' { (Vermelho ($tela.Width - 60)) -lt 60 } { "vermelho $(Vermelho ($tela.Width - 60))" }
 Start-Process $Programa '--quit' -Wait
