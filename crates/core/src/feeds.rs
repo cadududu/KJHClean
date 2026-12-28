@@ -59,8 +59,8 @@ pub struct Weather {
     pub day: bool,
     /// Local hour, temperature, sky, chance of rain.
     pub hours: Vec<(u8, f32, Sky, f32)>,
-    /// Date, low, high, sky.
-    pub days: Vec<(Date, f32, f32, Sky)>,
+    /// Date, low, high, sky, chance of rain; that of today is of the hours to come.
+    pub days: Vec<(Date, f32, f32, Sky, f32)>,
 }
 
 pub fn weather(json: &str) -> Option<Weather> {
@@ -69,11 +69,10 @@ pub fn weather(json: &str) -> Option<Weather> {
     let f = |x: &Value| x.as_f64().unwrap_or(0.0) as f32;
     let now = c["time"].as_str()?;
     let h = &v["hourly"];
-    let hours = h["time"]
-        .as_array()?
-        .iter()
-        .enumerate()
-        .filter(|(_, t)| t.as_str().is_some_and(|t| t >= now.get(..13).unwrap_or(now)))
+    let ahead = || h["time"].as_array().into_iter().flatten().enumerate().filter(|(_, t)| t.as_str().is_some_and(|t| t >= now.get(..13).unwrap_or(now)));
+    let rain = |day: &str| ahead().filter(|(_, t)| t.as_str().is_some_and(|t| t.starts_with(day))).map(|(i, _)| f(&h["precipitation_probability"][i])).fold(0.0, f32::max);
+    h["time"].as_array()?;
+    let hours = ahead()
         .take(24)
         .filter_map(|(i, t)| Some((t.as_str()?.get(11..13)?.parse().ok()?, f(&h["temperature_2m"][i]), sky(h["weather_code"][i].as_i64()?), f(&h["precipitation_probability"][i]))))
         .collect();
@@ -82,7 +81,7 @@ pub fn weather(json: &str) -> Option<Weather> {
         .as_array()?
         .iter()
         .enumerate()
-        .filter_map(|(i, t)| Some((Date::parse(t.as_str()?)?, f(&d["temperature_2m_min"][i]), f(&d["temperature_2m_max"][i]), sky(d["weather_code"][i].as_i64()?))))
+        .filter_map(|(i, t)| Some((Date::parse(t.as_str()?)?, f(&d["temperature_2m_min"][i]), f(&d["temperature_2m_max"][i]), sky(d["weather_code"][i].as_i64()?), rain(t.as_str()?))))
         .collect();
     Some(Weather {
         temp: f(&c["temperature_2m"]),
@@ -151,11 +150,13 @@ mod tests {
     fn reads_weather() {
         let w = weather(
             r#"{"current":{"time":"2026-12-24T11:15","temperature_2m":5.1,"apparent_temperature":2.0,"wind_speed_10m":9,"relative_humidity_2m":80,"weather_code":61,"is_day":1},
-          "hourly":{"time":["2026-12-24T10:00","2026-12-24T11:00","2026-12-24T12:00"],"temperature_2m":[4,5,6],"weather_code":[3,61,0],"precipitation_probability":[1,2,3]},
-          "daily":{"time":["2026-12-24"],"temperature_2m_min":[1],"temperature_2m_max":[7],"weather_code":[95]}}"#,
+          "hourly":{"time":["2026-12-24T10:00","2026-12-24T11:00","2026-12-24T12:00","2026-12-25T00:00"],"temperature_2m":[4,5,6,3],"weather_code":[3,61,0,0],"precipitation_probability":[90,20,30,70]},
+          "daily":{"time":["2026-12-24","2026-12-25","2026-12-26"],"temperature_2m_min":[1,1,1],"temperature_2m_max":[7,7,7],"weather_code":[95,0,0]}}"#,
         )
         .unwrap();
-        assert_eq!((w.sky, w.hours.len(), w.hours[0].0, w.days[0].3), (Sky::Rain, 2, 11, Sky::Storm));
+        assert_eq!((w.sky, w.hours.len(), w.hours[0].0, w.days[0].3), (Sky::Rain, 3, 11, Sky::Storm));
+        // The rain of this morning is over, and nothing is known of the last day.
+        assert_eq!(w.days.iter().map(|d| d.4).collect::<Vec<_>>(), [30.0, 70.0, 0.0]);
         assert!(weather("{}").is_none());
     }
     #[test]

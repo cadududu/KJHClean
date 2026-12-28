@@ -7,7 +7,6 @@ use smooth_core::agents::Phase;
 use smooth_core::color::{Color, Palette};
 use smooth_core::config::{Ai, City, Count, Detail, Detailed, Edge, Island, Part};
 use smooth_core::date::{countdown, minutes, span, Date};
-use smooth_core::feeds::Sky;
 use smooth_core::i18n::{plural, tr, weekday_short};
 use smooth_core::tasks::Entry;
 use smooth_core::{rect, Rect};
@@ -288,17 +287,10 @@ fn gauge(f: &mut Flow, v: f32, glyph: char) {
     });
 }
 
-pub fn sky_glyph(s: Sky, day: bool) -> &'static str {
-    match s {
-        Sky::Clear if day => "☀️",
-        Sky::Clear => "🌙",
-        Sky::Partly if day => "⛅",
-        Sky::Partly | Sky::Cloudy => "☁️",
-        Sky::Fog => "🌫️",
-        Sky::Rain => "🌧️",
-        Sky::Snow => "🌨️",
-        Sky::Storm => "⛈️",
-    }
+/// The sky as big as text of this size.
+fn sky_icon(f: &mut Flow, w: &smooth_core::feeds::Weather, size: f32) {
+    let (c, side) = (f.c, (size * 1.4).ceil());
+    f.add(side, |ui, r| super::sky::draw(ui.p, &c, r.center(side, side), w.sky, w.day));
 }
 pub fn degrees(st: &State, t: f32) -> String {
     let t = if st.cfg.weather.units == smooth_core::config::Units::Fahrenheit { t * 1.8 + 32.0 } else { t };
@@ -320,7 +312,7 @@ fn part(st: &State, w: &smooth_core::feeds::Weather, p: Part) -> Option<String> 
 fn weather(f: &mut Flow, st: &State) {
     let c = f.c;
     let Some(w) = &st.weather else {
-        f.text(sky_glyph(smooth_core::feeds::Sky::Partly, true), 14.0, 400, c.text);
+        f.add(20.0, |ui, r| super::sky::draw(ui.p, &c, r.center(20.0, 20.0), smooth_core::feeds::Sky::Partly, true));
         if f.down {
             return;
         }
@@ -329,7 +321,7 @@ fn weather(f: &mut Flow, st: &State) {
     };
     let small = !f.down && st.cfg.bar.small(Island::Weather) > 0;
     let full = st.cfg.weather.detail == Detailed::Full;
-    f.text(sky_glyph(w.sky, w.day), if full { 19.0 } else { 15.0 }, 400, c.text);
+    sky_icon(f, w, if full { 19.0 } else { 15.0 });
     f.gap(if f.down { 2.0 } else { 6.0 });
     f.text(&degrees(st, w.temp), if full { 16.0 } else { 13.0 }, 600, c.text);
     if f.down {
@@ -420,7 +412,7 @@ fn island(f: &mut Flow, st: &State, ctx: Ctx, i: Island) {
             // Once is enough.
             if let Some(w) = st.weather.as_ref().filter(|_| small < 2 && !st.cfg.bar.islands(ctx.other).contains(&Island::Weather)) {
                 chunk(f, tr("Weather"), degrees(st, w.temp), Act::Toggle(What::Weather), &mut |f| {
-                    f.text(sky_glyph(w.sky, w.day), 14.0, 400, c.text);
+                    sky_icon(f, w, 14.0);
                     f.gap(5.0);
                     f.text(&degrees(st, w.temp), 13.0, 600, c.text);
                 });

@@ -650,8 +650,18 @@ fn demo(dark: bool, wall: Option<&str>, accent: Option<Color>) -> State {
         humidity: 62.0,
         sky: Sky::Partly,
         day: true,
-        hours: (0..24).map(|i| (((16 + i) % 24) as u8, 17.0 - i as f32 * 0.4, if i % 5 == 3 { Sky::Rain } else { Sky::Partly }, i as f32 * 7.0 % 60.0)).collect(),
-        days: (0..7).map(|i| (day.add(i), 6.0 + i as f32, 15.0 + (i % 3) as f32 * 2.0, [Sky::Partly, Sky::Rain, Sky::Clear][i as usize % 3])).collect(),
+        hours: (0..24).map(|i| (((16 + i) % 24) as u8, 17.0 - i as f32 * 0.4, [Sky::Partly, Sky::Partly, Sky::Cloudy, Sky::Rain, Sky::Clear][i as usize % 5], i as f32 * 7.0 % 60.0)).collect(),
+        days: (0..7)
+            .map(|i| {
+                (
+                    day.add(i),
+                    11.0 + i as f32 * 2.0,
+                    21.0 + (i % 5) as f32 * 4.0,
+                    [Sky::Partly, Sky::Rain, Sky::Fog, Sky::Storm, Sky::Snow, Sky::Clear, Sky::Cloudy][i as usize],
+                    [20.0, 80.0, 0.0, 90.0, 60.0, 0.0, 10.0][i as usize],
+                )
+            })
+            .collect(),
     });
     let win = |label: &str, used, left, length| Window { label: label.into(), used, resets_at: utc + left, length };
     let plan = |id: &str, name: &str, maker: &str, windows, ago| Plan { id: id.into(), name: name.into(), maker: maker.into(), windows, seen: utc - ago, spare: 0 };

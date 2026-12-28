@@ -257,6 +257,26 @@ impl<'a> Painter<'a> {
             unsafe { self.dc.FillEllipse(&D2D1_ELLIPSE { point: v2(x, y), radiusX: radius, radiusY: radius }, &b) }
         }
     }
+    /// A straight line with round ends.
+    pub fn line(&self, a: (f32, f32), b: (f32, f32), width: f32, col: Color) {
+        if let Some(q) = self.brush(col) {
+            unsafe { self.dc.DrawLine(v2(a.0, a.1), v2(b.0, b.1), &q, width, &self.gfx.shared.round) }
+        }
+    }
+    /// A moon that is waxing: a disc of which a smaller one has taken a bite from the upper right.
+    pub fn crescent(&self, x: f32, y: f32, radius: f32, col: Color) {
+        let (from, to) = (v2(x + radius * 0.05, y - radius), v2(x + radius, y - radius * 0.05));
+        let arc = |point, radius, sweep, size| D2D1_ARC_SEGMENT { point, size: D2D_SIZE_F { width: radius, height: radius }, rotationAngle: 0.0, sweepDirection: sweep, arcSize: size };
+        let g = self.path(|s| unsafe {
+            s.BeginFigure(from, D2D1_FIGURE_BEGIN_FILLED);
+            s.AddArc(&arc(to, radius, D2D1_SWEEP_DIRECTION_COUNTER_CLOCKWISE, D2D1_ARC_SIZE_LARGE));
+            s.AddArc(&arc(from, radius * 0.78, D2D1_SWEEP_DIRECTION_CLOCKWISE, D2D1_ARC_SIZE_LARGE));
+            s.EndFigure(D2D1_FIGURE_END_CLOSED);
+        });
+        if let (Some(g), Some(b)) = (g, self.brush(col)) {
+            unsafe { self.dc.FillGeometry(&g, &b, None) }
+        }
+    }
     fn path(&self, build: impl FnOnce(&ID2D1GeometrySink)) -> Option<ID2D1PathGeometry1> {
         unsafe {
             let g = self.gfx.factory.CreatePathGeometry().ok()?;
