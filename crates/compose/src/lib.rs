@@ -10,6 +10,6 @@ pub mod play;
 pub mod thumbs;
 
 pub use gfx::{Gfx, Layer};
-pub use glass::{Backdrop, Glass, GlassStyle, Shape};
+pub use glass::{Backdrop, Finish, Glass, GlassStyle, Shape};
 pub use painter::{Align, Bitmap, Painter, TextStyle};
 pub use thumbs::{has_picture, Thumbs};

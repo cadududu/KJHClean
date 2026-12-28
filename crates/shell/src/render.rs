@@ -3,11 +3,11 @@
 use crate::state::*;
 use crate::ui::*;
 use crate::{layout, views};
-use smooth_compose::glass::shade;
-use smooth_compose::{Bitmap, Gfx, Painter};
+use smooth_compose::glass::{shade, BREATH};
+use smooth_compose::{Bitmap, Finish, Gfx, Painter};
 use smooth_core::agents::{Agent, Phase};
 use smooth_core::color::{rgb, Color, Palette};
-use smooth_core::config::{Agents, Config, Corners, Detailed, Edge, Folder, Island, Style};
+use smooth_core::config::{Agents, Along, Config, Corners, Detailed, Edge, Folder, Glass, Island, Style};
 use smooth_core::date::Date;
 use smooth_core::edit::TextBox;
 use smooth_core::feeds::{Sky, Town, Weather};
@@ -27,7 +27,7 @@ use std::time::{Duration, Instant};
 use windows::core::Result;
 use windows::Win32::System::WinRT::*;
 
-/// `what out.png [light] [scale=1.5] [wall=picture.jpg] [accent=#rrggbb] [start=windows] [weather=full] [pill=400] [edge=left] [style=strip] [focus=16] [corners=soft] [thick=56] [all]`.
+/// `what out.png [light] [scale=1.5] [wall=picture.jpg] [accent=#rrggbb] [start=windows] [weather=full] [pill=400] [edge=left] [style=strip] [glass=clear] [along=ends] [focus=16] [corners=soft] [thick=56] [all]`.
 pub fn run(args: &[String]) -> Result<()> {
     unsafe {
         RoInitialize(RO_INIT_SINGLETHREADED)?;
@@ -58,6 +58,14 @@ pub fn run(args: &[String]) -> Result<()> {
             Some("line") => Style::Line,
             _ => Style::Islands,
         };
+        st.cfg.look.glass = match val("glass") {
+            Some("flat") => Glass::Flat,
+            Some("clear") => Glass::Clear,
+            _ => Glass::Live,
+        };
+        if val("along") == Some("ends") {
+            st.cfg.bar.along = Along::Ends;
+        }
         st.cfg.look.corners = match val("corners") {
             Some("soft") => Corners::Soft,
             Some("sharp") => Corners::Sharp,
@@ -221,6 +229,7 @@ fn pick(st: &mut State, name: &str) -> Option<Vec<What>> {
         "menu" => What::Menu(Menu::App("Notes".into())),
         "menu-language" => What::Menu(Menu::Language),
         "menu-style" => What::Menu(Menu::Style),
+        "menu-glass" => What::Menu(Menu::Glass),
         "menu-start" => What::Menu(Menu::StartApp("Notes".into())),
         "menu-uninstall" => What::Menu(Menu::Uninstall("Notes".into())),
         "tip" => What::Tip("Visual Studio Code".into()),
@@ -341,7 +350,14 @@ fn agent(title: &str, phase: Phase) -> Agent {
 fn glass(p: &mut Painter, st: &State, r: Rect, radius: f32, flat: bool) {
     // The same fall-off as `GlassStyle`, built from rings.
     let (reach, soft, tight) = if flat { (9.0f32, 0.16, 0.06) } else { (32.0, 0.30, 0.10) };
-    let much = if st.pal.dark { 1.0 } else { 0.6 };
+    let finish = if flat { layout::finish(st) } else { Finish::Full };
+    let much = if finish != Finish::Full {
+        0.0
+    } else if st.pal.dark {
+        1.0
+    } else {
+        0.6
+    };
     let mut under = 0.0;
     for g in (0..reach as i32).rev().map(|g| g as f32) {
         let want = shade(g, reach, soft * much, tight * much);
@@ -349,8 +365,11 @@ fn glass(p: &mut Painter, st: &State, r: Rect, radius: f32, flat: bool) {
         p.fill(rect(r.x - g, r.y - g + (reach * 0.2).round(), r.w + 2.0 * g, r.h + 2.0 * g), radius + g, Color::BLACK.alpha(a));
         under = want;
     }
-    p.fill_gradient(r, radius, &[(0.0, st.pal.tint.0), (1.0, st.pal.tint.1)], false);
-    p.stroke(r, radius, 1.0, st.pal.rim);
+    let breath = if finish == Finish::Clear { BREATH } else { 1.0 };
+    p.fill_gradient(r, radius, &[(0.0, st.pal.tint.0), (1.0, st.pal.tint.1)].map(|(at, c)| (at, c.alpha(c.a * breath))), false);
+    if finish != Finish::Flat {
+        p.stroke(r, radius, 1.0, st.pal.rim);
+    }
 }
 
 /// One view the way the compositor would show it.
@@ -461,7 +480,7 @@ fn paint(gfx: &Rc<Gfx>, st: &State, list: &[What], scale: f32) -> Result<(u32, u
             None => {
                 let all = layout::islands(st, sh, &mut ctx, None);
                 let off = (if st.cfg.bar.edge == Edge::Right { w - ctx.w } else { 0.0 }, h - ctx.h);
-                if let Some(r) = layout::plate(st, ctx, &all) {
+                for r in layout::plates(st, ctx, &all) {
                     glass(p, st, r.offset(off.0, off.1), layout::plate_round(st), true);
                 }
                 if st.cfg.bar.style == Style::Line {

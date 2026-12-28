@@ -53,6 +53,7 @@ O programa ainda não tem assinatura digital, então o Windows pode avisar na pr
 - **Entende o que você digita**, em português e em inglês: `timer 10`, `15% de 80`, `10 km em milhas`, `dentista amanhã às 15h`.
 - **Idioma do teclado na barra**, para quem usa mais de um: um clique troca.
 - **O formato que você preferir**: ilhas soltas, faixa única, sem fundo, clássica, de ponta a ponta, ou uma linha brilhante que se enche com o timer. Os cantos e a espessura também são seus.
+- **Vidro do seu jeito**: ao vivo, papel de parede, sólido, fosco liso ou cristal, em *Configurações → Aparência → Cores → Fundo*.
 - **Vidro com luz**: um brilho suave acompanha o mouse no vidro e na borda. Vem desligado; ligue em *Configurações → Aparência*.
 - **Ilhas do tamanho que você quiser**: puxe a borda de uma ilha na própria barra para mostrar mais ou menos.
 - **Música sem abrir nada**: pare o mouse na música da barra para voltar, pausar ou pular.
@@ -64,7 +65,7 @@ O programa ainda não tem assinatura digital, então o Windows pode avisar na pr
 - **Bandeja do sistema na barra**: os ícones dos programas em segundo plano, com o clique direito de cada um.
 - **Mais widgets**: próximo compromisso, tarefas, foco, relógio mundial, volume e bateria.
 - **Mais personalização**: sombras (desativadas, suaves ou fortes), espaçamento (compacto, normal ou amplo) e alinhamento
-  (esquerda, centro ou direita).
+  (esquerda, centro, direita ou separada nas pontas).
 - **Sombras e espaços refeitos**: a sombra de uma ilha não escurece mais a vizinha.
 - **Mais segurança**: dados locais criptografados e nenhum terminal aberto escondido.
 - **Correções**: a barra que sumia e não voltava, painéis que piscavam e o Iniciar que não percebia aplicativos instalados ou removidos.

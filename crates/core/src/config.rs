@@ -60,7 +60,11 @@ choice!(
     /// Where an AI account is shown.
     Seat { Bar, Panel, Hidden }
 );
-choice!(Glass { Live, Wallpaper, Solid });
+choice!(
+    /// What is behind the words. `Flat` is live too, without edge or shadow, and `Clear` lets everything through
+    /// as it is. Both are for the bar: panels keep the blur, or nobody could read them.
+    Glass { Live, Wallpaper, Solid, Flat, Clear }
+);
 choice!(
     /// How much shadow the glass throws.
     Shadow { Soft, Off, Strong }
@@ -80,8 +84,9 @@ choice!(
     Corners { Round, Soft, Sharp }
 );
 choice!(
-    /// Where along the edge of the screen the islands gather.
-    Along { Middle, Left, Right }
+    /// Where along the edge of the screen the islands gather. `Ends`: the pill stays in the middle, what comes
+    /// before it goes to one end and what comes after it to the other.
+    Along { Middle, Left, Right, Ends }
 );
 choice!(Theme { Dark, Light, Auto });
 choice!(MotionStyle { Springy, Calm });
@@ -173,7 +178,7 @@ impl Along {
     pub fn share(self) -> f32 {
         match self {
             Along::Left => 0.0,
-            Along::Middle => 0.5,
+            Along::Middle | Along::Ends => 0.5,
             Along::Right => 1.0,
         }
     }

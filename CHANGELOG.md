@@ -14,6 +14,18 @@
   confirmar, como "Use 482913 para confirmar". Números de pedidos e entregas continuam de fora.
 - Tudo é lido no seu PC, na notificação que o Windows já mostra. Nada é gravado nem enviado.
 
+## KJH Clean 0.5.34
+
+### Novo
+
+- **Vidro Cristal.** A barra mostra o que está atrás dela sem desfocar, com um toque de cor e uma borda fina.
+- **Vidro Fosco liso.** O mesmo desfoque de sempre, sem borda e sem sombra.
+- Os dois valem só para a barra: os painéis continuam desfocados, para dar para ler. Para trocar, *Configurações → Aparência → Cores → Fundo*, que virou um
+  menu. Se a transparência do Windows ou o modo leve pedirem um fundo sólido, ele continua sólido.
+- **Barra separada nas pontas.** Em *Configurações → Barra → Alinhamento*, escolha *Pontas*: a pílula fica no meio, o que vem antes dela vai para uma ponta da
+  tela e o que vem depois vai para a outra. No estilo *Faixa*, cada grupo ganha o seu próprio vidro. As outras opções juntam tudo de novo.
+- De fábrica nada muda: o fundo continua *Ao vivo* e as ilhas continuam juntas no centro.
+
 ## KJH Clean 0.5.33
 
 ### Novo

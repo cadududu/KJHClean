@@ -3,7 +3,7 @@ use crate::search;
 use crate::state::*;
 use crate::ui::*;
 use smooth_compose::painter::Shared;
-use smooth_core::config::{Island, Language, Style};
+use smooth_core::config::{Glass, Island, Language, Style};
 use smooth_core::i18n::tr;
 use smooth_core::rect;
 use smooth_core::removal::{self, Remove};
@@ -148,6 +148,13 @@ fn items(st: &State, m: &Menu) -> Vec<Option<Item>> {
             .map(|s| {
                 let s = *s;
                 i(if st.cfg.bar.style == s { g::CHECK } else { BLANK }, super::settings::style_name(s), Act::Set(Rc::new(move |c| c.bar.style = s)))
+            })
+            .collect(),
+        Menu::Glass => Glass::ALL
+            .iter()
+            .map(|g| {
+                let g = *g;
+                i(if st.cfg.look.glass == g { g::CHECK } else { BLANK }, super::settings::glass_name(g), Act::Set(Rc::new(move |c| c.look.glass = g)))
             })
             .collect(),
         Menu::Tray(pid) => vec![bad(g::STOP, tr("End task"), Act::EndProcess(*pid))],

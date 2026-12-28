@@ -467,6 +467,32 @@ foreach ($e in @{ Nome = 'islands'; Vao = $false; Ilha = $true }, @{ Nome = 'str
 }
 Write-Host "::notice::Estilos: $($pesos -join ', ')"
 
+# O vidro cristal deixa ver o branco de trás, o fosco liso não, e o painel tem vidro inteiro nos dois.
+foreach ($v in @{ Nome = 'flat'; Escuro = $true }, @{ Nome = 'clear'; Escuro = $false }) {
+    Abrir '' "theme = `"dark`"`nglass = `"$($v.Nome)`""
+    Ver "a barra abre com o vidro $($v.Nome)" { Achar '^Mem' }
+    $m = (Achar '^Mem').R; $y = [int]($m.Y + $m.Height / 2); $ilha = Quadro ([int]$m.X + 3) ($y - 3) 5 7
+    Ver "$($v.Nome): o vidro da ilha" { ((Brilho $ilha) -lt 160) -eq $v.Escuro } { "brilho $(Brilho $ilha)" }
+    $p = Pilula; $topo = Quadro ([int]($p.X + $p.Width / 2) - 150) ([int]$p.Y - 60) 30 12
+    [Mouse]::Ir([int]($p.X + 14), $y); [Mouse]::Apertar($true); [Mouse]::Apertar($false)
+    Ver "$($v.Nome): o painel abre com vidro inteiro" { (Brilho $topo) -lt 160 } { "brilho $(Brilho $topo)" }
+    [Mouse]::Ir(300, 200); [Mouse]::TeclaNaBarra(0x1B)
+    Ver "$($v.Nome): a barra volta a ser como era" { (Brilho $topo) -gt 180 -and ((Brilho $ilha) -lt 160) -eq $v.Escuro } { "brilho $(Brilho $topo) e $(Brilho $ilha)" }
+    Start-Process $Programa '--quit' -Wait
+}
+# Separada nas pontas: um grupo em cada lado, a pílula no meio e nada entre eles.
+foreach ($e in 'islands', 'strip') {
+    Abrir "style = `"$e`"`nalong = `"ends`"`n"
+    Ver "pontas, $($e): o primeiro grupo fica na esquerda" { $a = Achar '^Mem'; $a -and $a.R.X -lt 30 } { (Partes).Nome -join '; ' }
+    $m = (Achar '^Mem').R; $y = [int]($m.Y + $m.Height / 2); $p = Pilula
+    Ver "pontas, $($e): a pílula fica no meio" { [math]::Abs($p.X + $p.Width / 2 - $meio) -lt 12 } { "$($p.X) e $($p.Width) em $($tela.Width)" }
+    $vao = Quadro ([int]$m.Right + 3) ($y - 5) 5 11; $livre = Quadro ([int]$p.X - 40) ($y - 5) 10 11; $ponta = Quadro ($tela.Width - 14) ($y - 5) 3 11
+    Ver "pontas, $($e): entre as ilhas do grupo" { ((Brilho $vao) -lt 180) -eq ($e -eq 'strip') } { "brilho $(Brilho $vao)" }
+    Ver "pontas, $($e): nada antes da pílula" { (Brilho $livre) -gt 200 } { "brilho $(Brilho $livre)" }
+    Ver "pontas, $($e): o último grupo fica na direita" { (Brilho $ponta) -lt 180 } { "brilho $(Brilho $ponta)" }
+    Start-Process $Programa '--quit' -Wait
+}
+
 # Escondendo sozinha, o vidro de ponta a ponta vai e volta com as ilhas. Mais grossa, ela reserva mais espaço.
 Abrir "style = `"classic`"`nhide = `"always`"`nthick = 60.0`n"
 $ponta = Quadro 2 ($tela.Height - 30) 8 11

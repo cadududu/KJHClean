@@ -321,9 +321,9 @@ impl List<'_, '_, '_> {
         self.ui.out.spots[from..].iter_mut().for_each(|s| s.detail = title.into());
     }
     /// One of many: what is chosen now, and a menu with all of them.
-    fn choice(&mut self, title: &str, now: &str, m: Menu) {
+    fn choice(&mut self, title: &str, sub: &str, now: &str, m: Menu) {
         let w = self.ui.p.measure(now, 13.0, 600).ceil() + 52.0;
-        if let Some(q) = self.row(title, "", w) {
+        if let Some(q) = self.row(title, sub, w) {
             let c = self.ui.c;
             let r = rect(q.right() - w, q.cy() - 16.0, w, 32.0);
             self.ui.p.fill(r, 16.0, c.track);
@@ -413,6 +413,15 @@ pub fn style_name(s: Style) -> &'static str {
         Style::Line => tr("Line"),
     }
 }
+pub fn glass_name(g: Glass) -> &'static str {
+    match g {
+        Glass::Live => tr("Live"),
+        Glass::Wallpaper => tr("Wallpaper"),
+        Glass::Solid => tr("Solid"),
+        Glass::Flat => tr("Flat frosted"),
+        Glass::Clear => tr("Crystal"),
+    }
+}
 /// Each in its own words, so that it can be found by whoever does not understand the one that is on.
 pub fn language_name(l: Language) -> &'static str {
     match l {
@@ -466,8 +475,13 @@ fn miniature(ui: &mut Ui, r: Rect, s: &Skin) {
     // The line belongs to the edge of the screen, so there the bar stands at the bottom.
     let y = if style == Style::Line { r.bottom() - high - 6.0 } else { r.cy() - high / 2.0 };
     let bar = rect(r.x + 10.0, y, r.w - 20.0, high);
-    let glass = if s.glass == Glass::Solid { c.solid } else { c.tint.0 };
+    let glass = match s.glass {
+        Glass::Solid => c.solid,
+        Glass::Clear => c.tint.0.alpha(c.tint.0.a * smooth_compose::glass::BREATH),
+        _ => c.tint.0,
+    };
     let deep = match s.shadow {
+        _ if matches!(s.glass, Glass::Flat | Glass::Clear) => 0.0,
         Shadow::Off => 0.0,
         Shadow::Soft => 0.12,
         Shadow::Strong => 0.28,
@@ -554,7 +568,7 @@ fn rows(l: &mut List, p: Page) {
                 l.button(tr("Do you like it?"), tr("Saves these settings and starts KJH Clean for good"), tr("Keep it like this"), Act::TryEnd(true));
             }
             l.section(tr("Basics"));
-            l.choice(tr("Language"), language_name(cfg.general.language), Menu::Language);
+            l.choice(tr("Language"), "", language_name(cfg.general.language), Menu::Language);
             l.field(tr("What to call you"), tr("In the greeting and in Start; empty shows no name"), Field::Name, tr("Your name"));
             l.pick(tr("Size"), "", picks!(cfg.general.size, general.size; tr("Small") => Size::Small, tr("Normal") => Size::Normal, tr("Large") => Size::Large, tr("Larger") => Size::Larger));
             l.pick(tr("Clock"), "", picks!(cfg.general.clock, general.clock; tr("Automatic") => Clock::Auto, "24 h" => Clock::H24, "12 h" => Clock::H12));
@@ -598,11 +612,10 @@ fn rows(l: &mut List, p: Page) {
                 l.pick(tr("Theme"), "", picks!(cfg.look.theme, look.theme; tr("Dark") => Theme::Dark, tr("Light") => Theme::Light, tr("Like Windows") => Theme::Auto));
                 accent(l);
                 ground(l);
-                l.pick(
-                    tr("Background"),
-                    tr("Live blurs what is behind; wallpaper costs less"),
-                    picks!(cfg.look.glass, look.glass; tr("Live") => Glass::Live, tr("Wallpaper") => Glass::Wallpaper, tr("Solid") => Glass::Solid),
-                );
+                l.choice(tr("Background"), tr("Live blurs what is behind; wallpaper costs less"), glass_name(cfg.look.glass), Menu::Glass);
+                if cfg.look.glass == Glass::Clear {
+                    l.note(tr("The bar shows what is behind it without blur, so how well the words can be read depends on that. Panels stay blurred."));
+                }
                 if let Some(q) = l.row(tr("Tint"), tr("How strongly the glass is coloured"), 230.0) {
                     let r = rect(q.right() - 220.0, q.cy() - 15.0, 220.0, 30.0);
                     l.ui.slider(r, (cfg.look.tint - 0.3) / 0.65, None, tr("Tint"), Slide::Tint);
@@ -611,7 +624,7 @@ fn rows(l: &mut List, p: Page) {
                 l.toggle(tr("Light that follows the mouse"), tr("A soft glow in the glass under the pointer"), cfg.look.shine, |c| c.look.shine ^= true);
             }
             Facet::Shape => {
-                l.choice(tr("Bar style"), style_name(cfg.bar.style), Menu::Style);
+                l.choice(tr("Bar style"), "", style_name(cfg.bar.style), Menu::Style);
                 if cfg.bar.style == Style::Bare {
                     l.note(tr("Without a background, how well the words can be read depends on what is behind them."));
                 }
@@ -653,7 +666,11 @@ fn rows(l: &mut List, p: Page) {
                 picks!(cfg.bar.edge, bar.edge; tr("Bottom") => Edge::Bottom, tr("Top") => Edge::Top, tr("Left") => Edge::Left, tr("Right") => Edge::Right),
             );
             let (start, end) = if cfg.bar.edge.upright() { (tr("Top"), tr("Bottom")) } else { (tr("Left"), tr("Right")) };
-            l.pick(tr("Alignment"), "", picks!(cfg.bar.along, bar.along; start => Along::Left, tr("Centre") => Along::Middle, end => Along::Right));
+            l.pick(
+                tr("Alignment"),
+                tr("At both ends, the pill stays in the middle"),
+                picks!(cfg.bar.along, bar.along; start => Along::Left, tr("Centre") => Along::Middle, end => Along::Right, tr("Both ends") => Along::Ends),
+            );
             l.pick(tr("Spacing"), "", picks!(cfg.bar.spacing, bar.spacing; tr("Compact") => Spacing::Compact, tr("Normal") => Spacing::Normal, tr("Wide") => Spacing::Wide));
             l.toggle(tr("On every screen"), "", cfg.bar.all_screens, |c| c.bar.all_screens ^= true);
             l.section(tr("Behaviour"));

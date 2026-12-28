@@ -9,7 +9,7 @@ use crate::win;
 use smooth_compose::line::{Along, Line};
 use smooth_compose::parts::{Frame, Lens};
 use smooth_compose::play::{Away, Carrier, Held, Touch};
-use smooth_compose::{Backdrop, Bitmap, Gfx, Glass, GlassStyle, Layer, Shape, Thumbs};
+use smooth_compose::{Backdrop, Bitmap, Finish, Gfx, Glass, GlassStyle, Layer, Shape, Thumbs};
 use smooth_core::config::{Edge, Island, Shadow, Style};
 use smooth_core::{rect, Rect};
 use smooth_motion::{Motion, Spring};
@@ -112,7 +112,7 @@ pub struct Shown {
     pub cargo: Option<Cargo>,
 }
 
-/// The one glass under all islands, what takes it over the edge, and where it is.
+/// A piece of the glass under all islands, what takes it over the edge, and where it is.
 struct Plate {
     glass: Glass,
     carrier: Carrier,
@@ -152,7 +152,7 @@ pub struct Overlay {
     pub bar: Vec<(Island, Surface)>,
     /// What takes each of them over the edge and back.
     carriers: Vec<(Island, Carrier)>,
-    plate: Option<Plate>,
+    plates: Vec<Plate>,
     /// In the style that has it: the line under all islands, and what takes it over the edge.
     line: Option<(Line, Carrier)>,
     pop: Option<Surface>,
@@ -221,7 +221,7 @@ impl Overlay {
             strip: None,
             bar: vec![],
             carriers: vec![],
-            plate: None,
+            plates: vec![],
             line: None,
             pop: None,
             sheet: None,
@@ -283,7 +283,7 @@ impl Overlay {
         for (_, s) in &self.bar {
             s.glass.shade(&self.style, matches!(s.what, What::Island(_)))?;
         }
-        if let Some(p) = &self.plate {
+        for p in &self.plates {
             p.glass.style(&self.style, &st.pal)?;
             p.glass.shade(&self.style, true)?;
         }
@@ -327,7 +327,7 @@ impl Overlay {
         let (panel, menu, tip) = (mine(&shown.panel), mine(&shown.menu), mine(&shown.tip));
         let grown = panel.as_ref().and_then(|p| Some((grows_from(&p.what)?, views::size(st, &sh, self.ctx, &p.what))));
         let mut places = layout::islands(st, &sh, &mut self.ctx, grown);
-        let under = layout::plate(st, self.ctx, &places);
+        let under = layout::plates(st, self.ctx, &places);
         if self.alone {
             if let Some(p) = places.iter_mut().find(|p| p.0 == Island::Pill) {
                 if st.cfg.bar.edge.upright() {
@@ -477,18 +477,33 @@ impl Overlay {
     }
 
     /// Put the glass that lies under all islands where it belongs, or take it away.
-    fn lay(&mut self, st: &State, motion: Motion, at: Option<Rect>, anchor: (f32, f32), spring: Option<Spring>) -> Result<()> {
-        let Some(r) = at else {
-            if let Some(p) = self.plate.take() {
-                self.bars.Children()?.Remove(&p.carrier.visual)?;
+    fn lay(&mut self, st: &State, motion: Motion, at: Vec<Rect>, anchor: (f32, f32), spring: Option<Spring>) -> Result<()> {
+        // Each piece goes on as the one it covers most of, so that glass splits and joins where it lies.
+        let mut old = std::mem::take(&mut self.plates);
+        let mut rest = vec![];
+        for r in at {
+            let shared = |p: &Plate| {
+                let long = |a: f32, b: f32, c: f32, d: f32| (b.min(d) - a.max(c)).max(0.0);
+                long(p.rect.x, p.rect.right(), r.x, r.right()) * long(p.rect.y, p.rect.bottom(), r.y, r.bottom())
+            };
+            match (0..old.len()).max_by(|a, b| shared(&old[*a]).total_cmp(&shared(&old[*b]))) {
+                Some(n) => {
+                    let mut p = old.remove(n);
+                    p.rect = r;
+                    p.glass.move_to(Shape { rect: px(r, self.scale), radius: layout::plate_round(st) * self.scale }, spring)?;
+                    self.plates.push(p);
+                }
+                None => rest.push(r),
             }
-            return Ok(());
-        };
-        let shape = Shape { rect: px(r, self.scale), radius: layout::plate_round(st) * self.scale };
-        if let Some(p) = &mut self.plate {
-            p.rect = r;
-            return p.glass.move_to(shape, spring);
         }
+        for p in old {
+            self.bars.Children()?.Remove(&p.carrier.visual)?;
+        }
+        rest.into_iter().try_for_each(|r| self.slab(st, motion, r, anchor))
+    }
+    /// A new piece of it.
+    fn slab(&mut self, st: &State, motion: Motion, r: Rect, anchor: (f32, f32)) -> Result<()> {
+        let shape = Shape { rect: px(r, self.scale), radius: layout::plate_round(st) * self.scale };
         let glass = Glass::new(&self.gfx, (self.m.w as f32, self.m.h as f32))?;
         glass.style(&self.style, &st.pal)?;
         glass.shade(&self.style, true)?;
@@ -498,10 +513,10 @@ impl Overlay {
         let carrier = Carrier::new(&self.gfx, &glass)?;
         carrier.stow()?;
         self.bars.Children()?.InsertAtBottom(&carrier.visual)?;
-        self.plate = Some(Plate { glass, carrier, rect: r, lit: false });
         if self.side == Side::Here {
-            self.bring(st, motion, true);
+            self.ferry(st, motion, true, &carrier);
         }
+        self.plates.push(Plate { glass, carrier, rect: r, lit: false });
         Ok(())
     }
     /// The same for the line. `front`: where along the bar the app in use is.
@@ -544,7 +559,9 @@ impl Overlay {
     }
     /// What lies under all islands comes over the edge or goes back. It never swings: there is nothing behind it to be seen.
     fn bring(&self, st: &State, motion: Motion, on: bool) {
-        let Some(c) = self.plate.as_ref().map(|p| &p.carrier).or(self.line.as_ref().map(|l| &l.1)) else { return };
+        self.plates.iter().map(|p| &p.carrier).chain(self.line.as_ref().map(|l| &l.1)).for_each(|c| self.ferry(st, motion, on, c));
+    }
+    fn ferry(&self, st: &State, motion: Motion, on: bool, c: &Carrier) {
         let edge = st.cfg.bar.edge;
         let out = self.beyond(st);
         let away = if edge.upright() { Away { x: out, y: 0.0, scale: 1.0 } } else { Away { x: 0.0, y: out, scale: 1.0 } };
@@ -564,11 +581,19 @@ impl Overlay {
         for (i, s) in &self.bar {
             let bare = matches!(s.what, What::Island(_)) && !self.alone && held != Some(*i) && layout::bare(st, s.rect);
             let _ = s.glass.strip(bare, if bare { motion.popover() } else { motion.content_out() });
+            let _ = s.glass.finish(if self.live() && matches!(s.what, What::Island(_)) { layout::finish_of(st, s.rect) } else { Finish::Full });
         }
+        for p in &self.plates {
+            let _ = p.glass.finish(if self.live() { layout::finish(st) } else { Finish::Full });
+        }
+    }
+    /// Nothing but live glass can do without its blur or its edge: the others are what was asked for, or all that Windows allows.
+    fn live(&self) -> bool {
+        matches!(self.style.backdrop, Backdrop::Live)
     }
     /// The common glass at that point, between or around the islands.
     pub fn on_plate(&self, x: f32, y: f32) -> bool {
-        self.side == Side::Here && self.plate.as_ref().is_some_and(|p| p.rect.contains(x, y))
+        self.side == Side::Here && self.plates.iter().any(|p| p.rect.contains(x, y))
     }
 
     /// The picture of a carried window, if any of it is on this screen.
@@ -689,7 +714,7 @@ impl Overlay {
                 Edge::Right => (w - strip, 0, w, h, 0),
             });
         }
-        if let Some(p) = self.plate.as_ref().filter(|_| self.side == Side::Here) {
+        for p in self.plates.iter().filter(|_| self.side == Side::Here) {
             let r = px(p.rect, k);
             v.push((r.x as i32, r.y as i32, r.right() as i32, r.bottom() as i32, (layout::plate_round(st) * k) as i32));
         }
@@ -937,7 +962,7 @@ impl Overlay {
         let at = at.filter(|a| self.surface(a.0).is_some_and(|s| !s.glass.bare()));
         let slot = at.map(|a| a.0);
         let under = pointer.filter(|(x, y)| at.is_none() && self.on_plate(*x, *y));
-        if at.is_none() && self.lit.is_none() && under.is_none() && !self.plate.as_ref().is_some_and(|p| p.lit) {
+        if at.is_none() && self.lit.is_none() && under.is_none() && !self.plates.iter().any(|p| p.lit) {
             return;
         }
         let white = smooth_core::color::Color::WHITE;
@@ -951,7 +976,11 @@ impl Overlay {
         }
         self.lit = slot;
         let k = self.scale;
-        if let Some(p) = self.plate.as_mut().filter(|p| p.lit || under.is_some()) {
+        for p in &mut self.plates {
+            let under = under.filter(|(x, y)| p.rect.contains(*x, *y));
+            if !p.lit && under.is_none() {
+                continue;
+            }
             p.lit = under.is_some();
             let _ = p.glass.shine(under.map(|(x, y)| (x * k, y * k)), 90.0 * k, colours);
         }
