@@ -948,13 +948,13 @@ fn standing(f: &mut Flow, st: &State) {
             f.gap(9.0);
         }
         (Pill::Volume, _, _) => {
-            let v = if st.sound.muted { 0.0 } else { st.sound.volume };
+            let v = st.loudness();
             f.gap(14.0);
             f.sized(&percent(v), "100%", 12.5, 600, c.text);
             f.gap(8.0);
             f.level(110.0, 6.0, v, c.accent);
             f.gap(10.0);
-            f.icon(volume_glyph(st), 16.0, c.text);
+            volume_of(f, st);
             f.gap(15.0);
         }
         _ => {
@@ -965,6 +965,13 @@ fn standing(f: &mut Flow, st: &State) {
     }
 }
 
+/// Whose volume it is: the app's own icon, or a loudspeaker for everything.
+fn volume_of(f: &mut Flow, st: &State) {
+    match &st.volume_app {
+        Some(app) => f.add(20.0, |ui, r| ui.picture(&IconRef::App(app.clone()), r.center(20.0, 20.0))),
+        None => f.icon(volume_glyph(st), 16.0, f.c.text),
+    }
+}
 fn pill(f: &mut Flow, st: &State) {
     let c = f.c;
     if f.down {
@@ -1155,9 +1162,9 @@ fn pill(f: &mut Flow, st: &State) {
             f.gap(18.0);
         }
         Pill::Volume => {
-            let v = if st.sound.muted { 0.0 } else { st.sound.volume };
+            let v = st.loudness();
             f.gap(16.0);
-            f.icon(volume_glyph(st), 16.0, c.text);
+            volume_of(f, st);
             f.gap(12.0);
             f.level(130.0, 6.0, v, c.accent);
             f.gap(12.0);
