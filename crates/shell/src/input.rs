@@ -977,7 +977,11 @@ impl App {
     fn wheel(&mut self, h: isize, delta: i32, x: i32, y: i32) {
         let Some(n) = self.index(h) else { return };
         let (x, y) = self.screens[n].point(x, y);
-        let Some((slot, _)) = self.screens[n].hit(&self.st, x, y) else { return };
+        let Some((slot, place)) = self.screens[n].hit(&self.st, x, y) else { return };
+        if self.st.cfg.bar.wheel && matches!(self.screens[n].surface(slot).map(|s| &s.what), Some(What::Island(Island::Apps))) {
+            let app = place.and_then(|p| self.screens[n].spot(slot, p)).and_then(|s| s.0.drag.clone());
+            return self.wheel_app(app, delta);
+        }
         let bar = matches!(self.screens[n].surface(slot).map(|s| &s.what), Some(What::Island(Island::Pill | Island::Status | Island::Volume)));
         if bar {
             // Fine wheels send many small steps.
@@ -997,6 +1001,21 @@ impl App {
         self.point(n, Some((x, y)));
         self.point_clip();
     }
+    /// The same for one app. The pill shows it once the app has answered: one that plays nothing has no volume.
+    fn wheel_app(&mut self, app: Option<String>, delta: i32) {
+        let Some(app) = app else { return };
+        if self.wheeled.as_ref() != Some(&app) {
+            self.turned = 0;
+        }
+        self.turned += delta;
+        let steps = self.turned / 60;
+        self.turned -= steps * 60;
+        let programs = if steps == 0 { vec![] } else { self.st.programs(&app) };
+        self.wheeled = Some(app);
+        if !programs.is_empty() {
+            let _ = self.to.audio.send(audio::Cmd::SessionStep(programs, steps));
+        }
+    }
     /// Louder or quieter, and show how much.
     pub fn volume(&mut self, steps: i32) {
         let _ = self.to.audio.send(audio::Cmd::Step(steps));
@@ -1007,6 +1026,7 @@ impl App {
         self.volume_shown();
     }
     fn volume_shown(&mut self) {
+        self.st.volume_app = None;
         self.st.volume_until = Some(Instant::now() + Duration::from_millis(1500));
         self.dirty |= topic::SOUND | topic::PILL;
     }

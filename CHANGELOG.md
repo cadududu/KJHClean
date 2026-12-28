@@ -1,5 +1,19 @@
 # Mudanças
 
+## KJH Clean 0.5.35
+
+### Novo
+
+- **Volume de um aplicativo com a roda do mouse.** Gire a roda sobre um aplicativo da barra que está tocando: só o som dele muda, e a pílula mostra o ícone e
+  o volume dele.
+- Vem desligado. Para ligar: *Configurações → Barra → Volume de um aplicativo com a roda do mouse*.
+
+### Melhorado
+
+- **Mais códigos de login reconhecidos.** Agora também os do Steam Guard, com cinco caracteres, os que vêm como PIN e os de mensagens que só pedem para
+  confirmar, como "Use 482913 para confirmar". Números de pedidos e entregas continuam de fora.
+- Tudo é lido no seu PC, na notificação que o Windows já mostra. Nada é gravado nem enviado.
+
 ## KJH Clean 0.5.33
 
 ### Novo

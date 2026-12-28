@@ -442,6 +442,8 @@ pub struct State {
     pub code: Option<Code>,
     pub shot: Option<Shot>,
     pub volume_until: Option<Instant>,
+    /// The app whose volume the pill shows; `None`: that of everything.
+    pub volume_app: Option<String>,
     /// The pill offers to pause and skip the song.
     pub controls: bool,
     /// Nothing is saved and nothing about Windows changes.
@@ -542,6 +544,7 @@ impl State {
             code: None,
             shot: None,
             volume_until: None,
+            volume_app: None,
             controls: false,
             trial: false,
             tray: vec![],
@@ -672,6 +675,25 @@ impl State {
             self.owner.get(&w.hwnd).map_or_else(|| os::util::file_stem(&w.exe), |id| self.app_name(id))
         } else {
             w.title.clone()
+        }
+    }
+    /// The programs behind an app on the bar, by their files. A folder has none of its own.
+    pub fn programs(&self, id: &str) -> Vec<String> {
+        let entries = self.entries();
+        let Some(e) = entries.iter().find(|e| e.folder.is_none() && e.id() == id) else { return vec![] };
+        let open = e.tasks.iter().flat_map(|t| &t.windows).filter_map(|h| self.wins.iter().find(|w| w.hwnd == *h)).map(|w| w.exe.clone());
+        // One that plays on without a window is known by its shortcut.
+        let mut out: Vec<String> = open.chain(self.app(id).map(|a| a.target.clone())).filter(|e| !e.is_empty()).collect();
+        out.sort();
+        out.dedup();
+        out
+    }
+    /// How loud what the pill talks about is.
+    pub fn loudness(&self) -> f32 {
+        match (&self.volume_app, &self.sound.stepped) {
+            (Some(_), Some(s)) => s.volume,
+            _ if self.sound.muted => 0.0,
+            _ => self.sound.volume,
         }
     }
     /// Is there no live picture of this window to show?
