@@ -531,6 +531,21 @@ foreach ($t in @{ Tema = 'dark'; Cor = '#000000'; De = 0; A = 12 }, @{ Tema = 'l
     Ver "a cor do vidro $($t.Cor) aparece na barra" { $b = Brilho $cor; $b -ge $t.De -and $b -le $t.A } { "brilho $(Brilho $cor)" }
     Start-Process $Programa '--quit' -Wait
 }
+# PROVISORIO: fotos sobre um fundo colorido.
+function Foto($nome) {
+    $b = New-Object Drawing.Bitmap $tela.Width, 130; $g = [Drawing.Graphics]::FromImage($b); $g.CopyFromScreen(0, $tela.Height - 130, 0, 0, $b.Size); $g.Dispose()
+    New-Item "$env:RUNNER_TEMP\fotos" -ItemType Directory -Force | Out-Null; $b.Save("$env:RUNNER_TEMP\fotos\$nome.png"); $b.Dispose()
+}
+$fundo | Stop-Process -Force
+$b = New-Object Drawing.Bitmap $tela.Width, 300; $g = [Drawing.Graphics]::FromImage($b); $g.Clear([Drawing.Color]::FromArgb(20, 90, 50))
+for ($i = -300; $i -lt $tela.Width; $i += 90) { $g.DrawLine((New-Object Drawing.Pen ([Drawing.Color]::FromArgb(150, 210, 90)), 34), $i, 300, $i + 300, 0); $g.DrawLine((New-Object Drawing.Pen ([Drawing.Color]::FromArgb(240, 245, 220)), 4), $i + 40, 300, $i + 340, 0) }
+$g.Dispose(); $b.Save("$env:RUNNER_TEMP\listras.png"); $b.Dispose()
+$codigo2 = $codigo.Replace("BackColor = 'White';", "BackgroundImage = [Drawing.Image]::FromFile('$env:RUNNER_TEMP\listras.png');").Replace('Add-Type -AssemblyName System.Windows.Forms;', 'Add-Type -AssemblyName System.Windows.Forms, System.Drawing;')
+$fundo = Start-Process powershell -ArgumentList '-NoProfile', '-Command', "`"$codigo2`"" -NoNewWindow -PassThru; $janela = @($janela) + $fundo; Start-Sleep 4
+foreach ($v in 'live', 'flat', 'clear') { foreach ($e in 'islands', 'strip') { foreach ($a in 'middle', 'ends') {
+    Abrir "style = `"$e`"`nalong = `"$a`"`n" "theme = `"dark`"`nglass = `"$v`""
+    Foto "$v-$e-$a"; Start-Process $Programa '--quit' -Wait
+} } }
 if ($falhas) { throw "$($falhas -join ' | ')" }
 $janela | Stop-Process -Force -ErrorAction SilentlyContinue
 $global:LASTEXITCODE = 0
