@@ -692,5 +692,5 @@ In the greeting and in Start; empty shows no name = В приветствии и
 Flat frosted = Матовое без края
 Crystal = Хрусталь
 The bar shows what is behind it without blur, so how well the words can be read depends on that. Panels stay blurred. = Панель показывает то, что за ней, без размытия, поэтому читаемость зависит от этого. Всплывающие панели остаются размытыми.
-At both ends, the pill stays in the middle = По краям: капсула остаётся посередине
+At both ends, the pill stays in the middle = По краям капсула в центре
 Both ends = По краям
