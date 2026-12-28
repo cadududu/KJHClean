@@ -37,6 +37,19 @@ pub enum Backdrop {
     Solid,
 }
 
+/// What of the glass is to be seen.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Finish {
+    #[default]
+    Full,
+    /// Neither edge nor shadow.
+    Flat,
+    /// No blur and no shadow, and only a breath of colour.
+    Clear,
+}
+/// How much of the colour is left in clear glass.
+pub const BREATH: f32 = 0.4;
+
 pub struct GlassStyle {
     pub backdrop: Backdrop,
     /// Under panels, which float high.
@@ -118,6 +131,9 @@ pub struct Glass {
     /// Only what is on it can be seen, not the glass.
     bare: Cell<bool>,
     fade_until: Cell<Option<Instant>>,
+    finish: Cell<Finish>,
+    /// The colour, whole and as a breath.
+    tints: RefCell<Option<[CompositionLinearGradientBrush; 2]>>,
     /// Blurs what other glass of the same window shows underneath.
     frost: RefCell<Option<SpriteVisual>>,
     /// Only on glass the pointer has been over.
@@ -205,6 +221,8 @@ impl Glass {
             lifted: Cell::new(0.0),
             bare: Cell::new(false),
             fade_until: Cell::new(None),
+            finish: Cell::new(Finish::Full),
+            tints: RefCell::new(None),
             frost: RefCell::new(None),
             shine: RefCell::new(None),
         })
@@ -320,12 +338,17 @@ impl Glass {
             self.backdrop.StartAnimation(h!("Offset"), &expr(h!("Vector3(g.px - g.w * g.ax, g.py - g.h * g.ay, 0)"))?)?;
             self.backdrop.StartAnimation(h!("Size"), &expr(h!("Vector2(g.w, g.h)"))?)?;
         }
-        let tint = c.CreateLinearGradientBrush()?;
-        tint.SetStartPoint(Vector2 { X: 0.0, Y: 0.0 })?;
-        tint.SetEndPoint(Vector2 { X: 0.0, Y: 1.0 })?;
-        tint.ColorStops()?.Append(&c.CreateColorGradientStopWithOffsetAndColor(0.0, ui_color(p.tint.0))?)?;
-        tint.ColorStops()?.Append(&c.CreateColorGradientStopWithOffsetAndColor(1.0, ui_color(p.tint.1))?)?;
-        self.tint.SetBrush(&tint)?;
+        let tint = |much: f32| -> Result<CompositionLinearGradientBrush> {
+            let b = c.CreateLinearGradientBrush()?;
+            b.SetStartPoint(Vector2 { X: 0.0, Y: 0.0 })?;
+            b.SetEndPoint(Vector2 { X: 0.0, Y: 1.0 })?;
+            for (at, col) in [(0.0, p.tint.0), (1.0, p.tint.1)] {
+                b.ColorStops()?.Append(&c.CreateColorGradientStopWithOffsetAndColor(at, ui_color(col.alpha(col.a * much)))?)?;
+            }
+            Ok(b)
+        };
+        self.tints.replace(Some([tint(1.0)?, tint(BREATH)?]));
+        self.wear(self.finish.get())?;
 
         let rim = c.CreateLinearGradientBrush()?;
         rim.SetStartPoint(Vector2 { X: 0.0, Y: 0.0 })?;
@@ -335,6 +358,23 @@ impl Glass {
         self.rim.Shapes()?.GetAt(0)?.cast::<CompositionSpriteShape>()?.SetStrokeBrush(&rim)?;
 
         self.shade(s, false)
+    }
+    /// Show more or less of the glass. A new style keeps it.
+    pub fn finish(&self, f: Finish) -> Result<()> {
+        if self.finish.replace(f) == f {
+            return Ok(());
+        }
+        self.wear(f)
+    }
+    fn wear(&self, f: Finish) -> Result<()> {
+        // Hidden and not faded: `strip` has the opacity.
+        self.backdrop.SetIsVisible(f != Finish::Clear)?;
+        self.rim.SetIsVisible(f != Finish::Flat)?;
+        self.shadow.SetIsVisible(f == Finish::Full)?;
+        match &*self.tints.borrow() {
+            Some([whole, breath]) => self.tint.SetBrush(if f == Finish::Clear { breath } else { whole }),
+            None => Ok(()),
+        }
     }
     /// The shadow of an island that lies `flat` in the bar, or of a panel above everything.
     pub fn shade(&self, s: &GlassStyle, flat: bool) -> Result<()> {

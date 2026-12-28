@@ -27,6 +27,30 @@ pub fn row<K: Copy>(items: &[Item<K>], width: f32, gap: f32, share: f32, margin:
     out
 }
 
+/// The same with the one at `mid` in the middle, those before it at the start and those after it at the end.
+/// `None` if they do not all fit.
+pub fn spread<K: Copy>(items: &[Item<K>], mid: usize, width: f32, gap: f32, margin: f32) -> Option<Vec<Placed<K>>> {
+    let w = items.get(mid)?.w;
+    let long = |side: &[Item<K>]| side.iter().map(|i| i.w + gap).sum::<f32>();
+    let (first, last) = (margin + long(&items[..mid]), width - margin - w - long(&items[mid + 1..]));
+    if first > last {
+        return None;
+    }
+    let middle = ((width - w) / 2.0).round().clamp(first, last);
+    let mut out = Vec::with_capacity(items.len());
+    let mut x = margin;
+    for (n, i) in items.iter().enumerate() {
+        match n.checked_sub(mid) {
+            Some(0) => x = middle,
+            Some(1) => x = last + w + gap,
+            _ => {}
+        }
+        out.push(Placed { kind: i.kind, x, w: i.w });
+        x += i.w + gap;
+    }
+    Some(out)
+}
+
 /// One island of a row has grown, and the others make room for it. `items` are the islands as wide as they are now, `was`
 /// is where the one that grows stood before. `hold` says which point of it stays there: 0 is the left edge, 1 the right
 /// one. It moves over if that keeps everyone on the screen; if nothing does, the outermost are left out.
@@ -135,6 +159,18 @@ pub fn land(size: (f32, f32), at: (f32, f32), work: Rect) -> Rect {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn a_row_spreads_to_both_ends() {
+        let items = |w: &[f32]| w.iter().enumerate().map(|(kind, w)| Item { kind, w: *w }).collect::<Vec<_>>();
+        let x = |v: Vec<Placed<usize>>| v.iter().map(|p| p.x).collect::<Vec<_>>();
+        assert_eq!(x(spread(&items(&[100.0, 50.0, 200.0, 80.0, 70.0]), 2, 1000.0, 10.0, 8.0).unwrap()), [8.0, 118.0, 400.0, 832.0, 922.0]);
+        // One side is so long that the middle one gives way, and at the very limit they touch the gaps.
+        assert_eq!(x(spread(&items(&[600.0, 100.0, 50.0]), 1, 1000.0, 10.0, 8.0).unwrap()), [8.0, 618.0, 942.0]);
+        assert_eq!(x(spread(&items(&[600.0, 314.0, 50.0]), 1, 1000.0, 10.0, 8.0).unwrap()), [8.0, 618.0, 942.0]);
+        assert!(spread(&items(&[600.0, 315.0, 50.0]), 1, 1000.0, 10.0, 8.0).is_none());
+        assert_eq!(x(spread(&items(&[100.0]), 0, 1000.0, 10.0, 8.0).unwrap()), [450.0]);
+        assert!(spread(&items(&[]), 0, 1000.0, 10.0, 8.0).is_none());
+    }
     #[test]
     fn things_in_rows() {
         let all = flow(&[100.0, 100.0, 100.0, 400.0], 250.0, 30.0, 10.0);

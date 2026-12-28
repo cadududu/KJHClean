@@ -74,6 +74,7 @@ pub enum Menu {
     Language,
     /// What the bar looks like.
     Style,
+    Glass,
     Stash(u64),
     /// A program that may have nothing but its icon in the notification area.
     Tray(u32),
