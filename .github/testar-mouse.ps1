@@ -531,6 +531,7 @@ foreach ($t in @{ Tema = 'dark'; Cor = '#000000'; De = 0; A = 12 }, @{ Tema = 'l
     Ver "a cor do vidro $($t.Cor) aparece na barra" { $b = Brilho $cor; $b -ge $t.De -and $b -le $t.A } { "brilho $(Brilho $cor)" }
     Start-Process $Programa '--quit' -Wait
 }
+function Foto($n) { New-Item -ItemType Directory "$env:RUNNER_TEMP\fotos" -Force | Out-Null; $b = New-Object Drawing.Bitmap $tela.Width, $tela.Height; $g = [Drawing.Graphics]::FromImage($b); $g.CopyFromScreen(0, 0, 0, 0, $b.Size); $b.Save("$env:RUNNER_TEMP\fotos\$n.png"); $g.Dispose(); $b.Dispose() }
 # Com os widgets livres, o da memória fica onde é solto, cresce pela lateral e volta para a barra.
 Abrir "free = true`n"
 $m = (Achar '^Mem').R; $de = @([int]($m.X + $m.Width / 2), [int]($m.Y + $m.Height / 2)); $alvo = @([int]($tela.Width * 0.3), [int]($tela.Height * 0.3))
@@ -548,6 +549,7 @@ $antes = (Achar '^Mem').R
 [Mouse]::Apertar($true); [Mouse]::Ir([int]$antes.Right + 58, $alvo[1]); Start-Sleep -Milliseconds 300; [Mouse]::Apertar($false); Start-Sleep 1
 Ver 'puxar a lateral aumenta o widget todo' { $r = (Achar '^Mem').R; [math]::Abs($r.Width - $antes.Width - 120) -le 8 -and $r.Height -gt $antes.Height * 1.4 } { "$antes para $((Achar '^Mem').R)" }
 $c = Meio; [Mouse]::Ir($c[0], $c[1]); [Mouse]::Direito()
+Start-Sleep 1; Foto "solto"
 Ver 'o menu do widget devolve ele para a barra' { Achar '^(Put back on the bar|Devolver para a barra)$' } { (Partes).Nome -join '; ' }
 [Mouse]::TeclaNaBarra(0x1B); Start-Sleep 1
 LevarMemoria @([int]($tela.Width * 0.2), ($tela.Height - 20))
@@ -556,6 +558,7 @@ Start-Process $Programa '--quit' -Wait
 # A dock no centro: o meio entre o Iniciar e o último aplicativo é o meio da tela, com tudo de um lado só.
 Abrir "along = `"dock`"`n"
 Ver 'a barra abre com a dock no centro' { Achar '^(Start|Iniciar)$' } { (Partes).Nome -join '; ' }
+Start-Sleep 1; Foto "centro"
 Ver 'as outras ilhas não empurram a dock' {
     $s = (Achar '^(Start|Iniciar)$').R; $y = $s.Y + $s.Height / 2
     $v = @(Partes | Where-Object { [math]::Abs($_.R.Width - $s.Width) -le 1 -and [math]::Abs($_.R.Y + $_.R.Height / 2 - $y) -le 1 -and $_.R.X -ge $s.X })
@@ -567,6 +570,7 @@ $largo = @{}
 foreach ($t in 'true', 'false') {
     Abrir "snug = $t`n"
     Ver "a barra abre com snug = $t" { Achar '^(Start|Iniciar)$' }
+    $r = (Achar '^(Quick settings|Configurações rápidas)').R; [Mouse]::Ir([int]($r.X + $r.Width / 2), [int]($r.Y + $r.Height / 2)); Start-Sleep 1; Foto "snug-$t"
     $largo[$t] = (Achar '^(Start|Iniciar)$').R.Width
     Start-Process $Programa '--quit' -Wait
 }
