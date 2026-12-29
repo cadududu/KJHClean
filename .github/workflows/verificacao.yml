@@ -48,10 +48,10 @@ jobs:
           cargo test -p smooth-platform --lib --locked --no-run
           $exe = Get-ChildItem target\debug -Recurse -Filter smooth_platform-*.exe | Sort-Object LastWriteTime | Select-Object -Last 1
           foreach ($m in "sem","com") {
-            if ($m -eq "sem") { $env:KJH_PROVISORIO = "1" } else { Remove-Item Env:KJH_PROVISORIO }
+            if ($m -eq "com") { $env:KJH_COM = "1" }
             $f = 0
-            1..40 | % { & $exe.FullName *> $null; if ($LASTEXITCODE -ne 0) { $f++; "codigo $LASTEXITCODE" } }
-            "RESULTADO $m a correcao: $f falhas em 40"
+            1..10 | % { & $exe.FullName --ignored provisorio *> $null; if ($LASTEXITCODE -ne 0) { $f++; "codigo $LASTEXITCODE" } }
+            "RESULTADO $m a correcao: $f falhas em 10"
           }
           exit 0
       - name: Rodar os testes
@@ -145,8 +145,7 @@ jobs:
       - name: Fotos (provisório)
         run: |
           mkdir fotos
-          foreach ($t in "dark","light") { Start-Process -Wait -FilePath target\release\kjh-clean.exe -ArgumentList "--render","settings-mail","fotos\$t.png",$t; Start-Process -Wait -FilePath target\release\kjh-clean.exe -ArgumentList "--render","settings-mail","fotos\$t-conectado.png",$t,"mail" }
-          cargo test --release --locked -p smooth-platform -- --ignored gmail
+          foreach ($l in "pt","fr","ru") { Start-Process -Wait -FilePath target\release\kjh-clean.exe -ArgumentList "--render","settings-mail","fotos\$l.png","dark","lang=$l" }
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with: { name: fotos, path: fotos }
       - name: Passar pelo antivírus

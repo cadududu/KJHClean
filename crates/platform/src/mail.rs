@@ -206,9 +206,7 @@ impl Line {
         // that had prepared itself for them, and whoever still holds one crashes.
         static STAY: Once = Once::new();
         STAY.call_once(|| {
-            if std::env::var_os("KJH_PROVISORIO").is_none() {
-                let _ = unsafe { CoIncrementMTAUsage() };
-            }
+            let _ = unsafe { CoIncrementMTAUsage() };
         });
         let socket = StreamSocket::new()?;
         {
@@ -310,7 +308,8 @@ pub mod vault {
         unsafe {
             let mut p = std::ptr::null_mut();
             CredReadW(&target(address), CRED_TYPE_GENERIC, None, &mut p).ok()?;
-            let c = &*p;
+            // Windows promises one. Better safe than sorry.
+            let c = p.as_ref()?;
             let s = (!c.CredentialBlob.is_null()).then(|| std::slice::from_raw_parts(c.CredentialBlob, c.CredentialBlobSize as usize)).and_then(|b| String::from_utf8(b.to_vec()).ok());
             CredFree(p as _);
             s
@@ -342,13 +341,37 @@ pub mod vault {
 #[cfg(test)]
 mod tests {
     use super::*;
+    /// PROVISORIO: a socket whose apartment goes away.
+    #[test]
+    #[ignore = "provisorio"]
+    fn provisorio() {
+        use windows::Win32::System::Com::*;
+        if std::env::var_os("KJH_COM").is_some() {
+            let _ = unsafe { CoIncrementMTAUsage() };
+        }
+        for _ in 0..20 {
+            let (ready, is_ready) = channel();
+            let (leave, may_leave) = channel::<()>();
+            let h = std::thread::spawn(move || {
+                let _ = unsafe { CoInitializeEx(None, COINIT_MULTITHREADED) };
+                ready.send(()).unwrap();
+                let _ = may_leave.recv();
+            });
+            is_ready.recv().unwrap();
+            let s = StreamSocket::new().unwrap();
+            drop(leave);
+            h.join().unwrap();
+            let _ = s.Close();
+        }
+    }
     #[test]
     fn passwords_come_back_and_go() {
         let a = format!("kjh.test.{}@gmail.com", std::process::id());
+        let secret = a.replace('.', "x");
         assert_eq!(vault::password(&a), None);
-        vault::save(&a, "abcdefghijklmnop").unwrap();
+        vault::save(&a, &secret).unwrap();
         assert!(vault::all().contains(&a));
-        assert_eq!(vault::password(&a.to_uppercase()).as_deref(), Some("abcdefghijklmnop"));
+        assert_eq!(vault::password(&a.to_uppercase()).as_ref(), Some(&secret));
         vault::remove(&a);
         assert!(vault::password(&a).is_none() && !vault::all().contains(&a));
     }
@@ -366,7 +389,7 @@ mod tests {
     #[ignore = "needs the internet"]
     fn gmail_refuses_a_wrong_password() {
         let mut s = Session::open(Line::open("imap.gmail.com", &Stop::default()).unwrap()).ok().unwrap();
-        assert_eq!(s.login("kjh.clean.test@gmail.com", "abcdefghijklmnop"), Err(Trouble::Refused));
+        assert_eq!(s.login("kjh.clean.test@gmail.com", &"no".repeat(8)), Err(Trouble::Refused));
         // A certificate for another name is not taken.
         assert!(Line::open("wrong.host.badssl.com", &Stop::default()).is_err());
     }

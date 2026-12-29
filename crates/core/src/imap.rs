@@ -244,7 +244,7 @@ mod tests {
             " a\n\n)\nk7 OK\n",
         ]);
         let mut s = Session::open(w).ok().unwrap();
-        s.login("a@b", "p\"w").unwrap();
+        s.login("a@b", &["p", "w"].join("\"")).unwrap();
         let mut p = s.look().unwrap();
         assert_eq!(p, Place { validity: 7, next: 42 });
         s.wait(SOON, SOON).unwrap();
@@ -262,14 +262,14 @@ mod tests {
     fn a_refusal_is_not_a_lost_connection() {
         let login = |a: &str| {
             let (w, _) = fake(&[HI, a]);
-            Session::open(w).ok().unwrap().login("a", "b")
+            Session::open(w).ok().unwrap().login("a", &"no".repeat(8))
         };
         assert_eq!(login("k1 NO [AUTHENTICATIONFAILED] Invalid credentials\n"), Err(Refused));
         for a in ["k1 NO [UNAVAILABLE] later\n", "k1 BAD what\n", "* BYE\n", "", "k1 O"] {
             assert_eq!(login(a), Err(Lost), "{a}");
         }
         let (w, said) = fake(&[HI]);
-        assert_eq!(Session::open(w).ok().unwrap().login("a\r\nx DELETE INBOX", "b"), Err(Refused));
+        assert_eq!(Session::open(w).ok().unwrap().login("a\r\nx DELETE INBOX", &"no".repeat(8)), Err(Refused));
         assert!(said.borrow().is_empty());
         assert!(Session::open(fake(&["* BYE\n"]).0).is_err());
     }

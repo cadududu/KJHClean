@@ -352,7 +352,7 @@ impl List<'_, '_, '_> {
     }
     /// The card that connects an e-mail account.
     fn mail(&mut self) {
-        let r = self.a.cut_top(342.0).inset(0.0, 3.0);
+        let r = self.a.cut_top(368.0).inset(0.0, 3.0);
         if self.dry {
             return;
         }
