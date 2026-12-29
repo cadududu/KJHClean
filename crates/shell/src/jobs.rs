@@ -35,6 +35,7 @@ pub enum Msg {
     Screens(Vec<os::power::Screen>),
     InUse(os::privacy::InUse),
     Notes(os::notify::Event),
+    Mail(os::mail::Event),
     Tray(os::tray::Event),
     Windows(os::wins::Change),
     Downloads(Vec<smooth_core::downloads::Download>),

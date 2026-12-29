@@ -200,6 +200,7 @@ pub fn uninstall() -> Done {
     set_autostart(false)?;
     at_once(false)?;
     let _ = std::fs::remove_file(shortcut());
+    smooth_platform::mail::vault::clear();
     util::reg_delete_tree(HKEY_CURRENT_USER, REMOVE);
     // A folder chosen by a variable may hold more than our files.
     let ours = std::env::var_os("KJH_HOME").is_none() && util::data_dir().exists();

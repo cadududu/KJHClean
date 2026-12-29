@@ -11,6 +11,18 @@
 - Vem desligada, e desligada não lê nada. Para ligar: *Configurações → Ilhas* e arraste *Downloads* para a barra.
 - Tudo é lido no seu PC, sem abrir o histórico do navegador. Nada é gravado nem enviado, e no modo apresentação os nomes ficam escondidos.
 
+## KJH Clean 0.5.36
+
+### Novo
+
+- **Códigos de login direto do seu e-mail.** Conecte o Gmail em *Configurações → E-mail*. Quando chega um código, ele aparece na barra com o botão de copiar,
+  mesmo com o navegador fechado.
+- Vem desligado: sem uma conta conectada, nada é aberto nem consultado.
+- **A senha fica no cofre do Windows**, só neste PC. O programa aceita apenas a *senha de app* do Google, de 16 letras, e recusa a senha da sua conta. Remover a
+  conta, ou desinstalar o programa, apaga a senha.
+- Ele só olha as mensagens novas da caixa de entrada, procura o código e as esquece. Não apaga, não envia e não marca nada como lido. A conversa é direta
+  com o Google, criptografada.
+
 ## KJH Clean 0.5.35
 
 ### Novo
