@@ -8,7 +8,7 @@ use crate::Post;
 use smooth_core::imap::{Place, Session, Trouble, Wire};
 use smooth_core::mail;
 use std::sync::atomic::{AtomicBool, Ordering::SeqCst};
-use std::sync::mpsc::{channel, RecvTimeoutError};
+use std::sync::mpsc::{channel, Receiver, RecvTimeoutError};
 use std::sync::{Arc, Condvar, Mutex};
 use std::time::{Duration, Instant};
 use windows::core::*;
@@ -190,6 +190,8 @@ fn one(address: &str, password: &mut Option<String>, keep: bool, stop: &Stop, la
 /// An encrypted connection. Windows checks the certificate and that it belongs to `host`.
 struct Line {
     socket: StreamSocket,
+    /// A read that is still waiting. Cancelling one could lose what arrives in that moment, so the next call takes it over.
+    reading: Option<Receiver<Result<Vec<u8>>>>,
 }
 impl Line {
     fn open(host: &str, stop: &Stop) -> Result<Line> {
@@ -201,7 +203,7 @@ impl Line {
             }
             *s = Some(socket.clone());
         }
-        let line = Line { socket };
+        let line = Line { socket, reading: None };
         let a = line.socket.ConnectWithProtectionLevelAsync(&HostName::CreateHostName(&HSTRING::from(host))?, &HSTRING::from(PORT), SocketProtectionLevel::Tls12)?;
         let (tx, rx) = channel();
         a.when(move |r| drop(tx.send(r)))?;
@@ -225,24 +227,25 @@ impl Wire for Line {
         rx.recv_timeout(CONNECT).ok()?.then_some(())
     }
     fn receive(&mut self, wait: Duration) -> std::result::Result<Option<Vec<u8>>, ()> {
-        let read = || -> Result<_> {
-            let b = Buffer::Create(READ)?;
-            self.socket.InputStream()?.ReadAsync(&b, READ, InputStreamOptions::Partial)
+        let rx = match self.reading.take() {
+            Some(rx) => rx,
+            None => {
+                let read = || -> Result<_> {
+                    let b = Buffer::Create(READ)?;
+                    let (tx, rx) = channel();
+                    let a = self.socket.InputStream()?.ReadAsync(&b, READ, InputStreamOptions::Partial)?;
+                    // Copied on the way, because what Windows hands over belongs to its own thread.
+                    a.when(move |r| _ = tx.send(r.and_then(|b| bytes(&b))))?;
+                    Ok(rx)
+                };
+                read().map_err(|_| ())?
+            }
         };
-        let a = read().map_err(|_| ())?;
-        let (tx, rx) = channel();
-        // Copied on the way, because what Windows hands over belongs to its own thread.
-        a.when(move |r| drop(tx.send(r.and_then(|b| bytes(&b))))).map_err(|_| ())?;
         let got = match rx.recv_timeout(wait) {
             Ok(r) => r.map_err(|_| ())?,
             Err(RecvTimeoutError::Timeout) => {
-                // A read that is given up may take what arrives in that moment with it, so its answer is awaited.
-                let _ = a.Cancel();
-                match rx.recv_timeout(CONNECT) {
-                    Ok(Ok(b)) if !b.is_empty() => b,
-                    Ok(_) => return Ok(None),
-                    Err(_) => return Err(()),
-                }
+                self.reading = Some(rx);
+                return Ok(None);
             }
             Err(_) => return Err(()),
         };
