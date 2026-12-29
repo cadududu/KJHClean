@@ -696,3 +696,5 @@ Crystal = 水晶
 The bar shows what is behind it without blur, so how well the words can be read depends on that. Panels stay blurred. = 任务栏会直接显示后面的内容而不模糊，因此文字是否清晰取决于后面的内容。面板仍保持模糊。
 At both ends, the pill stays in the middle = 选择两端时，胶囊留在中间
 Both ends = 两端
+Reflection of the icons = 图标倒影
+Each icon mirrored under itself, on a bar at the top or bottom = 图标下方显示倒影，仅限任务栏在底部或顶部时

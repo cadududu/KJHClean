@@ -696,3 +696,5 @@ Crystal = クリスタル
 The bar shows what is behind it without blur, so how well the words can be read depends on that. Panels stay blurred. = バーの後ろにあるものがぼかしなしで見えるため、文字の読みやすさはそれによって変わります。パネルはぼかしたままです。
 At both ends, the pill stays in the middle = 両端にすると、ピルは中央に残ります
 Both ends = 両端
+Reflection of the icons = アイコンの反射
+Each icon mirrored under itself, on a bar at the top or bottom = 各アイコンが真下に映ります（バーが下または上のとき）

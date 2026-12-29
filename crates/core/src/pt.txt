@@ -696,3 +696,5 @@ Crystal = Cristal
 The bar shows what is behind it without blur, so how well the words can be read depends on that. Panels stay blurred. = A barra mostra o que está atrás dela sem desfocar, então a leitura das palavras depende disso. Os painéis continuam desfocados.
 At both ends, the pill stays in the middle = Nas pontas, a pílula fica no meio
 Both ends = Pontas
+Reflection of the icons = Reflexo dos ícones
+Each icon mirrored under itself, on a bar at the top or bottom = Cada ícone espelhado embaixo dele, com a barra embaixo ou em cima

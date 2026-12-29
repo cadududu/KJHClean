@@ -133,6 +133,8 @@ pub struct Sprite {
     pub draw: Drawn,
     /// Grows when the pointer comes near.
     pub magnify: bool,
+    /// How much of it is seen mirrored below; 0: nothing.
+    pub mirror: f32,
 }
 #[derive(Clone)]
 pub enum Drawn {

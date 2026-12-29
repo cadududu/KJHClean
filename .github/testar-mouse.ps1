@@ -493,6 +493,21 @@ foreach ($e in 'islands', 'strip') {
     Start-Process $Programa '--quit' -Wait
 }
 
+# O reflexo: logo abaixo dos ícones não há nada, e com ele há a imagem deles.
+function Tinta {
+    $r = (Achar '^(Start|Iniciar)$').R; $b = New-Object Drawing.Bitmap 220, 2; $g = [Drawing.Graphics]::FromImage($b)
+    $g.CopyFromScreen([int]$r.X, [int]($r.Y + $r.Height / 2) + 12, 0, 0, $b.Size); $n = 0
+    for ($x = 0; $x -lt 220; $x++) { for ($y = 0; $y -lt 2; $y++) { $c = $b.GetPixel($x, $y); if ([math]::Min($c.R, [math]::Min($c.G, $c.B)) -lt 235) { $n++ } } }
+    $g.Dispose(); $b.Dispose(); $n
+}
+$tinta = @{}
+foreach ($v in 'false', 'true') {
+    Abrir "style = `"bare`"`nreflect = $v`n"
+    Ver "reflexo em $($v): a barra abre" { Achar '^(Start|Iniciar)$' } { (Partes).Nome -join '; ' }
+    $tinta[$v] = Tinta; Start-Process $Programa '--quit' -Wait
+}
+Ver 'o reflexo aparece embaixo dos ícones' { $tinta['true'] -gt $tinta['false'] + 15 } { "$($tinta['false']) para $($tinta['true'])" }
+
 # Escondendo sozinha, o vidro de ponta a ponta vai e volta com as ilhas. Mais grossa, ela reserva mais espaço.
 Abrir "style = `"classic`"`nhide = `"always`"`nthick = 60.0`n"
 $ponta = Quadro 2 ($tela.Height - 30) 8 11

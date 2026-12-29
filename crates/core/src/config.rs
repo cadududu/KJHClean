@@ -395,6 +395,8 @@ pub struct Bar {
     /// Only while the bar never hides.
     pub reserve_space: bool,
     pub magnify: bool,
+    /// The icons are mirrored under themselves, on a bar that lies.
+    pub reflect: bool,
     /// The wheel over an app changes how loud that app is.
     pub wheel: bool,
     pub labels: bool,
@@ -587,6 +589,7 @@ impl Default for Bar {
             hide: Hide::Never,
             reserve_space: true,
             magnify: true,
+            reflect: false,
             wheel: false,
             labels: true,
             pins: None,

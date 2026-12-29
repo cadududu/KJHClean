@@ -1,5 +1,15 @@
 # Mudanças
 
+## KJH Clean 0.5.36
+
+### Novo
+
+- **Reflexo dos ícones.** Cada ícone da barra ganha uma cópia espelhada embaixo dele, que vai sumindo, como em uma mesa de vidro. O reflexo acompanha o
+  ícone quando ele cresce com o mouse ou pula ao abrir.
+- Vem desligado. Para ligar: *Configurações → Barra → Reflexo dos ícones*. Funciona com a barra embaixo ou em cima, em qualquer estilo; no estilo *Sem fundo*
+  ele aparece mais.
+- O reflexo usa a mesma imagem do ícone, sem guardar uma segunda cópia na memória.
+
 ## KJH Clean 0.5.35
 
 ### Novo

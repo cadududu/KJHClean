@@ -2197,7 +2197,7 @@ impl App {
         if was.bar.pins != now.bar.pins || was.bar.start_pins != now.bar.start_pins {
             crate::search::pins_changed(&mut self.st);
         }
-        if was.bar.icons != now.bar.icons || was.bar.magnify != now.bar.magnify {
+        if was.bar.icons != now.bar.icons || was.bar.magnify != now.bar.magnify || was.bar.reflect != now.bar.reflect {
             self.after(Tick::Restyle, 0);
         }
         if matches!(self.panel(), Some(What::Folder(id)) if self.st.folder(id).is_none()) {

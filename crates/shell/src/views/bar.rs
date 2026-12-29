@@ -28,6 +28,15 @@ pub fn thick(st: &State) -> f32 {
 fn icon(st: &State) -> f32 {
     (height(st) * 0.65).round()
 }
+/// How far the pictures move up to make room for their mirror image, and how much of it is seen.
+fn mirror(st: &State) -> (f32, f32) {
+    if !st.cfg.bar.reflect || st.cfg.bar.edge.upright() {
+        return (0.0, 0.0);
+    }
+    let free = (height(st) - icon(st)) / 2.0;
+    let up = (free * 0.45).round();
+    (up, (free + up) / icon(st))
+}
 pub fn slot(st: &State) -> f32 {
     st.cfg.bar.spacing.slot() + icon(st) - 26.0
 }
@@ -798,10 +807,11 @@ fn apps(f: &mut Flow, st: &State, ctx: Ctx) {
     let c = f.c;
     let (slot, icon, high, round) = (slot(st), icon(st), height(st), st.cfg.look.corners.bar(11.0));
     let (edge, down) = (st.cfg.bar.edge, f.down);
+    let (up, mirror) = mirror(st);
     f.gap(END);
     f.add(slot, |ui, r| {
         let a = r.center(icon + 10.0, icon + 6.0);
-        ui.out.sprites.push(Sprite { key: START.into(), r: a.center(icon, icon), draw: start(st), magnify: true });
+        ui.out.sprites.push(Sprite { key: START.into(), r: a.center(icon, icon).offset(0.0, -up), draw: start(st), magnify: true, mirror });
         let s = ui.spot(a, tr("Start"), round, Act::Toggle(What::Start));
         s.alt = Act::Open(What::Menu(Menu::Power));
         s.pic = Some(START.into());
@@ -824,8 +834,8 @@ fn apps(f: &mut Flow, st: &State, ctx: Ctx) {
             s.tip = Some(name);
             s.drag = Some(e.id().into());
             s.pic = s.drag.clone();
-            let icon = rect(r.cx() - icon / 2.0, r.cy() - icon / 2.0 - 1.0, icon, icon);
-            ui.out.sprites.push(Sprite { key: e.id().into(), r: icon, draw: drawn(st, e), magnify: true });
+            let icon = rect(r.cx() - icon / 2.0, r.cy() - icon / 2.0 - 1.0 - up, icon, icon);
+            ui.out.sprites.push(Sprite { key: e.id().into(), r: icon, draw: drawn(st, e), magnify: true, mirror });
             if windows > 0 {
                 let w = if on {
                     16.0
@@ -847,7 +857,7 @@ fn apps(f: &mut Flow, st: &State, ctx: Ctx) {
                     Edge::Right if down => rect(r.w - 6.0, r.cy() - w / 2.0 - 1.0, 3.4, w),
                     _ => rect(r.cx() - w / 2.0, r.bottom() - 6.0, w, 3.4),
                 };
-                ui.out.sprites.push(Sprite { key: format!("dot:{}", e.id()), r, draw: Drawn::Dot(col), magnify: false });
+                ui.out.sprites.push(Sprite { key: format!("dot:{}", e.id()), r, draw: Drawn::Dot(col), magnify: false, mirror: 0.0 });
             }
         });
     }
@@ -1226,6 +1236,21 @@ pub fn code(ui: &mut Ui) {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn the_mirror_stays_on_its_island() {
+        let look = smooth_platform::util::SystemLook { dark: true, transparency: true, animations: true, h24: true };
+        let mut st = State::new(Default::default(), look);
+        assert_eq!(mirror(&st), (0.0, 0.0));
+        st.cfg.bar.reflect = true;
+        for thick in [40.0, 46.0, 64.0] {
+            st.cfg.bar.thick = thick;
+            let ((up, share), free) = (mirror(&st), (height(&st) - icon(&st)) / 2.0);
+            assert!(up > 0.0 && up < free - 1.0, "{up} of {free}");
+            assert!(share > 0.3 && share < 0.6 && (share * icon(&st) - free - up).abs() < 0.01, "{share}");
+        }
+        st.cfg.bar.edge = Edge::Left;
+        assert_eq!(mirror(&st), (0.0, 0.0));
+    }
     #[test]
     fn codes_are_split_in_half() {
         assert_eq!(super::spaced("482913"), "482 913");
