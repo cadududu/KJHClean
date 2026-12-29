@@ -49,12 +49,15 @@ Tudo nesta lista foi feito aqui e não existia na versão do Smooth de onde part
 
 - **Dezesseis temas prontos**, e os seus podem ser salvos em arquivo e passados a outra pessoa.
 - **Vidro cristal e fosco liso**, cor própria para o vidro e um brilho que acompanha o mouse (vem desligado).
+- **Reflexo dos ícones**: cada ícone espelhado embaixo dele. Vem desligado; ligue em *Configurações → Barra*.
 - **Desfazer e refazer** em tudo o que você muda na aparência.
 
 **Música e som**
 
 - **Letra da música na barra**, no instante em que é cantada e com a cor da capa.
 - **Botões da música na barra**: pare o mouse nela para voltar, pausar ou pular.
+- **Cartão da música**: clique na música da barra para ver a capa grande, a posição, os botões e o volume. Prefere o painel completo?
+  Desligue em *Configurações → Pílula e painel*. Lá também dá para usar a capa como fundo do cartão inteiro.
 - **Volume de um aplicativo só**: gire a roda do mouse sobre ele na barra. Vem desligado; ligue em *Configurações → Barra*.
 - **Chamada na barra**: no Discord, TeamSpeak, Mumble ou Zoom, uma ilha mostra o tempo e desliga o microfone ou o som. Vem desligada;
   coloque a ilha *Chamada* na barra em *Configurações → Ilhas*.
@@ -63,6 +66,8 @@ Tudo nesta lista foi feito aqui e não existia na versão do Smooth de onde part
 
 - **Sete idiomas novos**, além do inglês: português do Brasil, espanhol, francês, japonês, chinês simplificado, chinês tradicional e russo.
   No automático, segue o Windows. As traduções foram feitas com ajuda de IA: se algo soar estranho, avise.
+- **Códigos de login do seu e-mail**: conecte o Gmail e o código aparece na barra, pronto para copiar. Vem desligado; ligue em
+  *Configurações → E-mail*.
 - **Entende português na pesquisa**: `15% de 80`, `10 km em milhas`, `dentista amanhã às 15h`.
 - **Modo apresentação**: um clique esconde notificações, itens copiados e prévias enquanto você mostra a tela.
 - **Atalhos configuráveis** e **experimentar sem salvar nada**.
@@ -158,15 +163,18 @@ Não há telemetria nem conta. O programa só usa a internet para isto:
 | Atualizações | pergunta ao GitHub, a cada seis horas, qual é a versão mais nova (dá para desligar) |
 | Clima | a cidade que você digitou e as coordenadas dela, para o [Open-Meteo](https://open-meteo.com) |
 | Letras de música | título, artista e duração, para o [LRCLIB](https://lrclib.net) |
+| E-mail | só se você conectar uma conta: o endereço e a senha de app, direto para o Gmail (`imap.gmail.com`), para procurar códigos nas mensagens novas |
 | GitHub | a página pública de contribuições do usuário que você informar |
 | Calendários, limites de IA e widgets próprios | os endereços `https://` que você adicionar |
 
 Tarefas, compromissos, textos copiados e tempo de tela ficam em `%LOCALAPPDATA%\KJH Clean`, criptografados para o seu usuário do
 Windows. Códigos de login nunca são gravados, e o que você copiou é esquecido depois de 7 dias (dá para mudar).
 
+A senha de app do e-mail fica no Gerenciador de Credenciais do Windows, só neste PC. As mensagens são lidas na memória e esquecidas.
+
 O que essa proteção **não** cobre:
 
-- um vírus que já esteja rodando com o seu usuário consegue ler o que você consegue ler;
+- um vírus que já esteja rodando com o seu usuário consegue ler o que você consegue ler, inclusive a senha de app do e-mail;
 - as **imagens** copiadas e as configurações ficam em arquivos comuns, sem criptografia;
 - o executável não tem assinatura digital, então o Windows pode avisar na primeira vez.
 

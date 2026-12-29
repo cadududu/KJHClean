@@ -116,6 +116,17 @@ Colar é uma espera curta: o item vai para a área de transferência, a janela a
 
 Arrastar um item para fora usa uma thread própria (`shell/take.rs`). Só a cópia é oferecida, então nenhum programa consegue tirar o arquivo da lista.
 
+## E-mail
+
+Só existe quando há uma conta conectada: sem ela, não há thread nem conexão. `core/imap.rs` conversa com o servidor e `core/mail.rs` acha o código; os
+dois são testados sem rede. `platform/mail.rs` abre a conexão pelo `StreamSocket` do Windows, que exige TLS 1.2 ou mais novo e confere o certificado.
+
+- A caixa é aberta com `EXAMINE` e as mensagens vêm com `BODY.PEEK`: nada pode ser alterado nem marcado como lido.
+- Entre uma mensagem e outra a conexão dorme em `IDLE`. Ela é refeita a cada nove minutos, para notar uma conexão que morreu com o PC suspenso.
+- Da mensagem só saem o remetente e o código. O resto nunca deixa a thread.
+- Se o servidor recusa a senha, o programa para de tentar. Insistir bloquearia a conta.
+- A senha só vai para o Gerenciador de Credenciais (`KJH Clean/mail/…`) depois que o servidor a aceita. Com `--try`, nunca vai.
+
 ## Barra do Windows
 
 1. `hide` grava o estado atual em `taskbar.txt` e só então esconde a barra. Enquanto esse arquivo existe, há algo a devolver.
@@ -215,7 +226,7 @@ então uma queda de energia deixa a versão antiga ou a nova, nunca metade.
 - `kjh-clean --try` abre ao lado da barra do Windows, sem pegar atalhos. Tudo o que ele grava vai para uma pasta temporária, apagada ao fechar
   (`trial.rs`).
 - `kjh-clean --render <tela> saida.png [light] [scale=1.5] [wall=foto.jpg] [present]` desenha uma tela com dados inventados, sem abrir janela: `cover`, `bar`,
-  `bar-more`, `home`, `month`, `notes`, `start`, `search`, `clips`, `shot`, `quick`, `wifi`, `sound`, `weather`, `switcher`, `folder`, `settings-look`,
+  `bar-more`, `home`, `music`, `month`, `notes`, `start`, `search`, `clips`, `shot`, `quick`, `wifi`, `sound`, `weather`, `switcher`, `folder`, `settings-look`,
   `widget-clocks`, `pill-timer`…
 - `KJH_HOME` define a pasta de dados. Duas cópias com pastas diferentes podem rodar juntas.
 - `KJH_SCREEN=1` usa só aquele monitor, contando do 0. `KJH_TEST=1` é para testes automáticos: o programa não pega o foco nem a área de transferência.

@@ -355,6 +355,11 @@ impl App {
                 }
             }
 
+            Act::MailRemove(address) => {
+                self.to.mail.remove(&address);
+                self.st.mail.retain(|m| m.0 != address);
+                self.dirty |= topic::VIEW;
+            }
             Act::Wifi(on) => {
                 self.st.net.wifi = Some(on);
                 let _ = self.to.net.send(net::Cmd::WifiPower(on));
@@ -653,6 +658,23 @@ impl App {
                 }
                 clear(self);
                 self.set_field(None);
+                self.dirty |= topic::VIEW;
+            }
+            Field::MailAddress => self.set_field(Some(Field::MailPassword)),
+            Field::MailPassword => {
+                let address = self.st.draft(Field::MailAddress).trim().to_string();
+                if smooth_core::mail::server(&address).is_none() {
+                    return self.say(tr("Only Gmail addresses work for now"), "");
+                }
+                let Some(password) = smooth_core::mail::app_password(&text) else {
+                    clear(self);
+                    return self.say(tr("That is not an app password"), tr("It has 16 letters. The password of your account is not accepted here"));
+                };
+                clear(self);
+                self.st.drafts.remove(&Field::MailAddress);
+                self.set_field(None);
+                self.st.mail.retain(|m| !m.0.eq_ignore_ascii_case(&address));
+                self.to.mail.add(&address, password);
                 self.dirty |= topic::VIEW;
             }
             Field::Town => {

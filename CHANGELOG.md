@@ -1,6 +1,6 @@
 # Mudanças
 
-## Próxima versão
+## KJH Clean 0.5.38
 
 ### Novo
 
@@ -10,6 +10,32 @@
 - O botão desliga o microfone no Windows, só para aquele aplicativo. Por isso, **o Discord e o TeamSpeak não mostram o ícone de mudo** para os outros:
   eles apenas deixam de ouvir você.
 - Quando a chamada termina ou o KJH Clean fecha, o som e o microfone voltam. Nada é gravado, ouvido nem enviado, e o programa não entra na sua conta.
+
+## KJH Clean 0.5.37
+
+### Novo
+
+- **Cartão da música.** Clicar na música da barra abre a capa grande, com a posição, os botões, o volume e a saída de som. Ordem aleatória e repetir aparecem
+  quando o player oferece.
+- Já vem ligado. Para voltar ao painel de antes, desligue em *Configurações → Pílula e painel → Cartão com a capa*.
+- **Capa como fundo.** A capa pode ocupar o cartão inteiro, atrás dos botões. Vem desligado, no mesmo lugar.
+- **Reflexo dos ícones.** Cada ícone da barra ganha uma cópia espelhada embaixo dele, que vai sumindo, como em uma mesa de vidro. O reflexo acompanha o
+  ícone quando ele cresce com o mouse ou pula ao abrir.
+- Vem desligado. Para ligar: *Configurações → Barra → Reflexo dos ícones*. Funciona com a barra embaixo ou em cima, em qualquer estilo; no estilo *Sem fundo*
+  ele aparece mais.
+- O reflexo usa a mesma imagem do ícone, sem guardar uma segunda cópia na memória.
+
+## KJH Clean 0.5.36
+
+### Novo
+
+- **Códigos de login direto do seu e-mail.** Conecte o Gmail em *Configurações → E-mail*. Quando chega um código, ele aparece na barra com o botão de copiar,
+  mesmo com o navegador fechado.
+- Vem desligado: sem uma conta conectada, nada é aberto nem consultado.
+- **A senha fica no cofre do Windows**, só neste PC. O programa aceita apenas a *senha de app* do Google, de 16 letras, e recusa a senha da sua conta. Remover a
+  conta, ou desinstalar o programa, apaga a senha.
+- Ele só olha as mensagens novas da caixa de entrada, procura o código e as esquece. Não apaga, não envia e não marca nada como lido. A conversa é direta
+  com o Google, criptografada.
 
 ## KJH Clean 0.5.35
 

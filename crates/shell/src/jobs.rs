@@ -37,6 +37,7 @@ pub enum Msg {
     /// The call that is going on, if any.
     Call(Option<os::voice::Call>),
     Notes(os::notify::Event),
+    Mail(os::mail::Event),
     Tray(os::tray::Event),
     Windows(os::wins::Change),
     Stats(os::stats::Stats, Option<Vec<os::stats::Process>>),

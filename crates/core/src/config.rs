@@ -398,6 +398,8 @@ pub struct Bar {
     /// Only while the bar never hides.
     pub reserve_space: bool,
     pub magnify: bool,
+    /// The icons are mirrored under themselves, on a bar that lies.
+    pub reflect: bool,
     /// The wheel over an app changes how loud that app is.
     pub wheel: bool,
     pub labels: bool,
@@ -415,6 +417,10 @@ pub struct Bar {
 #[serde(default)]
 pub struct Home {
     pub media: bool,
+    /// A click on the song opens a card with its cover instead of the whole panel.
+    pub player: bool,
+    /// The cover fills that whole card, behind the words and the buttons.
+    pub backdrop: bool,
     pub timer: bool,
     pub stash: bool,
     pub todo: bool,
@@ -590,6 +596,7 @@ impl Default for Bar {
             hide: Hide::Never,
             reserve_space: true,
             magnify: true,
+            reflect: false,
             wheel: false,
             labels: true,
             pins: None,
@@ -603,7 +610,7 @@ impl Default for Bar {
 }
 impl Default for Home {
     fn default() -> Self {
-        Self { media: true, timer: true, stash: true, todo: true, notifications: true, calendar: true, lyrics: false, focus_minutes: 25 }
+        Self { media: true, player: true, backdrop: false, timer: true, stash: true, todo: true, notifications: true, calendar: true, lyrics: false, focus_minutes: 25 }
     }
 }
 impl Default for WeatherCfg {
