@@ -149,21 +149,6 @@ jobs:
         if: ${{ !cancelled() && steps.abre.outcome == 'success' }}
         timeout-minutes: 12
         run: ./.github/testar-mouse.ps1 target/release/kjh-clean.exe
-      - name: Fotos
-        if: ${{ !cancelled() }}
-        run: |
-          $f = "$env:RUNNER_TEMP\fotos"; New-Item $f -ItemType Directory -Force | Out-Null
-          $e = 'target\release\kjh-clean.exe'
-          & $e --render pill-card "$f\cartao-escuro.png" lang=pt-BR scale=2 | Out-Host
-          & $e --render pill-card "$f\cartao-claro.png" light lang=pt-BR scale=2 | Out-Host
-          foreach ($l in 'pt-BR', 'ru', 'fr') { & $e --render settings-alerts "$f\ajustes-$l.png" lang=$l scale=1.5 | Out-Host }
-          exit 0
-      - name: Guardar as fotos
-        if: ${{ !cancelled() }}
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
-        with:
-          name: fotos
-          path: ${{ runner.temp }}/fotos
       - name: Testar a instalação
         if: ${{ !cancelled() && steps.abre.outcome == 'success' }}
         timeout-minutes: 8

@@ -541,13 +541,7 @@ Start-Sleep 2
 $icone.ShowBalloonTip(5000, 'Maya', 'Vamos almoçar às 12:30?', 'Info')
 Ver 'a notificação aparece' { Achar 'Maya' } { (Partes).Nome -join '; ' }
 Ver 'ela fica acima da barra' { (Achar '^(Dismiss|Dispensar)').R.Bottom -lt $tela.Height - 60 } { "$((Achar '^(Dismiss|Dispensar)').R)" }
-# PROVISORIO
-function Foto($nome) {
-    $b = New-Object Drawing.Bitmap $tela.Width, 300; $g = [Drawing.Graphics]::FromImage($b); $g.CopyFromScreen(0, $tela.Height - 300, 0, 0, $b.Size); $g.Dispose()
-    New-Item "$env:RUNNER_TEMP\fotos" -ItemType Directory -Force | Out-Null; $b.Save("$env:RUNNER_TEMP\fotos\$nome.png"); $b.Dispose()
-}
-Start-Sleep 1; Foto 'viva-1'; Start-Sleep 7; Foto 'viva-2'; Write-Host "PARTES $((Partes).Nome -join '; ')"
-# FIM
+Ver 'o contador aparece ao lado' { Achar '^(Notifications|Notificações), [1-9]' } { (Partes).Nome -join '; ' }
 ClicarEm '^(Dismiss|Dispensar)'
 Ver 'o X tira a notificação' { -not (Achar 'Maya') } { (Partes).Nome -join '; ' }
 $icone.Dispose()
