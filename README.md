@@ -46,7 +46,7 @@ Tudo nesta lista foi feito aqui e não existia na versão do Smooth de onde part
 - **Dock sempre no centro**: as outras ilhas não empurram os aplicativos. Também vem desligado, no mesmo lugar.
 - **Bandeja do sistema na barra**: os ícones dos programas em segundo plano, com o clique direito de cada um.
 - **Idioma do teclado**: para quem usa mais de um, um clique troca.
-- **Mais ilhas**: próximo compromisso, tarefas, timer, relógio mundial, volume, bateria e números de um endereço ou arquivo seu.
+- **Mais ilhas**: próximo compromisso, tarefas, timer, relógio mundial, volume, bateria, temperatura do PC, bateria dos aparelhos Bluetooth e números de um endereço ou arquivo seu.
 
 **A aparência**
 

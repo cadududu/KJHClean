@@ -1,12 +1,13 @@
 //! The bar: the islands and the pill at rest.
 use crate::state::*;
 use crate::ui::*;
-use smooth_compose::painter::Shared;
+use smooth_compose::painter::{Painter, Shared};
 use smooth_compose::Align;
 use smooth_core::agents::Phase;
 use smooth_core::color::{Color, Palette};
 use smooth_core::config::{Ai, City, Count, Detail, Detailed, Edge, Island, Part};
 use smooth_core::date::{countdown, minutes, span, Date};
+use smooth_core::heat::Sensor;
 use smooth_core::i18n::{plural, tr, weekday_short};
 use smooth_core::tasks::Entry;
 use smooth_core::{rect, Rect};
@@ -170,6 +171,8 @@ fn detail(st: &State, i: Island) -> String {
         Island::Battery => st.battery.as_ref().map_or(String::new(), |b| format!("{}%", b.percent)),
         Island::Volume => percent(st.sound.volume),
         Island::Call => st.caller().map_or(String::new(), |a| format!("{}, {}", st.app_name(&a), countdown(st.talked()))),
+        Island::Temperature => st.heat.iter().map(|p| format!("{} {}", part_name(p), degrees(st, p.celsius))).collect::<Vec<_>>().join(", "),
+        Island::Devices => st.gadgets.iter().map(|d| format!("{} {}%", d.name, d.battery.unwrap_or(0))).collect::<Vec<_>>().join(", "),
         Island::Weather => st.weather.as_ref().map_or(String::new(), |w| {
             let all = [Part::Sky, Part::Feels, Part::Range, Part::Rain, Part::Wind, Part::Humidity];
             format!("{}, {}", degrees(st, w.temp), all.into_iter().filter_map(|p| part(st, w, p)).collect::<Vec<_>>().join(", "))
@@ -238,6 +241,8 @@ fn whole(st: &State, i: Island) -> Option<(String, Act)> {
         Island::Wallpaper => w("Wallpaper"),
         Island::Custom => w("Custom widgets"),
         Island::Clocks => w("World clock"),
+        Island::Temperature => w("Temperature"),
+        Island::Devices => w("Device batteries"),
         Island::Agenda => Some((tr("Next event").into(), Act::Toggle(What::Home))),
         Island::Todo => Some((tr("To do").into(), Act::Todos)),
         Island::Timer => Some(match &st.timer {
@@ -291,6 +296,31 @@ pub fn limit(ai: &Ai, used: f32) -> String {
 }
 pub fn speed(v: f64) -> String {
     format!("{}/s", bytes(v as u64))
+}
+
+/// What a part is called: its own name, or at least what it is.
+pub fn part_name(p: &smooth_core::heat::Part) -> &str {
+    match p.kind {
+        _ if !p.name.is_empty() => &p.name,
+        Sensor::Graphics => tr("Graphics card"),
+        Sensor::Disk => tr("Disk"),
+        Sensor::Board => tr("Board sensor"),
+    }
+}
+/// How empty a battery is, in colour.
+pub fn charge_color(c: &Palette, percent: u8) -> Color {
+    match percent {
+        0..=10 => c.bad,
+        11..=20 => c.warn,
+        _ => c.accent,
+    }
+}
+/// The icon font has no thermometer.
+pub fn thermometer(p: &Painter, r: Rect, col: Color) {
+    let (x, y) = (r.cx(), r.cy());
+    p.stroke(rect(x - 3.0, y - 8.0, 6.0, 12.0), 3.0, 1.3, col);
+    p.fill(rect(x - 0.9, y - 3.0, 1.8, 7.0), 0.9, col);
+    p.circle(x, y + 5.0, 3.8, col);
 }
 
 fn gauge(f: &mut Flow, v: f32, glyph: char) {
@@ -528,7 +558,7 @@ fn island(f: &mut Flow, st: &State, ctx: Ctx, i: Island) {
         _ => {}
     }
     // A ring sits in the round end like in a socket; anything else needs a little more air.
-    let ring = matches!(i, Island::Memory | Island::Disk | Island::Battery | Island::Timer);
+    let ring = matches!(i, Island::Memory | Island::Disk | Island::Battery | Island::Timer | Island::Devices);
     f.gap(if ring { 9.0 } else { 13.0 });
     match i {
         Island::Memory => {
@@ -753,6 +783,39 @@ fn island(f: &mut Flow, st: &State, ctx: Ctx, i: Island) {
                 }
                 f.gap(8.0);
                 f.sized(&format!("{}%", b.percent), "88%", 13.0, 600, c.text);
+            }
+        }
+        Island::Temperature => {
+            let part = smooth_core::heat::hottest(&st.heat);
+            let col = part.map(|p| p.load()).filter(|v| *v > 0.8).map_or(c.dim, |v| load_color(&c, v));
+            f.add(14.0, |ui, r| thermometer(ui.p, r, col));
+            f.gap(7.0);
+            f.sized(&part.map_or("–".into(), |p| degrees(st, p.celsius)), "88°", 13.0, 600, c.text);
+            if small == 0 && !f.down {
+                f.gap(6.0);
+                let what = match part.map(|p| p.kind) {
+                    Some(Sensor::Graphics) => tr("Graphics card"),
+                    Some(Sensor::Disk) => tr("Disk"),
+                    Some(Sensor::Board) => tr("Board sensor"),
+                    None => tr("Temperature"),
+                };
+                f.text(what, 12.5, 400, c.dim);
+            }
+        }
+        Island::Devices => {
+            // The emptiest one needs a charger first.
+            let d = st.gadgets.first();
+            let b = d.and_then(|d| d.battery);
+            f.add(24.0, |ui, r| {
+                ui.p.ring(r.cx(), r.cy(), 11.0, 2.4, b.unwrap_or(0) as f32 / 100.0, b.map_or(c.track, |b| charge_color(&c, b)), c.track);
+                ui.p.icon(g::BLUETOOTH, r, 11.0, c.dim);
+            });
+            f.gap(8.0);
+            f.sized(&b.map_or("–".into(), |b| format!("{b}%")), "88%", 13.0, 600, c.text);
+            if small == 0 && !f.down {
+                f.gap(6.0);
+                let name: String = d.map_or(tr("Device batteries"), |d| &d.name).chars().take(16).collect();
+                f.text(name.trim(), 12.5, 400, c.dim);
             }
         }
         Island::Weather => weather(f, st),

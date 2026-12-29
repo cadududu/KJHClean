@@ -591,6 +591,8 @@ pub fn island_name(i: Island) -> &'static str {
         Island::Volume => tr("Volume"),
         Island::Call => tr("Call"),
         Island::Weather => tr("Weather"),
+        Island::Temperature => tr("Temperature"),
+        Island::Devices => tr("Device batteries"),
     }
 }
 
@@ -735,6 +737,10 @@ fn rows(l: &mut List, p: Page) {
             }
             l.toggle(tr("Keyboard language"), tr("When Windows has more than one. A click changes to the next"), cfg.bar.typing, |c| c.bar.typing ^= true);
             l.toggle(tr("Smaller highlight under the mouse"), tr("Leaves empty bar between the icons to open its menu"), cfg.bar.snug, |c| c.bar.snug ^= true);
+            for (i, about) in [(Island::Temperature, tr("Graphics card, SSD and board, on the bar")), (Island::Devices, tr("Bluetooth headphones, mice and keyboards, on the bar"))] {
+                let on = cfg.bar.order.contains(&i);
+                l.switch(island_name(i), about, on, Act::Set(Rc::new(move |c| if on { c.bar.order.retain(|x| *x != i) } else { c.bar.order.push(i) })));
+            }
             l.section(tr("Apps"));
             l.toggle(tr("Magnify icons"), "", cfg.bar.magnify, |c| c.bar.magnify ^= true);
             l.toggle(tr("Reflection of the icons"), tr("Each icon mirrored under itself, on a bar at the top or bottom"), cfg.bar.reflect, |c| c.bar.reflect ^= true);

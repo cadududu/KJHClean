@@ -235,6 +235,10 @@ pub enum Island {
     Weather,
     /// The call in Discord and the like, while there is one.
     Call,
+    /// How warm the graphics card and the disks are.
+    Temperature,
+    /// The batteries of headphones, mice and keyboards.
+    Devices,
 }
 
 impl Island {
@@ -259,6 +263,8 @@ impl Island {
         Island::Volume,
         Island::Weather,
         Island::Battery,
+        Island::Devices,
+        Island::Temperature,
         Island::Memory,
         Island::Cpu,
         Island::Disk,
@@ -892,6 +898,15 @@ mod tests {
         c.bar.pins = Some(vec!["a".into()]);
         c.themes = crate::themes::ready();
         assert_eq!(Config::parse(&toml::to_string_pretty(&c).unwrap()), c);
+    }
+    /// They ask the hardware again and again, so nobody gets them unasked.
+    #[test]
+    fn sensors_are_off_until_asked_for() {
+        for i in [Island::Temperature, Island::Devices] {
+            assert!(!Config::default().bar.has(i) && Island::ALL.contains(&i));
+            let c = Config::parse(&format!("[bar]\norder = [{}]", serde_json::to_string(&i).unwrap()));
+            assert!(c.bar.has(i), "{i:?}");
+        }
     }
     #[test]
     fn islands_float_only_when_they_may() {

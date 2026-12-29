@@ -457,6 +457,14 @@ pub fn draw_sprite(p: &Painter, c: &Palette, d: &Drawn, r: Rect) {
 }
 
 /// `1,5 GB` style, short.
+/// With another digit, where somebody watches it move.
+pub fn exact(n: u64) -> String {
+    if (1 << 30..100 << 30).contains(&n) {
+        format!("{} GB", smooth_core::i18n::comma(&format!("{:.2}", n as f64 / 1073741824.0)))
+    } else {
+        bytes(n)
+    }
+}
 pub fn bytes(n: u64) -> String {
     let n = n as f64;
     let (v, u) = match n {

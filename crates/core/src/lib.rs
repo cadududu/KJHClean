@@ -8,6 +8,7 @@ pub mod date;
 pub mod dress;
 pub mod edit;
 pub mod feeds;
+pub mod heat;
 pub mod i18n;
 pub mod ics;
 pub mod imap;
