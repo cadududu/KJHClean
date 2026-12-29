@@ -1422,13 +1422,17 @@ impl App {
     pub fn restyle(&mut self) {
         let solid = self.solid();
         for s in &mut self.screens {
-            let wall = self.walls.get(&s.m.id).filter(|_| self.st.cfg.look.glass == Glass::Wallpaper && !solid);
+            let wall = self.walls.get(&s.m.id).filter(|_| matches!(self.st.cfg.look.glass, Glass::Wallpaper | Glass::Liquid) && !solid);
             let _ = s.restyle(&self.st, self.motion, solid, wall);
         }
         self.dirty = topic::ALL;
     }
     pub fn wallpaper(&self) {
-        let v = if self.st.cfg.look.glass == Glass::Wallpaper { self.screens.iter().map(|s| (s.m.id, s.m.x, s.m.y, s.m.w, s.m.h)).collect() } else { vec![] };
+        let glass = self.st.cfg.look.glass;
+        let v = match glass {
+            Glass::Wallpaper | Glass::Liquid => self.screens.iter().map(|s| ((s.m.id, s.m.x, s.m.y, s.m.w, s.m.h), (glass == Glass::Liquid).then(|| s.behind(&self.st)))).collect(),
+            _ => vec![],
+        };
         let main = self.screens.first().map_or((0, 0), |s| (s.m.x + s.m.w / 2, s.m.y + s.m.h / 2));
         jobs::wallpaper(&self.link, main, v);
     }
@@ -2368,6 +2372,8 @@ impl App {
             }
             self.look();
             if was.look.glass != now.look.glass {
+                // The next kind needs another picture, or none.
+                self.walls.clear();
                 self.wallpaper();
             }
             self.after(Tick::Restyle, 25);

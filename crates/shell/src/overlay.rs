@@ -9,8 +9,8 @@ use crate::win;
 use smooth_compose::line::{Along, Line};
 use smooth_compose::parts::{Frame, Lens};
 use smooth_compose::play::{Away, Carrier, Held, Touch};
-use smooth_compose::{Backdrop, Bitmap, Finish, Gfx, Glass, GlassStyle, Layer, Shape, Thumbs};
-use smooth_core::config::{Edge, Island, Shadow, Style};
+use smooth_compose::{Backdrop, Bend, Bitmap, Finish, Gfx, Glass, GlassStyle, Layer, Shape, Thumbs};
+use smooth_core::config::{Edge, Glass as Look, Island, Shadow, Style};
 use smooth_core::{rect, Rect};
 use smooth_motion::{Motion, Spring};
 use smooth_platform::taskbar::{At, Strip};
@@ -268,10 +268,31 @@ impl Overlay {
         (x as f32 / self.scale, y as f32 / self.scale)
     }
 
-    /// Glass made of a blurred picture of the wallpaper; `None` for live blur or a plain colour.
+    /// The part of the screen the bar can be on, in pixels: x, y, width, height.
+    pub fn behind(&self, st: &State) -> (u32, u32, u32, u32) {
+        let (w, h) = (self.m.w.max(1) as u32, self.m.h.max(1) as u32);
+        let deep = ((smooth_core::config::THICK.2 + 26.0) * self.scale) as u32;
+        let (dw, dh) = (deep.min(w), deep.min(h));
+        match st.cfg.bar.edge {
+            Edge::Bottom => (0, h - dh, w, dh),
+            Edge::Top => (0, 0, w, dh),
+            Edge::Left => (0, 0, dw, h),
+            Edge::Right => (w - dw, 0, dw, h),
+        }
+    }
+    /// Glass made of a blurred picture of the wallpaper; `None` for live blur or a plain colour. For liquid glass it
+    /// is the part `behind` the bar.
     pub fn restyle(&mut self, st: &State, motion: Motion, solid: bool, wall: Option<&Rc<Bitmap>>) -> Result<()> {
+        let liquid = st.cfg.look.glass == Look::Liquid;
+        // While the bar changes sides the picture may still be that of the old one.
+        let (x, y, w, h) = self.behind(st);
+        let bend = match wall {
+            Some(b) if liquid && !solid && (b.w, b.h) == (w, h) => Some(Bend::new(&self.gfx, b, (x as f32, y as f32), self.scale)?),
+            _ => None,
+        };
         let backdrop = match wall {
             _ if solid => Backdrop::Solid,
+            _ if liquid => Backdrop::Live,
             Some(b) => {
                 let l = self.gfx.layer()?;
                 l.paint(b.w as f32, b.h as f32, 1.0, |p| p.image(b, p.area(), 0.0, 1.0))?;
@@ -283,6 +304,7 @@ impl Overlay {
             None => Backdrop::Live,
         };
         self.style = GlassStyle::new(&self.gfx, backdrop, self.scale, Self::shadow(st), Self::round(st))?;
+        self.style.bend = bend;
         let cx = Cx { gfx: &self.gfx, st, motion, ctx: self.ctx, scale: self.scale, lens: &self.lens };
         for s in self.bar.iter_mut().map(|b| &mut b.1).chain([&mut self.pop, &mut self.sheet, &mut self.menu, &mut self.tip, &mut self.note, &mut self.count, &mut self.cargo].into_iter().flatten()) {
             s.redo(&cx, &self.style)?;

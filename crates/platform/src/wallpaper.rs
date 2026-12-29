@@ -62,20 +62,33 @@ pub fn pixels(p: &Picture, w: u32, h: u32) -> Pixels {
         },
     }
 }
+/// Only a part of it, as x, y, width, height, pixel for pixel.
+pub fn part(p: &Picture, w: u32, h: u32, (x, y, pw, ph): (u32, u32, u32, u32)) -> Pixels {
+    match p {
+        Picture::File(f) => match image::load(f, w.max(h)) {
+            Ok(i) => cut(&i, w, h, (x, y, pw, ph)),
+            Err(_) => pixels(&Picture::Colour(20, 22, 30), pw, ph),
+        },
+        _ => pixels(p, pw, ph),
+    }
+}
 fn crop(i: &Pixels, w: u32, h: u32) -> Pixels {
+    cut(i, w, h, (0, 0, w, h))
+}
+fn cut(i: &Pixels, w: u32, h: u32, (left, top, pw, ph): (u32, u32, u32, u32)) -> Pixels {
     let k = (w as f32 / i.w as f32).max(h as f32 / i.h as f32);
     let (sw, sh) = ((w as f32 / k) as u32, (h as f32 / k) as u32);
     let (x, y) = ((i.w - sw.min(i.w)) / 2, (i.h - sh.min(i.h)) / 2);
-    let mut out = Vec::with_capacity((w * h * 4) as usize);
-    for r in 0..h {
+    let mut out = Vec::with_capacity((pw * ph * 4) as usize);
+    for r in top..top + ph {
         let sy = (y + (r as f32 / k) as u32).min(i.h - 1);
-        for c in 0..w {
+        for c in left..left + pw {
             let sx = (x + (c as f32 / k) as u32).min(i.w - 1);
             let at = ((sy * i.w + sx) * 4) as usize;
             out.extend_from_slice(&i.bgra[at..at + 4]);
         }
     }
-    Pixels { w, h, bgra: out }
+    Pixels { w: pw, h: ph, bgra: out }
 }
 
 pub fn set(path: &str) -> bool {

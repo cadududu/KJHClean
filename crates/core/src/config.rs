@@ -62,8 +62,8 @@ choice!(
 );
 choice!(
     /// What is behind the words. `Flat` is live too, without edge or shadow, and `Clear` lets everything through
-    /// as it is. Both are for the bar: panels keep the blur, or nobody could read them.
-    Glass { Live, Wallpaper, Solid, Flat, Clear }
+    /// as it is. `Liquid` is clear with an edge that bends the wallpaper. These are for the bar: panels keep the blur, or nobody could read them.
+    Glass { Live, Wallpaper, Solid, Flat, Clear, Liquid }
 );
 choice!(
     /// How much shadow the glass throws.

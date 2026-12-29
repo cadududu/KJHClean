@@ -86,6 +86,7 @@ pub fn finish(st: &State) -> Finish {
     match st.cfg.look.glass {
         Glass::Flat => Finish::Flat,
         Glass::Clear => Finish::Clear,
+        Glass::Liquid => Finish::Liquid,
         _ => Finish::Full,
     }
 }
@@ -779,7 +780,7 @@ mod tests {
     fn only_the_bar_loses_its_blur() {
         let (_, mut st) = screen(1366.0, 768.0);
         let (island, panel) = (rect(0.0, 0.0, 200.0, bar::thick(&st)), rect(0.0, 0.0, 400.0, 500.0));
-        for (glass, want) in [(Glass::Live, Finish::Full), (Glass::Solid, Finish::Full), (Glass::Flat, Finish::Flat), (Glass::Clear, Finish::Clear)] {
+        for (glass, want) in [(Glass::Live, Finish::Full), (Glass::Solid, Finish::Full), (Glass::Flat, Finish::Flat), (Glass::Clear, Finish::Clear), (Glass::Liquid, Finish::Liquid)] {
             st.cfg.look.glass = glass;
             assert_eq!((finish_of(&st, island), finish_of(&st, panel)), (want, Finish::Full));
         }

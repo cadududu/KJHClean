@@ -2,6 +2,7 @@
 //!
 //! The shape is five numbers in one property set. Springs run on those numbers inside the
 //! compositor, and everything else is an expression of them, so no part can lag behind another.
+use crate::bend::{self, Bend, Rings};
 use crate::effect::Effect;
 use crate::gfx::Gfx;
 use smooth_motion::{Animated, Spring};
@@ -46,6 +47,14 @@ pub enum Finish {
     Flat,
     /// No blur and no shadow, and only a breath of colour.
     Clear,
+    /// Clear, with an edge that bends the wallpaper like a lens.
+    Liquid,
+}
+impl Finish {
+    /// Whether what is behind it is seen as it is.
+    pub fn open(self) -> bool {
+        matches!(self, Finish::Clear | Finish::Liquid)
+    }
 }
 /// How much of the colour is left in clear glass.
 pub const BREATH: f32 = 0.4;
@@ -56,6 +65,8 @@ pub struct GlassStyle {
     pub shadow: (CompositionNineGridBrush, f32),
     /// Under the islands of the bar. It ends before the next island: a shadow on a neighbour is dirt.
     pub low: (CompositionNineGridBrush, f32),
+    /// For the edge of liquid glass, once the wallpaper is known.
+    pub bend: Option<Rc<Bend>>,
     scale: f32,
 }
 
@@ -64,7 +75,7 @@ impl GlassStyle {
     pub fn new(gfx: &Rc<Gfx>, backdrop: Backdrop, scale: f32, strength: f32, round: (f32, f32)) -> Result<GlassStyle> {
         let high = Self::shadow(gfx, (32.0 * scale).round(), (round.0 * scale).round(), 0.30 * strength, 0.10 * strength)?;
         let low = Self::shadow(gfx, (9.0 * scale).round(), (round.1 * scale).round(), 0.16 * strength, 0.06 * strength)?;
-        Ok(GlassStyle { backdrop, shadow: high, low, scale })
+        Ok(GlassStyle { backdrop, shadow: high, low, bend: None, scale })
     }
     fn shadow(gfx: &Rc<Gfx>, reach: f32, corner: f32, soft: f32, tight: f32) -> Result<(CompositionNineGridBrush, f32)> {
         let inset = reach + corner;
@@ -134,6 +145,11 @@ pub struct Glass {
     finish: Cell<Finish>,
     /// The colour, whole and as a breath.
     tints: RefCell<Option<[CompositionLinearGradientBrush; 2]>>,
+    /// The line around it, as usual and on liquid glass.
+    rims: RefCell<Option<[CompositionLinearGradientBrush; 2]>>,
+    bend: RefCell<Option<Rc<Bend>>>,
+    /// Only on glass that has been liquid.
+    rings: RefCell<Option<Rings>>,
     /// Blurs what other glass of the same window shows underneath.
     frost: RefCell<Option<SpriteVisual>>,
     /// Only on glass the pointer has been over.
@@ -223,6 +239,9 @@ impl Glass {
             fade_until: Cell::new(None),
             finish: Cell::new(Finish::Full),
             tints: RefCell::new(None),
+            rims: RefCell::new(None),
+            bend: RefCell::new(None),
+            rings: RefCell::new(None),
             frost: RefCell::new(None),
             shine: RefCell::new(None),
         })
@@ -348,14 +367,17 @@ impl Glass {
             Ok(b)
         };
         self.tints.replace(Some([tint(1.0)?, tint(BREATH)?]));
-        self.wear(self.finish.get())?;
-
         let rim = c.CreateLinearGradientBrush()?;
         rim.SetStartPoint(Vector2 { X: 0.0, Y: 0.0 })?;
         rim.SetEndPoint(Vector2 { X: 0.0, Y: 1.0 })?;
         rim.ColorStops()?.Append(&c.CreateColorGradientStopWithOffsetAndColor(0.0, ui_color(p.rim))?)?;
         rim.ColorStops()?.Append(&c.CreateColorGradientStopWithOffsetAndColor(1.0, ui_color(p.rim.alpha(p.rim.a * 0.3)))?)?;
-        self.rim.Shapes()?.GetAt(0)?.cast::<CompositionSpriteShape>()?.SetStrokeBrush(&rim)?;
+        self.rims.replace(Some([rim, bend::rim(c)?]));
+        if let Some(r) = self.rings.take() {
+            self.tint.Parent()?.Children()?.Remove(&r.visual)?;
+        }
+        self.bend.replace(s.bend.clone());
+        self.wear(self.finish.get())?;
 
         self.shade(s, false)
     }
@@ -368,13 +390,33 @@ impl Glass {
     }
     fn wear(&self, f: Finish) -> Result<()> {
         // Hidden and not faded: `strip` has the opacity.
-        self.backdrop.SetIsVisible(f != Finish::Clear)?;
+        self.backdrop.SetIsVisible(!f.open())?;
         self.rim.SetIsVisible(f != Finish::Flat)?;
         self.shadow.SetIsVisible(f == Finish::Full)?;
-        match &*self.tints.borrow() {
-            Some([whole, breath]) => self.tint.SetBrush(if f == Finish::Clear { breath } else { whole }),
-            None => Ok(()),
+        if let Some([usual, liquid]) = &*self.rims.borrow() {
+            self.rim.Shapes()?.GetAt(0)?.cast::<CompositionSpriteShape>()?.SetStrokeBrush(if f == Finish::Liquid { liquid } else { usual })?;
         }
+        if let Some([whole, breath]) = &*self.tints.borrow() {
+            self.tint.SetBrush(if f.open() { breath } else { whole })?;
+        }
+        self.flow(f)
+    }
+    /// The bent edge, which is only made for glass that shows it.
+    fn flow(&self, f: Finish) -> Result<()> {
+        let mut rings = self.rings.borrow_mut();
+        if let (Finish::Liquid, None, Some(b)) = (f, &*rings, &*self.bend.borrow()) {
+            let r = b.rings(|e| self.expr(e))?;
+            r.visual.SetOpacity(if self.bare.get() { 0.0 } else { 1.0 })?;
+            self.tint.Parent()?.Children()?.InsertBelow(&r.visual, &self.tint)?;
+            *rings = Some(r);
+        }
+        let Some(r) = &*rings else { return Ok(()) };
+        r.visual.SetIsVisible(f == Finish::Liquid)?;
+        if f == Finish::Liquid {
+            let s = self.target();
+            r.fit(s.radius.min(s.rect.h / 2.0).min(s.rect.w / 2.0))?;
+        }
+        Ok(())
     }
     /// The shadow of an island that lies `flat` in the bar, or of a panel above everything.
     pub fn shade(&self, s: &GlassStyle, flat: bool) -> Result<()> {
@@ -433,7 +475,8 @@ impl Glass {
             }
             drive(&self.gfx.compositor, &self.props, NAMES[i], a, target[i], spring, now)?;
         }
-        Ok(())
+        drop(vals);
+        self.flow(self.finish.get())
     }
     /// Where it is on screen right now.
     pub fn shape(&self, now: Instant) -> Shape {
@@ -522,6 +565,9 @@ impl Glass {
         let to = if bare { 0.0 } else { 1.0 };
         for v in [&self.backdrop, &self.tint, &self.shadow] {
             fade(v, None, to, time, Duration::ZERO)?;
+        }
+        if let Some(r) = &*self.rings.borrow() {
+            fade(&r.visual, None, to, time, Duration::ZERO)?;
         }
         fade(&self.rim, None, to, time, Duration::ZERO)
     }

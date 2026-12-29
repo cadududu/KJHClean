@@ -665,6 +665,7 @@ pub fn glass_name(g: Glass) -> &'static str {
         Glass::Solid => tr("Solid"),
         Glass::Flat => tr("Flat frosted"),
         Glass::Clear => tr("Crystal"),
+        Glass::Liquid => tr("Liquid"),
     }
 }
 /// Each in its own words, so that it can be found by whoever does not understand the one that is on.
@@ -731,11 +732,11 @@ fn miniature(ui: &mut Ui, r: Rect, s: &Skin) {
     let bar = rect(r.x + 10.0, y, r.w - 20.0, high);
     let glass = match s.glass {
         Glass::Solid => c.solid,
-        Glass::Clear => c.tint.0.alpha(c.tint.0.a * smooth_compose::glass::BREATH),
+        Glass::Clear | Glass::Liquid => c.tint.0.alpha(c.tint.0.a * smooth_compose::glass::BREATH),
         _ => c.tint.0,
     };
     let deep = match s.shadow {
-        _ if matches!(s.glass, Glass::Flat | Glass::Clear) => 0.0,
+        _ if matches!(s.glass, Glass::Flat | Glass::Clear | Glass::Liquid) => 0.0,
         Shadow::Off => 0.0,
         Shadow::Soft => 0.12,
         Shadow::Strong => 0.28,
@@ -873,6 +874,9 @@ fn rows(l: &mut List, p: Page, part: Facet) {
                 l.choice(tr("Background"), tr("Live blurs what is behind; wallpaper costs less"), glass_name(cfg.look.glass), Menu::Glass);
                 if cfg.look.glass == Glass::Clear {
                     l.note(tr("The bar shows what is behind it without blur, so how well the words can be read depends on that. Panels stay blurred."));
+                }
+                if cfg.look.glass == Glass::Liquid {
+                    l.note(tr("Clear in the middle, and the edge bends the wallpaper like a lens. It uses a little more memory. Panels stay blurred."));
                 }
                 if let Some(q) = l.row(tr("Tint"), tr("How strongly the glass is coloured"), 230.0) {
                     let r = rect(q.right() - 220.0, q.cy() - 15.0, 220.0, 30.0);
