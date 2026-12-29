@@ -474,6 +474,28 @@ impl List<'_, '_, '_> {
             }
         }
     }
+    /// The looks of Quick settings side by side, each as a small picture of itself.
+    fn quick_looks(&mut self) {
+        let line = self.a.cut_top(248.0).inset(0.0, 4.0);
+        if self.dry {
+            return;
+        }
+        let (now, c) = (self.ui.st.cfg.home.quick, self.ui.c);
+        for (look, r) in QuickLook::ALL.iter().copied().zip(line.columns(QuickLook::ALL.len(), 8.0)) {
+            let on = look == now;
+            let name = quick_look_name(look);
+            self.ui.p.fill(r, 14.0, c.card);
+            let mut q = r.inset(6.0, 6.0);
+            let picture = q.cut_top(200.0);
+            self.ui.p.fill(picture, 10.0, c.solid);
+            super::quick::preview(self.ui, picture, look);
+            self.ui.center(name, q, 13.0, if on { 600 } else { 400 }, c.text);
+            if on {
+                self.ui.p.stroke(r.inset(1.0, 1.0), 13.0, 2.0, c.accent);
+            }
+            self.ui.spot(r, name, 14.0, Act::Set(Rc::new(move |c| c.home.quick = look))).role = Role::Radio(on);
+        }
+    }
     fn pick(&mut self, title: &str, sub: &str, items: &[Pick]) {
         if !self.wanted(title, sub, &items.iter().map(|i| i.0).collect::<Vec<_>>()) {
             return;
@@ -681,6 +703,15 @@ fn ready_name(n: usize) -> &'static str {
     ];
     all.get(n).copied().unwrap_or_default()
 }
+fn quick_look_name(l: QuickLook) -> &'static str {
+    match l {
+        QuickLook::Lines => tr("Lines"),
+        QuickLook::Before => tr("As before"),
+        QuickLook::Blocks => tr("Blocks"),
+        QuickLook::Shapes => tr("Shapes"),
+    }
+}
+
 /// A desktop with the bar on it, as this theme shows it: in the style, with the corners and as thick as it is.
 fn miniature(ui: &mut Ui, r: Rect, s: &Skin) {
     use smooth_core::color::{rgb, Palette};
@@ -953,6 +984,8 @@ fn rows(l: &mut List, p: Page, part: Facet) {
             }
         }
         Page::Home => {
+            l.section(tr("Style of Quick settings"));
+            l.quick_looks();
             l.section(tr("Pill"));
             l.pick(tr("Music buttons"), tr("Rest the pointer on the song"), picks!(cfg.bar.music_keys, bar.music_keys; tr("Off") => 0, "1 s" => 1, "2 s" => 2, "3 s" => 3));
             l.toggle(tr("Card with the cover"), tr("A click on the song opens a large cover, its buttons and the volume"), cfg.home.player, |c| c.home.player ^= true);
@@ -968,9 +1001,6 @@ fn rows(l: &mut List, p: Page, part: Facet) {
             l.toggle(tr("Colour from the album cover"), "", cfg.look.album_colour, |c| c.look.album_colour ^= true);
             l.section(tr("What the pill opens"));
             l.toggle(tr("Everything in one menu"), tr("Copied items, to-dos, notifications and calendar next to Quick settings"), cfg.home.joined, |c| c.home.joined ^= true);
-            l.toggle(tr("Quick settings as before"), tr("The look they had up to version 0.5.38"), cfg.home.quick == QuickLook::Before, |c| {
-                c.home.quick = if c.home.quick == QuickLook::Before { QuickLook::Lines } else { QuickLook::Before }
-            });
             let flip = |f: fn(&mut Config)| Act::Set(Rc::new(f));
             l.grid(vec![
                 (tr("Music"), cfg.home.media, flip(|c| c.home.media ^= true)),

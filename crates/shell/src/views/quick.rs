@@ -45,13 +45,7 @@ pub fn brightness(st: &State, ctx: Ctx) -> Option<&smooth_platform::power::Scree
 pub fn size(st: &State, ctx: Ctx, q: Quick) -> (f32, f32) {
     let joined = q == Quick::Main && st.joined(ctx.w);
     let h = match q {
-        Quick::Main if st.cfg.home.quick == QuickLook::Before => PAD * 2.0 + super::quick_before::height(st, ctx),
-        Quick::Main => {
-            let levels = 1.0 + brightness(st, ctx).is_some() as u8 as f32;
-            let rows = st.background().len().div_ceil(TRAY_COLS) as f32;
-            let tray = if rows > 0.0 { RULE + 26.0 + rows * TRAY_ROW } else { 0.0 };
-            PAD * 2.0 + 4.0 * ROW + RULE + levels * LEVEL + RULE + 2.0 * TOOL + tray + RULE + FOOT
-        }
+        Quick::Main => PAD * 2.0 + height(st, ctx, st.cfg.home.quick),
         Quick::Wifi | Quick::Bluetooth => 440.0,
         Quick::Sound => (PAD * 2.0 + 48.0 + 28.0 + st.sound.devices.len() as f32 * 44.0 + 44.0 + st.sound.sessions.len().max(1) as f32 * 56.0).min(620.0),
         Quick::Power => PAD * 2.0 + 48.0 + if st.battery.is_some() { 76.0 } else { 0.0 } + if st.mode.is_some() { 28.0 + 40.0 + 12.0 } else { 0.0 } + 28.0 + st.plans.len() as f32 * 42.0 + 44.0,
@@ -96,23 +90,22 @@ fn head(ui: &mut Ui, a: &mut Rect, title: &str, switch: Option<(bool, Act)>) {
 }
 
 /// A line of a list, as in the panels of the other islands: what it is on the left, how it is on the right.
-#[allow(clippy::too_many_arguments)]
-fn row(ui: &mut Ui, mut r: Rect, glyph: char, title: &str, sub: &str, on: bool, act: Act, switch: Option<Act>) {
+fn row(ui: &mut Ui, mut r: Rect, l: Link) {
     let c = ui.c;
-    ui.spot(r, &format!("{title}: {sub}"), 12.0, act);
+    ui.spot(r, &format!("{}: {}", l.title, l.sub), 12.0, l.open);
     r = r.inset(8.0, 0.0);
-    ui.p.icon(glyph, r.cut_left(20.0), 16.0, if on { c.accent } else { c.dim });
+    ui.p.icon(l.glyph, r.cut_left(20.0), 16.0, if l.on { c.accent } else { c.dim });
     r.cut_left(12.0);
     // The arrows and the switches stand below each other.
     let end = r.cut_right(42.0);
-    match switch {
-        Some(act) => ui.toggle(end, on, title, act),
+    match l.flip {
+        Some(act) => ui.toggle(end, l.on, l.title, act),
         None => ui.p.icon(g::RIGHT, rect(end.right() - 16.0, end.y, 16.0, end.h), 11.0, c.faint),
     }
     r.cut_right(10.0);
-    let w = ui.p.measure(title, 13.0, 600) + 12.0;
-    ui.text(title, r.cut_left(w), 13.0, 600, c.text);
-    ui.right(sub, r, 12.5, 400, c.dim);
+    let w = ui.p.measure(l.title, 13.0, 600) + 12.0;
+    ui.text(l.title, r.cut_left(w), 13.0, 600, c.text);
+    ui.right(l.sub, r, 12.5, 400, c.dim);
 }
 
 /// The icon, a line to drag and the number. The icon of the volume also mutes it.
@@ -168,24 +161,31 @@ pub fn mode_name(m: Mode) -> &'static str {
     }
 }
 
-fn main(ui: &mut Ui, mut a: Rect) {
-    if ui.st.cfg.home.quick == QuickLook::Before {
-        return super::quick_before::main(ui, a);
-    }
-    let (st, c) = (ui.st, ui.c);
+/// A connection or a device: what it is, how it is, and where it leads.
+pub struct Link<'a> {
+    pub glyph: char,
+    pub title: &'a str,
+    pub sub: &'a str,
+    pub on: bool,
+    pub open: Act,
+    /// Those that can be switched on and off.
+    pub flip: Option<Act>,
+}
+/// Network, Bluetooth, sound and power, the same in every look.
+pub fn links(st: &State) -> [Link<'_>; 4] {
     let n = &st.net;
     let page = |q| Act::Open(What::Quick(q));
     let name = if n.name.is_empty() { tr("Not connected") } else { &n.name };
-    match n.wifi {
+    let net = match n.wifi {
         Some(on) if n.wireless || n.name.is_empty() => {
-            let glyph = if on { net_glyph(st) } else { g::WIFI[0] };
-            row(ui, a.cut_top(ROW), glyph, "Wi-Fi", if on { name } else { tr("Off") }, on, page(Quick::Wifi), Some(Act::Wifi(!on)))
+            let (glyph, sub) = if on { (net_glyph(st), name) } else { (g::WIFI[0], tr("Off")) };
+            Link { glyph, title: "Wi-Fi", sub, on, open: page(Quick::Wifi), flip: Some(Act::Wifi(!on)) }
         }
         w => {
-            let act = if w.is_some() { page(Quick::Wifi) } else { Act::Url("ms-settings:network".into()) };
-            row(ui, a.cut_top(ROW), net_glyph(st), tr("Network"), name, n.online, act, None)
+            let open = if w.is_some() { page(Quick::Wifi) } else { Act::Url("ms-settings:network".into()) };
+            Link { glyph: net_glyph(st), title: tr("Network"), sub: name, on: n.online, open, flip: None }
         }
-    }
+    };
     let bt = n.bluetooth.unwrap_or(false);
     let sub = match n.devices.iter().find(|d| d.connected) {
         _ if n.bluetooth.is_none() => tr("Not available"),
@@ -193,48 +193,45 @@ fn main(ui: &mut Ui, mut a: Rect) {
         Some(d) => &d.name,
         None => tr("On"),
     };
-    row(ui, a.cut_top(ROW), g::BLUETOOTH, "Bluetooth", sub, bt, page(Quick::Bluetooth), n.bluetooth.map(|_| Act::Bluetooth(!bt)));
+    let blue = Link { glyph: g::BLUETOOTH, title: "Bluetooth", sub, on: bt, open: page(Quick::Bluetooth), flip: n.bluetooth.map(|_| Act::Bluetooth(!bt)) };
     let out = st.sound.devices.iter().find(|d| d.id == st.sound.device);
-    let glyph = if out.is_some_and(|d| d.headphones) { g::HEADPHONES } else { g::SPEAKER };
-    row(ui, a.cut_top(ROW), glyph, tr("Sound"), out.map_or(tr("No output"), |d| &d.name), !st.sound.muted && out.is_some(), page(Quick::Sound), None);
+    let sound = Link {
+        glyph: if out.is_some_and(|d| d.headphones) { g::HEADPHONES } else { g::SPEAKER },
+        title: tr("Sound"),
+        sub: out.map_or(tr("No output"), |d| &d.name),
+        on: !st.sound.muted && out.is_some(),
+        open: page(Quick::Sound),
+        flip: None,
+    };
     let plan = st.mode.map(mode_name).or(st.plans.iter().find(|p| p.active).map(|p| p.name.as_str())).unwrap_or("");
     let saver = st.battery.is_some_and(|b| b.saver) || st.mode == Some(Mode::Efficiency);
-    row(ui, a.cut_top(ROW), if saver { g::LEAF } else { g::SPEED }, tr("Power"), plan, saver, page(Quick::Power), None);
-    rule(ui, &mut a);
+    let power = Link { glyph: if saver { g::LEAF } else { g::SPEED }, title: tr("Power"), sub: plan, on: saver, open: page(Quick::Power), flip: None };
+    [net, blue, sound, power]
+}
 
-    if let Some(s) = brightness(st, ui.ctx) {
-        level(ui, a.cut_top(LEVEL), s.level, g::SUN, tr("Brightness"), Slide::Brightness(s.monitor), None);
-    }
-    let muted = st.sound.muted;
-    level(ui, a.cut_top(LEVEL), if muted { 0.0 } else { st.sound.volume }, volume_glyph(st), tr("Volume"), Slide::Volume, Some(muted));
-    rule(ui, &mut a);
-
+/// Four switches and then four that only lead somewhere.
+pub fn tools(st: &State, dark: bool) -> [(char, &'static str, Option<bool>, Act); 8] {
     let focus = st.timer.as_ref().is_some_and(|t| t.focus);
-    let dark = c.dark;
-    let switches: [(char, &str, bool, Act); 4] = [
-        (g::BELL, tr("Quiet"), st.cfg.alerts.do_not_disturb, Act::Set(Rc::new(|c| c.alerts.do_not_disturb ^= true))),
-        (g::HIDE, tr("Presentation"), st.presenting(), Act::Set(Rc::new(|c| c.alerts.presenting ^= true))),
-        (g::FOCUS, tr("Focus"), focus, if focus { Act::TimerStop } else { Act::Focus }),
-        (
-            g::BRUSH,
-            if dark { tr("Dark") } else { tr("Light") },
-            dark,
-            Act::Set(Rc::new(move |c| c.look.theme = if dark { smooth_core::config::Theme::Light } else { smooth_core::config::Theme::Dark })),
-        ),
-    ];
-    for ((glyph, label, on, act), r) in switches.into_iter().zip(a.cut_top(TOOL).columns(4, 0.0)) {
-        tool(ui, r, glyph, label, Some(on), act);
-    }
-    let shortcuts: [(char, &str, Act); 4] = [
-        (g::PICTURE, tr("Screenshot"), Act::Url("ms-screenclip:".into())),
-        (g::PICKER, tr("Colour picker"), Act::ColorPicker),
-        (g::NIGHT, tr("Night light"), Act::Url("ms-settings:nightlight".into())),
-        (g::CAST, tr("Cast"), Act::Url("ms-settings-connectabledevices:devicediscovery".into())),
-    ];
-    for ((glyph, label, act), r) in shortcuts.into_iter().zip(a.cut_top(TOOL).columns(4, 0.0)) {
-        tool(ui, r, glyph, label, None, act);
-    }
+    let theme = Act::Set(Rc::new(move |c| c.look.theme = if dark { smooth_core::config::Theme::Light } else { smooth_core::config::Theme::Dark }));
+    [
+        (g::BELL, tr("Quiet"), Some(st.cfg.alerts.do_not_disturb), Act::Set(Rc::new(|c| c.alerts.do_not_disturb ^= true))),
+        (g::HIDE, tr("Presentation"), Some(st.presenting()), Act::Set(Rc::new(|c| c.alerts.presenting ^= true))),
+        (g::FOCUS, tr("Focus"), Some(focus), if focus { Act::TimerStop } else { Act::Focus }),
+        (g::BRUSH, if dark { tr("Dark") } else { tr("Light") }, Some(dark), theme),
+        (g::PICTURE, tr("Screenshot"), None, Act::Url("ms-screenclip:".into())),
+        (g::PICKER, tr("Colour picker"), None, Act::ColorPicker),
+        (g::NIGHT, tr("Night light"), None, Act::Url("ms-settings:nightlight".into())),
+        (g::CAST, tr("Cast"), None, Act::Url("ms-settings-connectabledevices:devicediscovery".into())),
+    ]
+}
 
+/// How tall the end of the page is: the programs in the background and the last line.
+pub fn end_height(st: &State) -> f32 {
+    let rows = st.background().len().div_ceil(TRAY_COLS) as f32;
+    (if rows > 0.0 { RULE + 26.0 + rows * TRAY_ROW } else { 0.0 }) + RULE + FOOT
+}
+pub fn end(ui: &mut Ui, mut a: Rect) {
+    let (st, c) = (ui.st, ui.c);
     let icons = st.background();
     if !icons.is_empty() {
         rule(ui, &mut a);
@@ -273,6 +270,64 @@ fn main(ui: &mut Ui, mut a: Rect) {
         foot.cut_left(5.0);
         ui.text(&format!("{} {}", st.app_name(m), tr("is listening")), foot, 12.0, 400, c.text);
     }
+}
+
+/// How tall the first page is in one of its looks, without the edges of the panel.
+fn height(st: &State, ctx: Ctx, look: QuickLook) -> f32 {
+    let light = brightness(st, ctx).is_some();
+    match look {
+        QuickLook::Before => super::quick_before::height(st, ctx),
+        QuickLook::Lines => 4.0 * ROW + RULE + (1.0 + light as u8 as f32) * LEVEL + RULE + 2.0 * TOOL + end_height(st),
+        QuickLook::Blocks => super::quick_blocks::height(light) + end_height(st),
+        QuickLook::Shapes => super::quick_shapes::HEIGHT + end_height(st),
+    }
+}
+
+/// A small picture of the first page in one of its looks, with what it would show now. What does not fit is cut off.
+pub fn preview(ui: &mut Ui, r: Rect, look: QuickLook) {
+    let (st, ctx) = (ui.st, ui.ctx);
+    let high = height(st, ctx, look) + PAD * 2.0;
+    let k = r.w / W;
+    ui.p.clip(r);
+    ui.p.miniature(rect(r.x, r.y, r.w, high * k), k, |p| {
+        let mut small = Ui::new(p, st, ctx);
+        let a = small.p.area().inset(PAD, PAD);
+        page(&mut small, a, look);
+    });
+    ui.p.unclip();
+}
+
+fn main(ui: &mut Ui, a: Rect) {
+    page(ui, a, ui.st.cfg.home.quick);
+}
+fn page(ui: &mut Ui, a: Rect, look: QuickLook) {
+    match look {
+        QuickLook::Before => super::quick_before::main(ui, a),
+        QuickLook::Lines => lines(ui, a),
+        QuickLook::Blocks => super::quick_blocks::main(ui, a),
+        QuickLook::Shapes => super::quick_shapes::main(ui, a),
+    }
+}
+
+fn lines(ui: &mut Ui, mut a: Rect) {
+    let st = ui.st;
+    for l in links(st) {
+        row(ui, a.cut_top(ROW), l);
+    }
+    rule(ui, &mut a);
+    if let Some(s) = brightness(st, ui.ctx) {
+        level(ui, a.cut_top(LEVEL), s.level, g::SUN, tr("Brightness"), Slide::Brightness(s.monitor), None);
+    }
+    let muted = st.sound.muted;
+    level(ui, a.cut_top(LEVEL), if muted { 0.0 } else { st.sound.volume }, volume_glyph(st), tr("Volume"), Slide::Volume, Some(muted));
+    rule(ui, &mut a);
+    let mut all = tools(st, ui.c.dark).into_iter();
+    for _ in 0..2 {
+        for (r, (glyph, label, on, act)) in a.cut_top(TOOL).columns(4, 0.0).into_iter().zip(all.by_ref()) {
+            tool(ui, r, glyph, label, on, act);
+        }
+    }
+    end(ui, a);
 }
 
 fn wifi(ui: &mut Ui, mut a: Rect) {

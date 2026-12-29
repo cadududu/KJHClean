@@ -114,9 +114,12 @@ pub fn run(args: &[String]) -> Result<()> {
             Some("motion") => Facet::Motion,
             _ => Facet::Themes,
         };
-        if has("before") {
-            st.cfg.home.quick = QuickLook::Before;
-        }
+        st.cfg.home.quick = match val("quick") {
+            Some("before") => QuickLook::Before,
+            Some("blocks") => QuickLook::Blocks,
+            Some("shapes") => QuickLook::Shapes,
+            _ => QuickLook::Lines,
+        };
         st.cfg.home.joined = !has("apart");
         if has("nameless") {
             st.cfg.general.name.clear();
