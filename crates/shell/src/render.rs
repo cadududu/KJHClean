@@ -152,7 +152,7 @@ fn pick(st: &mut State, name: &str) -> Option<Vec<What>> {
         }
         "bar-more" => {
             use Island::*;
-            st.cfg.bar.order = vec![Downloads, Volume, Battery, Clocks, Status, Pill, Apps, Tray, Agenda, Todo, Timer];
+            st.cfg.bar.order = vec![Volume, Battery, Clocks, Downloads, Status, Pill, Apps, Tray, Agenda, Todo, Timer];
             st.code = None;
             // There is no picture for this one here.
             st.cfg.bar.order.retain(|i| *i != Island::Wallpaper);
