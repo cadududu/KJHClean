@@ -414,6 +414,8 @@ pub struct Home {
     pub media: bool,
     /// A click on the song opens a card with its cover instead of the whole panel.
     pub player: bool,
+    /// The cover fills that whole card, behind the words and the buttons.
+    pub backdrop: bool,
     pub timer: bool,
     pub stash: bool,
     pub todo: bool,
@@ -602,7 +604,7 @@ impl Default for Bar {
 }
 impl Default for Home {
     fn default() -> Self {
-        Self { media: true, player: true, timer: true, stash: true, todo: true, notifications: true, calendar: true, lyrics: false, focus_minutes: 25 }
+        Self { media: true, player: true, backdrop: false, timer: true, stash: true, todo: true, notifications: true, calendar: true, lyrics: false, focus_minutes: 25 }
     }
 }
 impl Default for WeatherCfg {

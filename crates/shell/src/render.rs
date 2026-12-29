@@ -170,6 +170,10 @@ fn pick(st: &mut State, name: &str) -> Option<Vec<What>> {
         }
         "home" => What::Home,
         "music" => What::Music,
+        "music-full" => {
+            st.cfg.home.backdrop = true;
+            What::Music
+        }
         "music-plain" => {
             // A player without a cover, and with little to offer.
             st.cover = None;

@@ -702,3 +702,5 @@ Shuffle = Вперемешку
 Repeat = Повтор
 Repeat this song = Повтор песни
 Sound output = Вывод звука
+Cover as the background = Обложка как фон
+It fills the whole card, behind the buttons = Занимает всю карточку, позади кнопок

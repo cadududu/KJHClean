@@ -58,25 +58,32 @@ pub fn draw(ui: &mut Ui) {
 
     // The cover runs to the edges and melts into the ground below.
     ui.p.fill(all, q, base);
-    let top = rect(0.0, 0.0, all.w, all.w.min(all.h));
-    match &st.cover {
-        Some(k) => ui.p.image(&k.1, top, q, 1.0),
-        None => {
-            let tint = super::bar::music_color(st);
-            ui.p.fill_gradient(top, q, &[(0.0, base.mix(tint, 0.55)), (1.0, base)], false);
-            let free = rect(0.0, 0.0, all.w, all.h - WORDS - sung(st));
-            ui.picture(&IconRef::App(t.app.clone()), free.center(96.0, 96.0));
-        }
-    }
     let words = all.h - WORDS - sung(st);
-    // All of it is gone before its lower corners begin to round.
-    let end = (words + 14.0).min(top.bottom() - q);
-    let from = (words - 180.0).max(0.0);
-    let fade = rect(0.0, from, all.w, (end - from).max(1.0));
-    let melt = [(0.0, 0.0), (0.25, 0.1), (0.5, 0.42), (0.75, 0.82), (1.0, 1.0)].map(|(at, a)| (at, base.alpha(a)));
-    ui.p.fill_gradient(fade, 0.0, &melt, false);
-    // What is left of the cover under the words.
-    ui.p.fill(rect(0.0, fade.bottom() - 0.5, all.w, all.h - fade.bottom() + 0.5 - q), 0.0, base);
+    if let Some(k) = st.cover.as_ref().filter(|_| st.cfg.home.backdrop) {
+        // All of it can be seen, but the words still have to stand out from the brightest cover.
+        ui.p.image(&k.1, all, q, 1.0);
+        let veil = [(0.0, 0.18), (0.35, 0.3), (0.62, 0.68), (1.0, 0.84)].map(|(at, a)| (at, base.alpha(a)));
+        ui.p.fill_gradient(all, q, &veil, false);
+    } else {
+        let top = rect(0.0, 0.0, all.w, all.w.min(all.h));
+        match &st.cover {
+            Some(k) => ui.p.image(&k.1, top, q, 1.0),
+            None => {
+                let tint = super::bar::music_color(st);
+                ui.p.fill_gradient(top, q, &[(0.0, base.mix(tint, 0.55)), (1.0, base)], false);
+                let free = rect(0.0, 0.0, all.w, all.h - WORDS - sung(st));
+                ui.picture(&IconRef::App(t.app.clone()), free.center(96.0, 96.0));
+            }
+        }
+        // All of it is gone before its lower corners begin to round.
+        let end = (words + 14.0).min(top.bottom() - q);
+        let from = (words - 180.0).max(0.0);
+        let fade = rect(0.0, from, all.w, (end - from).max(1.0));
+        let melt = [(0.0, 0.0), (0.25, 0.1), (0.5, 0.42), (0.75, 0.82), (1.0, 1.0)].map(|(at, a)| (at, base.alpha(a)));
+        ui.p.fill_gradient(fade, 0.0, &melt, false);
+        // What is left of the cover under the words.
+        ui.p.fill(rect(0.0, fade.bottom() - 0.5, all.w, all.h - fade.bottom() + 0.5 - q), 0.0, base);
+    }
 
     let name = st.player().map(|id| st.app_name(&id)).unwrap_or_default();
     if !name.is_empty() {

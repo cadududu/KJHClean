@@ -702,3 +702,5 @@ Shuffle = 随机播放
 Repeat = 重复播放
 Repeat this song = 单曲循环
 Sound output = 声音输出
+Cover as the background = 以封面为背景
+It fills the whole card, behind the buttons = 铺满整张卡片，位于按钮后面

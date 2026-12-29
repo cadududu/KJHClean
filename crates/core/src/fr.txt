@@ -702,3 +702,5 @@ Shuffle = Lecture aléatoire
 Repeat = Répéter
 Repeat this song = Répéter le morceau
 Sound output = Sortie audio
+Cover as the background = Pochette en arrière-plan
+It fills the whole card, behind the buttons = Elle remplit toute la carte, derrière les boutons
