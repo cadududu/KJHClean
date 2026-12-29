@@ -8,6 +8,7 @@ pub mod date;
 pub mod downloads;
 pub mod dress;
 pub mod edit;
+pub mod family;
 pub mod feeds;
 pub mod gadgets;
 pub mod heat;

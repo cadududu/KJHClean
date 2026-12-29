@@ -1,5 +1,23 @@
 # Mudanças
 
+## KJH Clean 0.5.44
+
+### Novo
+
+- **Baterias em anéis.** A ilha da bateria dos aparelhos agora mostra até três anéis, cada um com o desenho do aparelho e quanto falta, e um "+1" quando há
+  mais. Um clique abre todos, com o nome de cada um.
+- Além dos aparelhos Bluetooth, entram a bateria do notebook, os controles de Xbox, os aparelhos com receptor USB da Logitech e os de qualquer marca que
+  informem a bateria do jeito padrão. Os outros com receptor próprio, como muitos da HyperX e da MCHOSE, ainda ficam de fora.
+- Os da Logitech e os de receptor USB ainda não foram testados com aparelhos de verdade. Se algum faltar ou mostrar um número errado, conte para nós com o
+  modelo exato.
+- A ilha continua desligada de fábrica, e desligada não lê nada. Para ligar: *Configurações → Ilhas* e arraste a bateria dos aparelhos para a barra. Tudo é
+  lido no seu PC. Nada é gravado nem enviado, e o que você digita nunca é lido.
+
+### Corrigido
+
+- **A lista de quem mais usa memória e processador soma cada aplicativo por inteiro**, como o Gerenciador de Tarefas. As janelas internas do WhatsApp contam
+  no WhatsApp e as da Steam contam na Steam, em vez de aparecerem soltas como "msedgewebview2" e "steamwebhelper". Os jogos continuam separados da Steam.
+
 ## KJH Clean 0.5.43
 
 ### Novo

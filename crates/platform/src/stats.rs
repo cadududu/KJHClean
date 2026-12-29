@@ -1,4 +1,5 @@
 //! Processor, memory, disks, network traffic. Read only while something shows them.
+use smooth_core::family::{owner, Member};
 use std::sync::mpsc::{channel, Receiver, RecvTimeoutError};
 use std::time::{Duration, Instant};
 use windows::core::*;
@@ -117,10 +118,13 @@ impl Sampler {
         self.disks.clone()
     }
 
-    /// The hungriest programs, processes of one program added together.
+    /// The hungriest apps, each with its helpers added to it.
     pub fn top(&mut self, n: usize, by_memory: bool) -> Vec<Process> {
         let mut out: Vec<Process> = vec![];
         let mut seen = std::collections::HashMap::new();
+        let mut all = std::collections::HashMap::new();
+        let mut spent = vec![];
+        let windows = std::env::var("SystemRoot").unwrap_or_default().to_lowercase() + "\\";
         let (_, total) = cpu_times();
         let dt = total.saturating_sub(self.process_total).max(1);
         unsafe {
@@ -139,19 +143,27 @@ impl Sampler {
                     let used = ft(k) + ft(u);
                     let cpu = self.per_process.get(&pid).map_or(0.0, |old| used.saturating_sub(*old) as f32 / dt as f32);
                     seen.insert(pid, used);
-                    if !exe.is_empty() {
-                        match out.iter_mut().find(|o| o.exe == exe) {
-                            Some(o) => {
-                                o.cpu += cpu;
-                                o.memory += memory;
-                            }
-                            None => out.push(Process { exe, cpu, memory }),
-                        }
-                    }
+                    // These open programs of every kind, which stay on their own.
+                    let opener = pid == GetCurrentProcessId() || exe.to_lowercase().starts_with(&windows);
+                    all.insert(pid, Member { parent: e.th32ParentProcessID, exe, born: ft(a), opener });
+                    spent.push((pid, cpu, memory));
                 }
                 more = Process32NextW(s, &mut e).is_ok();
             }
             let _ = CloseHandle(s);
+        }
+        for (pid, cpu, memory) in spent {
+            let exe = &all[&owner(&all, pid)].exe;
+            if exe.is_empty() {
+                continue;
+            }
+            match out.iter_mut().find(|o| o.exe.eq_ignore_ascii_case(exe)) {
+                Some(o) => {
+                    o.cpu += cpu;
+                    o.memory += memory;
+                }
+                None => out.push(Process { exe: exe.clone(), cpu, memory }),
+            }
         }
         self.per_process = seen;
         self.process_total = total;
