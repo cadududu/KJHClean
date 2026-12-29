@@ -549,7 +549,7 @@ impl App {
             self.cancel(Tick::Stats);
         }
         // The second hand: a running timer, or a song that is being looked at.
-        let home = self.shown.panel.as_ref().is_some_and(|p| matches!(p.what, What::Home | What::Music));
+        let home = self.at_home();
         let playing = self.st.track.as_ref().is_some_and(|t| t.playing);
         let running = self.st.timer.as_ref().filter(|t| t.paused.is_none()).map(|t| t.left());
         if let Some(left) = running {
@@ -622,7 +622,7 @@ impl App {
                     self.timer_done();
                 }
                 self.dirty |= topic::TIMER;
-                if matches!(self.panel(), Some(What::Home | What::Music)) {
+                if self.at_home() {
                     self.dirty |= topic::MEDIA;
                 }
             }
@@ -1748,6 +1748,17 @@ impl App {
         self.screens.iter().find(|s| s.m.id == id)
     }
 
+    /// Home may be a part of the menu of the clock.
+    fn really(&self, what: What, monitor: isize) -> What {
+        match what {
+            What::Home if self.screen(monitor).is_some_and(|s| self.st.joined(s.ctx.w)) => What::Quick(Quick::Main),
+            w => w,
+        }
+    }
+    /// Whether the panel that is open shows what Home shows, or the song by itself.
+    fn at_home(&self) -> bool {
+        self.shown.panel.as_ref().is_some_and(|p| matches!(p.what, What::Home | What::Music) || p.what == self.really(What::Home, p.monitor))
+    }
     /// Open a panel. `from`: what it belongs to; found out when not given.
     pub fn open(&mut self, what: What, monitor: Option<isize>, from: Option<Rect>) {
         self.close_menu();
@@ -1757,6 +1768,7 @@ impl App {
             Some(p) => p.monitor,
             None => self.here(),
         });
+        let what = self.really(what, monitor);
         let island = match &what {
             What::Widget(i) => *i,
             What::Weather if self.screen(monitor).is_some_and(|s| s.island(Island::Weather).is_some()) => Island::Weather,
@@ -1844,6 +1856,8 @@ impl App {
                         self.after(Tick::Rescan, 0);
                     }
                     Quick::Main => {
+                        // It opens on this week; the whole month is one click away.
+                        (self.st.day, self.st.now, self.st.month) = (self.st.today(), util::local_now(), false);
                         let _ = self.to.net.send(net::Cmd::Refresh);
                     }
                     _ => {}
@@ -1927,6 +1941,7 @@ impl App {
     }
     /// Whether this is already open, in any of its variants.
     pub fn is_open(&self, w: &What, monitor: isize) -> bool {
+        let w = &self.really(w.clone(), monitor);
         self.shown.panel.as_ref().is_some_and(|p| p.monitor == monitor && (p.what == *w || matches!((&p.what, w), (What::Quick(_), What::Quick(_)))))
     }
 

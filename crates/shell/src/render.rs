@@ -7,7 +7,7 @@ use smooth_compose::glass::{shade, BREATH};
 use smooth_compose::{Bitmap, Finish, Gfx, Painter};
 use smooth_core::agents::{Agent, Phase};
 use smooth_core::color::{rgb, Color, Palette};
-use smooth_core::config::{Agents, Along, Config, Corners, Detailed, Edge, Folder, Glass, Island, Style};
+use smooth_core::config::{Agents, Along, Config, Corners, Detailed, Edge, Folder, Glass, Island, QuickLook, Style};
 use smooth_core::date::Date;
 use smooth_core::edit::TextBox;
 use smooth_core::feeds::{Sky, Town, Weather};
@@ -113,6 +113,10 @@ pub fn run(args: &[String]) -> Result<()> {
             Some("motion") => Facet::Motion,
             _ => Facet::Themes,
         };
+        if has("before") {
+            st.cfg.home.quick = QuickLook::Before;
+        }
+        st.cfg.home.joined = !has("apart");
         if has("nameless") {
             st.cfg.general.name.clear();
         }
@@ -159,17 +163,7 @@ fn pick(st: &mut State, name: &str) -> Option<Vec<What>> {
             st.code = None;
             // There is no picture for this one here.
             st.cfg.bar.order.retain(|i| *i != Island::Wallpaper);
-            st.tray = (0..4)
-                .map(|i| {
-                    let c = [rgb(0x5865f2), rgb(0x1db954), rgb(0xff7043), rgb(0x26c6da)][i];
-                    let [b, g, r] = [c.b, c.g, c.r].map(|v| (v * 255.0) as u8);
-                    os::tray::Icon::sample("", Pixels { w: 16, h: 16, bgra: [b, g, r, 255].repeat(256) })
-                })
-                .collect();
-            for (i, t) in st.tray.iter().enumerate() {
-                let p = t.image.clone()?;
-                st.icons.borrow_mut().insert(format!("tray:{i}"), Some(Bitmap::new(p.w, p.h, p.bgra.clone())));
-            }
+            trayed(st, 4);
             return Some(vec![]);
         }
         "call" | "call-muted" | "settings-call" => {
@@ -246,6 +240,16 @@ fn pick(st: &mut State, name: &str) -> Option<Vec<What>> {
         "windows" => What::Windows("Notes".into()),
         "carried" => What::Carried(61),
         "quick" => What::Quick(Quick::Main),
+        // A computer on a cable, without a battery, with many programs in the background.
+        "quick-desktop" => {
+            (st.battery, st.screens, st.timer) = (None, vec![], None);
+            st.month = std::env::var("KJH_MONTH").is_ok();
+            (st.net.name, st.net.wireless, st.net.wifi, st.net.bluetooth) = ("Ethernet".into(), false, None, Some(false));
+            st.sound.devices[0] = os::audio::Device { id: "a".into(), name: "LG ULTRAGEAR (NVIDIA)".into(), headphones: false };
+            st.in_use.microphone = vec!["Notes".into()];
+            trayed(st, 9);
+            What::Quick(Quick::Main)
+        }
         "wifi" => What::Quick(Quick::Wifi),
         "bluetooth" => What::Quick(Quick::Bluetooth),
         "sound" => What::Quick(Quick::Sound),
@@ -326,6 +330,24 @@ fn pick(st: &mut State, name: &str) -> Option<Vec<What>> {
             _ => return None,
         },
     }])
+}
+
+/// So many programs in the background, each a square of its own colour.
+fn trayed(st: &mut State, n: usize) {
+    let colours = [rgb(0x5865f2), rgb(0x1db954), rgb(0xff7043), rgb(0x26c6da)];
+    st.tray = colours
+        .iter()
+        .cycle()
+        .take(n)
+        .map(|c| {
+            let [b, g, r] = [c.b, c.g, c.r].map(|v| (v * 255.0) as u8);
+            os::tray::Icon::sample("", Pixels { w: 16, h: 16, bgra: [b, g, r, 255].repeat(256) })
+        })
+        .collect();
+    for (i, t) in st.tray.iter().enumerate() {
+        let picture = t.image.as_ref().map(|p| Bitmap::new(p.w, p.h, p.bgra.clone()));
+        st.icons.borrow_mut().insert(format!("tray:{i}"), picture);
+    }
 }
 
 /// Somebody has been copying for a while; the pictures are the ones Windows comes with.

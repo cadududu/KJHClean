@@ -80,6 +80,10 @@ choice!(
     Style { Islands, Strip, Bare, Classic, Line }
 );
 choice!(
+    /// How the first page of Quick settings is drawn: in thin lines, or with the tiles it had up to 0.5.38.
+    QuickLook { Lines, Before }
+);
+choice!(
     /// The corners of all glass.
     Corners { Round, Soft, Sharp }
 );
@@ -416,6 +420,11 @@ pub struct Bar {
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Home {
+    /// All of it stands next to Quick settings, in the menu of the clock, instead of opening from the pill.
+    pub joined: bool,
+    /// The timer there too, even while none is running.
+    pub joined_timer: bool,
+    pub quick: QuickLook,
     pub media: bool,
     /// A click on the song opens a card with its cover instead of the whole panel.
     pub player: bool,
@@ -610,7 +619,21 @@ impl Default for Bar {
 }
 impl Default for Home {
     fn default() -> Self {
-        Self { media: true, player: true, backdrop: false, timer: true, stash: true, todo: true, notifications: true, calendar: true, lyrics: false, focus_minutes: 25 }
+        Self {
+            joined: true,
+            joined_timer: false,
+            quick: QuickLook::Lines,
+            media: true,
+            player: true,
+            backdrop: false,
+            timer: true,
+            stash: true,
+            todo: true,
+            notifications: true,
+            calendar: true,
+            lyrics: false,
+            focus_minutes: 25,
+        }
     }
 }
 impl Default for WeatherCfg {

@@ -1,5 +1,17 @@
 # Mudanças
 
+## KJH Clean 0.5.39
+
+### Novo
+
+- **Um menu só.** Itens copiados, tarefas, notificações e calendário agora abrem ao lado do Wi-Fi, do som e do brilho, ao clicar na hora. Clicar na pílula
+  leva ao mesmo menu, e a música continua no cartão dela.
+- **Mais enxuto.** O calendário vem recolhido, e a linha do timer só aparece quando há um timer rodando.
+- **Painel rápido redesenhado**, em linhas finas, para combinar com o resto da barra.
+- Tudo já vem ligado. Para voltar ao que era, vá em *Configurações → Pílula e painel → O que a pílula abre*: desligue *Tudo em um menu só* ou ligue
+  *Configurações rápidas como antes*.
+- Em telas estreitas os dois painéis continuam separados.
+
 ## KJH Clean 0.5.38
 
 ### Novo
