@@ -131,34 +131,65 @@ jobs:
       - name: Conferir se abre
         id: abre
         run: target\release\kjh-clean.exe --version
-      - name: Passar pelo antivírus
-        timeout-minutes: 8
-        run: ./.github/testar-antivirus.ps1 target/release/kjh-clean.exe
-      - name: Testar se a barra do Windows volta
-        timeout-minutes: 8
-        run: ./.github/testar-barra.ps1 target/release/kjh-clean.exe
-      - name: Testar a recuperação de um congelamento
-        if: ${{ !cancelled() && steps.abre.outcome == 'success' }}
-        timeout-minutes: 8
-        run: ./.github/testar-congelamento.ps1 target/release/kjh-clean.exe
-      - name: Testar o Alt+Tab e travamentos
-        if: ${{ !cancelled() && steps.abre.outcome == 'success' }}
-        timeout-minutes: 8
-        run: ./.github/testar-janelas.ps1 target/release/kjh-clean.exe
-      - name: Testar o mouse na barra
-        if: ${{ !cancelled() && steps.abre.outcome == 'success' }}
-        timeout-minutes: 12
-        run: ./.github/testar-mouse.ps1 target/release/kjh-clean.exe
-      - name: Testar a instalação
-        if: ${{ !cancelled() && steps.abre.outcome == 'success' }}
-        timeout-minutes: 8
-        run: ./.github/testar-instalador.ps1 target/release/kjh-clean.exe
       - name: Guardar o programa
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: kjh-clean-x64
           path: target/release/kjh-clean.exe
           if-no-files-found: error
+
+  # O mesmo programa compilado acima, testado em várias máquinas ao mesmo tempo.
+  provas:
+    name: Programa (${{ matrix.grupo }})
+    needs: programa
+    runs-on: windows-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      # Para baixar o programa guardado acima.
+      actions: read
+    strategy:
+      fail-fast: false
+      matrix:
+        grupo: [barra, congelamento, mouse, visual]
+    steps:
+      - name: Baixar o código
+        uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+        with:
+          persist-credentials: false
+      - name: Baixar o programa
+        id: baixa
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh run download $env:GITHUB_RUN_ID --name kjh-clean-x64 --dir programa
+      - name: Passar pelo antivírus
+        if: matrix.grupo == 'barra'
+        timeout-minutes: 8
+        run: ./.github/testar-antivirus.ps1 programa/kjh-clean.exe
+      - name: Testar se a barra do Windows volta
+        if: ${{ !cancelled() && steps.baixa.outcome == 'success' && matrix.grupo == 'barra' }}
+        timeout-minutes: 8
+        run: ./.github/testar-barra.ps1 programa/kjh-clean.exe
+      - name: Testar o Alt+Tab e travamentos
+        if: ${{ !cancelled() && steps.baixa.outcome == 'success' && matrix.grupo == 'barra' }}
+        timeout-minutes: 8
+        run: ./.github/testar-janelas.ps1 programa/kjh-clean.exe
+      - name: Testar a instalação
+        if: ${{ !cancelled() && steps.baixa.outcome == 'success' && matrix.grupo == 'barra' }}
+        timeout-minutes: 8
+        run: ./.github/testar-instalador.ps1 programa/kjh-clean.exe
+      - name: Testar a recuperação de um congelamento
+        if: matrix.grupo == 'congelamento'
+        timeout-minutes: 8
+        run: ./.github/testar-congelamento.ps1 programa/kjh-clean.exe
+      - name: Testar o mouse na barra
+        if: matrix.grupo == 'mouse'
+        timeout-minutes: 12
+        run: ./.github/testar-mouse.ps1 programa/kjh-clean.exe -Parte uso
+      - name: Testar a luz e os estilos da barra
+        if: matrix.grupo == 'visual'
+        timeout-minutes: 12
+        run: ./.github/testar-mouse.ps1 programa/kjh-clean.exe -Parte visual
 
   atualizacao:
     name: Atualização
