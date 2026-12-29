@@ -321,6 +321,7 @@ mod tests {
         let (ctx, mut st) = screen(2560.0, 1440.0);
         st.cfg.bar.clocks = vec![smooth_core::config::City::Lisbon];
         st.typing = Some(smooth_platform::typing::Typing { short: "PT".into(), name: String::new() });
+        st.call = Some(smooth_platform::voice::Call { exe: r"C:\D\Discord.exe".into(), since: 0, mic_off: false, sound_off: false });
         // These have nothing to leave out while there is nothing to say.
         let bare = [Island::Battery, Island::Custom, Island::Weather, Island::Ai, Island::ScreenTime];
         for i in Island::ALL.iter().filter(|i| i.steps() > 0 && !bare.contains(i)) {
@@ -578,6 +579,21 @@ mod tests {
             }
             let (first, last) = (v[0].1, v[v.len() - 1].1);
             assert!(first.x >= MARGIN && (first.x - (w - last.right())).abs() <= 1.0, "{first:?} {last:?} on {w}");
+        }
+    }
+    #[test]
+    fn a_call_is_there_only_while_it_lasts() {
+        let sh = shared();
+        for edge in [Edge::Bottom, Edge::Left] {
+            let (mut ctx, mut st) = screen(1920.0, 1080.0);
+            st.cfg.bar.edge = edge;
+            // Nobody has it who did not put it there.
+            assert!(!st.cfg.bar.has(Island::Call));
+            st.cfg.bar.order = vec![Island::Pill, Island::Call, Island::Status];
+            let there = |st: &State, ctx: &mut Ctx| islands(st, &sh, ctx, None).iter().any(|i| i.0 == Island::Call && i.1.w > 0.0 && i.1.h > 0.0);
+            assert!(!there(&st, &mut ctx));
+            st.call = Some(smooth_platform::voice::Call { exe: r"C:\D\Discord.exe".into(), since: 0, mic_off: true, sound_off: false });
+            assert!(there(&st, &mut ctx));
         }
     }
     #[test]

@@ -43,6 +43,7 @@ pub mod topic {
     pub const VIEW: u32 = 1 << 22;
     pub const SECONDS: u32 = 1 << 23;
     pub const KEYS: u32 = 1 << 24;
+    pub const CALL: u32 = 1 << 25;
     pub const ALL: u32 = u32::MAX;
 }
 
@@ -90,6 +91,7 @@ pub fn topics(w: &What) -> u32 {
         What::Island(I::Timer) => TIMER,
         What::Island(I::Clocks) | What::Widget(I::Clocks) => CLOCK | VIEW,
         What::Island(I::Battery) => POWER,
+        What::Island(I::Call) => CALL | ICONS,
         What::Island(I::Volume) => SOUND,
         What::Island(I::Weather) => WEATHER | VIEW,
         What::Island(I::Custom) | What::Widget(I::Custom) => VIEW,

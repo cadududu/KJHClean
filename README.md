@@ -59,6 +59,8 @@ Tudo nesta lista foi feito aqui e não existia na versão do Smooth de onde part
 - **Cartão da música**: clique na música da barra para ver a capa grande, a posição, os botões e o volume. Prefere o painel completo?
   Desligue em *Configurações → Pílula e painel*. Lá também dá para usar a capa como fundo do cartão inteiro.
 - **Volume de um aplicativo só**: gire a roda do mouse sobre ele na barra. Vem desligado; ligue em *Configurações → Barra*.
+- **Chamada na barra**: no Discord, TeamSpeak, Mumble ou Zoom, uma ilha mostra o tempo e desliga o microfone ou o som. Vem desligada;
+  coloque a ilha *Chamada* na barra em *Configurações → Ilhas*.
 
 **O dia a dia**
 

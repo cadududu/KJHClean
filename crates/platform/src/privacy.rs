@@ -45,6 +45,14 @@ fn using(what: &str) -> Vec<String> {
     out
 }
 
+/// Since when a desktop program has been using the microphone, in seconds since 1970.
+pub fn since(exe: &str) -> Option<i64> {
+    let b = crate::util::reg_bytes(HKEY_CURRENT_USER, &format!("{STORE}\\microphone\\NonPackaged\\{}", exe.replace('\\', "#")), "LastUsedTimeStart")?;
+    // Windows counts tenths of microseconds since 1601.
+    let v = u64::from_le_bytes(b.try_into().ok()?);
+    (v > 0).then(|| (v / 10_000_000) as i64 - 11_644_473_600)
+}
+
 /// Reports now and on every change; sleeps in between.
 pub fn watch(post: Post<InUse>) {
     crate::util::thread("privacy", move || unsafe {

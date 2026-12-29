@@ -228,6 +228,8 @@ pub enum Island {
     Battery,
     Volume,
     Weather,
+    /// The call in Discord and the like, while there is one.
+    Call,
 }
 
 impl Island {
@@ -248,6 +250,7 @@ impl Island {
         Island::Todo,
         Island::Timer,
         Island::Clocks,
+        Island::Call,
         Island::Volume,
         Island::Weather,
         Island::Battery,

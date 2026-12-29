@@ -1,5 +1,16 @@
 # Mudanças
 
+## KJH Clean 0.5.38
+
+### Novo
+
+- **Chamada na barra.** Durante uma chamada no Discord, TeamSpeak, Mumble ou Zoom, uma ilha mostra o aplicativo e há quanto tempo ele usa o microfone. Um
+  botão desliga o microfone, outro desliga o som, e um clique no resto da ilha abre o aplicativo.
+- Vem desligada. Para usar, coloque a ilha *Chamada* na barra em *Configurações → Ilhas*. Ela só aparece durante a chamada.
+- O botão desliga o microfone no Windows, só para aquele aplicativo. Por isso, **o Discord e o TeamSpeak não mostram o ícone de mudo** para os outros:
+  eles apenas deixam de ouvir você.
+- Quando a chamada termina ou o KJH Clean fecha, o som e o microfone voltam. Nada é gravado, ouvido nem enviado, e o programa não entra na sua conta.
+
 ## KJH Clean 0.5.37
 
 ### Novo

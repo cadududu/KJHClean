@@ -172,6 +172,15 @@ fn pick(st: &mut State, name: &str) -> Option<Vec<What>> {
             }
             return Some(vec![]);
         }
+        "call" | "call-muted" | "settings-call" => {
+            use Island::*;
+            (st.code, st.pieces.chosen) = (None, Some(Call));
+            st.cfg.bar.order = vec![Pill, Apps, Call, Status];
+            let off = name == "call-muted";
+            let secs = if off { 3805 } else { 756 };
+            st.call = Some(os::voice::Call { exe: r"C:\Windows\System32\notepad.exe".into(), since: os::util::now() - secs, mic_off: off, sound_off: off });
+            return Some(if name == "settings-call" { vec![What::Settings(Page::Islands)] } else { vec![] });
+        }
         "home" => What::Home,
         "music" => What::Music,
         "music-full" => {

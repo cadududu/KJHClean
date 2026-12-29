@@ -243,6 +243,11 @@ pub enum Act {
     Focus,
     FocusFor(i64),
     TimerPause,
+    /// Bring the program with the call to the front.
+    Caller,
+    /// Its microphone, or what it plays, off or on again.
+    CallMic(bool),
+    CallSound(bool),
     TimerStop,
     Tab(Tab),
     /// Open the to-do list.
@@ -455,6 +460,7 @@ pub struct State {
     pub mode: Option<os::power::Mode>,
     pub plans: Vec<os::power::Plan>,
     pub in_use: os::privacy::InUse,
+    pub call: Option<os::voice::Call>,
     pub typing: Option<os::typing::Typing>,
     /// How far the settings were moved from the middle of the screen.
     pub moved: (f32, f32),
@@ -564,6 +570,7 @@ impl State {
             mode: None,
             plans: vec![],
             in_use: Default::default(),
+            call: None,
             typing: None,
             moved: (0.0, 0.0),
             stats: Default::default(),
@@ -674,6 +681,20 @@ impl State {
             return Some(a.id.clone());
         }
         self.wins.iter().find(|w| w.aumid == *from || same(&w.exe)).and_then(|w| self.owner.get(&w.hwnd).cloned())
+    }
+    /// The app the call is in, or its file while the app is not known.
+    pub fn caller(&self) -> Option<String> {
+        let exe = &self.call.as_ref()?.exe;
+        if let Some(id) = self.wins.iter().find(|w| w.exe.eq_ignore_ascii_case(exe)).and_then(|w| self.owner.get(&w.hwnd)) {
+            return Some(id.clone());
+        }
+        // One that is only in the background has no window.
+        let apps: Vec<(&str, &str)> = self.apps.iter().map(|a| (a.id.as_str(), a.target.as_str())).collect();
+        Some(smooth_core::tasks::match_app("", exe, &apps).map_or_else(|| exe.clone(), |i| self.apps[i].id.clone()))
+    }
+    /// How long the call has lasted, in seconds.
+    pub fn talked(&self) -> i64 {
+        self.call.as_ref().map_or(0, |c| (os::util::now() - c.since).max(0))
     }
     pub fn app_name(&self, id: &str) -> String {
         if let Some(a) = self.app(id) {
