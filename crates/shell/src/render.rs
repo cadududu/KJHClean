@@ -117,6 +117,9 @@ pub fn run(args: &[String]) -> Result<()> {
             st.cfg.general.name.clear();
         }
         st.trial = has("trial");
+        if has("mail") {
+            st.mail = vec![("ana@gmail.com".into(), os::mail::State::Connected)];
+        }
         st.cfg.alerts.presenting = has("present");
         let name = args.first().map_or("bar", |s| s.as_str());
         let Some(list) = pick(&mut st, name) else {
