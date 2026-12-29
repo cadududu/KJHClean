@@ -43,7 +43,7 @@ pub enum Msg {
     Downloads(Vec<smooth_core::downloads::Download>),
     Stats(os::stats::Stats, Option<Vec<os::stats::Process>>),
     Heat(Vec<smooth_core::heat::Part>),
-    Gadgets(Vec<os::net::Bluetooth>),
+    Gadgets(Vec<smooth_core::gadgets::Gadget>),
     Copied(Copied),
     /// The pointer moves with something dragged out of the stash.
     Dragged,
@@ -258,7 +258,7 @@ pub fn heat(link: &Link) {
 }
 pub fn gadgets(link: &Link) {
     static BUSY: AtomicBool = AtomicBool::new(false);
-    ask(link, "gadgets", &BUSY, || Msg::Gadgets(os::net::batteries()));
+    ask(link, "gadgets", &BUSY, || Msg::Gadgets(os::gadgets::read()));
 }
 
 static APPS: AtomicU64 = AtomicU64::new(0);

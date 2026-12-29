@@ -8,6 +8,7 @@ use smooth_core::color::{Color, Palette};
 use smooth_core::config::{Ai, City, Count, Detail, Detailed, Edge, Island, Part};
 use smooth_core::date::{countdown, minutes, span, Date};
 use smooth_core::downloads::Download;
+use smooth_core::gadgets::{Charge, Gadget};
 use smooth_core::heat::Sensor;
 use smooth_core::i18n::{plural, tr, weekday_short};
 use smooth_core::tasks::Entry;
@@ -174,7 +175,7 @@ fn detail(st: &State, i: Island) -> String {
         Island::Volume => percent(st.sound.volume),
         Island::Call => st.caller().map_or(String::new(), |a| format!("{}, {}", st.app_name(&a), countdown(st.talked()))),
         Island::Temperature => st.heat.iter().map(|p| format!("{} {}", part_name(p), degrees(st, p.celsius))).collect::<Vec<_>>().join(", "),
-        Island::Devices => st.gadgets.iter().map(|d| format!("{} {}%", d.name, d.battery.unwrap_or(0))).collect::<Vec<_>>().join(", "),
+        Island::Devices => st.charges().iter().map(|d| format!("{} {}", d.name, charge(d))).collect::<Vec<_>>().join(", "),
         Island::Weather => st.weather.as_ref().map_or(String::new(), |w| {
             let all = [Part::Sky, Part::Feels, Part::Range, Part::Rain, Part::Wind, Part::Humidity];
             format!("{}, {}", degrees(st, w.temp), all.into_iter().filter_map(|p| part(st, w, p)).collect::<Vec<_>>().join(", "))
@@ -328,12 +329,36 @@ pub fn part_name(p: &smooth_core::heat::Part) -> &str {
         Sensor::Board => tr("Board sensor"),
     }
 }
-/// How empty a battery is, in colour.
-pub fn charge_color(c: &Palette, percent: u8) -> Color {
-    match percent {
+/// So many batteries fit on the bar; a number stands for the rest.
+const RINGS: usize = 3;
+pub fn charge_color(c: &Palette, d: &Gadget) -> Color {
+    match (d.charge.share() * 100.0).round() as u8 {
+        _ if d.plugged => c.good,
         0..=10 => c.bad,
         11..=20 => c.warn,
         _ => c.accent,
+    }
+}
+pub fn charge(d: &Gadget) -> String {
+    match d.charge {
+        Charge::Percent(p) => format!("{p}%"),
+        Charge::Step(0) => tr("Empty").into(),
+        Charge::Step(1) => tr("Low").into(),
+        Charge::Step(2) => tr("Medium").into(),
+        Charge::Step(_) => tr("Full").into(),
+    }
+}
+pub fn gadget_glyph(k: smooth_core::gadgets::Kind) -> char {
+    use smooth_core::gadgets::Kind::*;
+    match k {
+        Laptop => g::LAPTOP,
+        Headphones => g::HEADPHONES,
+        Mouse => g::MOUSE,
+        Keyboard => g::KEYBOARD,
+        Pad => g::PAD,
+        Pen => g::PEN,
+        Phone => g::PHONE,
+        Other => g::BLUETOOTH,
     }
 }
 /// The icon font has no thermometer.
@@ -849,19 +874,28 @@ fn island(f: &mut Flow, st: &State, ctx: Ctx, i: Island) {
             }
         }
         Island::Devices => {
-            // The emptiest one needs a charger first.
-            let d = st.gadgets.first();
-            let b = d.and_then(|d| d.battery);
-            f.add(24.0, |ui, r| {
-                ui.p.ring(r.cx(), r.cy(), 11.0, 2.4, b.unwrap_or(0) as f32 / 100.0, b.map_or(c.track, |b| charge_color(&c, b)), c.track);
-                ui.p.icon(g::BLUETOOTH, r, 11.0, c.dim);
-            });
-            f.gap(8.0);
-            f.sized(&b.map_or("–".into(), |b| format!("{b}%")), "88%", 13.0, 600, c.text);
-            if small == 0 && !f.down {
-                f.gap(6.0);
-                let name: String = d.map_or(tr("Device batteries"), |d| &d.name).chars().take(16).collect();
-                f.text(name.trim(), 12.5, 400, c.dim);
+            let all = st.charges();
+            if all.is_empty() {
+                f.icon(g::BATTERY[0], 17.0, c.dim);
+                if small == 0 && !f.down {
+                    f.gap(8.0);
+                    f.text(tr("Device batteries"), 12.5, 400, c.dim);
+                }
+            }
+            for (n, d) in all.iter().take(RINGS).enumerate() {
+                f.gap(if n > 0 { 9.0 } else { 0.0 });
+                f.add(24.0, |ui, r| {
+                    ui.p.ring(r.cx(), r.cy(), 11.0, 2.4, d.charge.share(), charge_color(&c, d), c.track);
+                    ui.p.icon(gadget_glyph(d.kind), r, 11.0, c.dim);
+                });
+                if small == 0 {
+                    f.gap(if f.down { 0.0 } else { 6.0 });
+                    f.text(&charge(d), 12.5, 600, c.text);
+                }
+            }
+            if all.len() > RINGS {
+                f.gap(8.0);
+                f.text(&format!("+{}", all.len() - RINGS), 12.5, 400, c.dim);
             }
         }
         Island::Weather => weather(f, st),

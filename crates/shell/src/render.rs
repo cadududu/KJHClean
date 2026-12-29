@@ -12,6 +12,7 @@ use smooth_core::date::Date;
 use smooth_core::downloads::Download;
 use smooth_core::edit::TextBox;
 use smooth_core::feeds::{Sky, Town, Weather};
+use smooth_core::gadgets::{self, Charge, Gadget};
 use smooth_core::heat::Sensor;
 use smooth_core::ics::Event;
 use smooth_core::keys::{Combo, Shortcut, Trouble, ALT, CTRL};
@@ -701,7 +702,7 @@ fn demo(dark: bool, wall: Option<&str>, accent: Option<Color>) -> State {
         stepped: None,
     };
     let wifi = |s: &str, signal, secure, known, connected| os::net::Wifi { ssid: s.into(), signal, secure, known, connected, profile: String::new() };
-    let bt = |n: &str, connected, battery| os::net::Bluetooth { name: n.into(), connected, battery };
+    let bt = |n: &str, connected, battery| os::net::Bluetooth { name: n.into(), connected, battery, kind: Default::default() };
     st.typing = Some(os::typing::Typing { short: "PT".into(), name: "Português (Brasil)".into() });
     st.net = os::net::Net {
         online: true,
@@ -731,7 +732,13 @@ fn demo(dark: bool, wall: Option<&str>, accent: Option<Color>) -> State {
         .collect();
     let part = |k, n: &str, t| smooth_core::heat::Part::new(k, n, t).unwrap();
     st.heat = vec![part(Sensor::Graphics, "Radeon RX 7800 XT", 58.0), part(Sensor::Disk, "SSD NVMe 1 TB", 63.0), part(Sensor::Board, "", 41.0)];
-    st.gadgets = vec![bt("Mouse", true, Some(18)), bt("Fones de ouvido", true, Some(80))];
+    let gadget = |n: &str, kind, charge| Gadget { name: n.into(), kind, charge, plugged: false };
+    st.gadgets = vec![
+        gadget("Fones de ouvido", gadgets::Kind::Headphones, Charge::Percent(70)),
+        gadget("Mouse", gadgets::Kind::Mouse, Charge::Percent(18)),
+        gadget("Controle de Xbox", gadgets::Kind::Pad, Charge::Step(2)),
+        gadget("Teclado", gadgets::Kind::Keyboard, Charge::Percent(92)),
+    ];
     let utc = os::util::now();
     let note = |id, app: &str, aumid: &str, title: &str, body: &str, ago| os::notify::Note {
         id,

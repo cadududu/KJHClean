@@ -7,6 +7,8 @@ use smooth_core::date::Date;
 use smooth_core::downloads::Download;
 use smooth_core::edit::TextBox;
 use smooth_core::feeds::{Town, Weather};
+use smooth_core::gadgets::{Charge, Gadget, Kind};
+use smooth_core::i18n::tr;
 use smooth_core::ics::Event;
 use smooth_core::lyrics::Lyrics;
 use smooth_core::stash::{Sort, Stash};
@@ -496,7 +498,7 @@ pub struct State {
     pub top: Vec<os::stats::Process>,
     pub heat: Vec<smooth_core::heat::Part>,
     /// Connected devices that tell their battery.
-    pub gadgets: Vec<os::net::Bluetooth>,
+    pub gadgets: Vec<Gadget>,
 
     pub notes: Vec<os::notify::Note>,
     pub notes_denied: bool,
@@ -944,6 +946,13 @@ pub struct Pieces {
     pub undo: Vec<[Vec<smooth_core::config::Island>; 2]>,
 }
 impl State {
+    /// Everything with a battery, this computer included.
+    pub fn charges(&self) -> Vec<Gadget> {
+        let own = self.battery.map(|b| Gadget { name: tr("This PC").into(), kind: Kind::Laptop, charge: Charge::Percent(b.percent), plugged: b.plugged });
+        let mut all: Vec<_> = own.into_iter().chain(self.gadgets.iter().cloned()).collect();
+        smooth_core::gadgets::sort(&mut all);
+        all
+    }
     /// Whether the islands of the other screens are being arranged.
     pub fn arranging_other(&self) -> bool {
         self.pieces.other && self.cfg.bar.all_screens && self.cfg.bar.others.is_some()

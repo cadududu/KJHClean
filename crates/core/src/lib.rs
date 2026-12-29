@@ -9,6 +9,7 @@ pub mod downloads;
 pub mod dress;
 pub mod edit;
 pub mod feeds;
+pub mod gadgets;
 pub mod heat;
 pub mod i18n;
 pub mod ics;

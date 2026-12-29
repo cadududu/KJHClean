@@ -57,6 +57,11 @@ pub mod g {
     pub const MEMORY: char = '\u{EEA0}';
     pub const DISK: char = '\u{EDA2}';
     pub const NETWORK: char = '\u{E968}';
+    pub const LAPTOP: char = '\u{E7F8}';
+    pub const MOUSE: char = '\u{E962}';
+    pub const PAD: char = '\u{E7FC}';
+    pub const PEN: char = '\u{E76D}';
+    pub const PHONE: char = '\u{E8EA}';
     pub const HEADPHONES: char = '\u{E7F6}';
     pub const SPEAKER: char = '\u{E7F5}';
     pub const KEYBOARD: char = '\u{E765}';

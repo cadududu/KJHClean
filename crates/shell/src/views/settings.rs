@@ -955,7 +955,7 @@ fn rows(l: &mut List, p: Page, part: Facet) {
                 l.toggle(tr("Show the desktop from the corner"), tr("Click the very end of the bar"), cfg.bar.corner, |c| c.bar.corner ^= true);
             }
             l.toggle(tr("Keyboard language"), tr("When Windows has more than one. A click changes to the next"), cfg.bar.typing, |c| c.bar.typing ^= true);
-            for (i, about) in [(Island::Temperature, tr("Graphics card, SSD and board, on the bar")), (Island::Devices, tr("Bluetooth headphones, mice and keyboards, on the bar"))] {
+            for (i, about) in [(Island::Temperature, tr("Graphics card, SSD and board, on the bar")), (Island::Devices, tr("This laptop, Bluetooth devices and Xbox controllers, on the bar"))] {
                 let on = cfg.bar.order.contains(&i);
                 l.switch(island_name(i), about, on, Act::Set(Rc::new(move |c| if on { c.bar.order.retain(|x| *x != i) } else { c.bar.order.push(i) })));
             }

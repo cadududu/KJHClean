@@ -39,7 +39,7 @@ pub fn size(st: &State, ctx: Ctx, w: &What) -> (f32, f32) {
             Island::Ai => (404.0, (PAD * 2.0 + 34.0 + if plans(st).next().is_none() { 210.0 } else { plans_height(st) - 10.0 }).min(max).min(620.0)),
             Island::Github => (400.0, 260.0),
             Island::Temperature => (340.0, (PAD * 2.0 + 34.0 + if st.heat.is_empty() { 110.0 } else { st.heat.len() as f32 * GAUGE } + NOTE).min(max)),
-            Island::Devices => (340.0, (PAD * 2.0 + 34.0 + if st.gadgets.is_empty() { 110.0 } else { st.gadgets.len() as f32 * GAUGE } + NOTE).min(max)),
+            Island::Devices => (340.0, (PAD * 2.0 + 34.0 + if st.charges().is_empty() { 110.0 } else { st.charges().len().div_ceil(3) as f32 * RING } + NOTE).min(max)),
             Island::ScreenTime => (350.0, PAD * 2.0 + 40.0 + 60.0 + 118.0 + 8.0 + 6.0 * 38.0),
             Island::Wallpaper => (440.0, 460.0f32.min(max)),
             Island::Custom => (380.0, (PAD * 2.0 + 34.0 + if st.cfg.widgets.is_empty() { 96.0 } else { st.cfg.widgets.len() as f32 * 58.0 }).min(max)),
@@ -54,6 +54,8 @@ pub fn size(st: &State, ctx: Ctx, w: &What) -> (f32, f32) {
     }
 }
 
+/// A battery as a ring, three in a row.
+const RING: f32 = 122.0;
 /// A name, a number and a bar below them.
 const GAUGE: f32 = 58.0;
 /// What a panel cannot show, in up to three lines at its end.
@@ -206,14 +208,27 @@ pub fn draw(ui: &mut Ui, w: &What) {
             title(ui, &mut a, tr("Device batteries"), "");
             a.cut_top(4.0);
             let note = a.cut_bottom(NOTE);
-            for d in &st.gadgets {
-                let b = d.battery.unwrap_or(0);
-                line(ui, a.cut_top(GAUGE), &d.name, &format!("{b}%"), b as f32 / 100.0, charge_color(&c, b));
+            let all = st.charges();
+            for three in all.chunks(3) {
+                for (d, r) in three.iter().zip(a.cut_top(RING).columns(3, 8.0)) {
+                    let r = r.inset(0.0, 4.0);
+                    ui.card(r);
+                    let (x, y) = (r.cx(), r.y + 38.0);
+                    ui.p.ring(x, y, 25.0, 5.0, d.charge.share(), charge_color(&c, d), c.track);
+                    ui.p.icon(gadget_glyph(d.kind), rect(x - 12.0, y - 12.0, 24.0, 24.0), 18.0, c.text);
+                    ui.center(&charge(d), rect(r.x, r.y + 70.0, r.w, 20.0), 14.0, 600, c.text);
+                    ui.center(&d.name, rect(r.x + 6.0, r.y + 90.0, r.w - 12.0, 16.0), 11.0, 400, c.dim);
+                }
             }
-            if st.gadgets.is_empty() {
+            if all.is_empty() {
                 ui.empty(a, g::BLUETOOTH, tr("No battery to show"), tr("Connect a Bluetooth device"));
             }
-            ui.para(tr("Only Bluetooth devices tell Windows their battery. Those with a USB receiver of their own do not."), rect(note.x, note.y + 10.0, note.w, note.h - 10.0), 11.5, c.faint);
+            ui.para(
+                tr("Bluetooth devices and Xbox controllers tell Windows their battery. Others with a USB receiver of their own do not."),
+                rect(note.x, note.y + 10.0, note.w, note.h - 10.0),
+                11.5,
+                c.faint,
+            );
         }
         Island::Ai => limits(ui, a),
         Island::Github => github(ui, a),

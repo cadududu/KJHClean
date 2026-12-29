@@ -1,5 +1,6 @@
 //! Connection, Wi-Fi networks, Bluetooth.
 use crate::Post;
+use smooth_core::gadgets::Kind;
 use std::sync::mpsc::{channel, Sender};
 use std::time::Duration;
 use windows::core::*;
@@ -26,6 +27,7 @@ pub struct Bluetooth {
     pub name: String,
     pub connected: bool,
     pub battery: Option<u8>,
+    pub kind: Kind,
 }
 #[derive(Clone, Debug, PartialEq, Default)]
 pub struct Net {
@@ -197,22 +199,35 @@ fn profile(ssid: &str, password: &str) -> String {
 
 fn paired() -> Vec<Bluetooth> {
     const CONNECTED: &HSTRING = h!("System.Devices.Aep.IsConnected");
+    const MAJOR: &HSTRING = h!("System.Devices.Aep.Bluetooth.Cod.Major");
+    const MINOR: &HSTRING = h!("System.Devices.Aep.Bluetooth.Cod.Minor");
+    const LOOKS: &HSTRING = h!("System.Devices.Aep.Bluetooth.Le.Appearance");
     const BATTERY: &HSTRING = h!("{104EA319-6EE2-4701-BD47-8DDBF425BBE5} 2");
     let ask = |selector: Result<HSTRING>| -> Result<Vec<Bluetooth>> {
-        let props: windows_collections::IIterable<HSTRING> = vec![CONNECTED.clone()].into();
+        let props: windows_collections::IIterable<HSTRING> = vec![CONNECTED.clone(), MAJOR.clone(), MINOR.clone(), LOOKS.clone()].into();
         let all = DeviceInformation::FindAllAsyncAqsFilterAndAdditionalProperties(&selector?, &props)?.join()?;
         Ok(all
             .into_iter()
             .filter_map(|d| {
                 let on = d.Properties().ok()?.Lookup(CONNECTED).ok().and_then(|v| v.cast::<windows::Foundation::IReference<bool>>().ok()?.Value().ok()).unwrap_or(false);
-                Some(Bluetooth { name: d.Name().ok()?.to_string(), connected: on, battery: None })
+                let number = |k: &HSTRING| d.Properties().ok()?.Lookup(k).ok()?.cast::<windows::Foundation::IPropertyValue>().ok()?.GetUInt32().ok();
+                let kind = match number(LOOKS) {
+                    Some(a) => Kind::of_appearance(a),
+                    None => Kind::of_class(number(MAJOR).unwrap_or(0), number(MINOR).unwrap_or(0)),
+                };
+                Some(Bluetooth { name: d.Name().ok()?.to_string(), connected: on, battery: None, kind })
             })
             .collect())
     };
     let mut out = ask(BluetoothDevice::GetDeviceSelectorFromPairingState(true)).unwrap_or_default();
     for d in ask(BluetoothLEDevice::GetDeviceSelectorFromPairingState(true)).unwrap_or_default() {
         match out.iter_mut().find(|o| o.name == d.name) {
-            Some(o) => o.connected |= d.connected,
+            Some(o) => {
+                o.connected |= d.connected;
+                if o.kind == Kind::Other {
+                    o.kind = d.kind;
+                }
+            }
             None => out.push(d),
         }
     }
@@ -240,11 +255,10 @@ fn paired() -> Vec<Bluetooth> {
     out
 }
 
-/// What is connected and tells its battery, the emptiest first.
+/// What is connected and tells its battery.
 pub fn batteries() -> Vec<Bluetooth> {
     let mut all = paired();
     all.retain(|d| d.connected && d.battery.is_some());
-    all.sort_by_key(|d| d.battery);
     all
 }
 
