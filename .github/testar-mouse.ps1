@@ -531,6 +531,37 @@ foreach ($t in @{ Tema = 'dark'; Cor = '#000000'; De = 0; A = 12 }, @{ Tema = 'l
     Ver "a cor do vidro $($t.Cor) aparece na barra" { $b = Brilho $cor; $b -ge $t.De -and $b -le $t.A } { "brilho $(Brilho $cor)" }
     Start-Process $Programa '--quit' -Wait
 }
+# PROVISORIO: um player de verdade e o cartão da música.
+try {
+$som = "$env:RUNNER_TEMP\som.wav"; $n = 8000 * 200
+$w = New-Object IO.BinaryWriter ([IO.File]::Create($som))
+$w.Write([Text.Encoding]::ASCII.GetBytes('RIFF')); $w.Write([int](36 + $n)); $w.Write([Text.Encoding]::ASCII.GetBytes('WAVEfmt ')); $w.Write([int]16)
+$w.Write([int16]1); $w.Write([int16]1); $w.Write([int]8000); $w.Write([int]8000); $w.Write([int16]1); $w.Write([int16]8); $w.Write([Text.Encoding]::ASCII.GetBytes('data')); $w.Write([int]$n)
+$w.Write((New-Object byte[] $n)); $w.Close()
+$toca = @"
+[Windows.Media.Playback.MediaPlayer,Windows.Media.Playback,ContentType=WindowsRuntime] | Out-Null
+[Windows.Media.Core.MediaSource,Windows.Media.Core,ContentType=WindowsRuntime] | Out-Null
+[Windows.Media.Playback.MediaPlaybackItem,Windows.Media.Playback,ContentType=WindowsRuntime] | Out-Null
+`$i = New-Object Windows.Media.Playback.MediaPlaybackItem ([Windows.Media.Core.MediaSource]::CreateFromUri([Uri]'$som'))
+`$d = `$i.GetDisplayProperties(); `$d.Type = 'Music'; `$d.MusicProperties.Title = 'Musica de teste'; `$d.MusicProperties.Artist = 'Artista'; `$i.ApplyDisplayProperties(`$d)
+`$m = New-Object Windows.Media.Playback.MediaPlayer; `$m.Source = `$i; `$m.Play()
+1..90 | % { Start-Sleep 1; if (`$_ % 10 -eq 1) { Write-Host "player: `$(`$m.PlaybackSession.PlaybackState) `$(`$m.PlaybackSession.Position)" } }
+"@
+[IO.File]::WriteAllText("$env:RUNNER_TEMP\toca.ps1", $toca)
+$player = Start-Process powershell -ArgumentList '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', "$env:RUNNER_TEMP\toca.ps1" -NoNewWindow -PassThru; $janela = @($janela) + $player
+Start-Sleep 6
+Abrir "[home]`nplayer = true`n" "theme = `"dark`""
+Write-Host "PLAYER barra: $((Partes).Nome -join '; ')"
+$r = (Achar 'Musica de teste').R; [Mouse]::Ir([int]($r.X + 20), [int]($r.Y + $r.Height / 2)); [Mouse]::Apertar($true); [Mouse]::Apertar($false); Start-Sleep 3
+Write-Host "PLAYER cartao: $((Partes).Nome -join '; ')"
+$b = New-Object Drawing.Bitmap $tela.Width, $tela.Height; $g = [Drawing.Graphics]::FromImage($b); $g.CopyFromScreen(0, 0, 0, 0, $b.Size); $g.Dispose()
+New-Item "$env:RUNNER_TEMP\fotos" -ItemType Directory -Force | Out-Null; $b.Save("$env:RUNNER_TEMP\fotos\aberto.png"); $b.Dispose()
+ClicarEm '^(Pause|Pausar)'; Start-Sleep 2
+Write-Host "PLAYER pausado: $((Partes).Nome -join '; ')"
+$player | Stop-Process -Force; Start-Sleep 3
+Write-Host "PLAYER fechado: $((Partes).Nome -join '; ')"
+Start-Process $Programa '--quit' -Wait
+} catch { Write-Host "PLAYER falhou: $($_.Exception.Message)" }
 if ($falhas) { throw "$($falhas -join ' | ')" }
 $janela | Stop-Process -Force -ErrorAction SilentlyContinue
 $global:LASTEXITCODE = 0
