@@ -350,6 +350,8 @@ mod tests {
             can_next: true,
             can_prev: true,
             can_seek: false,
+            shuffle: None,
+            repeat: None,
             sources: 1,
         };
         st.track = Some(playing(11.7, true));
@@ -380,6 +382,8 @@ mod tests {
             can_next: true,
             can_prev: true,
             can_seek: false,
+            shuffle: None,
+            repeat: None,
             sources: 1,
         });
         assert!(st.pill() == crate::state::Pill::Media);
@@ -607,6 +611,8 @@ mod tests {
             can_next: false,
             can_prev: false,
             can_seek: false,
+            shuffle: None,
+            repeat: None,
             sources: 1,
         };
         for track in [None, Some(song)] {

@@ -57,6 +57,7 @@ O programa ainda não tem assinatura digital, então o Windows pode avisar na pr
 - **Vidro com luz**: um brilho suave acompanha o mouse no vidro e na borda. Vem desligado; ligue em *Configurações → Aparência*.
 - **Ilhas do tamanho que você quiser**: puxe a borda de uma ilha na própria barra para mostrar mais ou menos.
 - **Música sem abrir nada**: pare o mouse na música da barra para voltar, pausar ou pular.
+- **Cartão da música**: clique na música da barra para ver a capa grande, a posição, os botões e o volume. Vem desligado; ligue em *Configurações → Pílula e painel*.
 - **Volume de um aplicativo só**: gire a roda do mouse sobre ele na barra. Vem desligado; ligue em *Configurações → Barra*.
 - **Modo apresentação**: um clique nas configurações rápidas esconde notificações, itens copiados e prévias enquanto você mostra a tela.
 - **Barra em qualquer lado da tela**: embaixo, em cima, na esquerda ou na direita.

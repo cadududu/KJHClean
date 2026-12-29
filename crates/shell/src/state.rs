@@ -29,6 +29,8 @@ const AHEAD: f64 = 0.1;
 pub enum What {
     Island(Island),
     Home,
+    /// The song, with its cover.
+    Music,
     Start,
     Code,
     /// What was copied, to choose from.
