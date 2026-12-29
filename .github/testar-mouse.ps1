@@ -540,7 +540,8 @@ foreach ($junto in $true, $false) {
     Ver "o Iniciar abre com a opção $junto" { Achar $procurar } { (Partes).Nome -join '; ' }
     $campo = (Achar $procurar).R
     if ($campo) {
-        $agora = (Achar '^(Start|Iniciar)$').R; $de = if ($junto) { $botao } else { $pilula }; $x = $de.X + $de.Width / 2
+        # O menu aberto tem o mesmo nome do botão, que é o menor.
+        $agora = (Partes | Where-Object Nome -match '^(Start|Iniciar)$' | Sort-Object { $_.R.Width } | Select-Object -First 1).R; $de = if ($junto) { $botao } else { $pilula }; $x = $de.X + $de.Width / 2
         Ver "o Iniciar fica sobre o lugar de onde saiu, com a opção $junto" { $campo.X - 30 -le $x -and $x -le $campo.Right + 30 } { "campo $campo, saiu de $de" }
         if ($junto) { Ver 'a barra não sai do lugar' { [math]::Abs($agora.X - $botao.X) -lt 6 } { "$botao para $agora" } }
     }

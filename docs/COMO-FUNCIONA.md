@@ -143,6 +143,15 @@ aplicativos abertos e fixados em lugares, e a pasta fica onde estaria o primeiro
 - Se o Windows interromper o arraste, nada é agrupado.
 - Uma pasta com um aplicativo só volta a ser esse aplicativo (`Config::repair`).
 
+## Iniciar
+
+O Iniciar flutua sobre o meio da ilha dos aplicativos (`layout::start_anchor`), e o botão dele fica sempre embaixo. Com *Abrir junto do botão* desligado, ele
+volta a crescer da pílula (`overlay::grows_from`).
+
+- Os fixados são os escolhidos aqui (`bar.start_pins`). Enquanto não há nenhum, são os do menu Iniciar do Windows e, na falta deles, os da barra de tarefas.
+- `core/start.rs` separa os aplicativos das ferramentas do Windows, dos ajustes de componentes e dos desinstaladores. Eles só saem da lista: a pesquisa
+  encontra todos.
+
 ## Bandeja
 
 Os programas mandam seus ícones para a janela de classe `Shell_TrayWnd`. O KJH Clean cria uma com o mesmo nome na frente da do Explorer, lê cada pedido e
