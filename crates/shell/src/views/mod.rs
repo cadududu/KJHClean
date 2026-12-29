@@ -6,6 +6,8 @@ pub mod menu;
 pub mod music;
 pub mod quick;
 mod quick_before;
+mod quick_blocks;
+mod quick_shapes;
 pub mod settings;
 pub mod sky;
 pub mod start;

@@ -80,8 +80,9 @@ choice!(
     Style { Islands, Strip, Bare, Classic, Line }
 );
 choice!(
-    /// How the first page of Quick settings is drawn: in thin lines, or with the tiles it had up to 0.5.38.
-    QuickLook { Lines, Before }
+    /// How the first page of Quick settings is drawn: in thin lines, with the tiles it had up to 0.5.38,
+    /// with wide blocks that fill up, or with big round shapes.
+    QuickLook { Lines, Before, Blocks, Shapes }
 );
 choice!(
     /// The corners of all glass.
