@@ -1531,7 +1531,7 @@ impl App {
     pub fn refresh_apps(&mut self) {
         if self.apps_at.is_none_or(|t| t.elapsed().as_secs() > 600) {
             self.apps_at = Some(Instant::now());
-            jobs::apps(&self.link, self.st.cfg.search.windows_pins);
+            jobs::apps(&self.link);
         }
     }
     fn refresh_search(&mut self) {
@@ -2321,13 +2321,6 @@ impl App {
             self.windows();
         }
         if was.bar.pins != now.bar.pins || was.bar.start_pins != now.bar.start_pins {
-            crate::search::pins_changed(&mut self.st);
-        }
-        if now.search.windows_pins && !was.search.windows_pins {
-            self.apps_at = None;
-            self.later(Tick::Apps, 0);
-        }
-        if was.search != now.search {
             crate::search::pins_changed(&mut self.st);
         }
         if was.bar.icons != now.bar.icons || was.bar.magnify != now.bar.magnify || was.bar.reflect != now.bar.reflect {

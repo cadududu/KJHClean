@@ -736,7 +736,6 @@ fn rows(l: &mut List, p: Page) {
                 l.toggle(tr("Show the desktop from the corner"), tr("Click the very end of the bar"), cfg.bar.corner, |c| c.bar.corner ^= true);
             }
             l.toggle(tr("Keyboard language"), tr("When Windows has more than one. A click changes to the next"), cfg.bar.typing, |c| c.bar.typing ^= true);
-            l.toggle(tr("Smaller highlight under the mouse"), tr("Leaves empty bar between the icons to open its menu"), cfg.bar.snug, |c| c.bar.snug ^= true);
             for (i, about) in [(Island::Temperature, tr("Graphics card, SSD and board, on the bar")), (Island::Devices, tr("Bluetooth headphones, mice and keyboards, on the bar"))] {
                 let on = cfg.bar.order.contains(&i);
                 l.switch(island_name(i), about, on, Act::Set(Rc::new(move |c| if on { c.bar.order.retain(|x| *x != i) } else { c.bar.order.push(i) })));
@@ -837,17 +836,11 @@ fn rows(l: &mut List, p: Page) {
             );
             l.toggle(tr("Find files"), tr("Uses the index Windows already keeps"), cfg.search.files, |c| c.search.files ^= true);
             l.section(tr("Start"));
-            l.toggle(tr("Open next to its button"), tr("Off, Start opens in the middle of the bar, from the pill"), cfg.search.at_button, |c| c.search.at_button ^= true);
-            l.toggle(tr("Pins from the Windows Start menu"), tr("Off, the ones from the taskbar"), cfg.search.windows_pins, |c| c.search.windows_pins ^= true);
             if cfg.bar.start_pins.is_some() {
                 l.button(tr("Bring the pins back from Windows"), tr("Replaces the ones you chose here"), tr("Bring back"), Act::Set(Rc::new(|c| c.bar.start_pins = None)));
             }
             l.toggle(tr("Show recent files"), "", cfg.search.recent, |c| c.search.recent ^= true);
             l.toggle(tr("Show all apps"), tr("Without them only the pinned ones; search still finds everything"), cfg.search.all_apps, |c| c.search.all_apps ^= true);
-            if cfg.search.all_apps {
-                l.toggle(tr("Keep the list of apps open"), tr("Off, only your pins are there and a click brings the list"), cfg.search.list_open, |c| c.search.list_open ^= true);
-                l.toggle(tr("Windows tools in the list"), tr("Such as iSCSI Initiator and settings of codecs; search always finds them"), cfg.search.tools, |c| c.search.tools ^= true);
-            }
             l.section(tr("Good to know"));
             l.note(tr("Type a sum to calculate it, “timer 10” to start a timer, “yt”, “gh”, “wiki” or “maps” and a few words to search there."));
         }

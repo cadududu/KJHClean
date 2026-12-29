@@ -427,9 +427,6 @@ pub struct Bar {
     pub magnify: bool,
     /// The icons are mirrored under themselves, on a bar that lies.
     pub reflect: bool,
-    /// What answers to the pointer on the bar is a little smaller than its place, so that there is always some empty bar
-    /// next to it for the menu with the settings.
-    pub snug: bool,
     /// Islands can be left anywhere on the screen, and be made larger there.
     pub free: bool,
     /// Those that were. They count only while `free` is on.
@@ -498,14 +495,6 @@ pub struct SearchCfg {
     pub recent: bool,
     /// Every app below the pins in Start; without it the search still finds them.
     pub all_apps: bool,
-    /// All of them at once. Otherwise a click on their heading brings them.
-    pub list_open: bool,
-    /// Start opens next to its button. Otherwise it grows out of the pill.
-    pub at_button: bool,
-    /// Until something is pinned here, Start shows the pins of the Start menu of Windows. Otherwise those of the taskbar.
-    pub windows_pins: bool,
-    /// The tools of Windows and the settings of components among all apps.
-    pub tools: bool,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -644,7 +633,6 @@ impl Default for Bar {
             reserve_space: true,
             magnify: true,
             reflect: false,
-            snug: true,
             free: false,
             afloat: BTreeMap::new(),
             wheel: false,
@@ -684,7 +672,7 @@ impl Default for WeatherCfg {
 }
 impl Default for SearchCfg {
     fn default() -> Self {
-        Self { engine: Engine::Google, files: true, recent: true, all_apps: true, list_open: false, at_button: true, windows_pins: true, tools: false }
+        Self { engine: Engine::Google, files: true, recent: true, all_apps: true }
     }
 }
 impl Default for Alerts {
@@ -911,7 +899,7 @@ mod tests {
     #[test]
     fn islands_float_only_when_they_may() {
         let mut c = Config::parse("[bar]\n[bar.afloat.memory]\nx = 2.0\ny = 0.25\nzoom = 99.0\n[bar.afloat.pill]\nx = 0.1\n");
-        assert!(!c.bar.free && c.bar.snug, "as it comes");
+        assert!(!c.bar.free, "as it comes");
         assert_eq!(c.bar.afloat(Island::Memory), None);
         c.bar.free = true;
         assert_eq!(c.bar.afloat(Island::Memory), Some(Afloat { x: 1.0, y: 0.25, zoom: ZOOM.1 }));

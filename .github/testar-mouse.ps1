@@ -564,28 +564,25 @@ foreach ($t in @{ Tema = 'dark'; Cor = '#000000'; De = 0; A = 12 }, @{ Tema = 'l
     Ver "a cor do vidro $($t.Cor) aparece na barra" { $b = Brilho $cor; $b -ge $t.De -and $b -le $t.A } { "brilho $(Brilho $cor)" }
     Start-Process $Programa '--quit' -Wait
 }
-# O Iniciar abre logo acima do botão dele e não cobre a barra. Com a opção desligada, volta a sair da pílula.
+# O Iniciar abre logo acima do botão dele, não cobre a barra e começa só com os fixados.
 $procurar = '^(Search apps, files|Pesquisar aplicativos)'
-foreach ($junto in $true, $false) {
-    # O foco de antes já acabou: o aviso dele mudaria a barra bem na hora do clique.
-    Remove-Item "$env:KJH_HOME\timer.json" -ErrorAction SilentlyContinue
-    Abrir "[search]`nat_button = $("$junto".ToLower())`n"
-    $botao = (Achar '^(Start|Iniciar)$').R; $pilula = Pilula
-    ClicarEm '^(Start|Iniciar)$'; Start-Sleep 1
-    Ver "o Iniciar abre com a opção $junto" { Achar $procurar } { (Partes).Nome -join '; ' }
-    $campo = (Achar $procurar).R
-    if ($campo) {
-        # O menu aberto tem o mesmo nome do botão, que é o menor.
-        $agora = (Partes | Where-Object Nome -match '^(Start|Iniciar)$' | Sort-Object { $_.R.Width } | Select-Object -First 1).R; $de = if ($junto) { $botao } else { $pilula }; $x = $de.X + $de.Width / 2
-        Ver "o Iniciar fica sobre o lugar de onde saiu, com a opção $junto" { $campo.X - 30 -le $x -and $x -le $campo.Right + 30 } { "campo $campo, saiu de $de" }
-        if ($junto) { Ver 'a barra não sai do lugar' { [math]::Abs($agora.X - $botao.X) -lt 6 } { "$botao para $agora" } }
-    }
-    if ($junto) { Ver 'os fixados do Iniciar do Windows foram lidos' { (Get-Content "$env:KJH_HOME\start-layout.json" -Raw -ErrorAction SilentlyContinue) -match 'pinnedList' } }
-    # A lista de todos os aplicativos só aparece com um clique.
-    $poucos = (Partes).Count
-    if (-not $junto) { ClicarEm '^(All apps|Todos os aplicativos)$'; Start-Sleep 1; Ver 'um clique mostra todos os aplicativos' { (Partes).Count -gt $poucos + 3 } { "$poucos para $((Partes).Count)" } }
-    Start-Process $Programa '--quit' -Wait
+# O foco de antes já acabou: o aviso dele mudaria a barra bem na hora do clique.
+Remove-Item "$env:KJH_HOME\timer.json" -ErrorAction SilentlyContinue
+Abrir ''
+$botao = (Achar '^(Start|Iniciar)$').R
+ClicarEm '^(Start|Iniciar)$'; Start-Sleep 1
+Ver 'o Iniciar abre' { Achar $procurar } { (Partes).Nome -join '; ' }
+$campo = (Achar $procurar).R
+if ($campo) {
+    # O menu aberto tem o mesmo nome do botão, que é o menor.
+    $agora = (Partes | Where-Object Nome -match '^(Start|Iniciar)$' | Sort-Object { $_.R.Width } | Select-Object -First 1).R; $x = $botao.X + $botao.Width / 2
+    Ver 'o Iniciar fica sobre o botão dele' { $campo.X - 30 -le $x -and $x -le $campo.Right + 30 } { "campo $campo, saiu de $botao" }
+    Ver 'a barra não sai do lugar' { [math]::Abs($agora.X - $botao.X) -lt 6 } { "$botao para $agora" }
 }
+Ver 'os fixados do Iniciar do Windows foram lidos' { (Get-Content "$env:KJH_HOME\start-layout.json" -Raw -ErrorAction SilentlyContinue) -match 'pinnedList' }
+$poucos = (Partes).Count; ClicarEm '^(All apps|Todos os aplicativos)$'; Start-Sleep 1
+Ver 'um clique mostra todos os aplicativos' { (Partes).Count -gt $poucos + 3 } { "$poucos para $((Partes).Count)" }
+Start-Process $Programa '--quit' -Wait
 # Com os widgets livres, o da memória fica onde é solto, cresce pela lateral e volta para a barra.
 Abrir "free = true`n"
 $m = (Achar '^Mem').R; $de = @([int]($m.X + $m.Width / 2), [int]($m.Y + $m.Height / 2)); $alvo = @([int]($tela.Width * 0.3), [int]($tela.Height * 0.3))
@@ -617,15 +614,6 @@ Ver 'as outras ilhas não empurram a dock' {
     [math]::Abs(($s.X + $v[-1].R.Right) / 2 - $tela.Width / 2) -le 2
 } { (Partes | ForEach-Object { "$($_.Nome): $($_.R)" }) -join '; ' }
 Start-Process $Programa '--quit' -Wait
-# O destaque menor deixa barra vazia entre os aplicativos, e o jeito de antes continua lá.
-$largo = @{}
-foreach ($t in 'true', 'false') {
-    Abrir "snug = $t`n"
-    Ver "a barra abre com snug = $t" { Achar '^(Start|Iniciar)$' }
-    $largo[$t] = (Achar '^(Start|Iniciar)$').R.Width
-    Start-Process $Programa '--quit' -Wait
-}
-Ver 'o destaque é menor, e dá para voltar ao de antes' { $largo['true'] -gt 0 -and $largo['false'] - $largo['true'] -ge 3 } { "$($largo['true']) e $($largo['false'])" }
 if ($falhas) { throw "$($falhas -join ' | ')" }
 }
 $janela | Stop-Process -Force -ErrorAction SilentlyContinue

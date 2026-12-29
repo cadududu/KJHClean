@@ -246,7 +246,7 @@ pub fn gadgets(link: &Link) {
 
 static APPS: AtomicU64 = AtomicU64::new(0);
 /// `start`: also what is pinned in the Start menu of Windows.
-pub fn apps(link: &Link, start: bool) {
+pub fn apps(link: &Link) {
     let link = link.clone();
     let turn = APPS.fetch_add(1, SeqCst) + 1;
     thread("apps", move || {
@@ -263,10 +263,8 @@ pub fn apps(link: &Link, start: bool) {
         if APPS.load(SeqCst) == turn {
             link.send(Msg::Pins(pins));
             link.send(Msg::Apps(v));
-            if start {
-                // The first time this takes a while, so it comes last.
-                link.send(Msg::StartPins(os::apps::start_pins()));
-            }
+            // The first time this takes a while, so it comes last.
+            link.send(Msg::StartPins(os::apps::start_pins()));
         }
     });
 }

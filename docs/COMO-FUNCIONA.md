@@ -164,8 +164,7 @@ aplicativos abertos e fixados em lugares, e a pasta fica onde estaria o primeiro
 
 ## Iniciar
 
-O Iniciar flutua sobre o meio da ilha dos aplicativos (`layout::start_anchor`), e o botão dele fica sempre embaixo. Com *Abrir junto do botão* desligado, ele
-volta a crescer da pílula (`overlay::grows_from`).
+O Iniciar flutua sobre o meio da ilha dos aplicativos (`layout::start_anchor`), e o botão dele fica sempre embaixo.
 
 - Os fixados são os escolhidos aqui (`bar.start_pins`). Enquanto não há nenhum, são os do menu Iniciar do Windows e, na falta deles, os da barra de tarefas.
   Quem os escreve é o próprio Windows, com o mesmo componente do comando `Export-StartLayout` (`platform/apps.rs`).

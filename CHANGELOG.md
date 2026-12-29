@@ -6,7 +6,6 @@
 
 - **Iniciar do seu jeito.** O Iniciar abre no meio da dock, logo acima do botão, e mostra os aplicativos que você tinha fixado no Iniciar do Windows, na mesma
   ordem. A lista com todos os aplicativos fica a um clique, e as ferramentas do Windows saíram dela.
-- Já vem ligado. Para voltar ao que era, vá em *Configurações → Iniciar e pesquisa*.
 - **Temperatura do hardware.** Uma ilha mostra a peça mais quente, e um clique abre todas: placa de vídeo, SSD e, quando o PC informa, o sensor da placa-mãe.
   O processador não aparece porque ler a temperatura dele exige um driver, e o KJH Clean não instala nenhum.
 - **Bateria dos aparelhos.** Outra ilha mostra o fone, mouse ou teclado Bluetooth com menos carga, e um clique abre todos. Aparelhos com receptor USB próprio
@@ -22,7 +21,6 @@
 
 - **Destaque menor ao passar o mouse.** A sombra e a área que recebe o clique ficaram menores nos aplicativos e nas ilhas. Sobra um espaço vazio entre os ícones
   para clicar com o botão direito e abrir as configurações.
-- Já vem ligado. Para voltar ao de antes, desligue *Configurações → Barra → Destaque menor ao passar o mouse*.
 
 ### Corrigido
 

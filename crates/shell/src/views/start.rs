@@ -17,18 +17,13 @@ const LINE: f32 = 34.0;
 pub fn pinned(st: &State) -> Vec<String> {
     match &st.cfg.bar.start_pins {
         Some(p) => p.clone(),
-        None if st.cfg.search.windows_pins && !st.windows_pins.is_empty() => st.windows_pins.clone(),
+        None if !st.windows_pins.is_empty() => st.windows_pins.clone(),
         None => st.pins().to_vec(),
     }
 }
 /// The apps listed below the pins.
 fn listed(st: &State) -> Vec<&smooth_platform::apps::App> {
-    let cfg = &st.cfg.search;
-    st.apps.iter().filter(|a| cfg.all_apps && (cfg.tools || !a.tool)).collect()
-}
-/// Whether they are on show, or only the heading that brings them.
-fn unfolded(st: &State) -> bool {
-    st.cfg.search.list_open || st.all_apps
+    st.apps.iter().filter(|a| st.cfg.search.all_apps && !a.tool).collect()
 }
 fn searching(st: &State) -> bool {
     !st.draft(Field::Search).trim().is_empty()
@@ -46,12 +41,12 @@ pub fn size(st: &State, ctx: Ctx) -> (f32, f32) {
     // Pins, recent files and the beginning of all apps, so that it is clear there is more below.
     let apps = match listed(st).is_empty() {
         true => 0.0,
-        false if unfolded(st) => 34.0 + 2.4 * TILE,
+        false if st.all_apps => 34.0 + 2.4 * TILE,
         false => 34.0,
     };
     let list = 30.0 + pins * TILE + if recent > 0.0 { 34.0 + recent * 48.0 } else { 0.0 } + apps;
-    // Next to its button it leaves the bar free.
-    let (wide, high) = if st.cfg.search.at_button { crate::layout::free(st, ctx) } else { (ctx.w, ctx.h - 24.0) };
+    // It leaves the bar free.
+    let (wide, high) = crate::layout::free(st, ctx);
     (640.0f32.min(wide), (PAD + 48.0 + 12.0 + list + 10.0 + 40.0 + PAD).min(high))
 }
 
@@ -71,7 +66,7 @@ pub fn draw(ui: &mut Ui) {
         + if recent(st) > 0 { 34.0 + recent(st).div_ceil(2) as f32 * 48.0 } else { 0.0 }
         + match listed(st).len() {
             0 => 0.0,
-            n if unfolded(st) => 34.0 + n.div_ceil(COLS) as f32 * TILE,
+            n if st.all_apps => 34.0 + n.div_ceil(COLS) as f32 * TILE,
             _ => 34.0,
         };
     ui.out.body = Some((a, list));
@@ -142,15 +137,13 @@ pub fn body(ui: &mut Ui) {
     // The list takes a moment after the start.
     let apps = listed(st);
     if !apps.is_empty() {
-        let mut r = a.cut_top(34.0);
-        if !st.cfg.search.list_open {
-            r = r.cut_left(ui.p.measure(tr("All apps"), 13.0, 600) + 44.0);
-            ui.spot(r.inset(0.0, 3.0), tr("All apps"), 9.0, Act::AllApps).role = Role::Toggle(st.all_apps);
-            ui.p.icon(g::DOWN, r.cut_right(24.0), 9.0, c.dim);
-        }
+        // Only the heading, until a click brings the list.
+        let mut r = a.cut_top(34.0).cut_left(ui.p.measure(tr("All apps"), 13.0, 600) + 44.0);
+        ui.spot(r.inset(0.0, 3.0), tr("All apps"), 9.0, Act::AllApps).role = Role::Toggle(st.all_apps);
+        ui.p.icon(g::DOWN, r.cut_right(24.0), 9.0, c.dim);
         ui.text(tr("All apps"), r.inset(6.0, 0.0), 13.0, 600, c.dim);
     }
-    if !unfolded(st) {
+    if !st.all_apps {
         return;
     }
     for row in apps.chunks(COLS) {
