@@ -698,3 +698,5 @@ At both ends, the pill stays in the middle = Nas pontas, a pílula fica no meio
 Both ends = Pontas
 Everything in one menu = Tudo em um menu só
 Copied items, to-dos, notifications and calendar next to Quick settings = Copiados, tarefas, notificações e calendário ao lado das configurações rápidas
+Quick settings as before = Configurações rápidas como antes
+The look they had up to version 0.5.38 = O visual que elas tinham até a versão 0.5.38

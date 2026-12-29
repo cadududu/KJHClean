@@ -698,3 +698,5 @@ At both ends, the pill stays in the middle = 选择两端时，胶囊留在中�
 Both ends = 两端
 Everything in one menu = 全部放在一个菜单
 Copied items, to-dos, notifications and calendar next to Quick settings = 复制内容、待办、通知和日历显示在快速设置旁边
+Quick settings as before = 快速设置恢复旧样式
+The look they had up to version 0.5.38 = 0.5.38 及之前版本的外观

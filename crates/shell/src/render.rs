@@ -112,6 +112,7 @@ pub fn run(args: &[String]) -> Result<()> {
             Some("motion") => Facet::Motion,
             _ => Facet::Themes,
         };
+        st.cfg.home.old_quick = has("before");
         st.cfg.home.joined = !has("apart");
         if has("nameless") {
             st.cfg.general.name.clear();

@@ -4,6 +4,7 @@ pub mod clips;
 pub mod home;
 pub mod menu;
 pub mod quick;
+mod quick_before;
 pub mod settings;
 pub mod sky;
 pub mod start;

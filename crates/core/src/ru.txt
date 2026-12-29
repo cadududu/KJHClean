@@ -698,3 +698,5 @@ At both ends, the pill stays in the middle = По краям капсула в �
 Both ends = По краям
 Everything in one menu = Всё в одном меню
 Copied items, to-dos, notifications and calendar next to Quick settings = Скопированное, дела, уведомления и календарь рядом с быстрыми настройками
+Quick settings as before = Быстрые настройки как раньше
+The look they had up to version 0.5.38 = Вид, который был до версии 0.5.38

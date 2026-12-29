@@ -698,3 +698,5 @@ At both ends, the pill stays in the middle = 両端にすると、ピルは中�
 Both ends = 両端
 Everything in one menu = すべてを一つのメニューに
 Copied items, to-dos, notifications and calendar next to Quick settings = コピー、タスク、通知、カレンダーをクイック設定の横に表示
+Quick settings as before = クイック設定を以前の表示に
+The look they had up to version 0.5.38 = バージョン 0.5.38 までの見た目

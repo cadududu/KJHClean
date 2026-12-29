@@ -439,7 +439,7 @@ function Abrir($linhas, $visual = "theme = `"dark`"") {
 Conferir 'o fundo branco aparece' { (Brilho (Quadro ($meio - 50) ($tela.Height - 95) 100 30)) -gt 240 } { "brilho $(Brilho (Quadro ($meio - 50) ($tela.Height - 95) 100 30)), lugar $([Mouse]::Lugar('Fundo Branco') -join ','), em cima $([Mouse]::Em($meio, $tela.Height - 80))" }
 $pesos = @()
 foreach ($e in @{ Nome = 'islands'; Vao = $false; Ilha = $true }, @{ Nome = 'strip'; Vao = $true; Ilha = $true }, @{ Nome = 'bare'; Vao = $false; Ilha = $false }, @{ Nome = 'classic'; Vao = $true; Ilha = $true }, @{ Nome = 'line'; Vao = $true; Ilha = $true }) {
-    Abrir "style = `"$($e.Nome)`"`n"
+    Abrir "style = `"$($e.Nome)`"`n[home]`njoined = false`n"
     Ver "a barra abre no estilo $($e.Nome)" { Achar '^Mem' }
     $m = (Achar '^Mem').R; $y = [int]($m.Y + $m.Height / 2)
     $vao = Quadro ([int]$m.Right + 3) ($y - 5) 5 11; $ilha = Quadro ([int]$m.X + 3) ($y - 3) 5 7; $ponta = Quadro 0 ($y - 5) 3 11
@@ -469,7 +469,7 @@ Write-Host "::notice::Estilos: $($pesos -join ', ')"
 
 # O vidro cristal deixa ver o branco de trás, o fosco liso não, e o painel tem vidro inteiro nos dois.
 foreach ($v in @{ Nome = 'flat'; Escuro = $true }, @{ Nome = 'clear'; Escuro = $false }) {
-    Abrir '' "theme = `"dark`"`nglass = `"$($v.Nome)`""
+    Abrir "[home]`njoined = false`n" "theme = `"dark`"`nglass = `"$($v.Nome)`""
     Ver "a barra abre com o vidro $($v.Nome)" { Achar '^Mem' }
     $m = (Achar '^Mem').R; $y = [int]($m.Y + $m.Height / 2); $ilha = Quadro ([int]$m.X + 3) ($y - 3) 5 7
     Ver "$($v.Nome): o vidro da ilha" { ((Brilho $ilha) -lt 160) -eq $v.Escuro } { "brilho $(Brilho $ilha)" }
@@ -479,6 +479,15 @@ foreach ($v in @{ Nome = 'flat'; Escuro = $true }, @{ Nome = 'clear'; Escuro = $
     [Mouse]::Ir(300, 200); [Mouse]::TeclaNaBarra(0x1B)
     Ver "$($v.Nome): a barra volta a ser como era" { (Brilho $topo) -gt 180 -and ((Brilho $ilha) -lt 160) -eq $v.Escuro } { "brilho $(Brilho $topo) e $(Brilho $ilha)" }
     Start-Process $Programa '--quit' -Wait
+}
+# O menu da hora traz os dois lados juntos; com a opção desligada, a hora abre só o painel principal.
+foreach ($junto in $true, $false) {
+    Abrir "[home]`njoined = $("$junto".ToLower())`n"
+    ClicarEm '^(Home|Painel principal)$'
+    Ver "menu junto ${junto}: tem as tarefas" { Achar '^(To do|Tarefas)' } { (Partes).Nome -join '; ' }
+    Ver "menu junto ${junto}: o Bluetooth" { [bool](Achar '^Bluetooth: ') -eq $junto } { (Partes).Nome -join '; ' }
+    Ver "menu junto ${junto}: a linha do tempo" { [bool](Achar '5 min$') -ne $junto } { (Partes).Nome -join '; ' }
+    [Mouse]::TeclaNaBarra(0x1B); Start-Process $Programa '--quit' -Wait
 }
 # Separada nas pontas: um grupo em cada lado, a pílula no meio e nada entre eles.
 foreach ($e in 'islands', 'strip') {

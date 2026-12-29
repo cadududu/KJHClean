@@ -698,3 +698,5 @@ At both ends, the pill stays in the middle = En los extremos, la píldora queda 
 Both ends = Extremos
 Everything in one menu = Todo en un solo menú
 Copied items, to-dos, notifications and calendar next to Quick settings = Copiados, tareas, notificaciones y calendario junto a los ajustes rápidos
+Quick settings as before = Ajustes rápidos como antes
+The look they had up to version 0.5.38 = El aspecto que tenían hasta la versión 0.5.38

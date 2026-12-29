@@ -415,6 +415,8 @@ pub struct Home {
     pub joined: bool,
     /// The timer there too, even while none is running.
     pub joined_timer: bool,
+    /// Quick settings the way they looked before.
+    pub old_quick: bool,
     pub media: bool,
     pub timer: bool,
     pub stash: bool,
@@ -604,7 +606,7 @@ impl Default for Bar {
 }
 impl Default for Home {
     fn default() -> Self {
-        Self { joined: true, joined_timer: false, media: true, timer: true, stash: true, todo: true, notifications: true, calendar: true, lyrics: false, focus_minutes: 25 }
+        Self { joined: true, joined_timer: false, old_quick: false, media: true, timer: true, stash: true, todo: true, notifications: true, calendar: true, lyrics: false, focus_minutes: 25 }
     }
 }
 impl Default for WeatherCfg {

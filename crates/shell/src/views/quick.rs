@@ -36,7 +36,7 @@ pub fn background(ui: &mut Ui, i: usize, q: Rect) {
     s.alt = Act::TrayMenu(i);
     s.tip = Some(tip);
 }
-fn brightness(st: &State, ctx: Ctx) -> Option<&smooth_platform::power::Screen> {
+pub fn brightness(st: &State, ctx: Ctx) -> Option<&smooth_platform::power::Screen> {
     let shown = |s: &&smooth_platform::power::Screen| match st.cfg.bar.brightness {
         Light::Laptop => s.own,
         Light::Always => true,
@@ -48,6 +48,7 @@ fn brightness(st: &State, ctx: Ctx) -> Option<&smooth_platform::power::Screen> {
 pub fn size(st: &State, ctx: Ctx, q: Quick) -> (f32, f32) {
     let joined = q == Quick::Main && st.joined(ctx.w);
     let h = match q {
+        Quick::Main if st.cfg.home.old_quick => PAD * 2.0 + super::quick_before::height(st, ctx),
         Quick::Main => {
             let levels = 1.0 + brightness(st, ctx).is_some() as u8 as f32;
             let rows = st.background().len().div_ceil(TRAY_COLS) as f32;
@@ -172,6 +173,9 @@ pub fn mode_name(m: Mode) -> &'static str {
 }
 
 fn main(ui: &mut Ui, mut a: Rect) {
+    if ui.st.cfg.home.old_quick {
+        return super::quick_before::main(ui, a);
+    }
     let (st, c) = (ui.st, ui.c);
     let n = &st.net;
     let row = a.cut_top(CARD).columns(2, NEAR);
