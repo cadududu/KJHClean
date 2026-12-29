@@ -11,6 +11,8 @@ use smooth_core::{rect, Rect};
 const W: f32 = 456.0;
 const PAD: f32 = 18.0;
 const LIST: f32 = 186.0;
+/// The greeting and the time, with the air below.
+const HEAD: f32 = 62.0;
 
 fn tabs(st: &State) -> Vec<Tab> {
     let h = &st.cfg.home;
@@ -38,32 +40,65 @@ fn agenda_height(st: &State) -> f32 {
     }
 }
 
-pub fn size(st: &State, ctx: Ctx) -> (f32, f32) {
+/// Whether the song is part of it. Next to Quick settings only when it has no card of its own.
+fn song(st: &State, beside: bool) -> bool {
+    st.cfg.home.media && st.track.is_some() && !(beside && st.cfg.home.player)
+}
+/// Next to Quick settings the timer only shows while one is running, unless it is asked for.
+fn timed(st: &State, beside: bool) -> bool {
+    if beside {
+        st.cfg.home.joined_timer || st.timer.is_some()
+    } else {
+        st.cfg.home.timer
+    }
+}
+
+/// How tall everything is, without the edges of the panel. `beside`: next to Quick settings.
+fn height(st: &State, beside: bool) -> f32 {
     let h = &st.cfg.home;
-    let mut y = PAD + 50.0 + 12.0;
-    if h.media && st.track.is_some() {
+    let mut y = HEAD;
+    if song(st, beside) {
         y += if st.lyric().is_some() { 140.0 } else { 116.0 } + 10.0;
     }
-    if h.timer {
+    if timed(st, beside) {
         y += 52.0 + 10.0;
     }
     if tab(st).is_some() {
         y += 36.0 + 10.0 + LIST + 10.0;
     }
     if h.calendar {
-        y += 34.0 + 22.0 + weeks(st) as f32 * 40.0 + 8.0 + agenda_height(st) + 8.0 + 40.0 + PAD - 4.0;
+        y += 34.0 + 22.0 + weeks(st) as f32 * 40.0 + 8.0 + agenda_height(st) + 8.0 + 40.0;
     }
+    y
+}
+pub fn size(st: &State, ctx: Ctx) -> (f32, f32) {
+    let y = PAD + height(st, false) + if st.cfg.home.calendar { PAD - 4.0 } else { 0.0 };
     (W, y.min(ctx.h - 24.0))
+}
+/// How tall it would like to be next to Quick settings.
+pub fn column(st: &State) -> f32 {
+    height(st, true)
 }
 
 pub fn draw(ui: &mut Ui) {
-    let (st, c) = (ui.st, ui.c);
-    let h = &st.cfg.home;
     let mut a = ui.p.area().inset(PAD, PAD);
     let mut head = a.cut_top(50.0);
-    a.cut_top(12.0);
+    a.cut_top(HEAD - 50.0);
     let set = head.cut_right(36.0);
     ui.icon_button(set.center(34.0, 34.0), g::SETTINGS, tr("Settings"), Act::Settings);
+    greet(ui, head);
+    rest(ui, a, false, LIST);
+}
+/// The same next to Quick settings, which has the way to the settings already. The list takes up what is left over.
+pub fn beside(ui: &mut Ui, mut a: Rect) {
+    let list = (LIST + a.h - column(ui.st)).max(96.0);
+    greet(ui, a.cut_top(50.0));
+    a.cut_top(HEAD - 50.0);
+    rest(ui, a, true, list);
+}
+
+fn greet(ui: &mut Ui, mut head: Rect) {
+    let (st, c) = (ui.st, ui.c);
     let time = st.time(st.now);
     // The greeting next to it does not move with every digit.
     let w = ui.p.measure(&time, 30.0, 600).max(ui.p.measure(&st.time(20 * 3600), 30.0, 600)) + 6.0;
@@ -71,12 +106,17 @@ pub fn draw(ui: &mut Ui) {
     head.cut_right(10.0);
     ui.text(&greeting(st), rect(head.x, head.y + 2.0, head.w, 26.0), 19.0, 600, c.text);
     ui.text(&capital(&long_date(st.today())), rect(head.x, head.y + 28.0, head.w, 18.0), 12.5, 400, c.dim);
+}
 
-    if h.media && st.track.is_some() {
+/// Everything below the greeting.
+fn rest(ui: &mut Ui, mut a: Rect, beside: bool, high: f32) {
+    let st = ui.st;
+    let h = &st.cfg.home;
+    if song(st, beside) {
         media(ui, a.cut_top(if st.lyric().is_some() { 140.0 } else { 116.0 }));
         a.cut_top(10.0);
     }
-    if h.timer {
+    if timed(st, beside) {
         timer(ui, a.cut_top(52.0));
         a.cut_top(10.0);
     }
@@ -94,7 +134,7 @@ pub fn draw(ui: &mut Ui) {
             .collect();
         ui.segments(a.cut_top(36.0), &items);
         a.cut_top(10.0);
-        let mut list = a.cut_top(LIST);
+        let mut list = a.cut_top(high);
         a.cut_top(10.0);
         if on == Tab::Todo {
             ui.field(list.cut_bottom(36.0), Field::Todo, tr("Add a to-do"), Some(g::ADD), 13.0);

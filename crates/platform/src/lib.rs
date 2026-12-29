@@ -22,6 +22,7 @@ pub mod tray;
 pub mod typing;
 pub mod util;
 pub mod vault;
+pub mod voice;
 pub mod wallpaper;
 pub mod web;
 pub mod wins;

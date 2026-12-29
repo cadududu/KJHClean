@@ -103,7 +103,7 @@ impl IMMNotificationClient_Impl for Listener_Impl {
     }
 }
 
-fn enumerator() -> Result<IMMDeviceEnumerator> {
+pub(crate) fn enumerator() -> Result<IMMDeviceEnumerator> {
     unsafe { CoCreateInstance(&MMDeviceEnumerator, None, CLSCTX_ALL) }
 }
 fn devices(e: &IMMDeviceEnumerator) -> Result<Vec<Device>> {
@@ -121,8 +121,8 @@ fn devices(e: &IMMDeviceEnumerator) -> Result<Vec<Device>> {
     }
 }
 
-type Control = (IAudioSessionControl2, ISimpleAudioVolume, String);
-fn controls(d: &IMMDevice) -> Result<Vec<Control>> {
+pub(crate) type Control = (IAudioSessionControl2, ISimpleAudioVolume, String);
+pub(crate) fn controls(d: &IMMDevice) -> Result<Vec<Control>> {
     unsafe {
         let m: IAudioSessionManager2 = d.Activate(CLSCTX_ALL, None)?;
         let l = m.GetSessionEnumerator()?;

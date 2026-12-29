@@ -15,6 +15,43 @@
   a ele e voltam depois.
 - Prefere como era antes? Desligue *Configurações → Geral → Manter as configurações abertas*.
 
+## KJH Clean 0.5.39
+
+### Novo
+
+- **Um menu só.** Itens copiados, tarefas, notificações e calendário agora abrem ao lado do Wi-Fi, do som e do brilho, ao clicar na hora. Clicar na pílula
+  leva ao mesmo menu, e a música continua no cartão dela.
+- **Mais enxuto.** O calendário vem recolhido, e a linha do timer só aparece quando há um timer rodando.
+- **Painel rápido redesenhado**, em linhas finas, para combinar com o resto da barra.
+- Tudo já vem ligado. Para voltar ao que era, vá em *Configurações → Pílula e painel → O que a pílula abre*: desligue *Tudo em um menu só* ou ligue
+  *Configurações rápidas como antes*.
+- Em telas estreitas os dois painéis continuam separados.
+
+## KJH Clean 0.5.38
+
+### Novo
+
+- **Chamada na barra.** Durante uma chamada no Discord, TeamSpeak, Mumble ou Zoom, uma ilha mostra o aplicativo e há quanto tempo ele usa o microfone. Um
+  botão desliga o microfone, outro desliga o som, e um clique no resto da ilha abre o aplicativo.
+- Vem desligada. Para usar, coloque a ilha *Chamada* na barra em *Configurações → Ilhas*. Ela só aparece durante a chamada.
+- O botão desliga o microfone no Windows, só para aquele aplicativo. Por isso, **o Discord e o TeamSpeak não mostram o ícone de mudo** para os outros:
+  eles apenas deixam de ouvir você.
+- Quando a chamada termina ou o KJH Clean fecha, o som e o microfone voltam. Nada é gravado, ouvido nem enviado, e o programa não entra na sua conta.
+
+## KJH Clean 0.5.37
+
+### Novo
+
+- **Cartão da música.** Clicar na música da barra abre a capa grande, com a posição, os botões, o volume e a saída de som. Ordem aleatória e repetir aparecem
+  quando o player oferece.
+- Já vem ligado. Para voltar ao painel de antes, desligue em *Configurações → Pílula e painel → Cartão com a capa*.
+- **Capa como fundo.** A capa pode ocupar o cartão inteiro, atrás dos botões. Vem desligado, no mesmo lugar.
+- **Reflexo dos ícones.** Cada ícone da barra ganha uma cópia espelhada embaixo dele, que vai sumindo, como em uma mesa de vidro. O reflexo acompanha o
+  ícone quando ele cresce com o mouse ou pula ao abrir.
+- Vem desligado. Para ligar: *Configurações → Barra → Reflexo dos ícones*. Funciona com a barra embaixo ou em cima, em qualquer estilo; no estilo *Sem fundo*
+  ele aparece mais.
+- O reflexo usa a mesma imagem do ícone, sem guardar uma segunda cópia na memória.
+
 ## KJH Clean 0.5.36
 
 ### Novo

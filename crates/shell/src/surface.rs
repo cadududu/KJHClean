@@ -4,7 +4,7 @@ use crate::state::{Field, State, What};
 use crate::ui::{draw_sprite, Ctx, Drawn, Out, Spot, Sprite, Ui};
 use crate::views;
 use smooth_compose::glass::{fade, go, scale, zoom};
-use smooth_compose::parts::{glide, soft_edges, Caret, Frame, Lens, Marquee, Wave};
+use smooth_compose::parts::{glide, soft_edges, Caret, Frame, Lens, Marquee, Mirror, Wave};
 use smooth_compose::play;
 use smooth_compose::{Gfx, Glass, GlassStyle, Layer, Shape};
 use smooth_core::color::Color;
@@ -208,7 +208,14 @@ impl Body {
 struct Live {
     sprite: Sprite,
     pic: Option<(ContainerVisual, Layer)>,
+    mirror: Option<Mirror>,
     dot: Option<Frame>,
+}
+impl Live {
+    /// The picture, and the same one in the mirror: what happens to one happens to both.
+    fn pictures(&self) -> impl Iterator<Item = &SpriteVisual> {
+        self.pic.iter().map(|p| &p.1.visual).chain(self.mirror.iter().map(|m| &m.picture))
+    }
 }
 
 /// What can happen to a picture.
@@ -443,7 +450,7 @@ impl Page {
             let r = px(s.r, k);
             let was = old.remove(&s.key);
             let fresh = was.is_none();
-            let mut live = was.unwrap_or(Live { sprite: s.clone(), pic: None, dot: None });
+            let mut live = was.unwrap_or(Live { sprite: s.clone(), pic: None, mirror: None, dot: None });
             let q = r.w.min(r.h) / 2.0;
             match &s.draw {
                 Drawn::Dot(col) => {
@@ -459,7 +466,7 @@ impl Page {
                     d.go(r, q, cx.motion.follow(), cx.motion.content_in())?;
                 }
                 _ => {
-                    let changed = live.sprite.draw != s.draw || live.sprite.r.w != s.r.w;
+                    let changed = live.sprite.draw != s.draw || live.sprite.r.w != s.r.w || live.sprite.mirror != s.mirror;
                     if live.pic.is_none() {
                         let (holder, l) = (cx.gfx.compositor.CreateContainerVisual()?, cx.gfx.layer()?);
                         holder.Children()?.InsertAtTop(&l.visual)?;
@@ -467,6 +474,16 @@ impl Page {
                         live.pic = Some((holder, l));
                     }
                     let (holder, l) = live.pic.as_ref().unwrap();
+                    if live.sprite.mirror != s.mirror {
+                        if let Some(m) = live.mirror.take() {
+                            holder.Children()?.Remove(&m.visual)?;
+                        }
+                    }
+                    if s.mirror > 0.0 && live.mirror.is_none() {
+                        let m = Mirror::new(cx.gfx, l, s.mirror)?;
+                        holder.Children()?.InsertAtBottom(&m.visual)?;
+                        live.mirror = Some(m);
+                    }
                     if fresh || changed || l.stale() {
                         // Twice the pixels where the picture may grow.
                         let more = if s.magnify { 2.0 } else { 1.0 };
@@ -477,11 +494,16 @@ impl Page {
                         l.stretch()?;
                         l.visual.SetSize(Vector2 { X: r.w, Y: r.h })?;
                         holder.SetSize(Vector2 { X: r.w, Y: r.h })?;
+                        if let Some(m) = &live.mirror {
+                            m.size(r.w, r.h)?;
+                        }
                     }
-                    if fresh {
+                    if fresh || changed {
                         // It stands on the edge of the screen; the mark turns around its middle.
                         let (x, y) = if s.draw == Drawn::Mark { (r.w / 2.0, r.h / 2.0) } else { self.ground(cx, r) };
-                        l.visual.SetCenterPoint(Vector3 { X: x, Y: y, Z: 0.0 })?;
+                        for v in live.pictures() {
+                            v.SetCenterPoint(Vector3 { X: x, Y: y, Z: 0.0 })?;
+                        }
                     }
                     if fresh && s.magnify {
                         let (x, y) = self.ground(cx, r);
@@ -495,7 +517,9 @@ impl Page {
                     }
                     if fresh && !first {
                         fade(holder, Some(0.0), 1.0, cx.motion.content_in(), Duration::ZERO)?;
-                        scale(&l.visual, Some(0.35), 1.0, cx.motion.bounce(), Duration::ZERO)?;
+                        for v in live.pictures() {
+                            scale(v, Some(0.35), 1.0, cx.motion.bounce(), Duration::ZERO)?;
+                        }
                     }
                 }
             }
@@ -505,8 +529,10 @@ impl Page {
         let out = cx.motion.popover();
         for (_, l) in old {
             let v: Visual = match (&l.pic, &l.dot) {
-                (Some((holder, l)), _) => {
-                    zoom(&l.visual, None, 0.4, out)?;
+                (Some((holder, _)), _) => {
+                    for v in l.pictures() {
+                        zoom(v, None, 0.4, out)?;
+                    }
                     holder.cast()?
                 }
                 (_, Some(d)) => d.visual.cast()?,
@@ -538,9 +564,11 @@ impl Page {
     }
     /// Let a picture feel what happened to it.
     pub fn poke(&self, cx: &Cx, key: &str, p: Poke) -> Result<()> {
-        let Some((_, l)) = self.sprites.get(key).and_then(|l| l.pic.as_ref()) else { return Ok(()) };
+        let Some(l) = self.sprites.get(key) else { return Ok(()) };
+        l.pictures().try_for_each(|v| self.feel(cx, v.cast()?, p))
+    }
+    fn feel(&self, cx: &Cx, v: Visual, p: Poke) -> Result<()> {
         let up = if cx.st.cfg.bar.edge == Edge::Top { -cx.scale } else { cx.scale };
-        let v: Visual = l.visual.cast()?;
         match p {
             _ if cx.motion.reduced => Ok(()),
             Poke::Down => scale(&v, None, 0.8, cx.motion.feedback(), Duration::ZERO),
@@ -557,12 +585,13 @@ impl Page {
         let out = if matches!(edge, Edge::Bottom | Edge::Right) { 30.0 } else { -30.0 } * cx.scale;
         let axis = if edge.upright() { h!("Offset.X") } else { h!("Offset.Y") };
         for l in self.sprites.values().filter(|l| l.sprite.magnify) {
-            let Some((_, p)) = &l.pic else { continue };
             let far = (edge.along(l.sprite.r.cx(), l.sprite.r.cy()) - x).abs();
             let after = after + cx.motion.wave(far * 2.2);
             let on = cx.motion.emerge((1.0 - far / 400.0).max(0.0));
-            go(&p.visual, axis, on.map(|_| out), 0.0, on, after)?;
-            scale(&p.visual, on.map(|_| 0.3), 1.0, on, after)?;
+            for v in l.pictures() {
+                go(v, axis, on.map(|_| out), 0.0, on, after)?;
+                scale(v, on.map(|_| 0.3), 1.0, on, after)?;
+            }
         }
         Ok(())
     }
@@ -571,10 +600,8 @@ impl Page {
         if std::mem::replace(&mut self.turned, on) == on {
             return Ok(());
         }
-        match self.sprites.values().find(|l| l.sprite.draw == Drawn::Mark).and_then(|l| l.pic.as_ref()) {
-            Some((_, l)) => go(&l.visual, h!("RotationAngleInDegrees"), None, if on { 90.0 } else { 0.0 }, cx.motion.panel(), Duration::ZERO),
-            None => Ok(()),
-        }
+        let mark = self.sprites.values().find(|l| l.sprite.draw == Drawn::Mark);
+        mark.iter().flat_map(|l| l.pictures()).try_for_each(|v| go(v, h!("RotationAngleInDegrees"), None, if on { 90.0 } else { 0.0 }, cx.motion.panel(), Duration::ZERO))
     }
 
     /// Hover and press share the same fill. Magnified icons move instead, including Start.
