@@ -110,6 +110,7 @@ function Arrastar($de, $ate) {
 # A pílula é a mais alta.
 function Pilula { (Partes | Sort-Object { -$_.R.Height } | Select-Object -First 1).R }
 function Achar($nome) { Partes | Where-Object Nome -match $nome | Select-Object -First 1 }
+function ClicarEm($nome) { $r = (Achar $nome).R; [Mouse]::Ir([int]($r.X + $r.Width / 2), [int]($r.Y + $r.Height / 2)); Start-Sleep -Milliseconds 300; [Mouse]::Apertar($true); [Mouse]::Apertar($false); Start-Sleep 1 }
 [Mouse]::NaFrente() | Out-Null # Antes de medir a tela: é aqui que o teste passa a ver os pixels de verdade.
 $tela = [Windows.Forms.Screen]::PrimaryScreen.Bounds
 Add-Type 'using System; using System.Runtime.InteropServices; public static class Area { [StructLayout(LayoutKind.Sequential)] public struct R { public int l, t, r, b; } [DllImport("user32.dll")] static extern bool SystemParametersInfoW(uint a, uint n, out R r, uint f); public static R Livre() { R r; SystemParametersInfoW(48, 0, out r, 0); return r; } }'
@@ -280,7 +281,6 @@ $p = Start-Process $Programa -PassThru
 Conferir 'a barra abre para os atalhos' { [Mouse]::BarraVisivel() }
 Start-Sleep 5
 function CtrlAlt($v) { [Mouse]::Segurar(0xA2, $true); [Mouse]::Segurar(0xA4, $true); [Mouse]::Tecla($v); [Mouse]::Segurar(0xA4, $false); [Mouse]::Segurar(0xA2, $false) }
-function ClicarEm($nome) { $r = (Achar $nome).R; [Mouse]::Ir([int]($r.X + $r.Width / 2), [int]($r.Y + $r.Height / 2)); Start-Sleep -Milliseconds 300; [Mouse]::Apertar($true); [Mouse]::Apertar($false); Start-Sleep 1 }
 CtrlAlt 0x50
 Conferir 'um atalho do arquivo abre as configurações' { Achar '^(Shortcuts|Atalhos)$' } { (Partes).Nome -join '; ' }
 ClicarEm '^(Shortcuts|Atalhos)$'
