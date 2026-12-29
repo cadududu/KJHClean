@@ -751,5 +751,3 @@ Find a setting = Rechercher un réglage
 Clear the search = Effacer la recherche
 Minimize = Réduire
 Minimize: opening the settings again brings them back as they were = Réduire : en rouvrant les paramètres, vous les retrouvez tels quels
-Keep the settings open = Garder les paramètres ouverts
-Until you minimize or close them. Off, a click anywhere else closes them = Jusqu’à ce que vous les réduisiez ou fermiez. Désactivé, un clic ailleurs les ferme

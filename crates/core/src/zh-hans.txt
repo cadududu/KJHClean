@@ -751,5 +751,3 @@ Find a setting = 查找设置
 Clear the search = 清除搜索
 Minimize = 最小化
 Minimize: opening the settings again brings them back as they were = 最小化：再次打开设置时会恢复原样
-Keep the settings open = 保持设置窗口打开
-Until you minimize or close them. Off, a click anywhere else closes them = 直到您将其最小化或关闭。关闭此项后，点击别处即会关闭设置

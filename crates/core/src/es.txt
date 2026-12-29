@@ -751,5 +751,3 @@ Find a setting = Buscar un ajuste
 Clear the search = Borrar la búsqueda
 Minimize = Minimizar
 Minimize: opening the settings again brings them back as they were = Minimizar: al abrir de nuevo la configuración, vuelve como estaba
-Keep the settings open = Mantener abierta la configuración
-Until you minimize or close them. Off, a click anywhere else closes them = Hasta que la minimices o la cierres. Desactivado, un clic fuera la cierra

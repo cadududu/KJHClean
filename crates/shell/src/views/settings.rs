@@ -799,7 +799,6 @@ fn rows(l: &mut List, p: Page, part: Facet) {
             l.pick(tr("Clock"), "", picks!(cfg.general.clock, general.clock; tr("Automatic") => Clock::Auto, "24 h" => Clock::H24, "12 h" => Clock::H12));
             l.toggle(tr("Seconds on the clock"), tr("On the bar and in the main panel"), cfg.general.seconds, |c| c.general.seconds ^= true);
             l.toggle(tr("Week starts on Monday"), "", cfg.general.week_starts_monday, |c| c.general.week_starts_monday ^= true);
-            l.toggle(tr("Keep the settings open"), tr("Until you minimize or close them. Off, a click anywhere else closes them"), cfg.general.settings_stay, |c| c.general.settings_stay ^= true);
             l.section(tr("Start button"));
             let own = cfg.bar.icons.get(START).map(|s| s.as_str());
             l.pick(

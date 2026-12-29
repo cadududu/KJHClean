@@ -751,5 +751,3 @@ Find a setting = Найти настройку
 Clear the search = Очистить поиск
 Minimize = Свернуть
 Minimize: opening the settings again brings them back as they were = Свернуть: при следующем открытии настройки вернутся такими же
-Keep the settings open = Не закрывать настройки
-Until you minimize or close them. Off, a click anywhere else closes them = Пока вы их не свернёте. Иначе их закрывает щелчок в другом месте

@@ -1821,7 +1821,7 @@ impl App {
 
     /// The settings are open, and stay that way until somebody minimises or closes them.
     pub fn stays(&self) -> bool {
-        self.st.cfg.general.settings_stay && matches!(self.panel(), Some(What::Settings(_)))
+        matches!(self.panel(), Some(What::Settings(_)))
     }
     /// Close what is open because something else was clicked.
     pub fn give_way(&mut self) {

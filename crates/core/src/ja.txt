@@ -751,5 +751,3 @@ Find a setting = 設定を検索
 Clear the search = 検索をクリア
 Minimize = 最小化
 Minimize: opening the settings again brings them back as they were = 最小化：設定をもう一度開くと元の状態で戻ります
-Keep the settings open = 設定を開いたままにする
-Until you minimize or close them. Off, a click anywhere else closes them = 最小化するか閉じるまで。オフの場合は外側をクリックすると閉じます

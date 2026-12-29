@@ -27,7 +27,6 @@
 
 - **As configurações não fecham mais com um clique fora.** Elas ficam na tela até você minimizar ou fechar. Se abrir o Iniciar ou outro painel, elas dão lugar
   a ele e voltam depois.
-- Prefere como era antes? Desligue *Configurações → Geral → Manter as configurações abertas*.
 
 ## KJH Clean 0.5.39
 
