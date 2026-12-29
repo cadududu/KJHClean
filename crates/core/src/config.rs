@@ -234,6 +234,8 @@ pub enum Island {
     Weather,
     /// The call in Discord and the like, while there is one.
     Call,
+    /// Only there while something is coming down.
+    Downloads,
 }
 
 impl Island {
@@ -262,6 +264,7 @@ impl Island {
         Island::Cpu,
         Island::Disk,
         Island::Network,
+        Island::Downloads,
         Island::ScreenTime,
         Island::Wallpaper,
         Island::Ai,

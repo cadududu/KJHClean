@@ -5,6 +5,7 @@ pub mod codes;
 pub mod config;
 pub mod convert;
 pub mod date;
+pub mod downloads;
 pub mod dress;
 pub mod edit;
 pub mod feeds;

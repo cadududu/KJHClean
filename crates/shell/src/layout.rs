@@ -239,7 +239,12 @@ pub fn note(st: &State, sh: &Shared, ctx: Ctx, from: Rect) -> Option<(Rect, Opti
     st.card()?;
     let (s, n) = (note::size(st, sh), note::count_size(st, sh));
     let beside = if st.stacked() == 0 { 0.0 } else { n.0 + note::COUNT_GAP };
-    let all = above(st, ctx, from, (s.0 + beside, s.1), 10.0);
+    let mut all = above(st, ctx, from, (s.0 + beside, s.1), 10.0);
+    // A tall panel leaves no room above it, but there is some next to it.
+    if !st.cfg.bar.edge.upright() && all.y < from.bottom() && from.y < all.bottom() && from.x - 10.0 - all.w >= MARGIN {
+        all.x = from.x - 10.0 - all.w;
+        all.y = if st.cfg.bar.edge == Edge::Top { from.y } else { from.bottom() - all.h };
+    }
     // On the side of the bar.
     let y = if st.cfg.bar.edge == Edge::Top { all.y } else { all.bottom() - n.1 };
     Some((rect(all.x, all.y, s.0, s.1), (beside > 0.0).then(|| rect(all.right() - n.0, y, n.0, n.1))))
@@ -333,7 +338,7 @@ mod tests {
         st.typing = Some(smooth_platform::typing::Typing { short: "PT".into(), name: String::new() });
         st.call = Some(smooth_platform::voice::Call { exe: r"C:\D\Discord.exe".into(), since: 0, mic_off: false, sound_off: false });
         // These have nothing to leave out while there is nothing to say.
-        let bare = [Island::Battery, Island::Custom, Island::Weather, Island::Ai, Island::ScreenTime];
+        let bare = [Island::Downloads, Island::Battery, Island::Custom, Island::Weather, Island::Ai, Island::ScreenTime];
         for i in Island::ALL.iter().filter(|i| i.steps() > 0 && !bare.contains(i)) {
             let mut was = f32::MAX;
             for n in 0..=i.steps() {
@@ -620,7 +625,7 @@ mod tests {
         let mut st = screen(0.0, 0.0).1;
         st.cfg.bar.order = Island::ALL.to_vec();
         // Nothing to show, no island.
-        assert!(!bar::present(&st, Island::Tray) && !bar::present(&st, Island::Battery));
+        assert!(!bar::present(&st, Island::Tray) && !bar::present(&st, Island::Battery) && !bar::present(&st, Island::Downloads));
         for w in [1920.0, 1366.0, 1080.0, 800.0] {
             let mut ctx = screen(w, 900.0).0;
             let v = islands(&st, &sh, &mut ctx, None);

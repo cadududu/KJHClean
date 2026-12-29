@@ -418,6 +418,9 @@ impl List<'_, '_, '_> {
                 self.ui.icon_button(q.cut_right(34.0).center(32.0, 32.0), gl, what, Act::Arrange(i, Some(to))).detail = island_name(i).into();
             }
         }
+        if i == Island::Downloads {
+            self.note(tr("It is on the bar only while something is coming down."));
+        }
         // Down the side of a screen all of them are as wide as the bar.
         if i.steps() > 0 && !bar.edge.upright() {
             let now = bar.small(i);
@@ -761,6 +764,7 @@ pub fn island_name(i: Island) -> &'static str {
         Island::Cpu => tr("Processor"),
         Island::Disk => tr("Disks"),
         Island::Network => tr("Network"),
+        Island::Downloads => tr("Downloads"),
         Island::Ai => tr("AI limits"),
         Island::Github => "GitHub",
         Island::ScreenTime => tr("Screen time"),

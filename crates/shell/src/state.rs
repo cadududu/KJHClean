@@ -4,6 +4,7 @@ use smooth_core::agents::{Agent, Phase};
 use smooth_core::color::{Color, Palette};
 use smooth_core::config::{Agents, Config, Island};
 use smooth_core::date::Date;
+use smooth_core::downloads::Download;
 use smooth_core::edit::TextBox;
 use smooth_core::feeds::{Town, Weather};
 use smooth_core::ics::Event;
@@ -468,6 +469,7 @@ pub struct State {
     /// Title/artist/duration the lyrics belong to; stale answers are dropped.
     pub lyrics_for: String,
     pub readings: Vec<Reading>,
+    pub downloads: Vec<Download>,
     pub device: Option<DeviceToast>,
     pub cover: Option<(Arc<Pixels>, Rc<Bitmap>, Option<Color>)>,
     pub levels: [f32; os::audio::BANDS],
@@ -578,6 +580,7 @@ impl State {
             lyrics: None,
             lyrics_for: String::new(),
             readings: vec![],
+            downloads: vec![],
             device: None,
             cover: None,
             levels: Default::default(),

@@ -89,6 +89,7 @@ pub mod g {
     pub const CAST: char = '\u{EC15}';
     pub const PICKER: char = '\u{EF3C}';
     pub const ACCESS: char = '\u{E776}';
+    pub const DOWNLOAD: char = '\u{E74B}';
     pub const SAVE: char = '\u{E74E}';
     pub const EDIT: char = '\u{E70F}';
     pub const KEY: char = '\u{E8D7}';

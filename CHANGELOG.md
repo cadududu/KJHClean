@@ -1,6 +1,6 @@
 # Mudanças
 
-## KJH Clean 0.5.48
+## KJH Clean 0.5.42
 
 ### Novo
 
@@ -8,6 +8,20 @@
   aparecem juntas, prontas para mudar ali mesmo. Dá para começar a escrever direto, ou usar <kbd>Ctrl</kbd>+<kbd>F</kbd>. Acentos e maiúsculas não importam.
 - O que você pesquisa não é gravado nem enviado.
 - **Botão de minimizar nas configurações**, ao lado do X. Ao abrir de novo, elas voltam na mesma página e com a mesma pesquisa.
+- **Downloads na barra.** Uma ilha com um anel que se enche mostra quanto já chegou e a velocidade. Clique nela para ver cada arquivo com nome, tamanho e
+  de onde vem; clique em um arquivo para abrir a pasta dele. Ela só aparece enquanto algo está sendo baixado.
+- Funciona com Chrome, Edge, Brave, Vivaldi, Opera e com a Steam. No Firefox aparecem o tamanho e a velocidade, mas não a porcentagem, porque ele não
+  informa o tamanho final. Torrents ainda não aparecem.
+- Vem desligada, e desligada não lê nada. Para ligar: *Configurações → Ilhas* e arraste *Downloads* para a barra.
+- Tudo é lido no seu PC, sem abrir o histórico do navegador. Nada é gravado nem enviado, e no modo apresentação os nomes ficam escondidos.
+- **As notificações aparecem perto do relógio.** Cada uma sobe em um cartão próprio, com o ícone grande, o nome do aplicativo e o texto, e some sozinha. A
+  pílula continua livre para a música e o timer.
+- **Botões na notificação.** Aparecem os botões do próprio aplicativo, como *Marcar como lida*, quando ele deixa outro programa usá-los. *Responder* abre a
+  conversa no aplicativo. Sem botões próprios, aparece *Abrir*.
+- **Tempo que falta e contador.** Um anel em volta do X mostra quanto falta para ela sumir, e o tempo não acaba com o mouse em cima. Ao lado, um contador
+  mostra quantas notificações há daquele aplicativo.
+- Para voltar ao de antes: *Configurações → Notificações → Onde → Na pílula*.
+- Tudo é lido no seu PC, na lista que o Windows já guarda. Nada é gravado nem enviado.
 
 ### Melhorado
 
@@ -51,19 +65,6 @@
 - Vem desligado. Para ligar: *Configurações → Barra → Reflexo dos ícones*. Funciona com a barra embaixo ou em cima, em qualquer estilo; no estilo *Sem fundo*
   ele aparece mais.
 - O reflexo usa a mesma imagem do ícone, sem guardar uma segunda cópia na memória.
-
-## KJH Clean (próxima versão)
-
-### Novo
-
-- **As notificações aparecem perto do relógio.** Cada uma sobe em um cartão próprio, com o ícone grande, o nome do aplicativo e o texto, e some sozinha. A
-  pílula continua livre para a música e o timer.
-- **Botões na notificação.** Aparecem os botões do próprio aplicativo, como *Marcar como lida*, quando ele deixa outro programa usá-los. *Responder* abre a
-  conversa no aplicativo. Sem botões próprios, aparece *Abrir*.
-- **Tempo que falta e contador.** Um anel em volta do X mostra quanto falta para ela sumir, e o tempo não acaba com o mouse em cima. Ao lado, um contador
-  mostra quantas notificações há daquele aplicativo.
-- Para voltar ao de antes: *Configurações → Notificações → Onde → Na pílula*.
-- Tudo é lido no seu PC, na lista que o Windows já guarda. Nada é gravado nem enviado.
 
 ## KJH Clean 0.5.36
 
