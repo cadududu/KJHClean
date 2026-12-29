@@ -94,6 +94,7 @@ pub enum Page {
     Ai,
     Weather,
     Feeds,
+    Mail,
     Privacy,
     About,
 }
@@ -107,8 +108,23 @@ pub enum Facet {
     Motion,
 }
 impl Page {
-    pub const ALL: [Page; 14] =
-        [Page::General, Page::Look, Page::Bar, Page::Islands, Page::Home, Page::Windows, Page::Search, Page::Alerts, Page::Keys, Page::Ai, Page::Weather, Page::Feeds, Page::Privacy, Page::About];
+    pub const ALL: [Page; 15] = [
+        Page::General,
+        Page::Look,
+        Page::Bar,
+        Page::Islands,
+        Page::Home,
+        Page::Windows,
+        Page::Search,
+        Page::Alerts,
+        Page::Keys,
+        Page::Ai,
+        Page::Weather,
+        Page::Feeds,
+        Page::Mail,
+        Page::Privacy,
+        Page::About,
+    ];
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -126,6 +142,8 @@ pub enum Field {
     Agenda,
     Timer,
     WifiPassword,
+    MailAddress,
+    MailPassword,
     Town,
     Github,
     Calendar,
@@ -140,6 +158,13 @@ pub enum Field {
     Filter,
     /// The search in what was copied.
     Clips,
+}
+
+impl Field {
+    /// Shown as dots, never copied out, never read aloud, and gone when the panel closes.
+    pub fn secret(self) -> bool {
+        matches!(self, Field::WifiPassword | Field::MailPassword)
+    }
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -250,6 +275,8 @@ pub enum Act {
     Wifi(bool),
     Bluetooth(bool),
     Connect(String, bool),
+    /// Forget an e-mail account and its password.
+    MailRemove(String),
     Disconnect,
     Output(String),
     Mute,
@@ -441,6 +468,8 @@ pub struct State {
     /// The threads of T3 Code, once they are known.
     pub agents: Option<Vec<Agent>>,
     pub code: Option<Code>,
+    /// The e-mail accounts whose codes are offered.
+    pub mail: Vec<(String, os::mail::State)>,
     pub shot: Option<Shot>,
     pub volume_until: Option<Instant>,
     /// The app whose volume the pill shows; `None`: that of everything.
@@ -543,6 +572,7 @@ impl State {
             notes_denied: false,
             toast: None,
             code: None,
+            mail: vec![],
             shot: None,
             volume_until: None,
             volume_app: None,

@@ -1,7 +1,7 @@
 # Como o KJH Clean funciona
 
 Este é o mapa do projeto: quais são as partes, que regras as mantêm juntas e os motivos que não dá para descobrir só lendo o código.
-Quase tudo aqui vem do [Smooth](https://github.com/fursonek/smooth), o projeto original; o texto foi traduzido e atualizado com as mudanças desta versão.
+Baseado no documento de projeto do [Smooth](https://github.com/fursonek/smooth), traduzido e atualizado com o que mudou no KJH Clean.
 
 - [Regras](#regras) · [Módulos](#módulos) · [Uma tela](#uma-tela) · [Vidro](#vidro) · [Movimento](#movimento) · [Desenho](#desenho)
 - [O ciclo principal](#o-ciclo-principal) · [Teclado](#teclado) · [O que foi copiado](#o-que-foi-copiado) · [Barra do Windows](#barra-do-windows)
@@ -107,6 +107,17 @@ Colar é uma espera curta: o item vai para a área de transferência, a janela a
 *todas as teclas estão soltas*. Um Enter ainda pressionado enviaria a mensagem em um chat.
 
 Arrastar um item para fora usa uma thread própria (`shell/take.rs`). Só a cópia é oferecida, então nenhum programa consegue tirar o arquivo da lista.
+
+## E-mail
+
+Só existe quando há uma conta conectada: sem ela, não há thread nem conexão. `core/imap.rs` conversa com o servidor e `core/mail.rs` acha o código; os
+dois são testados sem rede. `platform/mail.rs` abre a conexão pelo `StreamSocket` do Windows, que exige TLS 1.2 ou mais novo e confere o certificado.
+
+- A caixa é aberta com `EXAMINE` e as mensagens vêm com `BODY.PEEK`: nada pode ser alterado nem marcado como lido.
+- Entre uma mensagem e outra a conexão dorme em `IDLE`. Ela é refeita a cada nove minutos, para notar uma conexão que morreu com o PC suspenso.
+- Da mensagem só saem o remetente e o código. O resto nunca deixa a thread.
+- Se o servidor recusa a senha, o programa para de tentar. Insistir bloquearia a conta.
+- A senha só vai para o Gerenciador de Credenciais (`KJH Clean/mail/…`) depois que o servidor a aceita. Com `--try`, nunca vai.
 
 ## Barra do Windows
 
