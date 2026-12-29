@@ -195,18 +195,15 @@ impl Dial {
         let visual = c.CreateShapeVisual()?;
         visual.SetSize(v2(r.w, r.h))?;
         visual.SetOffset(v3(r.x, r.y))?;
-        let mid = v2(r.w / 2.0, r.h / 2.0);
+        // It begins at the top and goes round like a clock.
         let geo = c.CreateEllipseGeometry()?;
-        geo.SetCenter(mid)?;
+        geo.SetCenter(v2(r.w / 2.0, r.h / 2.0))?;
         geo.SetRadius(v2((r.w - line) / 2.0, (r.h - line) / 2.0))?;
         let shape = c.CreateSpriteShapeWithGeometry(&geo)?;
         shape.SetStrokeThickness(line)?;
         shape.SetStrokeBrush(&c.CreateColorBrushWithColor(ui_color(col))?)?;
         shape.SetStrokeStartCap(CompositionStrokeCap::Round)?;
         shape.SetStrokeEndCap(CompositionStrokeCap::Round)?;
-        // An ellipse begins on the right.
-        shape.SetCenterPoint(mid)?;
-        shape.SetRotationAngleInDegrees(-90.0)?;
         visual.Shapes()?.Append(&shape)?;
         let a = c.CreateScalarKeyFrameAnimation()?;
         a.InsertKeyFrame(0.0, share.clamp(0.0, 1.0))?;
