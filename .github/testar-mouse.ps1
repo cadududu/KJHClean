@@ -531,35 +531,6 @@ foreach ($t in @{ Tema = 'dark'; Cor = '#000000'; De = 0; A = 12 }, @{ Tema = 'l
     Ver "a cor do vidro $($t.Cor) aparece na barra" { $b = Brilho $cor; $b -ge $t.De -and $b -le $t.A } { "brilho $(Brilho $cor)" }
     Start-Process $Programa '--quit' -Wait
 }
-# PROVISORIO: um player de verdade e o cartão da música.
-try {
-$env:KJH_HOME = "$env:RUNNER_TEMP\kjh-musica"; New-Item -ItemType Directory $env:KJH_HOME -Force | Out-Null
-$toca = @'
-[Windows.Media.Playback.MediaPlayer,Windows.Media.Playback,ContentType=WindowsRuntime] | Out-Null
-[Windows.Media.MediaPlaybackType,Windows.Media,ContentType=WindowsRuntime] | Out-Null
-$m = New-Object Windows.Media.Playback.MediaPlayer; $m.CommandManager.IsEnabled = $false
-$s = $m.SystemMediaTransportControls
-$s.IsEnabled = $true; $s.IsPlayEnabled = $true; $s.IsPauseEnabled = $true; $s.IsNextEnabled = $true; $s.IsPreviousEnabled = $true
-$s.PlaybackStatus = 'Playing'
-$d = $s.DisplayUpdater; $d.Type = 'Music'; $d.MusicProperties.Title = 'Musica de teste'; $d.MusicProperties.Artist = 'Artista'; $d.Update()
-Write-Host "player: $($s.PlaybackStatus) $($d.MusicProperties.Title)"
-Start-Sleep 90
-'@
-[IO.File]::WriteAllText("$env:RUNNER_TEMP\toca.ps1", $toca)
-$player = Start-Process powershell -ArgumentList '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', "$env:RUNNER_TEMP\toca.ps1" -NoNewWindow -PassThru; $janela = @($janela) + $player
-Start-Sleep 6
-Abrir "" "theme = `"dark`""
-Write-Host "PLAYER barra: $((Partes).Nome -join '; ')"
-$r = (Achar 'Musica de teste').R; [Mouse]::Ir([int]($r.X + 20), [int]($r.Y + $r.Height / 2)); [Mouse]::Apertar($true); [Mouse]::Apertar($false); Start-Sleep 3
-Write-Host "PLAYER cartao: $((Partes).Nome -join '; ')"
-$b = New-Object Drawing.Bitmap $tela.Width, $tela.Height; $g = [Drawing.Graphics]::FromImage($b); $g.CopyFromScreen(0, 0, 0, 0, $b.Size); $g.Dispose()
-New-Item "$env:RUNNER_TEMP\fotos" -ItemType Directory -Force | Out-Null; $b.Save("$env:RUNNER_TEMP\fotos\aberto.png"); $b.Dispose()
-ClicarEm '^(Pause|Pausar)'; Start-Sleep 2
-Write-Host "PLAYER pausado: $((Partes).Nome -join '; ')"
-$player | Stop-Process -Force; Start-Sleep 3
-Write-Host "PLAYER fechado: $((Partes).Nome -join '; ')"
-Start-Process $Programa '--quit' -Wait
-} catch { Write-Host "PLAYER falhou: $($_.Exception.Message)" }
 if ($falhas) { throw "$($falhas -join ' | ')" }
 $janela | Stop-Process -Force -ErrorAction SilentlyContinue
 $global:LASTEXITCODE = 0

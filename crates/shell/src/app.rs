@@ -24,7 +24,7 @@ use smooth_core::usage::{self, Turn};
 use smooth_core::{rect, Rect};
 use smooth_motion::{Motion, Speed, Style};
 use smooth_platform as os;
-use smooth_platform::{audio, keys, media, net, notify, power, taskbar, tray, util, vault, wins};
+use smooth_platform::{audio, keys, mail, media, net, notify, power, taskbar, tray, util, vault, wins};
 use std::collections::HashMap;
 use std::path::PathBuf;
 use std::rc::Rc;
@@ -129,6 +129,7 @@ pub struct Services {
     pub media: Sender<media::Cmd>,
     pub net: Sender<net::Cmd>,
     pub notes: Sender<notify::Cmd>,
+    pub mail: mail::Boxes,
     pub light: Sender<power::Cmd>,
     pub stats: Sender<Option<bool>>,
     pub clips: Sender<()>,
@@ -174,6 +175,8 @@ pub struct App {
     pub last: (i32, i32),
     /// Parts of a wheel step not used yet.
     pub turned: i32,
+    /// The last code that was offered, and when.
+    offered: Option<(String, Instant)>,
     /// The app the wheel was turned over last.
     pub wheeled: Option<String>,
     /// When the light in the glass last moved.
@@ -264,6 +267,7 @@ impl App {
             media: media::start(link.post(Msg::Track)),
             net: net::start(link.post(Msg::Net)),
             notes: notify::start(link.post(Msg::Notes)),
+            mail: mail::Boxes::new(link.post(Msg::Mail), !run.trial && !run.hands_off),
             light: power::brightness(link.post(Msg::Screens)),
             stats: jobs::stats(&link),
             clips: jobs::clips(&link),
@@ -291,6 +295,7 @@ impl App {
             pointer: None,
             last: (0, 0),
             turned: 0,
+            offered: None,
             wheeled: None,
             shone: Instant::now(),
             over: None,
@@ -1146,6 +1151,7 @@ impl App {
                     self.dirty |= topic::SEARCH;
                 }
             }
+            Msg::Mail(e) => self.mail(e),
             Msg::Weather(w) => match w {
                 Some(w) => {
                     st.weather = Some(w);
@@ -1870,6 +1876,7 @@ impl App {
     pub fn forget_password(&mut self) {
         self.st.wifi_ask = None;
         self.st.drafts.remove(&Field::WifiPassword);
+        self.st.drafts.remove(&Field::MailPassword);
     }
     pub fn close_menu(&mut self) {
         if self.shown.menu.take().is_some() {
@@ -1937,18 +1944,38 @@ impl App {
         if self.st.cfg.alerts.codes {
             if let Some(d) = smooth_core::codes::find(&format!("{}\n{}", n.title, n.body)) {
                 let from = if n.title.is_empty() { n.app.clone() } else { n.title.clone() };
-                self.keep(StashKind::Code { code: d.clone(), from: from.clone() });
-                if !self.st.presenting() {
-                    self.st.code = Some(Code { digits: d, from, copied: false, until: Instant::now() + CODE });
-                    self.dirty |= topic::PILL;
-                }
-                return;
+                return self.offer_code(d, from);
             }
         }
         if self.st.cfg.alerts.in_pill && !self.st.presenting() && !self.quiet() {
             self.st.toast = Some(Toast { note: n, until: Instant::now() + secs, to: To::Sender });
             self.dirty |= topic::NOTES;
         }
+    }
+    /// A code to log in with. It may come twice: from the mail server and in a notification of the browser.
+    fn offer_code(&mut self, digits: String, from: String) {
+        if self.offered.as_ref().is_some_and(|(d, at)| *d == digits && at.elapsed() < CODE) {
+            return;
+        }
+        self.offered = Some((digits.clone(), Instant::now()));
+        self.keep(StashKind::Code { code: digits.clone(), from: from.clone() });
+        if !self.st.presenting() {
+            self.st.code = Some(Code { digits, from, copied: false, until: Instant::now() + CODE });
+            self.dirty |= topic::PILL;
+        }
+    }
+    fn mail(&mut self, e: mail::Event) {
+        match e {
+            // Sent just before the account was taken away.
+            mail::Event::State(who, _) if !self.to.mail.has(&who) => {}
+            mail::Event::State(who, now) => match self.st.mail.iter_mut().find(|m| m.0 == who) {
+                Some(m) => m.1 = now,
+                None => self.st.mail.push((who, now)),
+            },
+            mail::Event::Code { from, code } if self.st.cfg.alerts.codes => self.offer_code(code, from),
+            mail::Event::Code { .. } => {}
+        }
+        self.dirty |= topic::VIEW;
     }
     /// A message of our own.
     fn install_update(&mut self, v: &str, file: &std::path::PathBuf) {
