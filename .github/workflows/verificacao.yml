@@ -131,6 +131,17 @@ jobs:
       - name: Conferir se abre
         id: abre
         run: target\release\kjh-clean.exe --version
+      - name: Imagens provisórias
+        shell: pwsh
+        run: |
+          mkdir fotos | Out-Null
+          foreach ($v in 'bar-more', 'widget-temperature', 'widget-devices', 'widget-memory', 'settings-bar', 'islands') { target\release\kjh-clean.exe --render $v "fotos\$v.png" lang=pt-BR | Out-Host }
+          target\release\kjh-clean.exe --render widget-temperature fotos\ru.png lang=ru-RU light | Out-Host
+          target\release\kjh-clean.exe --render bar-more fotos\lado.png lang=pt-BR edge=left | Out-Host
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: fotos
+          path: fotos
       - name: Passar pelo antivírus
         timeout-minutes: 8
         run: ./.github/testar-antivirus.ps1 target/release/kjh-clean.exe
