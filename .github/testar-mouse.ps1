@@ -533,24 +533,22 @@ foreach ($t in @{ Tema = 'dark'; Cor = '#000000'; De = 0; A = 12 }, @{ Tema = 'l
 }
 # PROVISORIO: um player de verdade e o cartão da música.
 try {
-$som = "$env:RUNNER_TEMP\som.wav"; $n = 8000 * 200
-$w = New-Object IO.BinaryWriter ([IO.File]::Create($som))
-$w.Write([Text.Encoding]::ASCII.GetBytes('RIFF')); $w.Write([int](36 + $n)); $w.Write([Text.Encoding]::ASCII.GetBytes('WAVEfmt ')); $w.Write([int]16)
-$w.Write([int16]1); $w.Write([int16]1); $w.Write([int]8000); $w.Write([int]8000); $w.Write([int16]1); $w.Write([int16]8); $w.Write([Text.Encoding]::ASCII.GetBytes('data')); $w.Write([int]$n)
-$w.Write((New-Object byte[] $n)); $w.Close()
-$toca = @"
+$env:KJH_HOME = "$env:RUNNER_TEMP\kjh-musica"; New-Item -ItemType Directory $env:KJH_HOME -Force | Out-Null
+$toca = @'
 [Windows.Media.Playback.MediaPlayer,Windows.Media.Playback,ContentType=WindowsRuntime] | Out-Null
-[Windows.Media.Core.MediaSource,Windows.Media.Core,ContentType=WindowsRuntime] | Out-Null
-[Windows.Media.Playback.MediaPlaybackItem,Windows.Media.Playback,ContentType=WindowsRuntime] | Out-Null
-`$i = New-Object Windows.Media.Playback.MediaPlaybackItem ([Windows.Media.Core.MediaSource]::CreateFromUri([Uri]'$som'))
-`$d = `$i.GetDisplayProperties(); `$d.Type = 'Music'; `$d.MusicProperties.Title = 'Musica de teste'; `$d.MusicProperties.Artist = 'Artista'; `$i.ApplyDisplayProperties(`$d)
-`$m = New-Object Windows.Media.Playback.MediaPlayer; `$m.Source = `$i; `$m.Play()
-1..90 | % { Start-Sleep 1; if (`$_ % 10 -eq 1) { Write-Host "player: `$(`$m.PlaybackSession.PlaybackState) `$(`$m.PlaybackSession.Position)" } }
-"@
+[Windows.Media.MediaPlaybackType,Windows.Media,ContentType=WindowsRuntime] | Out-Null
+$m = New-Object Windows.Media.Playback.MediaPlayer; $m.CommandManager.IsEnabled = $false
+$s = $m.SystemMediaTransportControls
+$s.IsEnabled = $true; $s.IsPlayEnabled = $true; $s.IsPauseEnabled = $true; $s.IsNextEnabled = $true; $s.IsPreviousEnabled = $true
+$s.PlaybackStatus = 'Playing'
+$d = $s.DisplayUpdater; $d.Type = 'Music'; $d.MusicProperties.Title = 'Musica de teste'; $d.MusicProperties.Artist = 'Artista'; $d.Update()
+Write-Host "player: $($s.PlaybackStatus) $($d.MusicProperties.Title)"
+Start-Sleep 90
+'@
 [IO.File]::WriteAllText("$env:RUNNER_TEMP\toca.ps1", $toca)
 $player = Start-Process powershell -ArgumentList '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', "$env:RUNNER_TEMP\toca.ps1" -NoNewWindow -PassThru; $janela = @($janela) + $player
 Start-Sleep 6
-Abrir "[home]`nplayer = true`n" "theme = `"dark`""
+Abrir "" "theme = `"dark`""
 Write-Host "PLAYER barra: $((Partes).Nome -join '; ')"
 $r = (Achar 'Musica de teste').R; [Mouse]::Ir([int]($r.X + 20), [int]($r.Y + $r.Height / 2)); [Mouse]::Apertar($true); [Mouse]::Apertar($false); Start-Sleep 3
 Write-Host "PLAYER cartao: $((Partes).Nome -join '; ')"
