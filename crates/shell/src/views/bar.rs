@@ -1147,12 +1147,7 @@ fn pill(f: &mut Flow, st: &State) {
         Pill::Toast => {
             let Some(Toast { note: n, .. }) = &st.toast else { return };
             f.gap(16.0);
-            f.add(32.0, |ui, r| match smooth_core::color::Color::parse(&n.body) {
-                _ if !n.aumid.is_empty() || n.face.is_some() => ui.sender(n, r.center(34.0, 34.0)),
-                Some(picked) => ui.p.fill(r.center(30.0, 30.0), 9.0, picked),
-                None if n.app == smooth_core::APP => super::welcome::mark(ui, r.center(26.0, 26.0)),
-                None => ui.p.icon(g::BELL, r, 20.0, c.dim),
-            });
+            f.add(32.0, |ui, r| whose(ui, n, r.center(34.0, 34.0)));
             f.gap(13.0);
             let body = n.body.replace('\n', " · ");
             let w = f.sh.measure(&n.title, 13.5, 600, None).0.max(f.sh.measure(&body, 12.5, 400, None).0).clamp(150.0, 330.0).ceil() + 2.0;
@@ -1223,6 +1218,17 @@ fn pill(f: &mut Flow, st: &State) {
             f.text(&if min > 0 { format!("{} {min} min", tr("in")) } else { tr("now").to_string() }, 12.5, 400, c.dim);
             f.gap(18.0);
         }
+    }
+}
+
+/// The picture of whoever a notification is from.
+pub fn whose(ui: &mut Ui, n: &smooth_platform::notify::Note, r: Rect) {
+    let k = r.h / 34.0;
+    match Color::parse(&n.body) {
+        _ if !n.aumid.is_empty() || n.face.is_some() => ui.sender(n, r),
+        Some(picked) => ui.p.fill(r.center(30.0 * k, 30.0 * k), 9.0 * k, picked),
+        None if n.app == smooth_core::APP => super::welcome::mark(ui, r.center(26.0 * k, 26.0 * k)),
+        None => ui.p.icon(g::BELL, r, 20.0 * k, ui.c.dim),
     }
 }
 

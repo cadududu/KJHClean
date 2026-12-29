@@ -305,6 +305,28 @@ impl App {
                 }
             }
             Act::NoteDismiss(id) => self.dismiss(id),
+            Act::NotePress(id, i) => {
+                if let Some(n) = self.told_note(id) {
+                    if let Some(b) = n.offers.buttons.get(i).cloned() {
+                        self.tell(n, b.press);
+                    }
+                }
+            }
+            Act::NoteReply(id) => {
+                if let Some(n) = self.told_note(id) {
+                    let open = n.offers.open.clone();
+                    self.tell(n, open);
+                }
+            }
+            Act::Notes => {
+                let open = self.is_open(&What::Home, at.monitor) && !self.soft && self.st.tab == Tab::Notes;
+                self.st.tab = Tab::Notes;
+                if open {
+                    self.close(true)
+                } else {
+                    self.open(What::Home, Some(at.monitor), None)
+                }
+            }
             Act::NotesClear => {
                 let _ = self.to.notes.send(notify::Cmd::Clear);
                 self.st.notes.clear();
@@ -590,6 +612,20 @@ impl App {
         if self.panel() == Some(&What::Start) {
             self.close(true);
         }
+    }
+    fn told_note(&self, id: u32) -> Option<notify::Note> {
+        self.st.toast.as_ref().map(|t| &t.note).filter(|n| n.id == id).cloned()
+    }
+    /// Hand a click over to the program the notification is from. If it cannot be told, it is at least opened.
+    fn tell(&mut self, n: notify::Note, p: smooth_core::toast::Press) {
+        let app = self.st.sender(&n);
+        self.dismiss(n.id);
+        self.give_way();
+        util::thread("press", move || {
+            if !notify::press(&n, &p) {
+                apps::launch(&app, false);
+            }
+        });
     }
     fn dismiss(&mut self, id: u32) {
         if id != 0 {

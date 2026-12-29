@@ -647,8 +647,14 @@ impl App {
             }
             Tick::Pill => {
                 let now = Instant::now();
-                if self.st.toast.as_ref().is_some_and(|t| t.until <= now) {
-                    self.st.toast = None;
+                // One with buttons does not go away under the pointer.
+                let read = self.st.cfg.alerts.cards && matches!(self.hover, Some((_, Slot::Note | Slot::Count, _)));
+                if let Some(t) = self.st.toast.as_mut().filter(|t| t.until <= now) {
+                    if read {
+                        t.until = now + crate::clips::LINGER;
+                    } else {
+                        self.st.toast = None;
+                    }
                 }
                 if self.st.device.as_ref().is_some_and(|d| d.until <= now) {
                     self.st.device = None;
@@ -1683,7 +1689,7 @@ impl App {
                 away,
                 revealed: called || self.revealed == Some(id),
                 used: panel == Some(false) && !shot || panel.is_none() && menu,
-                middle: panel == Some(true) || cargo,
+                middle: panel == Some(true) || !full && self.st.card().is_some() || cargo,
                 news: pointed || shot || self.news(full),
             });
             if s.side != side {
@@ -1703,7 +1709,7 @@ impl App {
         // A code is offered for longer than anyone wants the pill in the way.
         let code = st.code.as_ref().is_some_and(|c| c.until > now && (c.copied || c.until - now + secs > CODE));
         let shot = st.shot.is_some_and(|s| s.until > now);
-        st.volume_until.is_some_and(|t| t > now) || !full && (shot || st.toast.as_ref().is_some_and(|t| t.until > now) || code)
+        st.volume_until.is_some_and(|t| t > now) || !full && (shot || !st.cfg.alerts.cards && st.toast.as_ref().is_some_and(|t| t.until > now) || code)
     }
     /// Where the pointer is on the desktop. Automatic checks only pretend to have one.
     pub fn pointer(&self) -> (i32, i32) {
@@ -2138,7 +2144,7 @@ impl App {
         }
     }
     pub fn say(&mut self, title: &str, body: &str) {
-        let n = notify::Note { id: 0, app: smooth_core::APP.into(), aumid: String::new(), title: title.into(), body: body.into(), at: util::now(), face: None };
+        let n = notify::Note { id: 0, app: smooth_core::APP.into(), aumid: String::new(), title: title.into(), body: body.into(), at: util::now(), face: None, offers: Default::default(), told: None };
         self.st.toast = Some(Toast { note: n, until: Instant::now() + Duration::from_secs(self.st.cfg.alerts.seconds as u64), to: To::Sender });
         crate::uia::announce(self, &format!("{title} {body}"));
         self.dirty |= topic::NOTES;
@@ -2161,7 +2167,7 @@ impl App {
                 let id = self.st.apps.iter().find(|a| a.target.eq_ignore_ascii_case(&exe)).map_or(exe, |a| a.id.clone());
                 if !self.st.cfg.alerts.muted.contains(&id) {
                     let app = self.st.app_name(&id);
-                    self.toast(notify::Note { id: 0, app, aumid: id, title, body, at: util::now(), face: None });
+                    self.toast(notify::Note { id: 0, app, aumid: id, title, body, at: util::now(), face: None, offers: Default::default(), told: None });
                 }
             }
         }

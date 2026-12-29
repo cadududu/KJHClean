@@ -71,6 +71,7 @@ Tudo nesta lista foi feito aqui e não existia na versão do Smooth de onde part
 - **Códigos de login do seu e-mail**: conecte o Gmail e o código aparece na barra, pronto para copiar. Vem desligado; ligue em
   *Configurações → E-mail*.
 - **Entende português na pesquisa**: `15% de 80`, `10 km em milhas`, `dentista amanhã às 15h`.
+- **Notificações perto do relógio**: um cartão com os botões do aplicativo, o tempo que falta e quantas há. Se preferir na pílula, troque em *Configurações → Notificações*.
 - **Modo apresentação**: um clique esconde notificações, itens copiados e prévias enquanto você mostra a tela.
 - **Atalhos configuráveis** e **experimentar sem salvar nada**.
 - **Clima redesenhado**: ícones próprios, cores conforme a temperatura e chance de chuva em cada dia.

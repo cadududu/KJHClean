@@ -594,6 +594,21 @@ foreach ($t in @{ Tema = 'dark'; Cor = '#000000'; De = 0; A = 12 }, @{ Tema = 'l
     Ver "a cor do vidro $($t.Cor) aparece na barra" { $b = Brilho $cor; $b -ge $t.De -and $b -le $t.A } { "brilho $(Brilho $cor)" }
     Start-Process $Programa '--quit' -Wait
 }
+# Uma notificação sobe perto do relógio, avisa quanto falta e some.
+# O foco do teste anterior continuaria aqui: ele cala as notificações e, no fim, mostra um cartão dele.
+Remove-Item "$env:KJH_HOME\timer.json" -ErrorAction SilentlyContinue
+Abrir "`n[alerts]`nseconds = 20`n"
+Add-Type -AssemblyName System.Drawing
+$icone = New-Object Windows.Forms.NotifyIcon -Property @{ Icon = [Drawing.SystemIcons]::Information; Visible = $true; Text = 'Teste' }
+Start-Sleep 2
+$icone.ShowBalloonTip(5000, 'Maya', 'Vamos almoçar às 12:30?', 'Info')
+Ver 'a notificação aparece' { Achar 'Maya' } { (Partes).Nome -join '; ' }
+Ver 'ela fica acima da barra' { (Achar '^(Dismiss|Dispensar)').R.Bottom -lt $tela.Height - 60 } { "$((Achar '^(Dismiss|Dispensar)').R)" }
+Ver 'o contador aparece ao lado' { Achar '^(Notifications|Notificações), [1-9]' } { (Partes).Nome -join '; ' }
+ClicarEm '^(Dismiss|Dispensar)'
+Ver 'o X tira a notificação' { -not (Achar 'Maya') } { (Partes).Nome -join '; ' }
+$icone.Dispose()
+Start-Process $Programa '--quit' -Wait
 if ($falhas) { throw "$($falhas -join ' | ')" }
 }
 $janela | Stop-Process -Force -ErrorAction SilentlyContinue

@@ -61,6 +61,86 @@ pub fn face(xml: &str) -> Option<Face> {
     None
 }
 
+/// What a notification lets one do besides reading it.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Offers {
+    /// What its program is told when the notification itself is clicked.
+    pub open: Press,
+    /// There is a field to write an answer in.
+    pub reply: bool,
+    pub buttons: Vec<Button>,
+}
+#[derive(Clone, Debug, PartialEq)]
+pub struct Button {
+    /// In the words of the program.
+    pub label: String,
+    pub press: Press,
+}
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Press {
+    pub args: String,
+    /// The arguments are a link, and any program can follow it. Otherwise only the sender knows what they mean.
+    pub link: bool,
+}
+
+/// The buttons that can be pressed for the user. Those that need something typed or chosen first are left out:
+/// pressing them without it would send an empty answer.
+pub fn offers(xml: &str) -> Offers {
+    let press = |tag: &str, args: &str| {
+        let (args, kind) = (attr(tag, args).unwrap_or_default(), attr(tag, "activationType").unwrap_or_default());
+        match kind.to_ascii_lowercase().as_str() {
+            "" | "foreground" | "background" => Some(Press { args, link: false }),
+            "protocol" => is_link(&args).then_some(Press { args, link: true }),
+            // Those of Windows itself, such as "snooze".
+            _ => None,
+        }
+    };
+    let open = tags(xml, "<toast").first().and_then(|t| press(t, "launch")).unwrap_or_default();
+    let is = |tag: &str, name: &str, what: &str| attr(tag, name).is_some_and(|v| v.eq_ignore_ascii_case(what));
+    let (fields, choices): (Vec<_>, Vec<_>) = tags(xml, "<input").into_iter().partition(|t| is(t, "type", "text"));
+    let all = tags(xml, "<action");
+    let claimed: Vec<_> = all.iter().filter_map(|t| attr(t, "hint-inputId")).collect();
+    // Unless every field names its button, any of them may be the one that sends.
+    let clear = choices.is_empty() && fields.iter().all(|f| attr(f, "id").is_some_and(|id| claimed.contains(&id)));
+    let buttons = all.iter().filter(|t| clear && attr(t, "hint-inputId").is_none() && !is(t, "placement", "contextMenu"));
+    let buttons = buttons.filter_map(|t| {
+        let label = attr(t, "content")?.trim().to_string();
+        // A name that only the program itself can look up.
+        if label.is_empty() || label.starts_with("ms-resource:") {
+            return None;
+        }
+        Some(Button { label, press: press(t, "arguments")? })
+    });
+    Offers { open, reply: !fields.is_empty(), buttons: buttons.collect() }
+}
+/// What stands in the tags of that name.
+fn tags<'x>(xml: &'x str, name: &str) -> Vec<&'x str> {
+    let mut out = vec![];
+    let mut rest = xml;
+    while let Some(i) = rest.find(name) {
+        rest = &rest[i + name.len()..];
+        let Some(end) = end_of_tag(rest) else { break };
+        // `<actions>` is not `<action>`.
+        if rest.starts_with(|c: char| c.is_whitespace() || c == '/' || c == '>') {
+            out.push(&rest[..end]);
+            rest = &rest[end + 1..];
+        }
+    }
+    out
+}
+/// `https:…`, `mailto:…` and the like. Never a file, a program, or a place in Explorer.
+fn is_link(s: &str) -> bool {
+    let Some((scheme, _)) = s.split_once(':') else { return false };
+    let known = scheme.len() > 1 && scheme.starts_with(|c: char| c.is_ascii_alphabetic()) && scheme.chars().all(|c| c.is_ascii_alphanumeric() || "+-.".contains(c));
+    known && !["file", "shell"].iter().any(|n| scheme.eq_ignore_ascii_case(n)) && !s.chars().any(char::is_control)
+}
+/// The class a package names in its manifest to be told about clicks. `None` if there are several.
+pub fn activator(manifest: &str) -> Option<String> {
+    let mut all: Vec<_> = tags(manifest, "ToastNotificationActivation").iter().filter_map(|t| attr(t, "ToastActivatorCLSID")).collect();
+    all.dedup_by(|a, b| a.eq_ignore_ascii_case(b));
+    all.pop().filter(|_| all.is_empty())
+}
+
 fn attr(tag: &str, name: &str) -> Option<String> {
     let mut at = 0;
     loop {
@@ -145,6 +225,33 @@ mod tests {
         assert_eq!(face(r#"<toast><image placement="hero" src="C:\a.png"/><image placement="appLogoOverride" hint-crop="circle" src="C:\b &amp; c.png"/></toast>"#), f(r"C:\b & c.png", true));
         assert_eq!(face("<image src='file:///C%3A%5CTemp%5Cz%C4%85b.png' placement = 'appLogoOverride'/>"), f(r"C:\Temp\ząb.png", false));
         assert_eq!(face(r#"<image id="1" placement="appLogoOverride" src="C:\Temp/x"/>"#), f(r"C:\Temp\x", false));
+    }
+    #[test]
+    fn knows_what_can_be_pressed() {
+        let press = |args: &str, link| Press { args: args.into(), link };
+        let button = |label: &str, args: &str, link| Button { label: label.into(), press: press(args, link) };
+        // A message: the field belongs to the first button, the second one can be pressed.
+        let chat = r#"<toast launch="chat=7&amp;a=1"><visual/><actions><input id="t" type="text"/><action content="Send" arguments="send" hint-inputId="t"/><action content="Mark as read" arguments="read&amp;id=7" activationType="background"/><action content="Mute" arguments="m" placement="contextMenu"/></actions></toast>"#;
+        assert_eq!(offers(chat), Offers { open: press("chat=7&a=1", false), reply: true, buttons: vec![button("Mark as read", "read&id=7", false)] });
+        // Nobody says which button sends what was typed.
+        let vague = r#"<toast><actions><input id="t" type="text"/><action content="Send" arguments="s"/></actions></toast>"#;
+        assert_eq!(offers(vague), Offers { reply: true, ..Default::default() });
+        // Something has to be chosen first.
+        let choice = r#"<toast><actions><input id="t" type="selection"/><action content="Snooze" arguments="s"/></actions></toast>"#;
+        assert_eq!(offers(choice), Offers::default());
+        let links = r#"<toast launch="https://example.com/?a=1" activationType="protocol"><actions><action content="Go" activationType="protocol" arguments="app:go"/><action content="File" activationType="protocol" arguments="file:///C:/a.exe"/><action content="Program" activationType="protocol" arguments="C:\a.exe"/><action content="Later" activationType="system" arguments="snooze"/><action content="ms-resource:x" arguments="y"/><action content="" arguments="z"/></actions></toast>"#;
+        assert_eq!(offers(links), Offers { open: press("https://example.com/?a=1", true), reply: false, buttons: vec![button("Go", "app:go", true)] });
+        for x in ["", "<toast", "<action", "<actions><action></actions>", "<input", "<toast launch=\"ą"] {
+            assert!(offers(x).buttons.is_empty(), "{x}");
+        }
+    }
+    #[test]
+    fn finds_who_is_told() {
+        let one = |id: &str| format!(r#"<desktop:ToastNotificationActivation ToastActivatorCLSID="{id}" />"#);
+        assert_eq!(activator(&one("a-1")).as_deref(), Some("a-1"));
+        assert_eq!(activator(&(one("a-1") + &one("A-1"))).as_deref(), Some("a-1"));
+        assert_eq!(activator(&(one("a-1") + &one("b-2"))), None);
+        assert_eq!(activator("<Package/>"), None);
     }
     #[test]
     fn leaves_the_rest_alone() {

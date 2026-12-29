@@ -176,6 +176,10 @@ estados, nunca as mensagens.
 
 O Windows entrega o texto de uma notificação, mas não a imagem. Ela vem de `wpndatabase.db`, também aberto somente para leitura.
 
+O Windows não deixa um leitor de notificações apertar os botões delas. O KJH Clean faz o que o próprio Windows faz no clique: chama a classe que o programa
+registrou para isso (`INotificationActivationCallback`) ou segue o link do botão, menos os que apontam para arquivos. Botões que precisam de um texto ou de
+uma escolha ficam de fora, e *Responder* abre a conversa. Se o programa não registrou nada, ele só é aberto.
+
 ## Desinstalar programas
 
 O Windows não liga a lista de aplicativos à de desinstaladores. `core/removal.rs` faz essa ligação pelo nome, pelo programa e pela pasta; em caso de dúvida,
