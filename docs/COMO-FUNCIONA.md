@@ -157,6 +157,20 @@ estados, nunca as mensagens.
 
 O Windows entrega o texto de uma notificação, mas não a imagem. Ela vem de `wpndatabase.db`, também aberto somente para leitura.
 
+## Downloads
+
+A ilha *Downloads* vem fora da barra, e enquanto está fora nada é lido. Na barra, uma thread (`platform/downloads.rs`) olha a cada três segundos, ou a cada
+segundo enquanto algo está chegando. Tudo é aberto somente para leitura:
+
+- **Chrome, Edge, Brave, Vivaldi, Chromium e Opera**: o nome e o tamanho final vêm do diário `shared_proto_db` do perfil, onde o navegador anota os downloads
+  em andamento. `core/downloads.rs` tira de lá só o caminho e o tamanho; o endereço de onde o arquivo vem é ignorado, e o histórico nunca é aberto. Esse
+  formato não é documentado: se mudar, sobram o tamanho e a velocidade.
+- **Firefox**: ele não deixa em disco o tamanho final, então aparecem o que já chegou e a velocidade, sem porcentagem. Só na pasta *Downloads*.
+- **Steam**: o andamento sai de `logs\content_log.txt`. A Steam só anota de tempos em tempos, e entre uma anotação e outra ele é estimado pela velocidade.
+- **Torrents ficam de fora**: cada programa guarda o andamento de um jeito, e muitos reservam o tamanho inteiro do arquivo logo no começo.
+
+Um arquivo que passa trinta segundos sem crescer some da ilha. No modo apresentação os nomes ficam escondidos.
+
 ## Desinstalar programas
 
 O Windows não liga a lista de aplicativos à de desinstaladores. `core/removal.rs` faz essa ligação pelo nome, pelo programa e pela pasta; em caso de dúvida,

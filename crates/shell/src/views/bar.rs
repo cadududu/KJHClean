@@ -7,6 +7,7 @@ use smooth_core::agents::Phase;
 use smooth_core::color::{Color, Palette};
 use smooth_core::config::{Ai, City, Count, Detail, Detailed, Edge, Island, Part};
 use smooth_core::date::{countdown, minutes, span, Date};
+use smooth_core::downloads::Download;
 use smooth_core::i18n::{plural, tr, weekday_short};
 use smooth_core::tasks::Entry;
 use smooth_core::{rect, Rect};
@@ -147,6 +148,7 @@ fn detail(st: &State, i: Island) -> String {
         Island::Cpu => percent(s.cpu),
         Island::Disk => s.disks.first().map_or(String::new(), |d| format!("{}: {} {}", d.letter, bytes(d.free), tr("free"))),
         Island::Network => format!("{} {}, {} {}", tr("Download"), speed(s.down), tr("Upload"), speed(s.up)),
+        Island::Downloads => st.downloads.iter().map(|d| [download(st, d), progress(d)].join(", ")).collect::<Vec<_>>().join("; "),
         Island::Ai => {
             let all: Vec<_> = on_bar(st).map(|(p, w)| format!("{} {}", st.plan_name(p), percent(st.cfg.ai.shown(w.used / 100.0)))).collect();
             let what = if st.cfg.ai.count == Count::Left && !all.is_empty() { format!("{} ", tr("Left:")) } else { String::new() };
@@ -171,6 +173,7 @@ pub fn present(st: &State, i: Island) -> bool {
     match i {
         Island::Tray => !st.background().is_empty(),
         Island::Battery => st.battery.is_some(),
+        Island::Downloads => !st.downloads.is_empty(),
         _ => true,
     }
 }
@@ -219,6 +222,7 @@ fn whole(st: &State, i: Island) -> Option<(String, Act)> {
         Island::Cpu => w("Processor"),
         Island::Disk => w("Disks"),
         Island::Network => w("Network"),
+        Island::Downloads => w("Downloads"),
         Island::Ai => w("AI limits"),
         Island::Github => w("GitHub"),
         Island::ScreenTime => w("Screen time"),
@@ -273,6 +277,23 @@ pub fn limit(ai: &Ai, used: f32) -> String {
     match ai.count {
         Count::Left => tr("{} left").replace("{}", &p),
         Count::Used => p,
+    }
+}
+/// What it is called. The name of a file may be nobody else's business.
+pub fn download(st: &State, d: &Download) -> String {
+    if st.presenting() {
+        tr("Download").into()
+    } else if d.file.is_empty() {
+        st.app(&d.what).map_or(d.from.into(), |a| a.name.clone())
+    } else {
+        d.what.clone()
+    }
+}
+/// How much of it is here, in words.
+pub fn progress(d: &Download) -> String {
+    match d.total {
+        Some(t) => tr("{} of {}").replacen("{}", &bytes(d.got), 1).replacen("{}", &bytes(t), 1),
+        None => bytes(d.got),
     }
 }
 pub fn speed(v: f64) -> String {
@@ -481,7 +502,7 @@ fn island(f: &mut Flow, st: &State, ctx: Ctx, i: Island) {
         _ => {}
     }
     // A ring sits in the round end like in a socket; anything else needs a little more air.
-    let ring = matches!(i, Island::Memory | Island::Disk | Island::Battery | Island::Timer);
+    let ring = matches!(i, Island::Memory | Island::Disk | Island::Battery | Island::Timer | Island::Downloads);
     f.gap(if ring { 9.0 } else { 13.0 });
     match i {
         Island::Memory => {
@@ -541,6 +562,32 @@ fn island(f: &mut Flow, st: &State, ctx: Ctx, i: Island) {
                     f.sized(&speed(v), "88.8 MB/s", 12.5, 400, c.text);
                 }
                 f.gap(if glyph == '↓' { 8.0 } else { 0.0 });
+            }
+        }
+        Island::Downloads => {
+            let all = smooth_core::downloads::together(&st.downloads);
+            f.add(24.0, |ui, r| {
+                ui.p.ring(r.cx(), r.cy(), 11.0, 2.4, all.unwrap_or(0.0), c.accent, c.track);
+                ui.p.icon(g::DOWNLOAD, r, 10.0, c.text);
+            });
+            let rate = st.downloads.iter().map(|d| d.rate).sum();
+            let many = st.downloads.len() > 1 && !f.down && small == 0;
+            f.gap(if f.down { 2.0 } else { 8.0 });
+            match all {
+                Some(v) => f.sized(&percent(v), "88%", 13.0, 600, c.text),
+                None => f.sized(&bytes(st.downloads.iter().map(|d| d.got).sum()), "88.8 MB", 13.0, 600, c.text),
+            }
+            if small == 0 {
+                f.gap(if f.down { 0.0 } else { 6.0 });
+                if f.down {
+                    f.sized(&bytes(rate as u64), "88.8 MB", 12.5, 400, c.dim);
+                } else {
+                    f.sized(&speed(rate), "88.8 MB/s", 12.5, 400, c.dim);
+                }
+            }
+            if many {
+                f.gap(6.0);
+                f.text(&format!("+{}", st.downloads.len() - 1), 12.0, 400, c.faint);
             }
         }
         Island::Ai => {

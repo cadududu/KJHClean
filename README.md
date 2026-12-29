@@ -43,6 +43,8 @@ Tudo nesta lista foi feito aqui e não existia na versão do Smooth de onde part
 - **Ilhas do seu tamanho**: puxe a borda de uma ilha na própria barra, ou organize todas no editor visual.
 - **Bandeja do sistema na barra**: os ícones dos programas em segundo plano, com o clique direito de cada um.
 - **Idioma do teclado**: para quem usa mais de um, um clique troca.
+- **Downloads em um anel**: o que está chegando pelo navegador ou pela Steam, com nome, tamanho e velocidade. A ilha vem fora da barra;
+  coloque-a em *Configurações → Ilhas*.
 - **Mais ilhas**: próximo compromisso, tarefas, timer, relógio mundial, volume, bateria e números de um endereço ou arquivo seu.
 
 **A aparência**

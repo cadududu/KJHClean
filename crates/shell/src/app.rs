@@ -89,6 +89,7 @@ pub enum Tick {
     Quiet,
     Limits,
     Widgets,
+    Downloads,
     Agents,
     Save,
     Restyle,
@@ -132,6 +133,8 @@ pub struct Services {
     pub light: Sender<power::Cmd>,
     pub stats: Sender<Option<bool>>,
     pub clips: Sender<()>,
+    /// Only while its island is on the bar.
+    pub downloads: Option<Sender<()>>,
     pub loader: Loader,
 }
 
@@ -267,6 +270,7 @@ impl App {
             light: power::brightness(link.post(Msg::Screens)),
             stats: jobs::stats(&link),
             clips: jobs::clips(&link),
+            downloads: None,
             loader: Loader::new(&link),
         };
         let mut a = App {
@@ -510,6 +514,27 @@ impl App {
         self.demand();
     }
 
+    /// What comes down is news every second; whether anything does can wait a little.
+    fn watch_downloads(&mut self) {
+        let open = matches!(self.panel(), Some(What::Widget(Island::Downloads)));
+        if !open && !self.st.cfg.bar.has(Island::Downloads) {
+            // Nobody asked for it, so it costs nothing.
+            self.cancel(Tick::Downloads);
+            self.to.downloads = None;
+            self.st.downloads.clear();
+        } else if !open && (!self.visible || self.game) {
+            self.cancel(Tick::Downloads);
+        } else if !self.waiting(Tick::Downloads) {
+            let ms = match (self.to.downloads.is_some(), self.st.downloads.is_empty()) {
+                (false, _) => 0,
+                (_, false) => 1000,
+                _ if self.st.cfg.look.light => 6000,
+                _ => 3000,
+            };
+            self.after(Tick::Downloads, ms);
+        }
+    }
+
     /// Start and stop whatever costs something, depending on what is on show.
     fn demand(&mut self) {
         let bar = self.visible && !self.game && self.screens.iter().any(|s| s.side == Side::Here);
@@ -536,6 +561,7 @@ impl App {
         } else if !stats {
             self.cancel(Tick::Stats);
         }
+        self.watch_downloads();
         // The second hand: a running timer, or a song that is being looked at.
         let home = self.shown.panel.as_ref().is_some_and(|p| p.what == What::Home);
         let playing = self.st.track.as_ref().is_some_and(|t| t.playing);
@@ -732,6 +758,10 @@ impl App {
             Tick::Limits => {
                 jobs::limits(&self.link, &self.st.cfg.ai);
                 self.after(Tick::Limits, if self.st.cfg.bar.has(Island::Ai) { 60_000 } else { 600_000 });
+            }
+            Tick::Downloads => {
+                let link = &self.link;
+                let _ = self.to.downloads.get_or_insert_with(|| jobs::downloads(link)).send(());
             }
             Tick::Widgets => {
                 let wanted = self.st.cfg.bar.has(Island::Custom) || matches!(self.panel(), Some(What::Widget(Island::Custom)));
@@ -1048,6 +1078,14 @@ impl App {
                     taskbar::cover();
                     self.after(Tick::Cover, 300);
                 }
+            }
+            Msg::Downloads(v) => {
+                // One that was asked for before the island left the bar.
+                if self.to.downloads.is_some() && st.downloads != v {
+                    st.downloads = v;
+                    self.dirty |= topic::DOWNLOADS;
+                }
+                self.watch_downloads();
             }
             Msg::Stats(s, top) => {
                 st.cpu.push_back(s.cpu);

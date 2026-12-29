@@ -9,6 +9,7 @@ use smooth_core::agents::{Agent, Phase};
 use smooth_core::color::{rgb, Color, Palette};
 use smooth_core::config::{Agents, Along, Config, Corners, Detailed, Edge, Folder, Glass, Island, Style};
 use smooth_core::date::Date;
+use smooth_core::downloads::Download;
 use smooth_core::edit::TextBox;
 use smooth_core::feeds::{Sky, Town, Weather};
 use smooth_core::ics::Event;
@@ -151,7 +152,7 @@ fn pick(st: &mut State, name: &str) -> Option<Vec<What>> {
         }
         "bar-more" => {
             use Island::*;
-            st.cfg.bar.order = vec![Volume, Battery, Clocks, Status, Pill, Apps, Tray, Agenda, Todo, Timer];
+            st.cfg.bar.order = vec![Downloads, Volume, Battery, Clocks, Status, Pill, Apps, Tray, Agenda, Todo, Timer];
             st.code = None;
             // There is no picture for this one here.
             st.cfg.bar.order.retain(|i| *i != Island::Wallpaper);
@@ -692,6 +693,12 @@ fn demo(dark: bool, wall: Option<&str>, accent: Option<Color>) -> State {
     st.accounts = vec![
         plan("claude", "Claude", "Claude", vec![win("", 58.0, 7200, 18000), win("", 34.0, 4 * 86400, 7 * 86400)], 0),
         plan("codex", "Codex", "Codex", vec![win("", 81.0, 9000, 18000), win("", 61.0, 2 * 86400, 7 * 86400)], 4000),
+    ];
+    let coming = |what: &str, from, file: &str, got: u64, total: u64, rate| Download { what: what.into(), from, file: file.into(), got: got << 20, total: (total > 0).then_some(total << 20), rate };
+    st.downloads = vec![
+        coming("gravação de campo.zip", "Edge", r"C:\a", 354, 1229, 5.03e7),
+        coming("Notes", "Steam", "", 24_000, 60_000, 3.56e7),
+        coming("fotos da viagem.zip", "Firefox", r"C:\b", 87, 0, 6.1e6),
     ];
     st.found = crate::jobs::Found { t3: Some(2), own: vec![] };
     st.github = (0..200).map(|i| (day.add(i - 199), [0, 2, 1, 3, 4, 0, 1][(i * i) as usize % 7], (i * i) as u32 % 7 * 2)).map(|(d, l, n)| (d, l, if l == 0 { 0 } else { n.max(1) })).collect();

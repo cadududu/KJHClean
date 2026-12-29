@@ -6,6 +6,7 @@ use crate::ui::*;
 use smooth_core::color::Color;
 use smooth_core::config::{City, Count, Island, Seat};
 use smooth_core::date::{minutes, span, Date, DAY};
+use smooth_core::downloads::Download;
 use smooth_core::i18n::{capital, plural, tr, weekday, weekday_short};
 use smooth_core::tasks::Entry;
 use smooth_core::usage::{seats, Plan, Window};
@@ -33,6 +34,7 @@ pub fn size(st: &State, ctx: Ctx, w: &What) -> (f32, f32) {
         What::Widget(i) => match i {
             Island::Memory | Island::Cpu => (340.0, PAD * 2.0 + 30.0 + 92.0 + 34.0 + TOP as f32 * 38.0),
             Island::Network => (340.0, PAD * 2.0 + 30.0 + 150.0 + 66.0),
+            Island::Downloads => (360.0, (PAD * 2.0 + 30.0 + if st.downloads.is_empty() { 96.0 } else { st.downloads.len() as f32 * ROW }).min(max)),
             Island::Disk => (330.0, PAD * 2.0 + 34.0 + st.stats.disks.len().max(1) as f32 * 72.0 + 40.0),
             Island::Ai => (404.0, (PAD * 2.0 + 34.0 + if plans(st).next().is_none() { 210.0 } else { plans_height(st) - 10.0 }).min(max).min(620.0)),
             Island::Github => (400.0, 260.0),
@@ -174,6 +176,14 @@ pub fn draw(ui: &mut Ui, w: &What) {
             a.cut_top(6.0);
             ui.button(a.cut_top(34.0), None, tr("Free up space"), Kind::Normal, Act::Url("ms-settings:storagesense".into()));
         }
+        Island::Downloads => {
+            title(ui, &mut a, tr("Downloads"), "");
+            if st.downloads.is_empty() {
+                ui.empty(a, g::DOWNLOAD, tr("Nothing is coming down"), tr("From browsers and from Steam"));
+            } else {
+                ui.out.body = Some((a, st.downloads.len() as f32 * ROW));
+            }
+        }
         Island::Ai => limits(ui, a),
         Island::Github => github(ui, a),
         Island::ScreenTime => screen(ui, a),
@@ -238,6 +248,41 @@ pub fn draw(ui: &mut Ui, w: &What) {
         }
         _ => {}
     }
+}
+
+/// One download with the space below it.
+const ROW: f32 = 74.0;
+fn coming(ui: &mut Ui, r: Rect, d: &Download) {
+    let (st, c) = (ui.st, ui.c);
+    ui.card(r);
+    let share = d.share();
+    if let Some(v) = share {
+        // The card fills up along with the ring.
+        ui.p.clip(rect(r.x, r.y, r.w * v, r.h));
+        ui.p.fill(r, 16.0, c.accent.alpha(0.14));
+        ui.p.unclip();
+    }
+    let mut q = r.inset(14.0, 0.0);
+    let ring = q.cut_left(38.0);
+    ui.p.ring(ring.cx(), ring.cy(), 17.0, 3.4, share.unwrap_or(0.0), c.accent, c.track);
+    match st.app(&d.what).filter(|_| d.file.is_empty() && !st.presenting()) {
+        Some(a) => ui.picture(&IconRef::App(a.id.clone()), ring.center(18.0, 18.0)),
+        None => ui.p.icon(g::DOWNLOAD, ring, 14.0, c.text),
+    }
+    q.cut_left(12.0);
+    if let Some(v) = share {
+        ui.right(&percent(v), q.cut_right(46.0), 14.0, 600, c.text);
+    }
+    let name = download(st, d);
+    let line = |n: f32, h: f32| rect(q.x, r.cy() - 27.0 + n, q.w, h);
+    ui.text(&name, line(0.0, 20.0), 13.0, 600, c.text);
+    let from = if d.from.is_empty() { progress(d) } else { format!("{} · {}", d.from, progress(d)) };
+    ui.text(&from, line(20.0, 17.0), 11.5, 400, c.dim);
+    if d.rate > 0.0 {
+        ui.text(&speed(d.rate), line(36.0, 17.0), 11.5, 600, c.accent);
+    }
+    let act = if d.file.is_empty() { Act::Url("steam://open/downloads".into()) } else { Act::Reveal(d.file.clone()) };
+    ui.spot(r, &name, 16.0, act).detail = from;
 }
 
 fn big(ui: &mut Ui, a: &mut Rect, v: f32, what: &str) {
@@ -585,6 +630,13 @@ pub fn body(ui: &mut Ui, w: &What) {
         for p in &all {
             let r = a.cut_top(plan_height(p, utc(st)));
             plan(ui, rect(r.x, r.y, r.w, r.h - 10.0), p);
+        }
+        return;
+    }
+    if *w == What::Widget(Island::Downloads) {
+        for d in &st.downloads {
+            let r = a.cut_top(ROW);
+            coming(ui, rect(r.x, r.y, r.w, r.h - 8.0), d);
         }
         return;
     }

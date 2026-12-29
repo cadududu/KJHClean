@@ -36,6 +36,11 @@ pub fn take(p: PWSTR) -> String {
     }
 }
 
+/// One of the folders of the user, wherever it was moved to.
+pub fn known_dir(id: &GUID) -> Option<PathBuf> {
+    unsafe { SHGetKnownFolderPath(id, KF_FLAG_DEFAULT, None).ok().map(take).filter(|p| !p.is_empty()).map(PathBuf::from) }
+}
+
 static ELSEWHERE: std::sync::OnceLock<PathBuf> = std::sync::OnceLock::new();
 /// Keep the data of this process there and not in the profile.
 pub fn redirect(to: PathBuf) {

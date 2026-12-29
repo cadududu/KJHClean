@@ -1,5 +1,16 @@
 # Mudanças
 
+## KJH Clean 0.5.44
+
+### Novo
+
+- **Downloads na barra.** Uma ilha com um anel que se enche mostra quanto já chegou e a velocidade. Clique nela para ver cada arquivo com nome, tamanho e
+  de onde vem; clique em um arquivo para abrir a pasta dele. Ela só aparece enquanto algo está sendo baixado.
+- Funciona com Chrome, Edge, Brave, Vivaldi, Opera e com a Steam. No Firefox aparecem o tamanho e a velocidade, mas não a porcentagem, porque ele não
+  informa o tamanho final. Torrents ainda não aparecem.
+- Vem desligada, e desligada não lê nada. Para ligar: *Configurações → Ilhas* e arraste *Downloads* para a barra.
+- Tudo é lido no seu PC, sem abrir o histórico do navegador. Nada é gravado nem enviado, e no modo apresentação os nomes ficam escondidos.
+
 ## KJH Clean 0.5.35
 
 ### Novo

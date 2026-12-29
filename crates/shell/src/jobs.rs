@@ -37,6 +37,7 @@ pub enum Msg {
     Notes(os::notify::Event),
     Tray(os::tray::Event),
     Windows(os::wins::Change),
+    Downloads(Vec<smooth_core::downloads::Download>),
     Stats(os::stats::Stats, Option<Vec<os::stats::Process>>),
     Copied(Copied),
     /// The pointer moves with something dragged out of the stash.
@@ -211,6 +212,21 @@ pub fn stats(link: &Link) -> Sender<Option<bool>> {
             }
             let now = s.sample();
             link.send(Msg::Stats(now, top.map(|m| s.top(6, m))));
+        }
+    });
+    tx
+}
+
+/// Looks for downloads each time it is asked. Ends when nobody can ask any more.
+pub fn downloads(link: &Link) -> Sender<()> {
+    let (tx, rx) = channel::<()>();
+    let link = link.clone();
+    thread("downloads", move || {
+        let mut w = os::downloads::Watcher::default();
+        while rx.recv().is_ok() {
+            // Once is enough, however often it was asked for.
+            while rx.try_recv().is_ok() {}
+            link.send(Msg::Downloads(w.sample()));
         }
     });
     tx

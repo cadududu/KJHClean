@@ -322,7 +322,7 @@ mod tests {
         st.cfg.bar.clocks = vec![smooth_core::config::City::Lisbon];
         st.typing = Some(smooth_platform::typing::Typing { short: "PT".into(), name: String::new() });
         // These have nothing to leave out while there is nothing to say.
-        let bare = [Island::Battery, Island::Custom, Island::Weather, Island::Ai, Island::ScreenTime];
+        let bare = [Island::Downloads, Island::Battery, Island::Custom, Island::Weather, Island::Ai, Island::ScreenTime];
         for i in Island::ALL.iter().filter(|i| i.steps() > 0 && !bare.contains(i)) {
             let mut was = f32::MAX;
             for n in 0..=i.steps() {
@@ -565,7 +565,7 @@ mod tests {
         let mut st = screen(0.0, 0.0).1;
         st.cfg.bar.order = Island::ALL.to_vec();
         // Nothing to show, no island.
-        assert!(!bar::present(&st, Island::Tray) && !bar::present(&st, Island::Battery));
+        assert!(!bar::present(&st, Island::Tray) && !bar::present(&st, Island::Battery) && !bar::present(&st, Island::Downloads));
         for w in [1920.0, 1366.0, 1080.0, 800.0] {
             let mut ctx = screen(w, 900.0).0;
             let v = islands(&st, &sh, &mut ctx, None);

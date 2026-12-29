@@ -228,6 +228,8 @@ pub enum Island {
     Battery,
     Volume,
     Weather,
+    /// Only there while something is coming down.
+    Downloads,
 }
 
 impl Island {
@@ -255,6 +257,7 @@ impl Island {
         Island::Cpu,
         Island::Disk,
         Island::Network,
+        Island::Downloads,
         Island::ScreenTime,
         Island::Wallpaper,
         Island::Ai,
