@@ -124,7 +124,9 @@ pub fn draw(ui: &mut Ui, i: Island) {
     let h = if down { a.w } else { a.h };
     let sh = ui.p.shared();
     if let Some(whole) = whole(st, i) {
-        let s = ui.spot(a, &whole.0, super::radius(st, &What::Island(i), a), whole.1);
+        // Its rim is left out, but no more than that: it is also where the island is pulled by.
+        let rim = if st.cfg.bar.snug { 3.0 } else { 0.0 };
+        let s = ui.spot(a.inset(rim, rim), &whole.0, (super::radius(st, &What::Island(i), a) - rim).max(0.0), whole.1);
         s.alt = Act::Open(What::Menu(Menu::Bar(Some(i))));
         s.detail = detail(st, i);
         s.take = st.shot.map(|s| s.id).filter(|_| i == Island::Pill && st.pill() == Pill::Shot);
@@ -403,8 +405,13 @@ fn island(f: &mut Flow, st: &State, ctx: Ctx, i: Island) {
                 draw(f);
                 f.gap(air);
                 let r = if f.down { rect(4.0, from, f.h - 8.0, f.x - from) } else { rect(from, 4.0, f.x - from, f.h - 8.0) };
+                let (r, q) = match (st.cfg.bar.snug, f.down) {
+                    (false, _) => (r, 16.0),
+                    (true, false) => (r.inset((air * 0.45).round(), 2.0), 14.0),
+                    (true, true) => (r.inset(2.0, (air * 0.45).round()), 14.0),
+                };
                 if let Some(ui) = &mut f.ui {
-                    let s = ui.spot(r, label, st.cfg.look.corners.bar(16.0), act);
+                    let s = ui.spot(r, label, st.cfg.look.corners.bar(q), act);
                     s.alt = Act::Open(What::Menu(Menu::Bar(None)));
                     s.detail = detail;
                 }
@@ -462,16 +469,18 @@ fn island(f: &mut Flow, st: &State, ctx: Ctx, i: Island) {
             f.gap(8.0);
             let icons = st.background();
             let n = if icons.len() > TRAY { TRAY - 1 } else { icons.len() };
+            let size = if st.cfg.bar.snug { (26.0, 28.0) } else { (30.0, 32.0) };
             for i in &icons[..n] {
                 f.add(30.0, |ui, r| {
-                    super::quick::background(ui, *i, r.center(30.0, 32.0));
+                    let tray = r.center(size.0, size.1);
+                    super::quick::background(ui, *i, tray);
                     ui.picture(&IconRef::File(format!("tray:{i}")), r.center(18.0, 18.0));
                 });
             }
             if n < icons.len() {
                 f.add(30.0, |ui, r| {
                     ui.p.icon(g::MORE, r, 14.0, c.dim);
-                    let s = ui.spot(r.center(30.0, 32.0), tr("More background apps"), 11.0, Act::Toggle(What::Quick(Quick::Main)));
+                    let s = ui.spot(r.center(size.0, size.1), tr("More background apps"), 11.0, Act::Toggle(What::Quick(Quick::Main)));
                     s.tip = Some(s.label.clone());
                 });
             }
@@ -798,9 +807,13 @@ fn apps(f: &mut Flow, st: &State, ctx: Ctx) {
     let c = f.c;
     let (slot, icon, high, round) = (slot(st), icon(st), height(st), st.cfg.look.corners.bar(11.0));
     let (edge, down) = (st.cfg.bar.edge, f.down);
+    // As large as a picture and a little more, or nearly all of its place.
+    let snug = st.cfg.bar.snug;
+    let button = (icon + if snug { 6.0 } else { 10.0 }, icon + 6.0);
+    let app = if snug { button } else { (slot - 4.0, high - 6.0) };
     f.gap(END);
     f.add(slot, |ui, r| {
-        let a = r.center(icon + 10.0, icon + 6.0);
+        let a = r.center(button.0, button.1);
         ui.out.sprites.push(Sprite { key: START.into(), r: a.center(icon, icon), draw: start(st), magnify: true });
         let s = ui.spot(a, tr("Start"), round, Act::Toggle(What::Start));
         s.alt = Act::Open(What::Menu(Menu::Power));
@@ -819,7 +832,7 @@ fn apps(f: &mut Flow, st: &State, ctx: Ctx) {
                 // Let go here and they share a folder.
                 ui.p.fill(r.center(slot - 2.0, high - 4.0), round + 1.0, c.accent.alpha(0.4));
             }
-            let s = ui.spot(r.center(slot - 4.0, high - 6.0), &format!("{name}{open}"), round, act);
+            let s = ui.spot(r.center(app.0, app.1), &format!("{name}{open}"), round, act);
             s.alt = menu;
             s.tip = Some(name);
             s.drag = Some(e.id().into());
@@ -855,7 +868,7 @@ fn apps(f: &mut Flow, st: &State, ctx: Ctx) {
         f.add(slot, |ui, r| {
             let alert = all[n..].iter().flat_map(|e| &e.tasks).any(|t| st.alert(t));
             ui.p.icon(g::MORE, r, 16.0, if alert { c.warn } else { c.dim });
-            ui.spot(r.center(icon + 10.0, icon + 6.0), tr("More apps"), round, Act::Toggle(What::Widget(Island::Apps)));
+            ui.spot(r.center(button.0, button.1), tr("More apps"), round, Act::Toggle(What::Widget(Island::Apps)));
         });
     }
     f.gap(END);

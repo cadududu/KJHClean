@@ -28,6 +28,13 @@ pub struct Cx<'a> {
     pub lens: &'a Lens,
 }
 
+impl Cx<'_> {
+    /// For a page that is larger or smaller than the others.
+    pub fn zoomed(&self, by: f32) -> Cx<'_> {
+        Cx { scale: self.scale * by, ..*self }
+    }
+}
+
 /// About how tall a strip is.
 const TILE: f32 = 480.0;
 /// Exactly how tall, so that it ends where a pixel does. Strips that share a row of pixels show it as a line,
@@ -797,6 +804,13 @@ pub struct Surface {
     old: Vec<(Page, Instant)>,
     /// Where it is or is heading, in units of the interface.
     pub rect: Rect,
+    /// How much larger than usual the page is.
+    pub zoom: f32,
+}
+
+/// The page of glass at `r`, in its own units.
+fn inner(r: Rect, zoom: f32) -> Rect {
+    rect(r.x / zoom, r.y / zoom, r.w / zoom, r.h / zoom)
 }
 
 impl Surface {
@@ -808,13 +822,20 @@ impl Surface {
         }
         glass.style(style, &cx.st.pal)?;
         glass.set_anchor(anchor.0, anchor.1)?;
-        let mut s = Surface { what: what.clone(), key: views::key(cx.st, what), swapped: false, page: Page::new(cx, &glass)?, glass, old: vec![], rect: r };
+        let zoom = crate::layout::zoom(cx.st, what);
+        let mut s = Surface { what: what.clone(), key: views::key(cx.st, what), swapped: false, page: Page::new(cx, &glass)?, glass, old: vec![], rect: r, zoom };
         s.glass.move_to(s.shape(cx, r), None)?;
-        s.page.paint(cx, &s.glass, what, r, false)?;
+        s.page.paint(&cx.zoomed(zoom), &s.glass, what, inner(r, zoom), false)?;
         Ok(s)
     }
     fn shape(&self, cx: &Cx, r: Rect) -> Shape {
-        Shape { rect: px(r, cx.scale), radius: views::radius(cx.st, &self.what, r) * cx.scale }
+        Shape { rect: px(r, cx.scale), radius: self.round(cx.st, r) * cx.scale }
+    }
+    fn round(&self, st: &State, r: Rect) -> f32 {
+        views::radius(st, &self.what, inner(r, self.zoom)) * self.zoom
+    }
+    pub fn radius(&self, st: &State) -> f32 {
+        self.round(st, self.rect)
     }
     /// Show `what` at `r`. Paints only when `dirty` touches what is shown.
     pub fn update(&mut self, cx: &Cx, what: &What, r: Rect, dirty: u32, spring: Option<Spring>) -> Result<()> {
@@ -825,6 +846,10 @@ impl Surface {
             change = views::Change::Page;
         }
         self.what = what.clone();
+        self.zoom = crate::layout::zoom(cx.st, what);
+        // The glass goes by the screen, what is on it by its own measure.
+        let (screen, whole) = (cx, r);
+        let (cx, r) = (&cx.zoomed(self.zoom), inner(r, self.zoom));
         let sized = (px(r, cx.scale).w, px(r, cx.scale).h) != (self.page.size.w, self.page.size.h);
         if change == views::Change::Content {
             // The chrome is painted again where it stands; only the list cross-fades.
@@ -862,8 +887,8 @@ impl Surface {
         } else if sized || other || dirty & views::topics(what) != 0 {
             self.page.paint(cx, &self.glass, what, r, false)?;
         }
-        self.rect = r;
-        self.glass.move_to(self.shape(cx, r), spring)
+        self.rect = whole;
+        self.glass.move_to(self.shape(screen, whole), spring)
     }
     /// Colours or sizes changed: start over, without a transition.
     pub fn redo(&mut self, cx: &Cx, style: &GlassStyle) -> Result<()> {
@@ -872,13 +897,22 @@ impl Surface {
             p.remove(&self.glass);
         }
         let mut next = Page::new(cx, &self.glass)?;
-        next.paint(cx, &self.glass, &self.what, self.rect, false)?;
+        next.paint(&cx.zoomed(self.zoom), &self.glass, &self.what, inner(self.rect, self.zoom), false)?;
         std::mem::replace(&mut self.page, next).remove(&self.glass);
         Ok(())
     }
     /// A point of the overlay as a point of the page, if it is on this glass.
     pub fn local(&self, x: f32, y: f32) -> Option<(f32, f32)> {
-        self.rect.contains(x, y).then_some((x - self.rect.x, y - self.rect.y))
+        self.rect.contains(x, y).then(|| self.within(x, y))
+    }
+    /// The same wherever it is.
+    pub fn within(&self, x: f32, y: f32) -> (f32, f32) {
+        ((x - self.rect.x) / self.zoom, (y - self.rect.y) / self.zoom)
+    }
+    /// A part of the page on the overlay.
+    pub fn outside(&self, r: Rect) -> Rect {
+        let z = self.zoom;
+        rect(self.rect.x + r.x * z, self.rect.y + r.y * z, r.w * z, r.h * z)
     }
     pub fn tick(&mut self, now: Instant) -> Option<Instant> {
         let glass = &self.glass;

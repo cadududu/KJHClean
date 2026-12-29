@@ -192,7 +192,11 @@ fn swatch(t: &str) -> Option<smooth_core::color::Color> {
 /// Corner radius of the glass.
 pub fn radius(st: &State, w: &What, r: smooth_core::Rect) -> f32 {
     let q = match w {
-        What::Island(_) => return st.cfg.look.corners.bar((r.w.min(r.h) / 2.0).min(st.cfg.bar.thick / 2.0 + 1.0)),
+        What::Island(i) => {
+            let q = st.cfg.look.corners.bar((r.w.min(r.h) / 2.0).min(st.cfg.bar.thick / 2.0 + 1.0));
+            // Its shadow is as round as that of the others, however large it is.
+            return st.cfg.bar.afloat(*i).map_or(q, |a| q.min(st.cfg.look.corners.bar(20.0) / a.zoom));
+        }
         What::Menu(_) => 18.0,
         What::Carried(_) => 15.0,
         What::Tip(_) => 11.0,

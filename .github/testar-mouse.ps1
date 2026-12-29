@@ -442,7 +442,7 @@ foreach ($e in @{ Nome = 'islands'; Vao = $false; Ilha = $true }, @{ Nome = 'str
     Abrir "style = `"$($e.Nome)`"`n"
     Ver "a barra abre no estilo $($e.Nome)" { Achar '^Mem' }
     $m = (Achar '^Mem').R; $y = [int]($m.Y + $m.Height / 2)
-    $vao = Quadro ([int]$m.Right + 3) ($y - 5) 5 11; $ilha = Quadro ([int]$m.X + 3) ($y - 3) 5 7; $ponta = Quadro 0 ($y - 5) 3 11
+    $vao = Quadro ([int]$m.Right + 6) ($y - 5) 5 11; $ilha = Quadro ([int]$m.X + 3) ($y - 3) 5 7; $ponta = Quadro 0 ($y - 5) 3 11
     Ver "$($e.Nome): o vidro entre as ilhas" { ((Brilho $vao) -lt 180) -eq $e.Vao } { "brilho $(Brilho $vao)" }
     Ver "$($e.Nome): o vidro da ilha" { ((Brilho $ilha) -lt 180) -eq $e.Ilha } { "brilho $(Brilho $ilha)" }
     Ver "$($e.Nome): o vidro na ponta da tela" { ((Brilho $ponta) -lt 180) -eq ($e.Nome -in 'classic', 'line') } { "brilho $(Brilho $ponta)" }
@@ -486,7 +486,7 @@ foreach ($e in 'islands', 'strip') {
     Ver "pontas, $($e): o primeiro grupo fica na esquerda" { $a = Achar '^Mem'; $a -and $a.R.X -lt 30 } { (Partes).Nome -join '; ' }
     $m = (Achar '^Mem').R; $y = [int]($m.Y + $m.Height / 2); $p = Pilula
     Ver "pontas, $($e): a pílula fica no meio" { [math]::Abs($p.X + $p.Width / 2 - $meio) -lt 12 } { "$($p.X) e $($p.Width) em $($tela.Width)" }
-    $vao = Quadro ([int]$m.Right + 3) ($y - 5) 5 11; $livre = Quadro ([int]$p.X - 40) ($y - 5) 10 11; $ponta = Quadro ($tela.Width - 14) ($y - 5) 3 11
+    $vao = Quadro ([int]$m.Right + 6) ($y - 5) 5 11; $livre = Quadro ([int]$p.X - 40) ($y - 5) 10 11; $ponta = Quadro ($tela.Width - 14) ($y - 5) 3 11
     Ver "pontas, $($e): entre as ilhas do grupo" { ((Brilho $vao) -lt 180) -eq ($e -eq 'strip') } { "brilho $(Brilho $vao)" }
     Ver "pontas, $($e): nada antes da pílula" { (Brilho $livre) -gt 200 } { "brilho $(Brilho $livre)" }
     Ver "pontas, $($e): o último grupo fica na direita" { (Brilho $ponta) -lt 180 } { "brilho $(Brilho $ponta)" }
@@ -531,6 +531,46 @@ foreach ($t in @{ Tema = 'dark'; Cor = '#000000'; De = 0; A = 12 }, @{ Tema = 'l
     Ver "a cor do vidro $($t.Cor) aparece na barra" { $b = Brilho $cor; $b -ge $t.De -and $b -le $t.A } { "brilho $(Brilho $cor)" }
     Start-Process $Programa '--quit' -Wait
 }
+# Com os widgets livres, o da memória fica onde é solto, cresce pela lateral e volta para a barra.
+Abrir "free = true`n"
+$m = (Achar '^Mem').R; $de = @([int]($m.X + $m.Width / 2), [int]($m.Y + $m.Height / 2)); $alvo = @([int]($tela.Width * 0.3), [int]($tela.Height * 0.3))
+function Meio { $r = (Achar '^Mem').R; @([int]($r.X + $r.Width / 2), [int]($r.Y + $r.Height / 2)) }
+function LevarMemoria($para) {
+    $c = Meio
+    [Mouse]::Ir($c[0], $c[1]); Start-Sleep -Milliseconds 300; [Mouse]::Apertar($true)
+    [Mouse]::Ir($para[0], $para[1]); Start-Sleep -Milliseconds 400; [Mouse]::Apertar($false); Start-Sleep 1
+}
+LevarMemoria $alvo
+Ver 'um widget fica onde é solto' { $c = Meio; [math]::Abs($c[0] - $alvo[0]) -le 3 -and [math]::Abs($c[1] - $alvo[1]) -le 3 } { "$(Meio) em vez de $alvo" }
+Ver 'a barra fica no lugar dela' { (Pilula).Y -gt $tela.Height - 80 -and (Lado) -ne 'top' } { "$(Pilula)" }
+$antes = (Achar '^Mem').R
+[Mouse]::Ir([int]$antes.Right - 2, $alvo[1]); Start-Sleep -Milliseconds 300
+[Mouse]::Apertar($true); [Mouse]::Ir([int]$antes.Right + 58, $alvo[1]); Start-Sleep -Milliseconds 300; [Mouse]::Apertar($false); Start-Sleep 1
+Ver 'puxar a lateral aumenta o widget todo' { $r = (Achar '^Mem').R; [math]::Abs($r.Width - $antes.Width - 120) -le 8 -and $r.Height -gt $antes.Height * 1.4 } { "$antes para $((Achar '^Mem').R)" }
+$c = Meio; [Mouse]::Ir($c[0], $c[1]); [Mouse]::Direito()
+Ver 'o menu do widget devolve ele para a barra' { Achar '^(Put back on the bar|Devolver para a barra)$' } { (Partes).Nome -join '; ' }
+[Mouse]::TeclaNaBarra(0x1B); Start-Sleep 1
+LevarMemoria @([int]($tela.Width * 0.2), ($tela.Height - 20))
+Ver 'arrastar de volta prende o widget na barra' { $r = (Achar '^Mem').R; $r.Y -gt $tela.Height - 80 -and [math]::Abs($r.Width - $m.Width) -le 2 } { "$((Achar '^Mem').R)" }
+Start-Process $Programa '--quit' -Wait
+# A dock no centro: o meio entre o Iniciar e o último aplicativo é o meio da tela, com tudo de um lado só.
+Abrir "along = `"dock`"`n"
+Ver 'a barra abre com a dock no centro' { Achar '^(Start|Iniciar)$' } { (Partes).Nome -join '; ' }
+Ver 'as outras ilhas não empurram a dock' {
+    $s = (Achar '^(Start|Iniciar)$').R; $y = $s.Y + $s.Height / 2
+    $v = @(Partes | Where-Object { [math]::Abs($_.R.Width - $s.Width) -le 1 -and [math]::Abs($_.R.Y + $_.R.Height / 2 - $y) -le 1 -and $_.R.X -ge $s.X })
+    [math]::Abs(($s.X + $v[-1].R.Right) / 2 - $tela.Width / 2) -le 2
+} { (Partes | ForEach-Object { "$($_.Nome): $($_.R)" }) -join '; ' }
+Start-Process $Programa '--quit' -Wait
+# O destaque menor deixa barra vazia entre os aplicativos, e o jeito de antes continua lá.
+$largo = @{}
+foreach ($t in 'true', 'false') {
+    Abrir "snug = $t`n"
+    Ver "a barra abre com snug = $t" { Achar '^(Start|Iniciar)$' }
+    $largo[$t] = (Achar '^(Start|Iniciar)$').R.Width
+    Start-Process $Programa '--quit' -Wait
+}
+Ver 'o destaque é menor, e dá para voltar ao de antes' { $largo['true'] -gt 0 -and $largo['false'] - $largo['true'] -ge 3 } { "$($largo['true']) e $($largo['false'])" }
 if ($falhas) { throw "$($falhas -join ' | ')" }
 $janela | Stop-Process -Force -ErrorAction SilentlyContinue
 $global:LASTEXITCODE = 0

@@ -1,5 +1,22 @@
 # Mudanças
 
+## KJH Clean 0.5.43
+
+### Novo
+
+- **Widgets em qualquer lugar da tela.** Arraste um widget (memória, disco, clima, bateria e outros) para fora da barra e ele fica onde você soltar. Puxe a
+  lateral dele para aumentar ou diminuir. Para prender de novo, arraste de volta ou use *Devolver para a barra* no botão direito.
+- Vem desligado. Para ligar: *Configurações → Barra → Widgets em qualquer lugar da tela*. A pílula, os aplicativos e a hora continuam na barra, e os widgets
+  soltos se escondem junto com ela.
+- **Dock sempre no centro.** Em *Configurações → Barra → Manter a dock sempre no centro*, os aplicativos ficam no meio da tela, sem que as outras ilhas empurrem.
+  O que não couber de um lado passa para o outro. Vem desligado.
+
+### Melhorado
+
+- **Destaque menor ao passar o mouse.** A sombra do mouse e a área que recebe o clique ficaram menores nos aplicativos e nas ilhas. Sobra um espaço vazio entre
+  os ícones para clicar com o botão direito e abrir as configurações sem acertar outra coisa.
+- Já vem ligado. Para voltar ao de antes, desligue *Configurações → Barra → Destaque menor ao passar o mouse*.
+
 ## KJH Clean 0.5.35
 
 ### Novo

@@ -665,12 +665,20 @@ fn rows(l: &mut List, p: Page) {
                 tr("Or pull an island on the bar to that side"),
                 picks!(cfg.bar.edge, bar.edge; tr("Bottom") => Edge::Bottom, tr("Top") => Edge::Top, tr("Left") => Edge::Left, tr("Right") => Edge::Right),
             );
+            let docked = cfg.bar.along == Along::Dock;
             let (start, end) = if cfg.bar.edge.upright() { (tr("Top"), tr("Bottom")) } else { (tr("Left"), tr("Right")) };
             l.pick(
                 tr("Alignment"),
                 tr("At both ends, the pill stays in the middle"),
-                picks!(cfg.bar.along, bar.along; start => Along::Left, tr("Centre") => Along::Middle, end => Along::Right, tr("Both ends") => Along::Ends),
+                picks!(if docked { Along::Middle } else { cfg.bar.along }, bar.along; start => Along::Left, tr("Centre") => Along::Middle, end => Along::Right, tr("Both ends") => Along::Ends),
             );
+            l.toggle(tr("Keep the dock in the middle"), tr("The other islands no longer push the apps aside"), docked, |c| {
+                c.bar.along = if c.bar.along == Along::Dock { Along::Middle } else { Along::Dock }
+            });
+            l.toggle(tr("Widgets anywhere on the screen"), tr("Drag one off the bar and leave it there. Pull its side to make it larger"), cfg.bar.free, |c| c.bar.free ^= true);
+            if cfg.bar.free && !cfg.bar.afloat.is_empty() {
+                l.button(tr("Widgets away from the bar"), "", tr("Put back"), Act::Set(Rc::new(|c| c.bar.afloat.clear())));
+            }
             l.pick(tr("Spacing"), "", picks!(cfg.bar.spacing, bar.spacing; tr("Compact") => Spacing::Compact, tr("Normal") => Spacing::Normal, tr("Wide") => Spacing::Wide));
             l.toggle(tr("On every screen"), "", cfg.bar.all_screens, |c| c.bar.all_screens ^= true);
             l.section(tr("Behaviour"));
@@ -689,6 +697,7 @@ fn rows(l: &mut List, p: Page) {
                 l.toggle(tr("Show the desktop from the corner"), tr("Click the very end of the bar"), cfg.bar.corner, |c| c.bar.corner ^= true);
             }
             l.toggle(tr("Keyboard language"), tr("When Windows has more than one. A click changes to the next"), cfg.bar.typing, |c| c.bar.typing ^= true);
+            l.toggle(tr("Smaller highlight under the mouse"), tr("Leaves empty bar between the icons to open its menu"), cfg.bar.snug, |c| c.bar.snug ^= true);
             l.section(tr("Apps"));
             l.toggle(tr("Magnify icons"), "", cfg.bar.magnify, |c| c.bar.magnify ^= true);
             l.toggle(tr("Volume of one app with the wheel"), tr("Turn the wheel over an app that is playing"), cfg.bar.wheel, |c| c.bar.wheel ^= true);
