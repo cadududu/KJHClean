@@ -534,6 +534,8 @@ foreach ($t in @{ Tema = 'dark'; Cor = '#000000'; De = 0; A = 12 }, @{ Tema = 'l
 # O Iniciar abre logo acima do botão dele e não cobre a barra. Com a opção desligada, volta a sair da pílula.
 $procurar = '^(Search apps, files|Pesquisar aplicativos)'
 foreach ($junto in $true, $false) {
+    # O foco de antes já acabou: o aviso dele mudaria a barra bem na hora do clique.
+    Remove-Item "$env:KJH_HOME\timer.json" -ErrorAction SilentlyContinue
     Abrir "[search]`nat_button = $("$junto".ToLower())`n"
     $botao = (Achar '^(Start|Iniciar)$').R; $pilula = Pilula
     ClicarEm '^(Start|Iniciar)$'; Start-Sleep 1
@@ -545,6 +547,7 @@ foreach ($junto in $true, $false) {
         Ver "o Iniciar fica sobre o lugar de onde saiu, com a opção $junto" { $campo.X - 30 -le $x -and $x -le $campo.Right + 30 } { "campo $campo, saiu de $de" }
         if ($junto) { Ver 'a barra não sai do lugar' { [math]::Abs($agora.X - $botao.X) -lt 6 } { "$botao para $agora" } }
     }
+    if ($junto) { Ver 'os fixados do Iniciar do Windows foram lidos' { (Get-Content "$env:KJH_HOME\start-layout.json" -Raw -ErrorAction SilentlyContinue) -match 'pinnedList' } }
     # A lista de todos os aplicativos só aparece com um clique.
     $poucos = (Partes).Count; $foto = "iniciar-$junto"
     if (-not $junto) { ClicarEm '^(All apps|Todos os aplicativos)$'; Start-Sleep 1; Ver 'um clique mostra todos os aplicativos' { (Partes).Count -gt $poucos + 3 } { "$poucos para $((Partes).Count)" } }

@@ -144,7 +144,7 @@ pub fn body(ui: &mut Ui) {
     if !apps.is_empty() {
         let mut r = a.cut_top(34.0);
         if !st.cfg.search.list_open {
-            r = r.cut_left(ui.p.measure(tr("All apps"), 13.0, 600) + 34.0);
+            r = r.cut_left(ui.p.measure(tr("All apps"), 13.0, 600) + 44.0);
             ui.spot(r.inset(0.0, 3.0), tr("All apps"), 9.0, Act::AllApps).role = Role::Toggle(st.all_apps);
             ui.p.icon(g::DOWN, r.cut_right(24.0), 9.0, c.dim);
         }

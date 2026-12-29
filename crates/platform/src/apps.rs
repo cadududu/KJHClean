@@ -14,7 +14,7 @@ use windows::Win32::Storage::Packaging::Appx::{GetStagedPackageOrigin, PackageOr
 use windows::Win32::System::ApplicationInstallationAndServicing::{MsiGetComponentPathW, MsiGetShortcutTargetW, INSTALLSTATE_LOCAL};
 use windows::Win32::System::Com::*;
 use windows::Win32::System::Registry::{RegCloseKey, RegNotifyChangeKeyValue, RegOpenKeyExW, HKEY, HKEY_CURRENT_USER, HKEY_LOCAL_MACHINE, KEY_NOTIFY, KEY_READ, REG_NOTIFY_CHANGE_NAME};
-use windows::Win32::System::Threading::{CreateEventW, WaitForMultipleObjects, BELOW_NORMAL_PRIORITY_CLASS, CREATE_NO_WINDOW, INFINITE};
+use windows::Win32::System::Threading::{CreateEventW, WaitForMultipleObjects, INFINITE};
 use windows::Win32::UI::Shell::*;
 use windows::Win32::UI::WindowsAndMessaging::{DestroyIcon, HICON};
 
@@ -442,8 +442,8 @@ pub fn start_pins() -> Vec<(String, String)> {
     };
     start_layout().map(|t| pins(&t).into_iter().filter_map(known).collect()).unwrap_or_default()
 }
-/// Windows keeps these pins in a format of its own, and only its own command writes them out. That takes a second
-/// or two, so the answer is kept until the pins change.
+/// Windows keeps these pins in a format of its own, and only Windows itself can write them out. The answer
+/// is kept until the pins change.
 fn start_layout() -> Option<String> {
     static TRIED: std::sync::Mutex<Option<std::time::SystemTime>> = std::sync::Mutex::new(None);
     let changed = |p: &Path| p.metadata().and_then(|m| m.modified()).ok();
@@ -462,27 +462,20 @@ fn start_layout() -> Option<String> {
     }
     store::text_limited(&ours, 4 << 20).ok()
 }
-/// Have Windows write the layout of its Start menu to a file. It only reads, and needs no administrator.
+/// What the command `Export-StartLayout` of Windows asks. It only reads, and needs no administrator.
+#[interface("0bac4102-61e9-48a5-93dd-d295aba65369")]
+unsafe trait IStartLayoutCmdlet: IUnknown {
+    fn export_start_layout(&self, path: PCWSTR) -> HRESULT;
+}
+const LAYOUT: GUID = GUID::from_u128(0x75ab852c_0441_46d4_a205_ef0a33f98255);
+/// Have Windows write the layout of its Start menu to a file.
 fn export(to: &Path) -> bool {
-    use std::os::windows::process::CommandExt;
-    use std::process::{Command, Stdio};
-    use std::time::{Duration, Instant};
     let _ = to.parent().map(std::fs::create_dir_all);
-    let mut c = Command::new(crate::util::windows_file(r"WindowsPowerShell\v1.0\powershell.exe"));
-    c.args(["-NoLogo", "-NoProfile", "-NonInteractive", "-Command", "Export-StartLayout -Path $env:KJH_LAYOUT"]).env("KJH_LAYOUT", to);
-    c.stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null());
-    let Ok(mut child) = c.creation_flags((CREATE_NO_WINDOW | BELOW_NORMAL_PRIORITY_CLASS).0).spawn() else { return false };
-    let end = Instant::now() + Duration::from_secs(30);
-    loop {
-        match child.try_wait() {
-            Ok(Some(_)) => return to.is_file(),
-            Ok(None) if Instant::now() < end => std::thread::sleep(Duration::from_millis(100)),
-            _ => {
-                let _ = child.kill();
-                let _ = child.wait();
-                return false;
-            }
-        }
+    unsafe {
+        let ok = CoCreateInstance::<_, IStartLayoutCmdlet>(&LAYOUT, None, CLSCTX_INPROC_SERVER).is_ok_and(|c| c.export_start_layout(PCWSTR(HSTRING::from(to.as_os_str()).as_ptr())).is_ok());
+        // Nothing else here needs what this has brought into memory.
+        CoFreeUnusedLibrariesEx(0, None);
+        ok && to.is_file()
     }
 }
 
