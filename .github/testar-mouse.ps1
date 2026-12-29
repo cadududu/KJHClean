@@ -111,6 +111,7 @@ function Arrastar($de, $ate) {
 function Pilula { (Partes | Sort-Object { -$_.R.Height } | Select-Object -First 1).R }
 function Achar($nome) { Partes | Where-Object Nome -match $nome | Select-Object -First 1 }
 function ClicarEm($nome) { $r = (Achar $nome).R; [Mouse]::Ir([int]($r.X + $r.Width / 2), [int]($r.Y + $r.Height / 2)); Start-Sleep -Milliseconds 300; [Mouse]::Apertar($true); [Mouse]::Apertar($false); Start-Sleep 1 }
+function Lado { ([regex]::Match((Get-Content "$env:KJH_HOME\config.toml" -Raw), '(?m)^edge = "(\w+)"').Groups[1].Value) }
 [Mouse]::NaFrente() | Out-Null # Antes de medir a tela: é aqui que o teste passa a ver os pixels de verdade.
 $tela = [Windows.Forms.Screen]::PrimaryScreen.Bounds
 Add-Type 'using System; using System.Runtime.InteropServices; public static class Area { [StructLayout(LayoutKind.Sequential)] public struct R { public int l, t, r, b; } [DllImport("user32.dll")] static extern bool SystemParametersInfoW(uint a, uint n, out R r, uint f); public static R Livre() { R r; SystemParametersInfoW(48, 0, out r, 0); return r; } }'
@@ -153,7 +154,6 @@ Conferir 'puxar a borda diminui a memória' { (Achar '^Mem').R.Width -lt $antes.
 PuxarBorda -40
 Conferir 'puxar para fora devolve o tamanho dela' { [math]::Abs((Achar '^Mem').R.Width - $antes.Width) -le 2 } { "$($antes.Width) para $((Achar '^Mem').R.Width)" }
 # Uma ilha puxada até outro lado da tela leva a barra inteira.
-function Lado { ([regex]::Match((Get-Content "$env:KJH_HOME\config.toml" -Raw), '(?m)^edge = "(\w+)"').Groups[1].Value) }
 function Levar($x, $y, $lado = 0) {
     $r = (Achar '^Mem').R
     [Mouse]::Ir([int]($r.X + $r.Width / 2), [int]($r.Y + $r.Height / 2)); Start-Sleep -Milliseconds 300
