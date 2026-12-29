@@ -3,7 +3,7 @@ use super::bar::{battery_glyph, net_glyph, percent, volume_glyph};
 use crate::state::*;
 use crate::ui::*;
 use smooth_compose::{Align, TextStyle};
-use smooth_core::config::Light;
+use smooth_core::config::{Light, QuickLook};
 use smooth_core::i18n::tr;
 use smooth_core::{rect, Rect};
 use smooth_platform::power::Mode;
@@ -45,7 +45,7 @@ pub fn brightness(st: &State, ctx: Ctx) -> Option<&smooth_platform::power::Scree
 pub fn size(st: &State, ctx: Ctx, q: Quick) -> (f32, f32) {
     let joined = q == Quick::Main && st.joined(ctx.w);
     let h = match q {
-        Quick::Main if st.cfg.home.old_quick => PAD * 2.0 + super::quick_before::height(st, ctx),
+        Quick::Main if st.cfg.home.quick == QuickLook::Before => PAD * 2.0 + super::quick_before::height(st, ctx),
         Quick::Main => {
             let levels = 1.0 + brightness(st, ctx).is_some() as u8 as f32;
             let rows = st.background().len().div_ceil(TRAY_COLS) as f32;
@@ -169,7 +169,7 @@ pub fn mode_name(m: Mode) -> &'static str {
 }
 
 fn main(ui: &mut Ui, mut a: Rect) {
-    if ui.st.cfg.home.old_quick {
+    if ui.st.cfg.home.quick == QuickLook::Before {
         return super::quick_before::main(ui, a);
     }
     let (st, c) = (ui.st, ui.c);

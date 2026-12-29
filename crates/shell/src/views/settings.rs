@@ -769,7 +769,9 @@ fn rows(l: &mut List, p: Page) {
             l.toggle(tr("Colour from the album cover"), "", cfg.look.album_colour, |c| c.look.album_colour ^= true);
             l.section(tr("What the pill opens"));
             l.toggle(tr("Everything in one menu"), tr("Copied items, to-dos, notifications and calendar next to Quick settings"), cfg.home.joined, |c| c.home.joined ^= true);
-            l.toggle(tr("Quick settings as before"), tr("The look they had up to version 0.5.38"), cfg.home.old_quick, |c| c.home.old_quick ^= true);
+            l.toggle(tr("Quick settings as before"), tr("The look they had up to version 0.5.38"), cfg.home.quick == QuickLook::Before, |c| {
+                c.home.quick = if c.home.quick == QuickLook::Before { QuickLook::Lines } else { QuickLook::Before }
+            });
             let flip = |f: fn(&mut Config)| Act::Set(Rc::new(f));
             l.grid(vec![
                 (tr("Music"), cfg.home.media, flip(|c| c.home.media ^= true)),

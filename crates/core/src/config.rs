@@ -80,6 +80,10 @@ choice!(
     Style { Islands, Strip, Bare, Classic, Line }
 );
 choice!(
+    /// How the first page of Quick settings is drawn: in thin lines, or with the tiles it had up to 0.5.38.
+    QuickLook { Lines, Before }
+);
+choice!(
     /// The corners of all glass.
     Corners { Round, Soft, Sharp }
 );
@@ -415,8 +419,7 @@ pub struct Home {
     pub joined: bool,
     /// The timer there too, even while none is running.
     pub joined_timer: bool,
-    /// Quick settings the way they looked before.
-    pub old_quick: bool,
+    pub quick: QuickLook,
     pub media: bool,
     pub timer: bool,
     pub stash: bool,
@@ -606,7 +609,7 @@ impl Default for Bar {
 }
 impl Default for Home {
     fn default() -> Self {
-        Self { joined: true, joined_timer: false, old_quick: false, media: true, timer: true, stash: true, todo: true, notifications: true, calendar: true, lyrics: false, focus_minutes: 25 }
+        Self { joined: true, joined_timer: false, quick: QuickLook::Lines, media: true, timer: true, stash: true, todo: true, notifications: true, calendar: true, lyrics: false, focus_minutes: 25 }
     }
 }
 impl Default for WeatherCfg {

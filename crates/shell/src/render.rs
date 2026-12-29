@@ -7,7 +7,7 @@ use smooth_compose::glass::{shade, BREATH};
 use smooth_compose::{Bitmap, Finish, Gfx, Painter};
 use smooth_core::agents::{Agent, Phase};
 use smooth_core::color::{rgb, Color, Palette};
-use smooth_core::config::{Agents, Along, Config, Corners, Detailed, Edge, Folder, Glass, Island, Style};
+use smooth_core::config::{Agents, Along, Config, Corners, Detailed, Edge, Folder, Glass, Island, QuickLook, Style};
 use smooth_core::date::Date;
 use smooth_core::edit::TextBox;
 use smooth_core::feeds::{Sky, Town, Weather};
@@ -112,7 +112,9 @@ pub fn run(args: &[String]) -> Result<()> {
             Some("motion") => Facet::Motion,
             _ => Facet::Themes,
         };
-        st.cfg.home.old_quick = has("before");
+        if has("before") {
+            st.cfg.home.quick = QuickLook::Before;
+        }
         st.cfg.home.joined = !has("apart");
         if has("nameless") {
             st.cfg.general.name.clear();
