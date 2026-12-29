@@ -240,6 +240,14 @@ fn paired() -> Vec<Bluetooth> {
     out
 }
 
+/// What is connected and tells its battery, the emptiest first.
+pub fn batteries() -> Vec<Bluetooth> {
+    let mut all = paired();
+    all.retain(|d| d.connected && d.battery.is_some());
+    all.sort_by_key(|d| d.battery);
+    all
+}
+
 pub fn start(post: Post<Net>) -> Sender<Cmd> {
     let (tx, rx) = channel();
     let own = tx.clone();

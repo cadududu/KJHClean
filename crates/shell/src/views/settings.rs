@@ -622,6 +622,8 @@ pub fn island_name(i: Island) -> &'static str {
         Island::Volume => tr("Volume"),
         Island::Call => tr("Call"),
         Island::Weather => tr("Weather"),
+        Island::Temperature => tr("Temperature"),
+        Island::Devices => tr("Device batteries"),
     }
 }
 
@@ -733,12 +735,20 @@ fn rows(l: &mut List, p: Page) {
                 tr("Or pull an island on the bar to that side"),
                 picks!(cfg.bar.edge, bar.edge; tr("Bottom") => Edge::Bottom, tr("Top") => Edge::Top, tr("Left") => Edge::Left, tr("Right") => Edge::Right),
             );
+            let docked = cfg.bar.along == Along::Dock;
             let (start, end) = if cfg.bar.edge.upright() { (tr("Top"), tr("Bottom")) } else { (tr("Left"), tr("Right")) };
             l.pick(
                 tr("Alignment"),
                 tr("At both ends, the pill stays in the middle"),
-                picks!(cfg.bar.along, bar.along; start => Along::Left, tr("Centre") => Along::Middle, end => Along::Right, tr("Both ends") => Along::Ends),
+                picks!(if docked { Along::Middle } else { cfg.bar.along }, bar.along; start => Along::Left, tr("Centre") => Along::Middle, end => Along::Right, tr("Both ends") => Along::Ends),
             );
+            l.toggle(tr("Keep the dock in the middle"), tr("The other islands no longer push the apps aside"), docked, |c| {
+                c.bar.along = if c.bar.along == Along::Dock { Along::Middle } else { Along::Dock }
+            });
+            l.toggle(tr("Widgets anywhere on the screen"), tr("Drag one off the bar and leave it there. Pull its side to make it larger"), cfg.bar.free, |c| c.bar.free ^= true);
+            if cfg.bar.free && !cfg.bar.afloat.is_empty() {
+                l.button(tr("Widgets away from the bar"), "", tr("Put back"), Act::Set(Rc::new(|c| c.bar.afloat.clear())));
+            }
             l.pick(tr("Spacing"), "", picks!(cfg.bar.spacing, bar.spacing; tr("Compact") => Spacing::Compact, tr("Normal") => Spacing::Normal, tr("Wide") => Spacing::Wide));
             l.toggle(tr("On every screen"), "", cfg.bar.all_screens, |c| c.bar.all_screens ^= true);
             l.section(tr("Behaviour"));
@@ -757,6 +767,10 @@ fn rows(l: &mut List, p: Page) {
                 l.toggle(tr("Show the desktop from the corner"), tr("Click the very end of the bar"), cfg.bar.corner, |c| c.bar.corner ^= true);
             }
             l.toggle(tr("Keyboard language"), tr("When Windows has more than one. A click changes to the next"), cfg.bar.typing, |c| c.bar.typing ^= true);
+            for (i, about) in [(Island::Temperature, tr("Graphics card, SSD and board, on the bar")), (Island::Devices, tr("Bluetooth headphones, mice and keyboards, on the bar"))] {
+                let on = cfg.bar.order.contains(&i);
+                l.switch(island_name(i), about, on, Act::Set(Rc::new(move |c| if on { c.bar.order.retain(|x| *x != i) } else { c.bar.order.push(i) })));
+            }
             l.section(tr("Apps"));
             l.toggle(tr("Magnify icons"), "", cfg.bar.magnify, |c| c.bar.magnify ^= true);
             l.toggle(tr("Reflection of the icons"), tr("Each icon mirrored under itself, on a bar at the top or bottom"), cfg.bar.reflect, |c| c.bar.reflect ^= true);
@@ -852,6 +866,9 @@ fn rows(l: &mut List, p: Page) {
             );
             l.toggle(tr("Find files"), tr("Uses the index Windows already keeps"), cfg.search.files, |c| c.search.files ^= true);
             l.section(tr("Start"));
+            if cfg.bar.start_pins.is_some() {
+                l.button(tr("Bring the pins back from Windows"), tr("Replaces the ones you chose here"), tr("Bring back"), Act::Set(Rc::new(|c| c.bar.start_pins = None)));
+            }
             l.toggle(tr("Show recent files"), "", cfg.search.recent, |c| c.search.recent ^= true);
             l.toggle(tr("Show all apps"), tr("Without them only the pinned ones; search still finds everything"), cfg.search.all_apps, |c| c.search.all_apps ^= true);
             l.section(tr("Good to know"));

@@ -273,6 +273,8 @@ pub enum Act {
     CopyCode,
     Day(Date),
     Month,
+    /// Open or close the list of all apps in Start.
+    AllApps,
     EventDelete(usize),
     Field(Field),
     Submit(Field),
@@ -442,6 +444,9 @@ pub struct State {
     pub taskbar_pins: Vec<String>,
     /// The same pins as Windows keeps them: the id and the program.
     pub shortcuts: Vec<(String, String)>,
+    /// What is pinned in the Start menu of Windows, as it is there, and those of them that are apps here.
+    pub start_shortcuts: Vec<(String, String)>,
+    pub windows_pins: Vec<String>,
     pub icons: RefCell<HashMap<String, Option<Rc<Bitmap>>>>,
     pub wanted: RefCell<HashSet<String>>,
 
@@ -469,6 +474,9 @@ pub struct State {
     pub cpu: VecDeque<f32>,
     pub traffic: VecDeque<(f32, f32)>,
     pub top: Vec<os::stats::Process>,
+    pub heat: Vec<smooth_core::heat::Part>,
+    /// Connected devices that tell their battery.
+    pub gadgets: Vec<os::net::Bluetooth>,
 
     pub notes: Vec<os::notify::Note>,
     pub notes_denied: bool,
@@ -508,6 +516,8 @@ pub struct State {
     pub tab: Tab,
     pub day: Date,
     pub month: bool,
+    /// All apps are listed in Start, for as long as it is open.
+    pub all_apps: bool,
     pub drafts: BTreeMap<Field, TextBox>,
     pub field: Option<Field>,
     pub results: Vec<Hit>,
@@ -554,6 +564,8 @@ impl State {
             order: vec![],
             taskbar_pins: vec![],
             shortcuts: vec![],
+            start_shortcuts: vec![],
+            windows_pins: vec![],
             icons: Default::default(),
             wanted: Default::default(),
             track: None,
@@ -577,6 +589,8 @@ impl State {
             cpu: Default::default(),
             traffic: Default::default(),
             top: vec![],
+            heat: vec![],
+            gadgets: vec![],
             notes: vec![],
             notes_denied: false,
             toast: None,
@@ -606,6 +620,7 @@ impl State {
             tab: Tab::Stash,
             day: Date::of(now),
             month: false,
+            all_apps: false,
             drafts: Default::default(),
             field: None,
             results: vec![],

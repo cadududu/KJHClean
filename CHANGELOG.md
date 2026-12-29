@@ -1,5 +1,33 @@
 # Mudanças
 
+## KJH Clean 0.5.41
+
+### Novo
+
+- **Iniciar do seu jeito.** O Iniciar abre no meio da dock, logo acima do botão, e mostra os aplicativos que você tinha fixado no Iniciar do Windows, na mesma
+  ordem. A lista com todos os aplicativos fica a um clique, e as ferramentas do Windows saíram dela.
+- **Temperatura do hardware.** Uma ilha mostra a peça mais quente, e um clique abre todas: placa de vídeo, SSD e, quando o PC informa, o sensor da placa-mãe.
+  O processador não aparece porque ler a temperatura dele exige um driver, e o KJH Clean não instala nenhum.
+- **Bateria dos aparelhos.** Outra ilha mostra o fone, mouse ou teclado Bluetooth com menos carga, e um clique abre todos. Aparelhos com receptor USB próprio
+  não informam a bateria ao Windows e ficam de fora.
+- As duas ilhas vêm desligadas, e desligadas não leem nada. Para ligar: *Configurações → Barra → Comportamento*, ou arraste a ilha em *Configurações → Ilhas*.
+- **Widgets em qualquer lugar da tela.** Arraste um widget (memória, disco, clima, bateria e outros) para fora da barra e ele fica onde você soltar. Puxe a
+  lateral dele para aumentar ou diminuir. Para prender de novo, arraste de volta ou use *Devolver para a barra* no botão direito. Vem desligado, em
+  *Configurações → Barra → Widgets em qualquer lugar da tela*.
+- **Dock sempre no centro.** Em *Configurações → Barra → Manter a dock sempre no centro*, os aplicativos ficam no meio da tela, sem que as outras ilhas empurrem.
+  Vem desligado.
+
+### Melhorado
+
+- **Destaque menor ao passar o mouse.** A sombra e a área que recebe o clique ficaram menores nos aplicativos e nas ilhas. Sobra um espaço vazio entre os ícones
+  para clicar com o botão direito e abrir as configurações.
+
+### Corrigido
+
+- **Memória ao vivo.** A lista de programas mostrava a memória reservada, que quase não muda. Agora mostra a que está em uso, a mesma conta do Gerenciador de
+  Tarefas. No Windows anterior ao 22H2 a conta continua a antiga.
+- **Um disco lento não trava mais os números.** Os discos agora são lidos à parte, a cada 10 segundos, e a memória e o processador não esperam por eles.
+
 ## KJH Clean 0.5.40
 
 ### Novo

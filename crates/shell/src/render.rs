@@ -11,6 +11,7 @@ use smooth_core::config::{Agents, Along, Config, Corners, Detailed, Edge, Folder
 use smooth_core::date::Date;
 use smooth_core::edit::TextBox;
 use smooth_core::feeds::{Sky, Town, Weather};
+use smooth_core::heat::Sensor;
 use smooth_core::ics::Event;
 use smooth_core::keys::{Combo, Shortcut, Trouble, ALT, CTRL};
 use smooth_core::removal::{Entry, Remove};
@@ -162,7 +163,7 @@ fn pick(st: &mut State, name: &str) -> Option<Vec<What>> {
         }
         "bar-more" => {
             use Island::*;
-            st.cfg.bar.order = vec![Volume, Battery, Clocks, Status, Pill, Apps, Tray, Agenda, Todo, Timer];
+            st.cfg.bar.order = vec![Temperature, Devices, Volume, Battery, Clocks, Status, Pill, Apps, Tray, Agenda, Todo, Timer];
             st.code = None;
             // There is no picture for this one here.
             st.cfg.bar.order.retain(|i| *i != Island::Wallpaper);
@@ -701,6 +702,9 @@ fn demo(dark: bool, wall: Option<&str>, accent: Option<Color>) -> State {
         .iter()
         .map(|p| os::stats::Process { exe: format!(r"C:\Windows\{}.exe", p.0), cpu: p.1, memory: p.2 << 20 })
         .collect();
+    let part = |k, n: &str, t| smooth_core::heat::Part::new(k, n, t).unwrap();
+    st.heat = vec![part(Sensor::Graphics, "Radeon RX 7800 XT", 58.0), part(Sensor::Disk, "SSD NVMe 1 TB", 63.0), part(Sensor::Board, "", 41.0)];
+    st.gadgets = vec![bt("Mouse", true, Some(18)), bt("Fones de ouvido", true, Some(80))];
     let utc = os::util::now();
     let note =
         |id, app: &str, aumid: &str, title: &str, body: &str, ago| os::notify::Note { id, app: app.into(), aumid: aumid.into(), title: title.into(), body: body.into(), at: utc - ago, face: None };

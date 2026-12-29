@@ -47,6 +47,10 @@ pub enum Tick {
     /// The next line of the song is being sung.
     Line,
     Stats,
+    /// How warm is it?
+    Heat,
+    /// How full are the batteries of what is connected?
+    Gadgets,
     /// Something the pill shows has run out.
     Pill,
     Windows,
@@ -548,6 +552,13 @@ impl App {
         } else if !stats {
             self.cancel(Tick::Stats);
         }
+        for (i, t) in [(Island::Temperature, Tick::Heat), (Island::Devices, Tick::Gadgets)] {
+            if widget != Some(i) && !(bar && self.st.cfg.bar.has(i)) {
+                self.cancel(t);
+            } else if !self.waiting(t) {
+                self.after(t, 0);
+            }
+        }
         // The second hand: a running timer, or a song that is being looked at.
         let home = self.at_home();
         let playing = self.st.track.as_ref().is_some_and(|t| t.playing);
@@ -635,6 +646,25 @@ impl App {
                     _ => None,
                 };
                 let _ = self.to.stats.send(top);
+            }
+            // Both go on by themselves until `demand` says that nobody looks any more.
+            Tick::Heat => {
+                jobs::heat(&self.link);
+                let looked_at = self.panel() == Some(&What::Widget(Island::Temperature));
+                self.after(
+                    t,
+                    if looked_at {
+                        2000
+                    } else if self.st.cfg.look.light {
+                        15_000
+                    } else {
+                        5000
+                    },
+                );
+            }
+            Tick::Gadgets => {
+                jobs::gadgets(&self.link);
+                self.after(t, 60_000);
             }
             Tick::Pill => {
                 let now = Instant::now();
@@ -1099,6 +1129,18 @@ impl App {
                 }
                 self.dirty |= topic::STATS;
             }
+            Msg::Heat(h) => {
+                if st.heat != h {
+                    st.heat = h;
+                    self.dirty |= topic::STATS;
+                }
+            }
+            Msg::Gadgets(g) => {
+                if st.gadgets != g {
+                    st.gadgets = g;
+                    self.dirty |= topic::POWER;
+                }
+            }
             Msg::Copied(c) => self.copied(c),
             Msg::Dragged => self.drag_on(),
             Msg::Taken(yes) => self.taken(yes),
@@ -1160,6 +1202,12 @@ impl App {
                 st.shortcuts = v;
                 self.mend_pins();
                 self.windows();
+            }
+            Msg::StartPins(v) => {
+                st.start_shortcuts = v;
+                self.mend_pins();
+                crate::search::pins_changed(&mut self.st);
+                self.dirty |= topic::APPS | topic::SEARCH;
             }
             Msg::Name(exe, name) => {
                 st.names.insert(exe, name);
@@ -1505,6 +1553,9 @@ impl App {
         let mend = |v: &[String]| smooth_core::tasks::mend(v, &st.shortcuts, &apps);
         let (bar, start) = (st.cfg.bar.pins.as_deref().map(mend), st.cfg.bar.start_pins.as_deref().map(mend));
         st.taskbar_pins = mend(&st.taskbar_pins);
+        // Windows also pins what is only offered and not installed.
+        let theirs = smooth_core::tasks::mend(&st.start_shortcuts.iter().map(|s| s.0.clone()).collect::<Vec<_>>(), &st.start_shortcuts, &apps);
+        st.windows_pins = theirs.iter().filter_map(|p| apps.iter().find(|a| a.0.eq_ignore_ascii_case(p)).map(|a| a.0.to_string())).collect();
         let mut folders = st.cfg.bar.folders.clone();
         folders.iter_mut().for_each(|f| f.apps = mend(&f.apps));
         self.set(|c| (c.bar.pins, c.bar.start_pins, c.bar.folders) = (bar, start, folders));
@@ -1834,6 +1885,7 @@ impl App {
         match w {
             What::Start => {
                 self.st.drafts.insert(Field::Search, TextBox::default());
+                self.st.all_apps = false;
                 (self.st.results, self.st.selected) = (vec![], 0);
                 self.set_field(Some(Field::Search));
                 self.refresh_apps();
@@ -1874,6 +1926,8 @@ impl App {
                 self.st.top.clear();
                 self.later(Tick::Stats, 0);
             }
+            What::Widget(Island::Temperature) => self.later(Tick::Heat, 0),
+            What::Widget(Island::Devices) => self.later(Tick::Gadgets, 0),
             What::Folder(id) => {
                 let name = self.st.folder(id).map_or(String::new(), |f| f.name.clone());
                 self.st.drafts.insert(Field::Folder, TextBox::new(&name));

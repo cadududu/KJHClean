@@ -51,7 +51,7 @@ const CORNER: f32 = 14.0;
 /// Which island a panel grows out of, if it does.
 pub fn grows_from(w: &What) -> Option<Island> {
     match w {
-        What::Home | What::Music | What::Start | What::Code | What::Clips | What::Shot => Some(Island::Pill),
+        What::Home | What::Music | What::Code | What::Clips | What::Shot => Some(Island::Pill),
         What::Quick(_) => Some(Island::Status),
         _ => None,
     }
@@ -324,10 +324,15 @@ impl Overlay {
     pub fn refresh(&mut self, st: &State, motion: Motion, shown: &Shown, dirty: u32) -> Result<()> {
         let sh = self.gfx.shared.clone();
         let mine = |p: &Option<Panel>| p.clone().filter(|p| p.monitor == self.m.id);
-        let (panel, menu, tip) = (mine(&shown.panel), mine(&shown.menu), mine(&shown.tip));
+        let (mut panel, menu, tip) = (mine(&shown.panel), mine(&shown.menu), mine(&shown.tip));
         let grown = panel.as_ref().and_then(|p| Some((grows_from(&p.what)?, views::size(st, &sh, self.ctx, &p.what))));
         let mut places = layout::islands(st, &sh, &mut self.ctx, grown);
-        let under = layout::plates(st, self.ctx, &places);
+        if let Some(p) = panel.as_mut().filter(|p| p.what == What::Start) {
+            // However it was opened, and wherever the bar has moved to since.
+            p.from = layout::start_anchor(st, &places).unwrap_or(p.from);
+        }
+        let row: Vec<_> = places.iter().filter(|p| st.cfg.bar.afloat(p.0).is_none()).copied().collect();
+        let under = layout::plates(st, self.ctx, &row);
         if self.alone {
             if let Some(p) = places.iter_mut().find(|p| p.0 == Island::Pill) {
                 if st.cfg.bar.edge.upright() {
@@ -337,7 +342,8 @@ impl Overlay {
                 }
             }
         }
-        if let Some((i, x)) = shown.held {
+        // One that is away from the bar is on the pointer already.
+        if let Some((i, x)) = shown.held.filter(|h| st.cfg.bar.afloat(h.0).is_none()) {
             if let Some(p) = places.iter_mut().find(|p| p.0 == i) {
                 if st.cfg.bar.edge.upright() {
                     p.1.y = x - p.1.h / 2.0;
@@ -579,9 +585,18 @@ impl Overlay {
     /// Whether an island has glass of its own depends on the style, and on what it is just now.
     fn dress(&self, st: &State, motion: Motion, held: Option<Island>) {
         for (i, s) in &self.bar {
-            let bare = matches!(s.what, What::Island(_)) && !self.alone && held != Some(*i) && layout::bare(st, s.rect);
+            let afloat = st.cfg.bar.afloat(*i).is_some();
+            let bare = matches!(s.what, What::Island(_)) && !self.alone && held != Some(*i) && !afloat && layout::bare(st, s.rect);
             let _ = s.glass.strip(bare, if bare { motion.popover() } else { motion.content_out() });
-            let _ = s.glass.finish(if self.live() && matches!(s.what, What::Island(_)) { layout::finish_of(st, s.rect) } else { Finish::Full });
+            let _ = s.glass.finish(if self.live() && matches!(s.what, What::Island(_)) {
+                if afloat {
+                    layout::finish(st)
+                } else {
+                    layout::finish_of(st, s.rect)
+                }
+            } else {
+                Finish::Full
+            });
         }
         for p in &self.plates {
             let _ = p.glass.finish(if self.live() { layout::finish(st) } else { Finish::Full });
@@ -722,14 +737,14 @@ impl Overlay {
             let r = px(r, k);
             v.push((r.x as i32, r.y as i32, r.right() as i32, r.bottom() as i32, 0));
         }
-        let resting: Vec<Rect> = self.bar.iter().filter(|b| self.side.shows(b.0) && matches!(b.1.what, What::Island(_))).map(|b| b.1.rect).collect();
+        let resting: Vec<Rect> = self.bar.iter().filter(|b| self.side.shows(b.0) && self.docked(st, &b.1)).map(|b| b.1.rect).collect();
         for r in resting {
             let r = px(self.to_the_edge(st, r), k);
             v.push((r.x as i32, r.y as i32, r.right() as i32, r.bottom() as i32, 0));
         }
         for s in self.bar.iter().filter(|b| self.side.shows(b.0)).map(|b| &b.1).chain([&self.pop, &self.sheet, &self.menu].into_iter().flatten()) {
             let r = px(s.rect, k);
-            v.push((r.x as i32, r.y as i32, r.right() as i32, r.bottom() as i32, (views::radius(st, &s.what, s.rect) * k) as i32));
+            v.push((r.x as i32, r.y as i32, r.right() as i32, r.bottom() as i32, (s.radius(st) * k) as i32));
         }
         if v != self.region {
             win::region(self.input, &v);
@@ -737,6 +752,10 @@ impl Overlay {
         }
     }
 
+    /// An island in its row, and not a panel or one that was left somewhere else.
+    fn docked(&self, st: &State, s: &Surface) -> bool {
+        matches!(s.what, What::Island(i) if st.cfg.bar.afloat(i).is_none())
+    }
     /// The part between the middle of an island and the edge of the screen. It belongs to the island
     /// too: the edge is easy to hit, and the pointer is there when it has called the bar.
     fn to_the_edge(&self, st: &State, r: Rect) -> Rect {
@@ -789,13 +808,13 @@ impl Overlay {
     }
     /// Do something to a surface that may paint.
     pub fn with<R>(&mut self, st: &State, motion: Motion, s: Slot, f: impl FnOnce(&Cx, &mut Surface) -> R) -> Option<R> {
-        let cx = Cx { gfx: &self.gfx, st, motion, ctx: self.ctx, scale: self.scale, lens: &self.lens };
         let surface = match s {
             Slot::Menu => self.menu.as_mut(),
             Slot::Sheet => self.sheet.as_mut(),
             Slot::Pop => self.pop.as_mut(),
             Slot::Bar(i) => self.bar.iter_mut().find(|b| b.0 == i).map(|b| &mut b.1),
         }?;
+        let cx = Cx { gfx: &self.gfx, st, motion, ctx: self.ctx, scale: self.scale * surface.zoom, lens: &self.lens };
         Some(f(&cx, surface))
     }
     /// What is at a point, from the top layer down.
@@ -821,7 +840,7 @@ impl Overlay {
         slots.into_iter().find_map(|s| {
             let f = self.surface(s)?;
             let below = || {
-                matches!(f.what, What::Island(_)).then(|| self.to_the_edge(st, f.rect)).filter(|e| e.contains(x, y)).map(|_| {
+                self.docked(st, f).then(|| self.to_the_edge(st, f.rect)).filter(|e| e.contains(x, y)).map(|_| {
                     if st.cfg.bar.edge.upright() {
                         (f.rect.w / 2.0, y - f.rect.y)
                     } else {
@@ -835,7 +854,7 @@ impl Overlay {
     }
     pub fn spot(&self, s: Slot, p: Place) -> Option<(&Spot, Rect)> {
         let f = self.surface(s)?;
-        Some((f.page.spot(p)?, f.page.place(p)?.offset(f.rect.x, f.rect.y)))
+        Some((f.page.spot(p)?, f.outside(f.page.place(p)?)))
     }
     pub fn island(&self, i: Island) -> Option<Rect> {
         self.bar.iter().find(|b| b.0 == i).map(|b| b.1.rect)
@@ -873,9 +892,15 @@ impl Overlay {
         // The pill alone comes out from below itself.
         let far = |r: Rect| if self.alone { 0.0 } else { (edge.along(r.x, r.y) - x).max(x - edge.along(r.right(), r.bottom())).max(0.0) };
         let list: Vec<_> = self.bar.iter().filter_map(|(i, s)| Some((*i, s, &self.carriers.iter().find(|c| c.0 == *i)?.1, which(*i)?))).collect();
-        let (first, last) = list.iter().map(|l| far(l.1.rect)).fold((f32::MAX, 0.0f32), |a, f| (a.0.min(f), a.1.max(f)));
+        let (first, last) = list.iter().filter(|l| st.cfg.bar.afloat(l.0).is_none()).map(|l| far(l.1.rect)).fold((f32::MAX, 0.0f32), |a, f| (a.0.min(f), a.1.max(f)));
         let mut longest = Duration::ZERO;
         for (i, s, c, on) in list {
+            if st.cfg.bar.afloat(i).is_some() {
+                // Far from the edge it only comes and goes where it is.
+                let here = Away { x: 0.0, y: 0.0, scale: 0.8 };
+                let _ = if on { c.enter(here, motion.retreat(), Duration::ZERO, motion.content_out()) } else { c.leave(here, motion.sink(), Duration::ZERO, motion.popover()) };
+                continue;
+            }
             let f = far(s.rect);
             // Gathered under the pointer, from where they spread out.
             let pull = if self.alone { 0.0 } else { ((x - edge.along(s.rect.cx(), s.rect.cy())) * 0.24).clamp(-150.0, 150.0) * self.scale };
