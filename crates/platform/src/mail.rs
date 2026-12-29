@@ -9,7 +9,7 @@ use smooth_core::imap::{Place, Session, Trouble, Wire};
 use smooth_core::mail;
 use std::sync::atomic::{AtomicBool, Ordering::SeqCst};
 use std::sync::mpsc::{channel, Receiver, RecvTimeoutError};
-use std::sync::{Arc, Condvar, Mutex};
+use std::sync::{Arc, Condvar, Mutex, Once};
 use std::time::{Duration, Instant};
 use windows::core::*;
 use windows::Networking::HostName;
@@ -17,6 +17,7 @@ use windows::Networking::Sockets::{SocketProtectionLevel, StreamSocket};
 use windows::Storage::Streams::{Buffer, DataReader, DataWriter, IBuffer, InputStreamOptions};
 use windows::Win32::Foundation::{E_INVALIDARG, FILETIME};
 use windows::Win32::Security::Credentials::*;
+use windows::Win32::System::Com::CoIncrementMTAUsage;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum State {
@@ -184,7 +185,10 @@ fn one(address: &str, password: &mut Option<String>, keep: bool, stop: &Stop, la
             s.wait(IDLE, ASK)?;
         }
     };
-    go().err().unwrap_or(Trouble::Lost)
+    let r = go().err().unwrap_or(Trouble::Lost);
+    // The connection is closed. Nothing is left to be stopped.
+    stop.socket.lock().unwrap().take();
+    r
 }
 
 /// An encrypted connection. Windows checks the certificate and that it belongs to `host`.
@@ -195,6 +199,14 @@ struct Line {
 }
 impl Line {
     fn open(host: &str, stop: &Stop) -> Result<Line> {
+        // Sockets are used by more than one thread. Without this, Windows takes them down together with the last thread
+        // that had prepared itself for them, and whoever still holds one crashes.
+        static STAY: Once = Once::new();
+        STAY.call_once(|| {
+            if std::env::var_os("KJH_PROVISORIO").is_none() {
+                let _ = unsafe { CoIncrementMTAUsage() };
+            }
+        });
         let socket = StreamSocket::new()?;
         {
             let mut s = stop.socket.lock().unwrap();

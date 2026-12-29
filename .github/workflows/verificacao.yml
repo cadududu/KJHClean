@@ -43,6 +43,17 @@ jobs:
         run: cargo fmt --all --check
       - name: Analisar o código
         run: cargo clippy --workspace --all-targets --locked --keep-going
+      - name: Repetir os testes do Windows (provisório)
+        run: |
+          cargo test -p smooth-platform --lib --locked --no-run
+          $exe = Get-ChildItem target\debug -Recurse -Filter smooth_platform-*.exe | Sort-Object LastWriteTime | Select-Object -Last 1
+          foreach ($m in "sem","com") {
+            if ($m -eq "sem") { $env:KJH_PROVISORIO = "1" } else { Remove-Item Env:KJH_PROVISORIO }
+            $f = 0
+            1..40 | % { & $exe.FullName *> $null; if ($LASTEXITCODE -ne 0) { $f++; "codigo $LASTEXITCODE" } }
+            "RESULTADO $m a correcao: $f falhas em 40"
+          }
+          exit 0
       - name: Rodar os testes
         run: cargo test --workspace --locked
 
