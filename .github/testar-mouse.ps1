@@ -546,19 +546,6 @@ foreach ($t in @{ Tema = 'dark'; Cor = '#000000'; De = 0; A = 12 }, @{ Tema = 'l
     Ver "a cor do vidro $($t.Cor) aparece na barra" { $b = Brilho $cor; $b -ge $t.De -and $b -le $t.A } { "brilho $(Brilho $cor)" }
     Start-Process $Programa '--quit' -Wait
 }
-# PROVISORIO: fotos sobre um fundo colorido.
-function Foto($nome) {
-    $r = (Achar '^(Start|Iniciar)$').R; $b = New-Object Drawing.Bitmap 340, 90; $g = [Drawing.Graphics]::FromImage($b); $g.CopyFromScreen([int]$r.X - 40, [math]::Max(0, [math]::Min($tela.Height - 90, [int]$r.Y - 30)), 0, 0, $b.Size); $g.Dispose()
-    New-Item "$env:RUNNER_TEMP\fotos" -ItemType Directory -Force | Out-Null; $b.Save("$env:RUNNER_TEMP\fotos\$nome.png"); $b.Dispose()
-}
-foreach ($v in 'false', 'true') { foreach ($e in 'islands', 'strip', 'bare', 'line') {
-    Abrir "style = `"$e`"`nreflect = $v`nthick = 56.0`n"; Foto "$e-$v"
-    if ($e -eq 'bare') { $r = (Achar '^(Start|Iniciar)$').R; [Mouse]::Ir([int]($r.X + 60), [int]($r.Y + 14)); Start-Sleep 1; Foto "$e-$v-mouse" }
-    Start-Process $Programa '--quit' -Wait
-} }
-Abrir "reflect = true`nedge = `"top`"`n"; Foto 'topo'; Start-Process $Programa '--quit' -Wait
-Abrir "reflect = true`nedge = `"left`"`n"; Foto 'lado'; Start-Process $Programa '--quit' -Wait
-Abrir "reflect = true`n" "theme = `"light`""; Foto 'claro'; Start-Process $Programa '--quit' -Wait
 if ($falhas) { throw "$($falhas -join ' | ')" }
 $janela | Stop-Process -Force -ErrorAction SilentlyContinue
 $global:LASTEXITCODE = 0
