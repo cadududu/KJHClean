@@ -69,9 +69,12 @@ pub fn draw(ui: &mut Ui) {
         }
     }
     let words = all.h - WORDS - sung(st);
-    let fade = rect(0.0, (words - 130.0).max(0.0), all.w, 0.0);
-    let fade = rect(0.0, fade.y, all.w, words + 14.0 - fade.y);
-    ui.p.fill_gradient(fade, 0.0, &[(0.0, base.alpha(0.0)), (0.6, base.alpha(0.72)), (1.0, base)], false);
+    // All of it is gone before its lower corners begin to round.
+    let end = (words + 14.0).min(top.bottom() - q);
+    let from = (words - 180.0).max(0.0);
+    let fade = rect(0.0, from, all.w, (end - from).max(1.0));
+    let melt = [(0.0, 0.0), (0.25, 0.1), (0.5, 0.42), (0.75, 0.82), (1.0, 1.0)].map(|(at, a)| (at, base.alpha(a)));
+    ui.p.fill_gradient(fade, 0.0, &melt, false);
     // What is left of the cover under the words.
     ui.p.fill(rect(0.0, fade.bottom() - 0.5, all.w, all.h - fade.bottom() + 0.5 - q), 0.0, base);
 
