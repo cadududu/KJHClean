@@ -280,7 +280,8 @@ fn main(ui: &mut Ui, mut a: Rect) {
         a.cut_top(APART);
     }
 
-    let mut foot = a.cut_top(FOOT);
+    // At the very bottom, also when Home next to it is taller.
+    let mut foot = a.cut_bottom(FOOT);
     for (glyph, label, act) in [
         (g::POWER, tr("Power"), Act::Open(What::Menu(Menu::Power))),
         (g::SETTINGS, tr("Settings"), Act::Open(What::Settings(Page::General))),
