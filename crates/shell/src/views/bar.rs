@@ -158,6 +158,7 @@ fn detail(st: &State, i: Island) -> String {
         Island::Clocks => st.cfg.bar.clocks.iter().filter_map(|k| Some(format!("{}: {}", tr(k.zone().0), st.clock(minutes(there(st, *k)?))))).collect::<Vec<_>>().join(", "),
         Island::Battery => st.battery.as_ref().map_or(String::new(), |b| format!("{}%", b.percent)),
         Island::Volume => percent(st.sound.volume),
+        Island::Call => st.caller().map_or(String::new(), |a| format!("{}, {}", st.app_name(&a), countdown(st.talked()))),
         Island::Weather => st.weather.as_ref().map_or(String::new(), |w| {
             let all = [Part::Sky, Part::Feels, Part::Range, Part::Rain, Part::Wind, Part::Humidity];
             format!("{}, {}", degrees(st, w.temp), all.into_iter().filter_map(|p| part(st, w, p)).collect::<Vec<_>>().join(", "))
@@ -171,6 +172,7 @@ pub fn present(st: &State, i: Island) -> bool {
     match i {
         Island::Tray => !st.background().is_empty(),
         Island::Battery => st.battery.is_some(),
+        Island::Call => st.call.is_some(),
         _ => true,
     }
 }
@@ -234,6 +236,7 @@ fn whole(st: &State, i: Island) -> Option<(String, Act)> {
         }),
         Island::Battery => Some((tr("Battery").into(), Act::Toggle(What::Quick(Quick::Power)))),
         Island::Volume => Some((tr("Volume").into(), Act::Toggle(What::Quick(Quick::Sound)))),
+        Island::Call => Some((tr("Go to the call").into(), Act::Caller)),
         // Without a town there is nothing to open but the place to choose one.
         Island::Weather if st.cfg.weather.town.is_none() => Some((tr("Choose your town").into(), Act::Open(What::Settings(Page::Weather)))),
         Island::Weather => Some((tr("Weather").into(), if st.weather.is_some() { Act::Toggle(What::Weather) } else { Act::Open(What::Settings(Page::Weather)) })),
@@ -476,6 +479,32 @@ fn island(f: &mut Flow, st: &State, ctx: Ctx, i: Island) {
                 });
             }
             f.gap(8.0);
+            return;
+        }
+        Island::Call => {
+            let (Some(k), Some(app)) = (&st.call, st.caller()) else { return };
+            f.gap(9.0);
+            f.add(22.0, |ui, r| ui.picture(&IconRef::App(app), r.center(22.0, 22.0)));
+            if small == 0 {
+                let secs = st.talked();
+                f.gap(if f.down { 3.0 } else { 8.0 });
+                f.sized(&countdown(secs), if secs < 3600 { "88:88" } else { "8:88:88" }, 13.0, 600, c.good);
+            }
+            f.gap(if f.down { 3.0 } else { 8.0 });
+            let mic = if k.mic_off { (g::MIC_OFF, tr("Turn the microphone on")) } else { (g::MIC, tr("Turn the microphone off")) };
+            let sound = if k.sound_off { (g::MUTE, tr("Turn the sound of the call on")) } else { (g::HEADPHONES, tr("Turn the sound of the call off")) };
+            for ((glyph, label), off, act) in [(mic, k.mic_off, Act::CallMic(!k.mic_off)), (sound, k.sound_off, Act::CallSound(!k.sound_off))] {
+                f.add(30.0, |ui, r| {
+                    let r = r.center(28.0, 28.0);
+                    ui.p.fill(r, 14.0, if off { c.bad } else { c.track });
+                    ui.p.icon(glyph, r, 14.0, if off { Color::WHITE } else { c.text });
+                    let s = ui.spot(r, label, 14.0, act);
+                    s.role = Role::Toggle(off);
+                    s.tip = Some(label.into());
+                });
+                f.gap(3.0);
+            }
+            f.gap(4.0);
             return;
         }
         _ => {}

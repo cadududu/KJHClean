@@ -256,7 +256,12 @@ impl List<'_, '_, '_> {
         let loose = bar.loose(i, other);
         let off = tr("Remove");
         let w = if loose { self.ui.p.measure(off, 13.0, 600) + 32.0 } else { 0.0 };
-        if let Some(mut q) = self.row(island_name(i), if loose { "" } else { tr("Always on the bar") }, w + 84.0) {
+        let about = match i {
+            Island::Call => tr("Only there during a call in Discord, TeamSpeak, Mumble or Zoom"),
+            _ if loose => "",
+            _ => tr("Always on the bar"),
+        };
+        if let Some(mut q) = self.row(island_name(i), about, w + 84.0) {
             if loose {
                 self.ui.button(q.cut_right(w).center(w, 32.0), None, off, Kind::Normal, Act::Arrange(i, None)).detail = island_name(i).into();
                 q.cut_right(8.0);
@@ -553,6 +558,7 @@ pub fn island_name(i: Island) -> &'static str {
         Island::Clocks => tr("World clock"),
         Island::Battery => tr("Battery"),
         Island::Volume => tr("Volume"),
+        Island::Call => tr("Call"),
         Island::Weather => tr("Weather"),
     }
 }

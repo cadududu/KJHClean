@@ -4,7 +4,7 @@ Este é o mapa do projeto: quais são as partes, que regras as mantêm juntas e 
 Quase tudo aqui vem do [Smooth](https://github.com/fursonek/smooth), o projeto original; o texto foi traduzido e atualizado com as mudanças desta versão.
 
 - [Regras](#regras) · [Módulos](#módulos) · [Uma tela](#uma-tela) · [Vidro](#vidro) · [Movimento](#movimento) · [Desenho](#desenho)
-- [O ciclo principal](#o-ciclo-principal) · [Teclado](#teclado) · [O que foi copiado](#o-que-foi-copiado) · [Barra do Windows](#barra-do-windows)
+- [O ciclo principal](#o-ciclo-principal) · [Teclado](#teclado) · [Chamadas](#chamadas) · [O que foi copiado](#o-que-foi-copiado) · [Barra do Windows](#barra-do-windows)
 - [Ocultar a barra](#ocultar-a-barra) · [Pastas](#pastas) · [Bandeja](#bandeja) · [Limites de IA](#limites-de-ia-e-notificações) · [Arquivos](#arquivos) · [Para testar](#para-testar)
 
 ## Regras
@@ -97,6 +97,14 @@ Com um jogo em tela cheia, ele só responde à tecla Windows e aos atalhos com e
 removido por completo; quem abre então é o Iniciar do Windows, e a barra aparece junto com ele (`App::wanted_over`).
 
 Ao abrir algo pelo Iniciar, a primeira janela nova é trazida para a frente (`App::expect`). Se o teclado já foi para outro lugar, nada acontece.
+
+## Chamadas
+
+A ilha *Chamada* usa só o que o Windows já sabe: quem está com o microfone (`platform/privacy.rs`) e o misturador de volume (`platform/voice.rs`). Os
+programas reconhecidos estão em `core/voice.rs`. Durante a chamada, ela olha a cada dois segundos; fora dela, ou sem a ilha na barra, nada roda.
+
+O mudo do microfone o Windows esquece sozinho quando a chamada acaba. O do som ele guarda, então o programa anota em `silenced.txt` o que desligou
+e devolve no fim da chamada, ao fechar ou, se travou, na próxima vez que abrir.
 
 ## O que foi copiado
 

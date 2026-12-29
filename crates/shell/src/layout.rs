@@ -577,6 +577,21 @@ mod tests {
         }
     }
     #[test]
+    fn a_call_is_there_only_while_it_lasts() {
+        let sh = shared();
+        for edge in [Edge::Bottom, Edge::Left] {
+            let (mut ctx, mut st) = screen(1920.0, 1080.0);
+            st.cfg.bar.edge = edge;
+            // Nobody has it who did not put it there.
+            assert!(!st.cfg.bar.has(Island::Call));
+            st.cfg.bar.order = vec![Island::Pill, Island::Call, Island::Status];
+            let there = |st: &State, ctx: &mut Ctx| islands(st, &sh, ctx, None).iter().any(|i| i.0 == Island::Call && i.1.w > 0.0 && i.1.h > 0.0);
+            assert!(!there(&st, &mut ctx));
+            st.call = Some(smooth_platform::voice::Call { exe: r"C:\D\Discord.exe".into(), since: 0, mic_off: true, sound_off: false });
+            assert!(there(&st, &mut ctx));
+        }
+    }
+    #[test]
     fn other_screens_can_have_their_own_islands() {
         let sh = shared();
         let (mut ctx, mut st) = screen(1920.0, 1080.0);

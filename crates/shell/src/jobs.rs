@@ -34,6 +34,8 @@ pub enum Msg {
     Net(os::net::Net),
     Screens(Vec<os::power::Screen>),
     InUse(os::privacy::InUse),
+    /// The call that is going on, if any.
+    Call(Option<os::voice::Call>),
     Notes(os::notify::Event),
     Tray(os::tray::Event),
     Windows(os::wins::Change),

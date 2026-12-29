@@ -24,7 +24,7 @@ use smooth_core::usage::{self, Turn};
 use smooth_core::{rect, Rect};
 use smooth_motion::{Motion, Speed, Style};
 use smooth_platform as os;
-use smooth_platform::{audio, keys, media, net, notify, power, taskbar, tray, util, vault, wins};
+use smooth_platform::{audio, keys, media, net, notify, power, taskbar, tray, util, vault, voice, wins};
 use std::collections::HashMap;
 use std::path::PathBuf;
 use std::rc::Rc;
@@ -42,6 +42,8 @@ pub enum Tick {
     /// The clock counts seconds.
     Clock,
     Second,
+    /// The call has lasted another second.
+    Talk,
     /// The next line of the song is being sung.
     Line,
     Stats,
@@ -126,6 +128,7 @@ struct Passing {
 
 pub struct Services {
     pub audio: Sender<audio::Cmd>,
+    pub voice: Sender<voice::Cmd>,
     pub media: Sender<media::Cmd>,
     pub net: Sender<net::Cmd>,
     pub notes: Sender<notify::Cmd>,
@@ -176,6 +179,8 @@ pub struct App {
     pub turned: i32,
     /// The app the wheel was turned over last.
     pub wheeled: Option<String>,
+    /// Whether calls are being looked for.
+    calls: bool,
     /// When the light in the glass last moved.
     pub shone: Instant,
     /// The app or folder in the bar that a dragged app is over right now.
@@ -261,6 +266,7 @@ impl App {
         st.autostart = crate::install::autostart();
         let to = Services {
             audio: audio::start(link.post(Msg::Sound)),
+            voice: voice::start(file("silenced.txt"), link.post(Msg::Call)),
             media: media::start(link.post(Msg::Track)),
             net: net::start(link.post(Msg::Net)),
             notes: notify::start(link.post(Msg::Notes)),
@@ -292,6 +298,7 @@ impl App {
             last: (0, 0),
             turned: 0,
             wheeled: None,
+            calls: false,
             shone: Instant::now(),
             over: None,
             grab: crate::input::Grab::None,
@@ -546,6 +553,19 @@ impl App {
         } else if playing && home {
             self.after(Tick::Second, 1000);
         }
+        let calls = self.st.cfg.bar.has(Island::Call);
+        if calls != self.calls {
+            self.calls = calls;
+            let _ = self.to.voice.send(voice::Cmd::On(calls));
+        }
+        if bar && self.st.call.is_some() {
+            if !self.waiting(Tick::Talk) {
+                let into = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.subsec_millis()) as u64;
+                self.after(Tick::Talk, 1000 - into + 5);
+            }
+        } else {
+            self.cancel(Tick::Talk);
+        }
         // Its words change exactly when they are sung, and cost nothing in between.
         // One that is due by now has yet to be painted, so that one stays.
         let now = Instant::now();
@@ -601,6 +621,7 @@ impl App {
                     self.dirty |= topic::MEDIA;
                 }
             }
+            Tick::Talk => self.dirty |= topic::CALL,
             Tick::Line => self.dirty |= topic::MEDIA,
             Tick::Stats => {
                 let top = match self.shown.panel.as_ref().map(|p| &p.what) {
@@ -1030,8 +1051,13 @@ impl App {
                 }
             }
             Msg::InUse(v) => {
+                let _ = self.to.voice.send(voice::Cmd::Using(v.microphone.clone()));
                 st.in_use = v;
                 self.dirty |= topic::PRIVACY;
+            }
+            Msg::Call(c) => {
+                st.call = c;
+                self.dirty |= topic::CALL;
             }
             Msg::Notes(e) => self.notes(e),
             Msg::Tray(e) => self.tray(e),
@@ -2240,6 +2266,11 @@ impl App {
         self.keep_timer();
         self.screen_time();
         self.save();
+        // Nobody should stay silent because this program is gone.
+        let (tell, told) = std::sync::mpsc::channel();
+        if self.calls && self.to.voice.send(voice::Cmd::End(tell)).is_ok() {
+            let _ = told.recv_timeout(Duration::from_secs(1));
+        }
         audio::stop_listening();
         keys::stop();
         tray::stop();
