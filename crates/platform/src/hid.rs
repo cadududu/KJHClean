@@ -29,6 +29,27 @@ pub fn batteries() -> Vec<Gadget> {
     all
 }
 
+/// Where devices of one maker answer questions in the language of Logitech. Never a keyboard or a mouse itself.
+pub fn channels(maker: u16) -> Vec<String> {
+    let mut all = paths().unwrap_or_default();
+    all.retain(|p| unsafe {
+        let Ok(h) = CreateFileW(&HSTRING::from(p.as_str()), 0, FILE_SHARE_READ | FILE_SHARE_WRITE, None, OPEN_EXISTING, Default::default(), None) else { return false };
+        let h = Owned::new(h);
+        let mut id = HIDD_ATTRIBUTES { Size: size_of::<HIDD_ATTRIBUTES>() as u32, ..Default::default() };
+        let mut data = PHIDP_PREPARSED_DATA::default();
+        if !HidD_GetAttributes(*h, &mut id) || id.VendorID != maker || !HidD_GetPreparsedData(*h, &mut data) {
+            return false;
+        }
+        let told = Told(data);
+        let mut caps = HIDP_CAPS::default();
+        HidP_GetCaps(told.0, &mut caps) == HIDP_STATUS_SUCCESS
+            && matches!((caps.UsagePage, caps.Usage), (0xff00, 2) | (0xff43, 0x0202))
+            && caps.OutputReportByteLength == 20
+            && caps.InputReportByteLength == 20
+    });
+    all
+}
+
 fn paths() -> Option<Vec<String>> {
     unsafe {
         let hid = HidD_GetHidGuid();

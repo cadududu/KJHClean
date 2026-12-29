@@ -224,7 +224,7 @@ pub fn draw(ui: &mut Ui, w: &What) {
                 ui.empty(a, g::BLUETOOTH, tr("No battery to show"), tr("Connect a Bluetooth device"));
             }
             ui.para(
-                tr("Bluetooth devices and Xbox controllers tell Windows their battery. Others with a USB receiver of their own do not."),
+                tr("Shows Bluetooth, Xbox and Logitech devices, and any other that follows the USB standard. The rest only tell the program of their maker."),
                 rect(note.x, note.y + 10.0, note.w, note.h - 10.0),
                 11.5,
                 c.faint,

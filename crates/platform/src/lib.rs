@@ -13,6 +13,7 @@ pub mod heat;
 mod hid;
 pub mod image;
 pub mod keys;
+mod logitech;
 pub mod mail;
 pub mod media;
 pub mod net;
