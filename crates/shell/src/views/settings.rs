@@ -258,7 +258,12 @@ impl List<'_, '_, '_> {
         let loose = bar.loose(i, other);
         let off = tr("Remove");
         let w = if loose { self.ui.p.measure(off, 13.0, 600) + 32.0 } else { 0.0 };
-        if let Some(mut q) = self.row(island_name(i), if loose { "" } else { tr("Always on the bar") }, w + 84.0) {
+        let about = match i {
+            Island::Call => tr("Only during calls: Discord, TeamSpeak, Mumble, Zoom"),
+            _ if loose => "",
+            _ => tr("Always on the bar"),
+        };
+        if let Some(mut q) = self.row(island_name(i), about, w + 84.0) {
             if loose {
                 self.ui.button(q.cut_right(w).center(w, 32.0), None, off, Kind::Normal, Act::Arrange(i, None)).detail = island_name(i).into();
                 q.cut_right(8.0);
@@ -584,6 +589,7 @@ pub fn island_name(i: Island) -> &'static str {
         Island::Clocks => tr("World clock"),
         Island::Battery => tr("Battery"),
         Island::Volume => tr("Volume"),
+        Island::Call => tr("Call"),
         Island::Weather => tr("Weather"),
     }
 }
@@ -722,6 +728,7 @@ fn rows(l: &mut List, p: Page) {
             l.toggle(tr("Keyboard language"), tr("When Windows has more than one. A click changes to the next"), cfg.bar.typing, |c| c.bar.typing ^= true);
             l.section(tr("Apps"));
             l.toggle(tr("Magnify icons"), "", cfg.bar.magnify, |c| c.bar.magnify ^= true);
+            l.toggle(tr("Reflection of the icons"), tr("Each icon mirrored under itself, on a bar at the top or bottom"), cfg.bar.reflect, |c| c.bar.reflect ^= true);
             l.toggle(tr("Volume of one app with the wheel"), tr("Turn the wheel over an app that is playing"), cfg.bar.wheel, |c| c.bar.wheel ^= true);
             l.toggle(tr("Show names while pointing"), "", cfg.bar.labels, |c| c.bar.labels ^= true);
             for id in &cfg.bar.hidden_apps {
@@ -760,6 +767,10 @@ fn rows(l: &mut List, p: Page) {
         Page::Home => {
             l.section(tr("Pill"));
             l.pick(tr("Music buttons"), tr("Rest the pointer on the song"), picks!(cfg.bar.music_keys, bar.music_keys; tr("Off") => 0, "1 s" => 1, "2 s" => 2, "3 s" => 3));
+            l.toggle(tr("Card with the cover"), tr("A click on the song opens a large cover, its buttons and the volume"), cfg.home.player, |c| c.home.player ^= true);
+            if cfg.home.player {
+                l.toggle(tr("Cover as the background"), tr("It fills the whole card, behind the buttons"), cfg.home.backdrop, |c| c.home.backdrop ^= true);
+            }
             if cfg.bar.pill_width > 0.0 {
                 l.button(tr("Width of the pill"), tr("Pull its edge on the bar to change it"), tr("Automatic"), Act::Set(Rc::new(|c| c.bar.pill_width = 0.0)));
             } else {

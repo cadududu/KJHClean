@@ -4,7 +4,7 @@ Este é o mapa do projeto: quais são as partes, que regras as mantêm juntas e 
 Baseado no documento de projeto do [Smooth](https://github.com/fursonek/smooth), traduzido e atualizado com o que mudou no KJH Clean.
 
 - [Regras](#regras) · [Módulos](#módulos) · [Uma tela](#uma-tela) · [Vidro](#vidro) · [Movimento](#movimento) · [Desenho](#desenho)
-- [O ciclo principal](#o-ciclo-principal) · [Teclado](#teclado) · [O que foi copiado](#o-que-foi-copiado) · [Barra do Windows](#barra-do-windows)
+- [O ciclo principal](#o-ciclo-principal) · [Teclado](#teclado) · [Chamadas](#chamadas) · [O que foi copiado](#o-que-foi-copiado) · [Barra do Windows](#barra-do-windows)
 - [Ocultar a barra](#ocultar-a-barra) · [Pastas](#pastas) · [Bandeja](#bandeja) · [Limites de IA](#limites-de-ia-e-notificações) · [Arquivos](#arquivos) · [Para testar](#para-testar)
 
 ## Regras
@@ -97,6 +97,14 @@ Com um jogo em tela cheia, ele só responde à tecla Windows e aos atalhos com e
 removido por completo; quem abre então é o Iniciar do Windows, e a barra aparece junto com ele (`App::wanted_over`).
 
 Ao abrir algo pelo Iniciar, a primeira janela nova é trazida para a frente (`App::expect`). Se o teclado já foi para outro lugar, nada acontece.
+
+## Chamadas
+
+A ilha *Chamada* usa só o que o Windows já sabe: quem está com o microfone (`platform/privacy.rs`) e o misturador de volume (`platform/voice.rs`). Os
+programas reconhecidos estão em `core/voice.rs`. Durante a chamada, ela olha a cada dois segundos; fora dela, ou sem a ilha na barra, nada roda.
+
+O mudo do microfone o Windows esquece sozinho quando a chamada acaba. O do som ele guarda, então o programa anota em `silenced.txt` o que desligou
+e devolve no fim da chamada, ao fechar ou, se travou, na próxima vez que abrir.
 
 ## O que foi copiado
 
@@ -218,7 +226,7 @@ então uma queda de energia deixa a versão antiga ou a nova, nunca metade.
 - `kjh-clean --try` abre ao lado da barra do Windows, sem pegar atalhos. Tudo o que ele grava vai para uma pasta temporária, apagada ao fechar
   (`trial.rs`).
 - `kjh-clean --render <tela> saida.png [light] [scale=1.5] [wall=foto.jpg] [present]` desenha uma tela com dados inventados, sem abrir janela: `cover`, `bar`,
-  `bar-more`, `home`, `month`, `notes`, `start`, `search`, `clips`, `shot`, `quick`, `wifi`, `sound`, `weather`, `switcher`, `folder`, `settings-look`,
+  `bar-more`, `home`, `music`, `month`, `notes`, `start`, `search`, `clips`, `shot`, `quick`, `quick-desktop`, `wifi`, `sound`, `weather`, `switcher`, `folder`, `settings-look`,
   `widget-clocks`, `pill-timer`…
 - `KJH_HOME` define a pasta de dados. Duas cópias com pastas diferentes podem rodar juntas.
 - `KJH_SCREEN=1` usa só aquele monitor, contando do 0. `KJH_TEST=1` é para testes automáticos: o programa não pega o foco nem a área de transferência.

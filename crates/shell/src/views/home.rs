@@ -40,14 +40,27 @@ fn agenda_height(st: &State) -> f32 {
     }
 }
 
-/// How tall everything is, without the edges of the panel. `timer`: with its line.
-fn height(st: &State, timer: bool) -> f32 {
+/// Whether the song is part of it. Next to Quick settings only when it has no card of its own.
+fn song(st: &State, beside: bool) -> bool {
+    st.cfg.home.media && st.track.is_some() && !(beside && st.cfg.home.player)
+}
+/// Next to Quick settings the timer only shows while one is running, unless it is asked for.
+fn timed(st: &State, beside: bool) -> bool {
+    if beside {
+        st.cfg.home.joined_timer || st.timer.is_some()
+    } else {
+        st.cfg.home.timer
+    }
+}
+
+/// How tall everything is, without the edges of the panel. `beside`: next to Quick settings.
+fn height(st: &State, beside: bool) -> f32 {
     let h = &st.cfg.home;
     let mut y = HEAD;
-    if h.media && st.track.is_some() {
+    if song(st, beside) {
         y += if st.lyric().is_some() { 140.0 } else { 116.0 } + 10.0;
     }
-    if timer {
+    if timed(st, beside) {
         y += 52.0 + 10.0;
     }
     if tab(st).is_some() {
@@ -59,16 +72,12 @@ fn height(st: &State, timer: bool) -> f32 {
     y
 }
 pub fn size(st: &State, ctx: Ctx) -> (f32, f32) {
-    let y = PAD + height(st, st.cfg.home.timer) + if st.cfg.home.calendar { PAD - 4.0 } else { 0.0 };
+    let y = PAD + height(st, false) + if st.cfg.home.calendar { PAD - 4.0 } else { 0.0 };
     (W, y.min(ctx.h - 24.0))
-}
-/// Next to Quick settings the timer only shows while one is running, unless it is asked for.
-fn timed(st: &State) -> bool {
-    st.cfg.home.joined_timer || st.timer.is_some()
 }
 /// How tall it would like to be next to Quick settings.
 pub fn column(st: &State) -> f32 {
-    height(st, timed(st))
+    height(st, true)
 }
 
 pub fn draw(ui: &mut Ui) {
@@ -78,14 +87,14 @@ pub fn draw(ui: &mut Ui) {
     let set = head.cut_right(36.0);
     ui.icon_button(set.center(34.0, 34.0), g::SETTINGS, tr("Settings"), Act::Open(What::Settings(Page::General)));
     greet(ui, head);
-    rest(ui, a, ui.st.cfg.home.timer, LIST);
+    rest(ui, a, false, LIST);
 }
 /// The same next to Quick settings, which has the way to the settings already. The list takes up what is left over.
 pub fn beside(ui: &mut Ui, mut a: Rect) {
     let list = (LIST + a.h - column(ui.st)).max(96.0);
     greet(ui, a.cut_top(50.0));
     a.cut_top(HEAD - 50.0);
-    rest(ui, a, timed(ui.st), list);
+    rest(ui, a, true, list);
 }
 
 fn greet(ui: &mut Ui, mut head: Rect) {
@@ -100,14 +109,14 @@ fn greet(ui: &mut Ui, mut head: Rect) {
 }
 
 /// Everything below the greeting.
-fn rest(ui: &mut Ui, mut a: Rect, timed: bool, high: f32) {
+fn rest(ui: &mut Ui, mut a: Rect, beside: bool, high: f32) {
     let st = ui.st;
     let h = &st.cfg.home;
-    if h.media && st.track.is_some() {
+    if song(st, beside) {
         media(ui, a.cut_top(if st.lyric().is_some() { 140.0 } else { 116.0 }));
         a.cut_top(10.0);
     }
-    if timed {
+    if timed(st, beside) {
         timer(ui, a.cut_top(52.0));
         a.cut_top(10.0);
     }
