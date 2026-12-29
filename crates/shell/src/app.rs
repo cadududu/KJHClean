@@ -45,6 +45,10 @@ pub enum Tick {
     /// The next line of the song is being sung.
     Line,
     Stats,
+    /// How warm is it?
+    Heat,
+    /// How full are the batteries of what is connected?
+    Gadgets,
     /// Something the pill shows has run out.
     Pill,
     Windows,
@@ -536,6 +540,13 @@ impl App {
         } else if !stats {
             self.cancel(Tick::Stats);
         }
+        for (i, t) in [(Island::Temperature, Tick::Heat), (Island::Devices, Tick::Gadgets)] {
+            if widget != Some(i) && !(bar && self.st.cfg.bar.has(i)) {
+                self.cancel(t);
+            } else if !self.waiting(t) {
+                self.after(t, 0);
+            }
+        }
         // The second hand: a running timer, or a song that is being looked at.
         let home = self.shown.panel.as_ref().is_some_and(|p| p.what == What::Home);
         let playing = self.st.track.as_ref().is_some_and(|t| t.playing);
@@ -609,6 +620,25 @@ impl App {
                     _ => None,
                 };
                 let _ = self.to.stats.send(top);
+            }
+            // Both go on by themselves until `demand` says that nobody looks any more.
+            Tick::Heat => {
+                jobs::heat(&self.link);
+                let looked_at = self.panel() == Some(&What::Widget(Island::Temperature));
+                self.after(
+                    t,
+                    if looked_at {
+                        2000
+                    } else if self.st.cfg.look.light {
+                        15_000
+                    } else {
+                        5000
+                    },
+                );
+            }
+            Tick::Gadgets => {
+                jobs::gadgets(&self.link);
+                self.after(t, 60_000);
             }
             Tick::Pill => {
                 let now = Instant::now();
@@ -1063,6 +1093,18 @@ impl App {
                     st.top = t;
                 }
                 self.dirty |= topic::STATS;
+            }
+            Msg::Heat(h) => {
+                if st.heat != h {
+                    st.heat = h;
+                    self.dirty |= topic::STATS;
+                }
+            }
+            Msg::Gadgets(g) => {
+                if st.gadgets != g {
+                    st.gadgets = g;
+                    self.dirty |= topic::POWER;
+                }
             }
             Msg::Copied(c) => self.copied(c),
             Msg::Dragged => self.drag_on(),
@@ -1824,6 +1866,8 @@ impl App {
                 self.st.top.clear();
                 self.later(Tick::Stats, 0);
             }
+            What::Widget(Island::Temperature) => self.later(Tick::Heat, 0),
+            What::Widget(Island::Devices) => self.later(Tick::Gadgets, 0),
             What::Folder(id) => {
                 let name = self.st.folder(id).map_or(String::new(), |f| f.name.clone());
                 self.st.drafts.insert(Field::Folder, TextBox::new(&name));

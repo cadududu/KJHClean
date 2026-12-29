@@ -1,5 +1,21 @@
 # Mudanças
 
+## KJH Clean 0.5.42
+
+### Novo
+
+- **Temperatura do hardware.** Uma ilha mostra a peça mais quente, e um clique abre todas: placa de vídeo, SSD e, quando o PC informa, o sensor da placa-mãe.
+  A cor muda quando esquenta demais. O processador não aparece porque ler a temperatura dele exige um driver, e o KJH Clean não instala nenhum.
+- **Bateria dos aparelhos.** Outra ilha mostra o fone, mouse ou teclado Bluetooth com menos carga, e um clique abre todos. Aparelhos com receptor USB próprio
+  não informam a bateria ao Windows e ficam de fora.
+- As duas vêm desligadas, e desligadas não leem nada. Para ligar: *Configurações → Barra → Comportamento*, ou arraste a ilha em *Configurações → Ilhas*.
+
+### Corrigido
+
+- **Memória ao vivo.** A lista de programas mostrava a memória reservada, que quase não muda. Agora mostra a que está em uso, a mesma conta do Gerenciador de
+  Tarefas, com mais uma casa decimal para dar para ver mudando. No Windows anterior ao 22H2 a conta continua a antiga.
+- **Um disco lento não trava mais os números.** Os discos agora são lidos à parte, a cada 10 segundos, e a memória e o processador não esperam por eles.
+
 ## KJH Clean 0.5.35
 
 ### Novo

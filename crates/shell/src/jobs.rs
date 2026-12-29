@@ -38,6 +38,8 @@ pub enum Msg {
     Tray(os::tray::Event),
     Windows(os::wins::Change),
     Stats(os::stats::Stats, Option<Vec<os::stats::Process>>),
+    Heat(Vec<smooth_core::heat::Part>),
+    Gadgets(Vec<os::net::Bluetooth>),
     Copied(Copied),
     /// The pointer moves with something dragged out of the stash.
     Dragged,
@@ -214,6 +216,27 @@ pub fn stats(link: &Link) -> Sender<Option<bool>> {
         }
     });
     tx
+}
+
+/// Ask the hardware something, unless it has not yet answered the last time.
+fn ask(link: &Link, name: &str, busy: &'static AtomicBool, f: impl FnOnce() -> Msg + Send + 'static) {
+    if busy.swap(true, SeqCst) {
+        return;
+    }
+    let link = link.clone();
+    thread(name, move || {
+        let m = f();
+        busy.store(false, SeqCst);
+        link.send(m);
+    });
+}
+pub fn heat(link: &Link) {
+    static BUSY: AtomicBool = AtomicBool::new(false);
+    ask(link, "heat", &BUSY, || Msg::Heat(os::heat::read()));
+}
+pub fn gadgets(link: &Link) {
+    static BUSY: AtomicBool = AtomicBool::new(false);
+    ask(link, "gadgets", &BUSY, || Msg::Gadgets(os::net::batteries()));
 }
 
 static APPS: AtomicU64 = AtomicU64::new(0);

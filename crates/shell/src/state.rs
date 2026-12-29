@@ -434,6 +434,9 @@ pub struct State {
     pub cpu: VecDeque<f32>,
     pub traffic: VecDeque<(f32, f32)>,
     pub top: Vec<os::stats::Process>,
+    pub heat: Vec<smooth_core::heat::Part>,
+    /// Connected devices that tell their battery.
+    pub gadgets: Vec<os::net::Bluetooth>,
 
     pub notes: Vec<os::notify::Note>,
     pub notes_denied: bool,
@@ -539,6 +542,8 @@ impl State {
             cpu: Default::default(),
             traffic: Default::default(),
             top: vec![],
+            heat: vec![],
+            gadgets: vec![],
             notes: vec![],
             notes_denied: false,
             toast: None,

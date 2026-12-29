@@ -554,6 +554,8 @@ pub fn island_name(i: Island) -> &'static str {
         Island::Battery => tr("Battery"),
         Island::Volume => tr("Volume"),
         Island::Weather => tr("Weather"),
+        Island::Temperature => tr("Temperature"),
+        Island::Devices => tr("Device batteries"),
     }
 }
 
@@ -689,6 +691,10 @@ fn rows(l: &mut List, p: Page) {
                 l.toggle(tr("Show the desktop from the corner"), tr("Click the very end of the bar"), cfg.bar.corner, |c| c.bar.corner ^= true);
             }
             l.toggle(tr("Keyboard language"), tr("When Windows has more than one. A click changes to the next"), cfg.bar.typing, |c| c.bar.typing ^= true);
+            for (i, about) in [(Island::Temperature, tr("Graphics card, SSD and board, on the bar")), (Island::Devices, tr("Bluetooth headphones, mice and keyboards, on the bar"))] {
+                let on = cfg.bar.order.contains(&i);
+                l.switch(island_name(i), about, on, Act::Set(Rc::new(move |c| if on { c.bar.order.retain(|x| *x != i) } else { c.bar.order.push(i) })));
+            }
             l.section(tr("Apps"));
             l.toggle(tr("Magnify icons"), "", cfg.bar.magnify, |c| c.bar.magnify ^= true);
             l.toggle(tr("Volume of one app with the wheel"), tr("Turn the wheel over an app that is playing"), cfg.bar.wheel, |c| c.bar.wheel ^= true);
