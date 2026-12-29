@@ -12,6 +12,7 @@ use smooth_core::keys::{Keys, Shortcut, Trouble, WIN};
 use smooth_core::themes::{self, Skin};
 use smooth_core::usage::seats;
 use smooth_core::{rect, Rect};
+use smooth_platform::mail::State as MailState;
 use std::rc::Rc;
 
 pub const W: f32 = 880.0;
@@ -32,6 +33,7 @@ fn page(p: Page) -> (char, &'static str) {
         Page::Ai => (g::BOLT, tr("AI limits")),
         Page::Feeds => (g::GLOBE, tr("Calendars and accounts")),
         Page::Weather => (g::SUN, tr("Weather")),
+        Page::Mail => (g::MAIL, tr("E-mail")),
         Page::Privacy => (g::SHIELD, tr("Privacy")),
         Page::About => (g::INFO, tr("About")),
     }
@@ -347,6 +349,35 @@ impl List<'_, '_, '_> {
                 s.detail = title.into();
             }
         }
+    }
+    /// The card that connects an e-mail account.
+    fn mail(&mut self) {
+        let r = self.a.cut_top(368.0).inset(0.0, 3.0);
+        if self.dry {
+            return;
+        }
+        use smooth_core::color::rgb;
+        let c = self.ui.c;
+        self.ui.p.fill(r, 18.0, c.card);
+        let mut a = r.inset(((r.w - 380.0) / 2.0).max(16.0), 20.0);
+        let top = a.cut_top(76.0);
+        // The one in the middle lies on top of the others.
+        for (gl, dx, size, colour) in [(g::KEY, -48.0, 50.0, rgb(0x2f7fe0)), (g::SHIELD, 48.0, 50.0, rgb(0x8257e6)), (g::MAIL, 0.0, 66.0, c.accent)] {
+            let q = rect(top.cx() + dx - size / 2.0, top.cy() - size / 2.0, size, size);
+            self.ui.p.fill(q.inset(-3.0, -3.0), size * 0.28 + 3.0, c.solid);
+            self.ui.p.fill(q, size * 0.28, colour);
+            self.ui.p.icon(gl, q, size * 0.42, if gl == g::MAIL { c.on_accent } else { Color::WHITE });
+        }
+        a.cut_top(8.0);
+        self.ui.center(tr("Login codes from your e-mail"), a.cut_top(26.0), 17.0, 600, c.text);
+        self.ui.center(tr("Gmail, with an app password"), a.cut_top(22.0), 12.5, 400, c.dim);
+        a.cut_top(12.0);
+        self.ui.field(a.cut_top(42.0), Field::MailAddress, tr("Your address"), Some(g::MAIL), 13.5);
+        a.cut_top(8.0);
+        self.ui.field(a.cut_top(42.0), Field::MailPassword, tr("App password"), Some(g::LOCK), 13.5);
+        a.cut_top(10.0);
+        self.ui.button(a.cut_top(40.0), None, tr("Connect"), Kind::Primary, Act::Submit(Field::MailPassword));
+        self.ui.center(tr("It goes into the Windows vault, on this PC only"), a.cut_top(28.0), 12.0, 400, c.faint);
     }
     /// What opens with which keys. A click waits for new ones.
     fn keys(&mut self, s: Shortcut) {
@@ -959,6 +990,29 @@ fn rows(l: &mut List, p: Page) {
             l.section(tr("Accounts"));
             l.field("GitHub", tr("Shows public contributions of this user"), Field::Github, tr("User name"));
         }
+        Page::Mail => {
+            for (address, now) in &st.mail {
+                let how = match now {
+                    MailState::Connecting => tr("Connecting…"),
+                    MailState::Connected => tr("Connected. New codes appear in the pill"),
+                    MailState::Refused => tr("Google did not accept it. Remove it and connect again"),
+                    MailState::Offline => tr("No connection. It tries again by itself"),
+                };
+                // Others see the screen.
+                let name = if st.presenting() { "•••@gmail.com" } else { address };
+                l.button(name, how, tr("Remove"), Act::MailRemove(address.clone()));
+            }
+            if !cfg.alerts.codes {
+                l.toggle(tr("Offer login codes"), tr("Switched off, so codes from e-mails are not shown either"), false, |c| c.alerts.codes = true);
+            }
+            l.a.cut_top(8.0);
+            l.mail();
+            l.section(tr("How to get an app password"));
+            l.note(tr("Google gives them to accounts with 2-Step Verification. Create one named KJH Clean, copy the 16 letters and paste them above. You can cancel it there at any time."));
+            l.button(tr("App passwords"), "myaccount.google.com", tr("Open page"), Act::Url("https://myaccount.google.com/apppasswords".into()));
+            l.section(tr("What it does with your e-mail"));
+            l.note(tr("It looks at new messages in the inbox to find a login code, and forgets them. It deletes nothing, sends nothing and marks nothing as read. This PC talks to Google directly."));
+        }
         Page::Privacy => {
             l.section(tr("While others see your screen"));
             l.toggle(tr("Presentation"), tr("Hides notifications, codes, what you copied, lists, window titles and previews"), cfg.alerts.presenting, |c| c.alerts.presenting ^= true);
@@ -973,6 +1027,11 @@ fn rows(l: &mut List, p: Page) {
             l.button(tr("Delete everything I copied"), tr("Only what you pinned is kept"), tr("Delete now"), Act::StashClear);
             l.section(tr("What goes online"));
             l.note(tr("Whether there is a new version, from GitHub, unless you switch it off. Only what you switch on: weather (Open-Meteo), lyrics (LRCLIB), calendars and widgets at the addresses you add, public contributions from GitHub. Web searches open in your browser."));
+            if !st.mail.is_empty() {
+                l.note(tr(
+                    "It looks at new messages in the inbox to find a login code, and forgets them. It deletes nothing, sends nothing and marks nothing as read. This PC talks to Google directly.",
+                ));
+            }
             l.button(tr("Your data"), "", tr("Open folder"), Act::Url(smooth_platform::util::data_dir().to_string_lossy().into_owned()));
         }
         Page::About => {
