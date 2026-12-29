@@ -1,0 +1,41 @@
+name: fotos provisórias
+on:
+  push:
+    branches: [claude/project-thread-vxl8yo]
+permissions:
+  contents: read
+concurrency:
+  group: fotos-vxl8yo
+  cancel-in-progress: true
+jobs:
+  fotos:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+        with:
+          persist-credentials: false
+      - run: rustup update stable --no-self-update && rustup default stable
+      - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: |
+            ~/.cargo/registry
+            target
+          key: fotos-vxl8yo-${{ hashFiles('Cargo.lock') }}
+      - run: cargo build --profile fast --locked -p smooth-shell
+      - run: |
+          New-Item fotos -ItemType Directory -Force | Out-Null
+          $e = 'target\fast\kjh-clean.exe'
+          foreach ($q in 'blocks', 'shapes') {
+            & $e --render quick "fotos\$q-junto.png" quick=$q lang=pt-BR scale=2 accent=#3b82f6 | Out-Host
+            & $e --render quick "fotos\$q-claro.png" quick=$q apart light lang=pt-BR scale=2 accent=#3b82f6 | Out-Host
+            & $e --render quick-desktop "fotos\$q-pc.png" quick=$q apart lang=pt-BR scale=2 accent=#a3e635 | Out-Host
+            & $e --render quick "fotos\$q-fr.png" quick=$q apart lang=fr scale=1.5 | Out-Host
+          }
+          & $e --render settings-home fotos\ajustes.png quick=shapes lang=pt-BR scale=2 accent=#3b82f6 | Out-Host
+          & $e --render settings-home fotos\ajustes-1x.png light lang=pt-BR | Out-Host
+          exit 0
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: fotos
+          path: fotos

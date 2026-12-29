@@ -19,6 +19,7 @@ pub fn height(light: bool) -> f32 {
 }
 
 /// The whole block is the slider. What it says changes colour where it is filled.
+#[allow(clippy::too_many_arguments)]
 fn level(ui: &mut Ui, r: Rect, value: f32, label: &str, slide: Slide, fill: (Color, Color), glyph: char, mute: Option<bool>) {
     let c = ui.c;
     let v = value.clamp(0.0, 1.0);

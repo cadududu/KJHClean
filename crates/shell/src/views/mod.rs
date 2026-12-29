@@ -286,6 +286,12 @@ mod tests {
         // The way it was before.
         st.cfg.home.joined = false;
         assert_eq!(wide(&st, 1920.0), quick::W);
+        // Every look has a height of its own and fits on a laptop.
+        for look in smooth_core::config::QuickLook::ALL {
+            st.cfg.home.quick = *look;
+            let h = quick::size(&st, Ctx { h: 768.0, ..ctx(1366.0) }, Quick::Main).1;
+            assert!((400.0..700.0).contains(&h), "{look:?}: {h}");
+        }
         // Nothing to show there.
         st.cfg.home.joined = true;
         (st.cfg.home.stash, st.cfg.home.todo, st.cfg.home.notifications, st.cfg.home.calendar) = (false, false, false, false);

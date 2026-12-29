@@ -45,7 +45,7 @@ pub fn brightness(st: &State, ctx: Ctx) -> Option<&smooth_platform::power::Scree
 pub fn size(st: &State, ctx: Ctx, q: Quick) -> (f32, f32) {
     let joined = q == Quick::Main && st.joined(ctx.w);
     let h = match q {
-        Quick::Main => PAD * 2.0 + height(st, ctx),
+        Quick::Main => PAD * 2.0 + height(st, ctx, st.cfg.home.quick),
         Quick::Wifi | Quick::Bluetooth => 440.0,
         Quick::Sound => (PAD * 2.0 + 48.0 + 28.0 + st.sound.devices.len() as f32 * 44.0 + 44.0 + st.sound.sessions.len().max(1) as f32 * 56.0).min(620.0),
         Quick::Power => PAD * 2.0 + 48.0 + if st.battery.is_some() { 76.0 } else { 0.0 } + if st.mode.is_some() { 28.0 + 40.0 + 12.0 } else { 0.0 } + 28.0 + st.plans.len() as f32 * 42.0 + 44.0,
@@ -272,10 +272,10 @@ pub fn end(ui: &mut Ui, mut a: Rect) {
     }
 }
 
-/// How tall the first page is in the look that was chosen, without the edges of the panel.
-fn height(st: &State, ctx: Ctx) -> f32 {
+/// How tall the first page is in one of its looks, without the edges of the panel.
+fn height(st: &State, ctx: Ctx, look: QuickLook) -> f32 {
     let light = brightness(st, ctx).is_some();
-    match st.cfg.home.quick {
+    match look {
         QuickLook::Before => super::quick_before::height(st, ctx),
         QuickLook::Lines => 4.0 * ROW + RULE + (1.0 + light as u8 as f32) * LEVEL + RULE + 2.0 * TOOL + end_height(st),
         QuickLook::Blocks => super::quick_blocks::height(light) + end_height(st),
@@ -283,8 +283,25 @@ fn height(st: &State, ctx: Ctx) -> f32 {
     }
 }
 
-pub fn main(ui: &mut Ui, a: Rect) {
-    match ui.st.cfg.home.quick {
+/// A small picture of the first page in one of its looks, with what it would show now. What does not fit is cut off.
+pub fn preview(ui: &mut Ui, r: Rect, look: QuickLook) {
+    let (st, ctx) = (ui.st, ui.ctx);
+    let high = height(st, ctx, look) + PAD * 2.0;
+    let k = r.w / W;
+    ui.p.clip(r);
+    ui.p.miniature(rect(r.x, r.y, r.w, high * k), k, |p| {
+        let mut small = Ui::new(p, st, ctx);
+        let a = small.p.area().inset(PAD, PAD);
+        page(&mut small, a, look);
+    });
+    ui.p.unclip();
+}
+
+fn main(ui: &mut Ui, a: Rect) {
+    page(ui, a, ui.st.cfg.home.quick);
+}
+fn page(ui: &mut Ui, a: Rect, look: QuickLook) {
+    match look {
         QuickLook::Before => super::quick_before::main(ui, a),
         QuickLook::Lines => lines(ui, a),
         QuickLook::Blocks => super::quick_blocks::main(ui, a),
