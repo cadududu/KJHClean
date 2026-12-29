@@ -1236,6 +1236,8 @@ pub fn code(ui: &mut Ui) {
 
 #[cfg(test)]
 mod tests {
+    use super::*;
+
     #[test]
     fn the_mirror_stays_on_its_island() {
         let look = smooth_platform::util::SystemLook { dark: true, transparency: true, animations: true, h24: true };
@@ -1253,8 +1255,8 @@ mod tests {
     }
     #[test]
     fn codes_are_split_in_half() {
-        assert_eq!(super::spaced("482913"), "482 913");
-        assert_eq!(super::spaced("1234"), "1234");
-        assert_eq!(super::spaced("AB-12-CD"), "AB-12-CD");
+        assert_eq!(spaced("482913"), "482 913");
+        assert_eq!(spaced("1234"), "1234");
+        assert_eq!(spaced("AB-12-CD"), "AB-12-CD");
     }
 }
