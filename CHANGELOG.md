@@ -22,6 +22,8 @@
   mostra quantas notificações há daquele aplicativo.
 - Para voltar ao de antes: *Configurações → Notificações → Onde → Na pílula*.
 - Tudo é lido no seu PC, na lista que o Windows já guarda. Nada é gravado nem enviado.
+- **Mais telas do Windows na pesquisa.** Procure por "notificação", "câmera", "tela de bloqueio", "VPN" ou "modo avião", por exemplo, e a tela certa das
+  Configurações do Windows aparece para abrir. Singular e plural dão no mesmo.
 
 ### Melhorado
 

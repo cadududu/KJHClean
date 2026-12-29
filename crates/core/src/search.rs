@@ -119,6 +119,21 @@ pub fn encode(s: &str) -> String {
     s.bytes().map(|b| if b.is_ascii_alphanumeric() || b"-_.~".contains(&b) { (b as char).to_string() } else { format!("%{b:02X}") }).collect()
 }
 
+/// Whether every word of the query begins like a word of the name, though it may end in another way: "notificação" and
+/// "Notificações", for one, are the same to whoever is looking.
+pub fn alike(query: &str, name: &str) -> bool {
+    let fold_all = |s: &str| s.chars().map(fold).collect::<Vec<char>>();
+    let name: Vec<_> = name.split(|c: char| !c.is_alphanumeric()).map(fold_all).collect();
+    let mut any = false;
+    query.split_whitespace().map(fold_all).all(|q| {
+        any = true;
+        name.iter().any(|n| {
+            let same = q.iter().zip(n).take_while(|(a, b)| a == b).count();
+            same >= 5 && same + 3 >= q.len() && same + 3 >= n.len()
+        })
+    }) && any
+}
+
 /// `example.com/x` typed into search is an address, `file.txt` is not.
 pub fn as_url(q: &str) -> Option<String> {
     let q = q.trim();
@@ -166,6 +181,15 @@ mod tests {
         assert!(within("時計", &["世界時計"], ""));
         assert!(within("計", &["世界時計"], ""));
         assert!(within("яркость", &["Яркость экрана"], ""));
+    }
+    #[test]
+    fn another_ending_is_the_same_word() {
+        for (q, n) in [("notificação", "Notificações"), ("localizacao", "Localização"), ("impressoras", "Impressora e scanner")] {
+            assert!(alike(q, n), "{q}");
+        }
+        for (q, n) in [("notas", "Notificações"), ("notificação web", "Notificações"), ("", "Tela"), ("som", "Tela"), ("noticias", "Notificações")] {
+            assert!(!alike(q, n), "{q}");
+        }
     }
     #[test]
     fn urls_and_shortcuts() {

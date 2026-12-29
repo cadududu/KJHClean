@@ -31,6 +31,29 @@ const PAGES: &[(&str, &str, char)] = &[
     ("Night light", "ms-settings:nightlight", g::NIGHT),
     ("Taskbar", "ms-settings:taskbar", g::APPS),
     ("About this PC", "ms-settings:about", g::INFO),
+    ("Windows settings", "ms-settings:", g::SETTINGS),
+    ("Notifications", "ms-settings:notifications", g::BELL),
+    ("Focus", "ms-settings:quiethours", g::FOCUS),
+    ("Personalisation", "ms-settings:personalization", g::BRUSH),
+    ("Themes", "ms-settings:themes", g::BRUSH),
+    ("Lock screen", "ms-settings:lockscreen", g::LOCK),
+    ("Accessibility", "ms-settings:easeofaccess", g::ACCESS),
+    ("Clipboard", "ms-settings:clipboard", g::COPY),
+    ("Multitasking", "ms-settings:multitasking", g::WINDOW),
+    ("Camera", "ms-settings:privacy-webcam", g::CAMERA),
+    ("Microphone", "ms-settings:privacy-microphone", g::MIC),
+    ("Location", "ms-settings:privacy-location", g::PLACE),
+    ("Fonts", "ms-settings:fonts", g::TEXT),
+    ("VPN", "ms-settings:network-vpn", g::NETWORK),
+    ("Mobile hotspot", "ms-settings:network-mobilehotspot", g::NETWORK),
+    ("Airplane mode", "ms-settings:network-airplanemode", g::NETWORK),
+    ("Touchpad", "ms-settings:devices-touchpad", g::SETTINGS),
+    ("Sign-in options", "ms-settings:signinoptions", g::KEY),
+    ("Recovery", "ms-settings:recovery", g::RESTART),
+    ("Troubleshoot", "ms-settings:troubleshoot", g::INFO),
+    ("Graphics", "ms-settings:display-advancedgraphics", g::SCREEN),
+    ("Game Mode", "ms-settings:gaming-gamemode", g::SETTINGS),
+    ("Volume mixer", "ms-settings:apps-volume", g::SPEAKER),
 ];
 
 fn hit(title: &str, sub: &str, icon: IconRef, kind: &'static str, act: Act, score: i32) -> Hit {
@@ -151,7 +174,8 @@ pub fn results(st: &State, query: &str) -> Vec<Hit> {
         }
     }
     for (name, url, glyph) in PAGES {
-        if let Some(s) = search::score(q, tr(name)).max(search::score(q, name)) {
+        let near = || [tr(name), name].iter().any(|n| search::alike(q, n)).then_some(100);
+        if let Some(s) = search::score(q, tr(name)).max(search::score(q, name)).or_else(near) {
             v.push(hit(tr(name), tr("Windows settings"), IconRef::Glyph(*glyph), tr("Settings"), Act::Url(url.to_string()), s - 45));
         }
     }
@@ -252,6 +276,13 @@ mod tests {
         assert!(all.len() > 300);
         let missing: Vec<_> = all.iter().filter(|t| !smooth_core::i18n::known(t)).collect();
         assert!(missing.is_empty(), "{missing:?}");
+    }
+    #[test]
+    fn the_pages_of_windows_are_found() {
+        for (q, page) in [("notification", "ms-settings:notifications"), ("notificatoin", ""), ("lock scr", "ms-settings:lockscreen"), ("printing", "ms-settings:printers")] {
+            let found = results(&state(), q).into_iter().find(|h| matches!(&h.act, Act::Url(u) if u.starts_with("ms-settings:")));
+            assert_eq!(found.map_or(String::new(), |h| if let Act::Url(u) = h.act { u } else { String::new() }), page, "{q}");
+        }
     }
     #[test]
     fn the_web_is_always_an_option() {
