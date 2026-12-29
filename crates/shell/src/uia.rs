@@ -127,7 +127,7 @@ pub fn publish(a: &App) {
                     parent: group,
                     name: if spot.detail.is_empty() { spot.label.clone() } else { format!("{}, {}", spot.label, spot.detail) },
                     role: Some(spot.role),
-                    r: px(r.offset(f.rect.x, f.rect.y)),
+                    r: px(f.outside(r)),
                     value: spot.value,
                     text: field.map(|x| if x.secret() { String::new() } else { a.st.draft(x).to_string() }),
                     secret: field.is_some_and(Field::secret),

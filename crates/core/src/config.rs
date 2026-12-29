@@ -89,8 +89,9 @@ choice!(
 );
 choice!(
     /// Where along the edge of the screen the islands gather. `Ends`: the pill stays in the middle, what comes
-    /// before it goes to one end and what comes after it to the other.
-    Along { Middle, Left, Right, Ends }
+    /// before it goes to one end and what comes after it to the other. `Dock`: the apps stay in the middle, however much
+    /// there is on either side of them.
+    Along { Middle, Left, Right, Ends, Dock }
 );
 choice!(Theme { Dark, Light, Auto });
 choice!(MotionStyle { Springy, Calm });
@@ -182,7 +183,7 @@ impl Along {
     pub fn share(self) -> f32 {
         match self {
             Along::Left => 0.0,
-            Along::Middle | Along::Ends => 0.5,
+            Along::Middle | Along::Ends | Along::Dock => 0.5,
             Along::Right => 1.0,
         }
     }
@@ -361,6 +362,22 @@ pub struct Folder {
     pub apps: Vec<String>,
 }
 
+/// Where an island is that was taken off the row.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Afloat {
+    /// Its middle, as shares of the screen, so that it is still there on a larger or smaller one.
+    pub x: f32,
+    pub y: f32,
+    /// How large it is; 1 is as on the bar.
+    pub zoom: f32,
+}
+impl Default for Afloat {
+    fn default() -> Self {
+        Self { x: 0.5, y: 0.5, zoom: 1.0 }
+    }
+}
+
 /// When the quick settings offer the brightness.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "kebab-case")]
@@ -404,6 +421,13 @@ pub struct Bar {
     pub magnify: bool,
     /// The icons are mirrored under themselves, on a bar that lies.
     pub reflect: bool,
+    /// What answers to the pointer on the bar is a little smaller than its place, so that there is always some empty bar
+    /// next to it for the menu with the settings.
+    pub snug: bool,
+    /// Islands can be left anywhere on the screen, and be made larger there.
+    pub free: bool,
+    /// Those that were. They count only while `free` is on.
+    pub afloat: BTreeMap<Island, Afloat>,
     /// The wheel over an app changes how loud that app is.
     pub wheel: bool,
     pub labels: bool,
@@ -614,6 +638,9 @@ impl Default for Bar {
             reserve_space: true,
             magnify: true,
             reflect: false,
+            snug: true,
+            free: false,
+            afloat: BTreeMap::new(),
             wheel: false,
             labels: true,
             pins: None,
@@ -688,6 +715,8 @@ impl Ai {
 pub const PILL: (f32, f32) = (170.0, 640.0);
 /// The thinnest the bar can be, how it comes, and the thickest.
 pub const THICK: (f32, f32, f32) = (40.0, 46.0, 64.0);
+/// How small and how large an island can be made away from the bar.
+pub const ZOOM: (f32, f32) = (0.7, 3.0);
 /// What the ids of folders start with.
 pub const FOLDER: &str = "folder:";
 
@@ -695,6 +724,10 @@ impl Bar {
     /// Whether an island can be taken off the bar, of the main screen or of the others.
     pub fn loose(&self, i: Island, other: bool) -> bool {
         !i.fixed() || other && i == Island::Apps
+    }
+    /// Where it is, if it is not in the row with the others.
+    pub fn afloat(&self, i: Island) -> Option<Afloat> {
+        self.afloat.get(&i).copied().filter(|_| self.free && !i.fixed())
     }
     pub fn small(&self, i: Island) -> u8 {
         self.small.get(&i).copied().unwrap_or(0).min(i.steps())
@@ -796,6 +829,10 @@ impl Config {
         }
         let w = self.bar.pill_width;
         self.bar.pill_width = if w.is_finite() && w > 0.0 { w.clamp(PILL.0, PILL.1) } else { 0.0 };
+        self.bar.afloat.retain(|i, a| !i.fixed() && [a.x, a.y, a.zoom].iter().all(|v| v.is_finite()));
+        for a in self.bar.afloat.values_mut() {
+            *a = Afloat { x: a.x.clamp(0.0, 1.0), y: a.y.clamp(0.0, 1.0), zoom: a.zoom.clamp(ZOOM.0, ZOOM.1) };
+        }
         let t = self.bar.thick;
         self.bar.thick = if t.is_finite() { t.round().clamp(THICK.0, THICK.2) } else { THICK.1 };
         // An app is in one folder at most, and a folder with a single app is just that app.
@@ -854,6 +891,16 @@ mod tests {
         c.weather.town = Some(Town { name: "Łódź".into(), region: "PL".into(), lat: 51.7, lon: 19.4 });
         c.bar.pins = Some(vec!["a".into()]);
         c.themes = crate::themes::ready();
+        assert_eq!(Config::parse(&toml::to_string_pretty(&c).unwrap()), c);
+    }
+    #[test]
+    fn islands_float_only_when_they_may() {
+        let mut c = Config::parse("[bar]\n[bar.afloat.memory]\nx = 2.0\ny = 0.25\nzoom = 99.0\n[bar.afloat.pill]\nx = 0.1\n");
+        assert!(!c.bar.free && c.bar.snug, "as it comes");
+        assert_eq!(c.bar.afloat(Island::Memory), None);
+        c.bar.free = true;
+        assert_eq!(c.bar.afloat(Island::Memory), Some(Afloat { x: 1.0, y: 0.25, zoom: ZOOM.1 }));
+        assert_eq!((c.bar.afloat(Island::Pill), c.bar.afloat(Island::Cpu)), (None, None));
         assert_eq!(Config::parse(&toml::to_string_pretty(&c).unwrap()), c);
     }
     #[test]

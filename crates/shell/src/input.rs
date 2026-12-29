@@ -8,7 +8,7 @@ use crate::ui::Role;
 use crate::uia::Ask;
 use crate::views::topic;
 use crate::win::{self, Button, Ev};
-use smooth_core::config::{Along, Island, Spacing, FOLDER, PILL, THICK};
+use smooth_core::config::{Afloat, Along, Island, Spacing, FOLDER, PILL, THICK, ZOOM};
 use smooth_core::dress;
 use smooth_core::edit::{Move, TextBox};
 use smooth_core::i18n::tr;
@@ -16,12 +16,13 @@ use smooth_core::keys::{Combo, Shortcut};
 use smooth_core::layout::drop_index;
 use smooth_core::{rect, Rect};
 use smooth_platform::{audio, clipboard, keys, util, wins};
+use std::collections::BTreeMap;
 use std::sync::atomic::Ordering::Relaxed;
 use std::time::{Duration, Instant};
 use windows::Win32::UI::Input::KeyboardAndMouse::*;
 
-/// The islands of the main screen and those of the others.
-type Order = (Vec<Island>, Option<Vec<Island>>);
+/// The islands of the main screen, those of the others, and which are away from the bar.
+type Order = (Vec<Island>, Option<Vec<Island>>, BTreeMap<Island, Afloat>);
 
 /// What the held mouse button is doing. Screens are given by their input window.
 pub enum Grab {
@@ -68,6 +69,8 @@ pub struct Pull {
     width: f32,
     spacing: Spacing,
     small: u8,
+    /// Away from the bar all of it becomes larger or smaller.
+    zoom: Option<f32>,
 }
 /// How far from its end an island can be pulled by it.
 const EDGE: f32 = 9.0;
@@ -556,7 +559,7 @@ impl App {
     /// What was pressed gives way and lights up at that point; `None` when it is let go.
     fn feel(&mut self, n: usize, slot: Slot, place: Place, at: Option<(f32, f32)>) {
         let _ = self.screens[n].with(&self.st, self.motion, slot, |cx, s| {
-            s.page.press(cx, place, at.map(|(x, y)| (x - s.rect.x, y - s.rect.y)))?;
+            s.page.press(cx, place, at.map(|(x, y)| s.within(x, y)))?;
             match s.page.spot(place).and_then(|p| p.pic.as_ref()) {
                 Some(key) => s.page.poke(cx, key, if at.is_some() { Poke::Down } else { Poke::Up }),
                 None => Ok(()),
@@ -695,11 +698,12 @@ impl App {
     /// The edge at `x`, if it is one that can be pulled.
     fn edge(&self, n: usize, slot: Slot, x: f32) -> Option<Pull> {
         let Slot::Bar(what) = slot else { return None };
-        if !matches!(what, Island::Pill | Island::Apps) && what.steps() == 0 {
+        let zoom = self.st.cfg.bar.afloat(what).map(|a| a.zoom);
+        if !matches!(what, Island::Pill | Island::Apps) && what.steps() == 0 && zoom.is_none() {
             return None;
         }
         // At the sides everything is as wide as the bar.
-        if self.st.cfg.bar.edge.upright() {
+        if self.st.cfg.bar.edge.upright() && zoom.is_none() {
             return None;
         }
         // Only what follows the setting: a notification is as wide as it needs to be.
@@ -714,12 +718,21 @@ impl App {
         } else {
             return None;
         };
-        Some(Pull { what, side, x, width: r.w, spacing: self.st.cfg.bar.spacing, small: self.st.cfg.bar.small(what) })
+        Some(Pull { what, side, x, width: r.w, spacing: self.st.cfg.bar.spacing, small: self.st.cfg.bar.small(what), zoom })
     }
     fn pull(&mut self, p: Pull, x: f32) {
         // In the middle of the screen both ends move, so that the edge stays under the pointer.
         let both = if self.st.cfg.bar.along == Along::Middle || self.st.cfg.bar.along == Along::Ends && p.what == Island::Pill { 2.0 } else { 1.0 };
         let more = (x - p.x) * p.side;
+        if let Some(was) = p.zoom {
+            // Its middle stays where it is, so both sides move.
+            let zoom = (was * (p.width + more * 2.0) / p.width).clamp(ZOOM.0, ZOOM.1);
+            return self.set(|c| {
+                if let Some(a) = c.bar.afloat.get_mut(&p.what) {
+                    a.zoom = zoom;
+                }
+            });
+        }
         if p.what == Island::Apps {
             let s = p.spacing.step((more / PULL_STEP).round() as i32);
             if s != self.st.cfg.bar.spacing {
@@ -893,12 +906,12 @@ impl App {
         self.hide_tip();
         self.close(false);
         let bar = &self.st.cfg.bar;
-        self.grab = Grab::Island(i, (bar.order.clone(), bar.others.clone()));
+        self.grab = Grab::Island(i, (bar.order.clone(), bar.others.clone(), bar.afloat.clone()));
         self.drag_island(n, i, at);
     }
     /// The islands stand as they did before one was picked up.
     fn put_back(&mut self, was: Order) {
-        self.set(|c| (c.bar.order, c.bar.others) = was);
+        self.set(|c| (c.bar.order, c.bar.others, c.bar.afloat) = was);
     }
     fn drag_island(&mut self, n: usize, i: Island, at: (f32, f32)) {
         let x = self.st.cfg.bar.edge.along(at.0, at.1);
@@ -907,20 +920,29 @@ impl App {
         let edge = self.st.cfg.bar.edge;
         // Far from the bar it takes all of it along.
         let ctx = self.screens[n].ctx;
-        self.screens[n].toward = crate::layout::toward(&self.st, ctx, edge, at.0, at.1);
+        let free = self.st.cfg.bar.free && !i.fixed();
+        self.screens[n].toward = if free { None } else { crate::layout::toward(&self.st, ctx, edge, at.0, at.1) };
         if crate::layout::away(&self.st, ctx, edge, at.0, at.1) {
             // It is about the whole bar now. Whatever it passed on its way out keeps its place.
             if let Grab::Island(_, was) = &self.grab {
-                let was = was.clone();
+                let mut was = was.clone();
+                if free {
+                    // This one alone: it stays where it is let go.
+                    let a = was.2.entry(i).or_default();
+                    *a = Afloat { x: at.0 / ctx.w, y: at.1 / ctx.h, zoom: a.zoom };
+                }
                 self.put_back(was);
             }
             return;
+        }
+        if self.st.cfg.bar.afloat(i).is_some() {
+            self.set(|c| _ = c.bar.afloat.remove(&i));
         }
         // The first island past the pointer comes after it.
         let next = self.screens[n]
             .bar
             .iter()
-            .filter(|b| b.0 != i && edge.along(b.1.rect.cx(), b.1.rect.cy()) > x)
+            .filter(|b| b.0 != i && self.st.cfg.bar.afloat(b.0).is_none() && edge.along(b.1.rect.cx(), b.1.rect.cy()) > x)
             .min_by(|a, b| edge.along(a.1.rect.x, a.1.rect.y).total_cmp(&edge.along(b.1.rect.x, b.1.rect.y)))
             .map(|b| b.0);
         let other = self.screens[n].ctx.other;
@@ -971,7 +993,12 @@ impl App {
                 undo.remove(0);
             }
             undo.push([was, now.clone()]);
-            self.set(|c| *c.bar.islands_mut(other) = now);
+            self.set(|c| {
+                *c.bar.islands_mut(other) = now;
+                if !c.bar.has(i) {
+                    c.bar.afloat.remove(&i);
+                }
+            });
         }
     }
 

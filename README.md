@@ -41,6 +41,9 @@ Tudo nesta lista foi feito aqui e não existia na versão do Smooth de onde part
 - **Seis formatos**: ilhas soltas, faixa única, sem fundo, clássica, de ponta a ponta, ou uma linha brilhante que se enche com o timer.
   Os cantos, a espessura, as sombras, o espaçamento e o alinhamento também são seus.
 - **Ilhas do seu tamanho**: puxe a borda de uma ilha na própria barra, ou organize todas no editor visual.
+- **Widgets onde você quiser**: arraste um para fora da barra, solte em qualquer lugar da tela e puxe a lateral para mudar o tamanho.
+  Vem desligado; ligue em *Configurações → Barra*.
+- **Dock sempre no centro**: as outras ilhas não empurram os aplicativos. Também vem desligado, no mesmo lugar.
 - **Bandeja do sistema na barra**: os ícones dos programas em segundo plano, com o clique direito de cada um.
 - **Idioma do teclado**: para quem usa mais de um, um clique troca.
 - **Mais ilhas**: próximo compromisso, tarefas, timer, relógio mundial, volume, bateria e números de um endereço ou arquivo seu.

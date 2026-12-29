@@ -143,7 +143,12 @@ impl App {
 
             Act::TakeOff(i) => {
                 let other = self.screens.iter().any(|s| s.m.id == at.monitor && s.ctx.other);
-                self.set(|c| c.bar.islands_mut(other).retain(|x| *x != i));
+                self.set(|c| {
+                    c.bar.islands_mut(other).retain(|x| *x != i);
+                    if !c.bar.has(i) {
+                        c.bar.afloat.remove(&i);
+                    }
+                });
             }
             Act::Piece(i) => {
                 let other = self.st.arranging_other();
