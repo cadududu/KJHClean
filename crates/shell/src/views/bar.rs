@@ -221,7 +221,7 @@ fn whole(st: &State, i: Island) -> Option<(String, Act)> {
                     Act::Toggle(What::Quick(Quick::Bluetooth)),
                 )
             }
-            Pill::Media => (st.track.as_ref().map(|t| format!("{} – {}", t.title, t.artist))?, Act::Toggle(What::Home)),
+            Pill::Media => (st.track.as_ref().map(|t| format!("{} – {}", t.title, t.artist))?, Act::Toggle(if st.cfg.home.player { What::Music } else { What::Home })),
             _ => (tr("Home").to_string(), Act::Toggle(What::Home)),
         }),
         Island::Memory => w("Memory"),
@@ -1237,7 +1237,6 @@ pub fn code(ui: &mut Ui) {
 #[cfg(test)]
 mod tests {
     use super::*;
-
     #[test]
     fn the_mirror_stays_on_its_island() {
         let look = smooth_platform::util::SystemLook { dark: true, transparency: true, animations: true, h24: true };
@@ -1252,6 +1251,37 @@ mod tests {
         }
         st.cfg.bar.edge = Edge::Left;
         assert_eq!(mirror(&st), (0.0, 0.0));
+    }
+    #[test]
+    fn a_click_on_the_song_opens_what_was_chosen() {
+        let mut st = State::new(Default::default(), smooth_platform::util::SystemLook { dark: true, transparency: true, animations: true, h24: true });
+        let opens = |st: &State| match whole(st, Island::Pill) {
+            Some((_, Act::Toggle(w))) => w,
+            _ => panic!("the pill opens nothing"),
+        };
+        st.track = Some(smooth_platform::media::Track {
+            app: String::new(),
+            title: "A song".into(),
+            artist: String::new(),
+            cover: None,
+            playing: true,
+            position: 0.0,
+            duration: 0.0,
+            at: std::time::Instant::now(),
+            can_next: false,
+            can_prev: false,
+            can_seek: false,
+            shuffle: None,
+            repeat: None,
+            sources: 1,
+        });
+        assert_eq!(opens(&st), What::Music);
+        st.cfg.home.player = false;
+        assert_eq!(opens(&st), What::Home, "as it was before");
+        st.cfg.home.player = true;
+        // Without a song there is no cover to show.
+        st.track = None;
+        assert_eq!(opens(&st), What::Home);
     }
     #[test]
     fn codes_are_split_in_half() {

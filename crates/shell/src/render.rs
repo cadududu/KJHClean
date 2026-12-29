@@ -173,6 +173,18 @@ fn pick(st: &mut State, name: &str) -> Option<Vec<What>> {
             return Some(vec![]);
         }
         "home" => What::Home,
+        "music" => What::Music,
+        "music-full" => {
+            st.cfg.home.backdrop = true;
+            What::Music
+        }
+        "music-plain" => {
+            // A player without a cover, and with little to offer.
+            st.cover = None;
+            let t = st.track.as_mut()?;
+            (t.cover, t.shuffle, t.repeat, t.can_seek, t.sources) = (None, None, None, false, 1);
+            What::Music
+        }
         "month" => {
             st.month = true;
             st.tab = Tab::Todo;
@@ -612,6 +624,8 @@ fn demo(dark: bool, wall: Option<&str>, accent: Option<Color>) -> State {
         can_next: true,
         can_prev: true,
         can_seek: true,
+        shuffle: Some(true),
+        repeat: Some(os::media::Repeat::Off),
         sources: 2,
     });
     let dev = |id: &str, name: &str, h| os::audio::Device { id: id.into(), name: name.into(), headphones: h };
