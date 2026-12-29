@@ -148,7 +148,7 @@ fn adrift(st: &State, sh: &Shared, ctx: Ctx, i: Island, a: Afloat) -> Rect {
     let (w, h) = bar::size(st, sh, ctx, i);
     let (w, h) = (w * a.zoom, h * a.zoom);
     let deep = |e: Edge| if st.cfg.bar.edge == e { depth(st, e) } else { MARGIN };
-    let on = |at: f32, long: f32, all: f32, from: f32, to: f32| (at * all - long / 2.0).min(all - to - long).max(from).round();
+    let on = |at: f32, long: f32, all: f32, from: f32, to: f32| (at * all - long / 2.0).min(all - to - long).floor().max(from);
     rect(on(a.x, w, ctx.w, deep(Edge::Left), deep(Edge::Right)), on(a.y, h, ctx.h, deep(Edge::Top), deep(Edge::Bottom)), w, h)
 }
 
