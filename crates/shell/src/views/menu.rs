@@ -103,6 +103,9 @@ fn items(st: &State, m: &Menu) -> Vec<Option<Item>> {
                 v.extend([i(g::BELL, tr("Clear all notifications"), Act::NotesClear), None]);
             }
             if let Some(x) = of.filter(|x| !x.fixed()) {
+                if st.cfg.bar.afloat(x).is_some() {
+                    v.push(i(g::PIN, tr("Put back on the bar"), Act::Set(Rc::new(move |c| _ = c.bar.afloat.remove(&x)))));
+                }
                 v.push(i(g::CLOSE, &tr("Take {} off the bar").replace("{}", super::settings::island_name(x)), Act::TakeOff(x)));
                 if x == Island::Weather {
                     v.push(i(g::GLOBE, tr("Weather options"), Act::Open(What::Settings(Page::Weather))));

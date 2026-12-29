@@ -86,8 +86,8 @@ pub fn topics(w: &What) -> u32 {
         What::Note | What::Count => PILL | NOTES | ICONS,
         What::Island(I::Status) => CLOCK | SECONDS | NET | SOUND | POWER | WEATHER | PRIVACY | KEYS,
         What::Island(I::Apps) | What::Widget(I::Apps) => APPS | ICONS,
-        What::Island(I::Memory | I::Cpu | I::Disk | I::Network) => STATS,
-        What::Widget(I::Memory | I::Cpu | I::Disk | I::Network) => STATS | ICONS,
+        What::Island(I::Memory | I::Cpu | I::Disk | I::Network | I::Temperature) => STATS,
+        What::Widget(I::Memory | I::Cpu | I::Disk | I::Network | I::Temperature) => STATS | ICONS,
         What::Island(I::Ai) | What::Widget(I::Ai) => LIMITS | CLOCK,
         What::Island(I::Github) | What::Widget(I::Github) => GITHUB,
         What::Island(I::ScreenTime) | What::Widget(I::ScreenTime) => SCREEN | ICONS | VIEW,
@@ -97,8 +97,8 @@ pub fn topics(w: &What) -> u32 {
         What::Island(I::Todo) => LISTS,
         What::Island(I::Timer) => TIMER,
         What::Island(I::Clocks) | What::Widget(I::Clocks) => CLOCK | VIEW,
-        What::Island(I::Battery) => POWER,
         What::Island(I::Call) => CALL | ICONS,
+        What::Island(I::Battery | I::Devices) | What::Widget(I::Devices) => POWER,
         What::Island(I::Volume) => SOUND,
         What::Island(I::Weather) => WEATHER | VIEW,
         What::Island(I::Downloads) => DOWNLOADS,
@@ -216,7 +216,11 @@ fn swatch(t: &str) -> Option<smooth_core::color::Color> {
 /// Corner radius of the glass.
 pub fn radius(st: &State, w: &What, r: smooth_core::Rect) -> f32 {
     let q = match w {
-        What::Island(_) => return st.cfg.look.corners.bar((r.w.min(r.h) / 2.0).min(st.cfg.bar.thick / 2.0 + 1.0)),
+        What::Island(i) => {
+            let q = st.cfg.look.corners.bar((r.w.min(r.h) / 2.0).min(st.cfg.bar.thick / 2.0 + 1.0));
+            // Its shadow is as round as that of the others, however large it is.
+            return st.cfg.bar.afloat(*i).map_or(q, |a| q.min(st.cfg.look.corners.bar(20.0) / a.zoom));
+        }
         What::Count => return st.cfg.look.corners.bar(r.h / 2.0),
         What::Note => 26.0,
         What::Menu(_) => 18.0,

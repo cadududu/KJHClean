@@ -38,6 +38,8 @@ pub fn size(st: &State, ctx: Ctx, w: &What) -> (f32, f32) {
             Island::Disk => (330.0, PAD * 2.0 + 34.0 + st.stats.disks.len().max(1) as f32 * 72.0 + 40.0),
             Island::Ai => (404.0, (PAD * 2.0 + 34.0 + if plans(st).next().is_none() { 210.0 } else { plans_height(st) - 10.0 }).min(max).min(620.0)),
             Island::Github => (400.0, 260.0),
+            Island::Temperature => (340.0, (PAD * 2.0 + 34.0 + if st.heat.is_empty() { 110.0 } else { st.heat.len() as f32 * GAUGE } + NOTE).min(max)),
+            Island::Devices => (340.0, (PAD * 2.0 + 34.0 + if st.gadgets.is_empty() { 110.0 } else { st.gadgets.len() as f32 * GAUGE } + NOTE).min(max)),
             Island::ScreenTime => (350.0, PAD * 2.0 + 40.0 + 60.0 + 118.0 + 8.0 + 6.0 * 38.0),
             Island::Wallpaper => (440.0, 460.0f32.min(max)),
             Island::Custom => (380.0, (PAD * 2.0 + 34.0 + if st.cfg.widgets.is_empty() { 96.0 } else { st.cfg.widgets.len() as f32 * 58.0 }).min(max)),
@@ -52,6 +54,10 @@ pub fn size(st: &State, ctx: Ctx, w: &What) -> (f32, f32) {
     }
 }
 
+/// A name, a number and a bar below them.
+const GAUGE: f32 = 58.0;
+/// What a panel cannot show, in up to three lines at its end.
+const NOTE: f32 = 62.0;
 /// The name above the apps of a folder.
 const NAME: f32 = 44.0;
 
@@ -117,7 +123,7 @@ pub fn draw(ui: &mut Ui, w: &What) {
         Island::Memory => {
             let s = &st.stats;
             let v = if s.mem_total > 0 { s.mem_used as f32 / s.mem_total as f32 } else { 0.0 };
-            title(ui, &mut a, tr("Memory"), &format!("{} / {}", bytes(s.mem_used), bytes(s.mem_total)));
+            title(ui, &mut a, tr("Memory"), &format!("{} / {}", exact(s.mem_used), bytes(s.mem_total)));
             big(ui, &mut a, v, tr("in use"));
             top(ui, a, true);
         }
@@ -183,6 +189,31 @@ pub fn draw(ui: &mut Ui, w: &What) {
             } else {
                 ui.out.body = Some((a, st.downloads.len() as f32 * ROW));
             }
+        }
+        Island::Temperature => {
+            title(ui, &mut a, tr("Temperature"), "");
+            a.cut_top(4.0);
+            let note = a.cut_bottom(NOTE);
+            for p in &st.heat {
+                line(ui, a.cut_top(GAUGE), part_name(p), &degrees(st, p.celsius), p.load(), load_color(&c, p.load()));
+            }
+            if st.heat.is_empty() {
+                ui.empty(a, g::INFO, tr("No temperature to show"), tr("This PC does not tell programs any"));
+            }
+            ui.para(tr("The processor is missing because reading it takes a driver, and KJH Clean installs none."), rect(note.x, note.y + 10.0, note.w, note.h - 10.0), 11.5, c.faint);
+        }
+        Island::Devices => {
+            title(ui, &mut a, tr("Device batteries"), "");
+            a.cut_top(4.0);
+            let note = a.cut_bottom(NOTE);
+            for d in &st.gadgets {
+                let b = d.battery.unwrap_or(0);
+                line(ui, a.cut_top(GAUGE), &d.name, &format!("{b}%"), b as f32 / 100.0, charge_color(&c, b));
+            }
+            if st.gadgets.is_empty() {
+                ui.empty(a, g::BLUETOOTH, tr("No battery to show"), tr("Connect a Bluetooth device"));
+            }
+            ui.para(tr("Only Bluetooth devices tell Windows their battery. Those with a USB receiver of their own do not."), rect(note.x, note.y + 10.0, note.w, note.h - 10.0), 11.5, c.faint);
         }
         Island::Ai => limits(ui, a),
         Island::Github => github(ui, a),
@@ -284,6 +315,18 @@ fn coming(ui: &mut Ui, r: Rect, d: &Download) {
     let act = if d.file.is_empty() { Act::Url("steam://open/downloads".into()) } else { Act::Reveal(d.file.clone()) };
     ui.spot(r, &name, 16.0, act).detail = from;
 }
+fn line(ui: &mut Ui, r: Rect, name: &str, value: &str, v: f32, col: Color) {
+    let c = ui.c;
+    let r = r.inset(0.0, 4.0);
+    ui.card(r);
+    let mut q = r.inset(14.0, 9.0);
+    let mut t = q.cut_top(20.0);
+    ui.right(value, t.cut_right(56.0), 13.5, 600, c.text);
+    ui.text(name, t, 13.0, 400, c.text);
+    let b = rect(q.x, q.bottom() - 7.0, q.w, 6.0);
+    ui.p.fill(b, 3.0, c.track);
+    ui.p.fill(rect(b.x, b.y, (b.w * v).clamp(6.0, b.w), b.h), 3.0, col);
+}
 
 fn big(ui: &mut Ui, a: &mut Rect, v: f32, what: &str) {
     let c = ui.c;
@@ -312,7 +355,7 @@ fn top(ui: &mut Ui, mut a: Rect, memory: bool) {
         let mut r = a.cut_top(38.0);
         ui.picture(&IconRef::App(p.exe.clone()), r.cut_left(26.0).center(24.0, 24.0));
         r.cut_left(10.0);
-        ui.right(&if memory { bytes(p.memory) } else { share(p.cpu) }, r.cut_right(74.0), 12.5, 600, c.text);
+        ui.right(&if memory { exact(p.memory) } else { share(p.cpu) }, r.cut_right(74.0), 12.5, 600, c.text);
         ui.text(&st.app_name(&p.exe), r, 13.0, 400, c.text);
     }
 }

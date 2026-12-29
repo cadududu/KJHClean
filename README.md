@@ -41,11 +41,14 @@ Tudo nesta lista foi feito aqui e não existia na versão do Smooth de onde part
 - **Seis formatos**: ilhas soltas, faixa única, sem fundo, clássica, de ponta a ponta, ou uma linha brilhante que se enche com o timer.
   Os cantos, a espessura, as sombras, o espaçamento e o alinhamento também são seus.
 - **Ilhas do seu tamanho**: puxe a borda de uma ilha na própria barra, ou organize todas no editor visual.
+- **Widgets onde você quiser**: arraste um para fora da barra, solte em qualquer lugar da tela e puxe a lateral para mudar o tamanho.
+  Vem desligado; ligue em *Configurações → Barra*.
+- **Dock sempre no centro**: as outras ilhas não empurram os aplicativos. Também vem desligado, no mesmo lugar.
 - **Bandeja do sistema na barra**: os ícones dos programas em segundo plano, com o clique direito de cada um.
 - **Idioma do teclado**: para quem usa mais de um, um clique troca.
+- **Mais ilhas**: próximo compromisso, tarefas, timer, relógio mundial, volume, bateria, temperatura do PC, bateria dos aparelhos Bluetooth e números de um endereço ou arquivo seu.
 - **Downloads em um anel**: o que está chegando pelo navegador ou pela Steam, com nome, tamanho e velocidade. A ilha vem fora da barra;
   coloque-a em *Configurações → Ilhas*.
-- **Mais ilhas**: próximo compromisso, tarefas, timer, relógio mundial, volume, bateria e números de um endereço ou arquivo seu.
 
 **A aparência**
 
@@ -73,6 +76,8 @@ Tudo nesta lista foi feito aqui e não existia na versão do Smooth de onde part
   No automático, segue o Windows. As traduções foram feitas com ajuda de IA: se algo soar estranho, avise.
 - **Códigos de login do seu e-mail**: conecte o Gmail e o código aparece na barra, pronto para copiar. Vem desligado; ligue em
   *Configurações → E-mail*.
+- **Iniciar do seu jeito**: abre em cima dos aplicativos da barra, com os fixados que você já tinha no Windows. O resto fica a um clique, sem as
+  ferramentas do sistema no meio.
 - **Entende português na pesquisa**: `15% de 80`, `10 km em milhas`, `dentista amanhã às 15h`.
 - **Notificações perto do relógio**: um cartão com os botões do aplicativo, o tempo que falta e quantas há. Se preferir na pílula, troque em *Configurações → Notificações*.
 - **Modo apresentação**: um clique esconde notificações, itens copiados e prévias enquanto você mostra a tela.

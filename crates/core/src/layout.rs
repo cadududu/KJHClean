@@ -51,6 +51,22 @@ pub fn spread<K: Copy>(items: &[Item<K>], mid: usize, width: f32, gap: f32, marg
     Some(out)
 }
 
+/// In which order they stand for the one of `kind` to be in the middle of the screen with all others beside it. Those at
+/// the end of a side that has no room for them go to the end of the other one, if that has.
+pub fn balance<K: Copy + PartialEq>(items: &mut [Item<K>], kind: K, width: f32, gap: f32, margin: f32) {
+    let Some(mut at) = items.iter().position(|i| i.kind == kind) else { return };
+    let side = (width - items[at].w) / 2.0 - margin;
+    let long = |v: &[Item<K>]| v.iter().map(|i| i.w + gap).sum::<f32>();
+    while at > 0 && long(&items[..at]) > side && long(&items[at + 1..]) + items[0].w + gap <= side {
+        items.rotate_left(1);
+        at -= 1;
+    }
+    while at + 1 < items.len() && long(&items[at + 1..]) > side && long(&items[..at]) + items[items.len() - 1].w + gap <= side {
+        items.rotate_right(1);
+        at += 1;
+    }
+}
+
 /// One island of a row has grown, and the others make room for it. `items` are the islands as wide as they are now, `was`
 /// is where the one that grows stood before. `hold` says which point of it stays there: 0 is the left edge, 1 the right
 /// one. It moves over if that keeps everyone on the screen; if nothing does, the outermost are left out.
@@ -170,6 +186,21 @@ mod tests {
         assert!(spread(&items(&[600.0, 315.0, 50.0]), 1, 1000.0, 10.0, 8.0).is_none());
         assert_eq!(x(spread(&items(&[100.0]), 0, 1000.0, 10.0, 8.0).unwrap()), [450.0]);
         assert!(spread(&items(&[]), 0, 1000.0, 10.0, 8.0).is_none());
+    }
+    #[test]
+    fn one_stays_in_the_middle_whatever_is_beside_it() {
+        let go = |w: &[f32], mid: usize| {
+            let mut v: Vec<_> = w.iter().enumerate().map(|(kind, w)| Item { kind, w: *w }).collect();
+            balance(&mut v, mid, 1000.0, 10.0, 8.0);
+            v.iter().map(|i| i.kind).collect::<Vec<_>>()
+        };
+        // Everything fits where it is: 392 on each side.
+        assert_eq!(go(&[100.0, 100.0, 200.0, 50.0], 2), [0, 1, 2, 3]);
+        assert_eq!(go(&[150.0, 150.0, 150.0, 200.0], 3), [1, 2, 3, 0]);
+        assert_eq!(go(&[200.0, 150.0, 150.0, 150.0], 0), [3, 0, 1, 2]);
+        // No room there either: they stay, and the middle one gives way.
+        assert_eq!(go(&[300.0, 300.0, 200.0, 300.0], 2), [0, 1, 2, 3]);
+        assert_eq!(go(&[], 0), [0; 0]);
     }
     #[test]
     fn things_in_rows() {

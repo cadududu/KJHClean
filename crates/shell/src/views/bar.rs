@@ -1,13 +1,14 @@
 //! The bar: the islands and the pill at rest.
 use crate::state::*;
 use crate::ui::*;
-use smooth_compose::painter::Shared;
+use smooth_compose::painter::{Painter, Shared};
 use smooth_compose::Align;
 use smooth_core::agents::Phase;
 use smooth_core::color::{Color, Palette};
 use smooth_core::config::{Ai, City, Count, Detail, Detailed, Edge, Island, Part};
 use smooth_core::date::{countdown, minutes, span, Date};
 use smooth_core::downloads::Download;
+use smooth_core::heat::Sensor;
 use smooth_core::i18n::{plural, tr, weekday_short};
 use smooth_core::tasks::Entry;
 use smooth_core::{rect, Rect};
@@ -134,7 +135,9 @@ pub fn draw(ui: &mut Ui, i: Island) {
     let h = if down { a.w } else { a.h };
     let sh = ui.p.shared();
     if let Some(whole) = whole(st, i) {
-        let s = ui.spot(a, &whole.0, super::radius(st, &What::Island(i), a), whole.1);
+        // Its rim is left out, but no more than that: it is also where the island is pulled by.
+        let rim = 3.0;
+        let s = ui.spot(a.inset(rim, rim), &whole.0, (super::radius(st, &What::Island(i), a) - rim).max(0.0), whole.1);
         s.alt = Act::Open(What::Menu(Menu::Bar(Some(i))));
         s.detail = detail(st, i);
         s.take = st.shot.map(|s| s.id).filter(|_| i == Island::Pill && st.pill() == Pill::Shot);
@@ -170,6 +173,8 @@ fn detail(st: &State, i: Island) -> String {
         Island::Battery => st.battery.as_ref().map_or(String::new(), |b| format!("{}%", b.percent)),
         Island::Volume => percent(st.sound.volume),
         Island::Call => st.caller().map_or(String::new(), |a| format!("{}, {}", st.app_name(&a), countdown(st.talked()))),
+        Island::Temperature => st.heat.iter().map(|p| format!("{} {}", part_name(p), degrees(st, p.celsius))).collect::<Vec<_>>().join(", "),
+        Island::Devices => st.gadgets.iter().map(|d| format!("{} {}%", d.name, d.battery.unwrap_or(0))).collect::<Vec<_>>().join(", "),
         Island::Weather => st.weather.as_ref().map_or(String::new(), |w| {
             let all = [Part::Sky, Part::Feels, Part::Range, Part::Rain, Part::Wind, Part::Humidity];
             format!("{}, {}", degrees(st, w.temp), all.into_iter().filter_map(|p| part(st, w, p)).collect::<Vec<_>>().join(", "))
@@ -240,6 +245,8 @@ fn whole(st: &State, i: Island) -> Option<(String, Act)> {
         Island::Wallpaper => w("Wallpaper"),
         Island::Custom => w("Custom widgets"),
         Island::Clocks => w("World clock"),
+        Island::Temperature => w("Temperature"),
+        Island::Devices => w("Device batteries"),
         Island::Agenda => Some((tr("Next event").into(), Act::Toggle(What::Home))),
         Island::Todo => Some((tr("To do").into(), Act::Todos)),
         Island::Timer => Some(match &st.timer {
@@ -310,6 +317,31 @@ pub fn progress(d: &Download) -> String {
 }
 pub fn speed(v: f64) -> String {
     format!("{}/s", bytes(v as u64))
+}
+
+/// What a part is called: its own name, or at least what it is.
+pub fn part_name(p: &smooth_core::heat::Part) -> &str {
+    match p.kind {
+        _ if !p.name.is_empty() => &p.name,
+        Sensor::Graphics => tr("Graphics card"),
+        Sensor::Disk => tr("Disk"),
+        Sensor::Board => tr("Board sensor"),
+    }
+}
+/// How empty a battery is, in colour.
+pub fn charge_color(c: &Palette, percent: u8) -> Color {
+    match percent {
+        0..=10 => c.bad,
+        11..=20 => c.warn,
+        _ => c.accent,
+    }
+}
+/// The icon font has no thermometer.
+pub fn thermometer(p: &Painter, r: Rect, col: Color) {
+    let (x, y) = (r.cx(), r.cy());
+    p.stroke(rect(x - 3.0, y - 8.0, 6.0, 12.0), 3.0, 1.3, col);
+    p.fill(rect(x - 0.9, y - 3.0, 1.8, 7.0), 0.9, col);
+    p.circle(x, y + 5.0, 3.8, col);
 }
 
 fn gauge(f: &mut Flow, v: f32, glyph: char) {
@@ -436,8 +468,11 @@ fn island(f: &mut Flow, st: &State, ctx: Ctx, i: Island) {
                 draw(f);
                 f.gap(air);
                 let r = if f.down { rect(4.0, from, f.h - 8.0, f.x - from) } else { rect(from, 4.0, f.x - from, f.h - 8.0) };
+                // A little smaller than its place, so that there is empty bar next to it for the menu with the settings.
+                let side = (air * 0.45).round();
+                let r = if f.down { r.inset(2.0, side) } else { r.inset(side, 2.0) };
                 if let Some(ui) = &mut f.ui {
-                    let s = ui.spot(r, label, st.cfg.look.corners.bar(16.0), act);
+                    let s = ui.spot(r, label, st.cfg.look.corners.bar(14.0), act);
                     s.alt = Act::Open(What::Menu(Menu::Bar(None)));
                     s.detail = detail;
                 }
@@ -497,14 +532,15 @@ fn island(f: &mut Flow, st: &State, ctx: Ctx, i: Island) {
             let n = if icons.len() > TRAY { TRAY - 1 } else { icons.len() };
             for i in &icons[..n] {
                 f.add(30.0, |ui, r| {
-                    super::quick::background(ui, *i, r.center(30.0, 32.0));
+                    let tray = r.center(26.0, 28.0);
+                    super::quick::background(ui, *i, tray);
                     ui.picture(&IconRef::File(format!("tray:{i}")), r.center(18.0, 18.0));
                 });
             }
             if n < icons.len() {
                 f.add(30.0, |ui, r| {
                     ui.p.icon(g::MORE, r, 14.0, c.dim);
-                    let s = ui.spot(r.center(30.0, 32.0), tr("More background apps"), 11.0, Act::Toggle(What::Quick(Quick::Main)));
+                    let s = ui.spot(r.center(26.0, 28.0), tr("More background apps"), 11.0, Act::Toggle(What::Quick(Quick::Main)));
                     s.tip = Some(s.label.clone());
                 });
             }
@@ -540,7 +576,7 @@ fn island(f: &mut Flow, st: &State, ctx: Ctx, i: Island) {
         _ => {}
     }
     // A ring sits in the round end like in a socket; anything else needs a little more air.
-    let ring = matches!(i, Island::Memory | Island::Disk | Island::Battery | Island::Timer | Island::Downloads);
+    let ring = matches!(i, Island::Memory | Island::Disk | Island::Battery | Island::Timer | Island::Devices | Island::Downloads);
     f.gap(if ring { 9.0 } else { 13.0 });
     match i {
         Island::Memory => {
@@ -793,6 +829,39 @@ fn island(f: &mut Flow, st: &State, ctx: Ctx, i: Island) {
                 f.sized(&format!("{}%", b.percent), "88%", 13.0, 600, c.text);
             }
         }
+        Island::Temperature => {
+            let part = smooth_core::heat::hottest(&st.heat);
+            let col = part.map(|p| p.load()).filter(|v| *v > 0.8).map_or(c.dim, |v| load_color(&c, v));
+            f.add(14.0, |ui, r| thermometer(ui.p, r, col));
+            f.gap(7.0);
+            f.sized(&part.map_or("–".into(), |p| degrees(st, p.celsius)), "88°", 13.0, 600, c.text);
+            if small == 0 && !f.down {
+                f.gap(6.0);
+                let what = match part.map(|p| p.kind) {
+                    Some(Sensor::Graphics) => tr("Graphics card"),
+                    Some(Sensor::Disk) => tr("Disk"),
+                    Some(Sensor::Board) => tr("Board sensor"),
+                    None => tr("Temperature"),
+                };
+                f.text(what, 12.5, 400, c.dim);
+            }
+        }
+        Island::Devices => {
+            // The emptiest one needs a charger first.
+            let d = st.gadgets.first();
+            let b = d.and_then(|d| d.battery);
+            f.add(24.0, |ui, r| {
+                ui.p.ring(r.cx(), r.cy(), 11.0, 2.4, b.unwrap_or(0) as f32 / 100.0, b.map_or(c.track, |b| charge_color(&c, b)), c.track);
+                ui.p.icon(g::BLUETOOTH, r, 11.0, c.dim);
+            });
+            f.gap(8.0);
+            f.sized(&b.map_or("–".into(), |b| format!("{b}%")), "88%", 13.0, 600, c.text);
+            if small == 0 && !f.down {
+                f.gap(6.0);
+                let name: String = d.map_or(tr("Device batteries"), |d| &d.name).chars().take(16).collect();
+                f.text(name.trim(), 12.5, 400, c.dim);
+            }
+        }
         Island::Weather => weather(f, st),
         Island::Volume => {
             let v = if st.sound.muted { 0.0 } else { st.sound.volume };
@@ -872,6 +941,14 @@ fn in_front(st: &State, e: &Entry) -> bool {
 }
 /// Before the first and after the last app.
 const END: f32 = 5.0;
+/// The place of Start in the island of the apps.
+pub fn start_place(st: &State, apps: Rect) -> Rect {
+    if st.cfg.bar.edge.upright() {
+        rect(apps.x, apps.y + END, apps.w, slot(st))
+    } else {
+        rect(apps.x + END, apps.y, slot(st), apps.h)
+    }
+}
 /// How far along its island the app in use is, if it can be seen there.
 pub fn front(st: &State, ctx: Ctx) -> Option<f32> {
     let n = st.entries().iter().take(ctx.apps).position(|e| in_front(st, e))?;
@@ -884,9 +961,11 @@ fn apps(f: &mut Flow, st: &State, ctx: Ctx) {
     let (slot, icon, high, round) = (slot(st), icon(st), height(st), st.cfg.look.corners.bar(11.0));
     let (edge, down) = (st.cfg.bar.edge, f.down);
     let (up, mirror) = mirror(st);
+    // As large as a picture and a little more, so that there is empty bar between them.
+    let app = icon + 6.0;
     f.gap(END);
     f.add(slot, |ui, r| {
-        let a = r.center(icon + 10.0, icon + 6.0);
+        let a = r.center(app, app);
         ui.out.sprites.push(Sprite { key: START.into(), r: a.center(icon, icon).offset(0.0, -up), draw: start(st), magnify: true, mirror });
         let s = ui.spot(a, tr("Start"), round, Act::Toggle(What::Start));
         s.alt = Act::Open(What::Menu(Menu::Power));
@@ -905,7 +984,7 @@ fn apps(f: &mut Flow, st: &State, ctx: Ctx) {
                 // Let go here and they share a folder.
                 ui.p.fill(r.center(slot - 2.0, high - 4.0), round + 1.0, c.accent.alpha(0.4));
             }
-            let s = ui.spot(r.center(slot - 4.0, high - 6.0), &format!("{name}{open}"), round, act);
+            let s = ui.spot(r.center(app, app), &format!("{name}{open}"), round, act);
             s.alt = menu;
             s.tip = Some(name);
             s.drag = Some(e.id().into());
@@ -941,7 +1020,7 @@ fn apps(f: &mut Flow, st: &State, ctx: Ctx) {
         f.add(slot, |ui, r| {
             let alert = all[n..].iter().flat_map(|e| &e.tasks).any(|t| st.alert(t));
             ui.p.icon(g::MORE, r, 16.0, if alert { c.warn } else { c.dim });
-            ui.spot(r.center(icon + 10.0, icon + 6.0), tr("More apps"), round, Act::Toggle(What::Widget(Island::Apps)));
+            ui.spot(r.center(app, app), tr("More apps"), round, Act::Toggle(What::Widget(Island::Apps)));
         });
     }
     f.gap(END);

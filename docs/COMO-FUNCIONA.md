@@ -162,6 +162,15 @@ aplicativos abertos e fixados em lugares, e a pasta fica onde estaria o primeiro
 - Se o Windows interromper o arraste, nada é agrupado.
 - Uma pasta com um aplicativo só volta a ser esse aplicativo (`Config::repair`).
 
+## Iniciar
+
+O Iniciar flutua sobre o meio da ilha dos aplicativos (`layout::start_anchor`), e o botão dele fica sempre embaixo.
+
+- Os fixados são os escolhidos aqui (`bar.start_pins`). Enquanto não há nenhum, são os do menu Iniciar do Windows e, na falta deles, os da barra de tarefas.
+  Quem os escreve é o próprio Windows, com o mesmo componente do comando `Export-StartLayout` (`platform/apps.rs`).
+- `core/start.rs` separa os aplicativos das ferramentas do Windows, dos ajustes de componentes e dos desinstaladores. Eles só saem da lista: a pesquisa
+  encontra todos.
+
 ## Bandeja
 
 Os programas mandam seus ícones para a janela de classe `Shell_TrayWnd`. O KJH Clean cria uma com o mesmo nome na frente da do Explorer, lê cada pedido e
@@ -209,6 +218,7 @@ Em `%LOCALAPPDATA%\KJH Clean` (ou na pasta indicada em `KJH_HOME`):
 | `stash\` | imagens copiadas | não |
 | `timer.json` | o timer em andamento, só durante um reinício | sim |
 | `taskbar.txt` | existe só enquanto a barra do Windows está oculta | não |
+| `start-layout.json` | os fixados do menu Iniciar do Windows, como o Windows os escreve | não |
 | `claude.json` | os últimos limites informados pelo Claude Code, se conectado | não |
 | `*.bad` | cópia de um arquivo que não pôde ser lido; nada é apagado | como o original |
 | `avisos.txt` | quais arquivos foram postos de lado, só os nomes | não |

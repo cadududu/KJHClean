@@ -42,6 +42,8 @@ pub enum Msg {
     Windows(os::wins::Change),
     Downloads(Vec<smooth_core::downloads::Download>),
     Stats(os::stats::Stats, Option<Vec<os::stats::Process>>),
+    Heat(Vec<smooth_core::heat::Part>),
+    Gadgets(Vec<os::net::Bluetooth>),
     Copied(Copied),
     /// The pointer moves with something dragged out of the stash.
     Dragged,
@@ -55,6 +57,8 @@ pub enum Msg {
     AppsChanged,
     /// What is pinned to the taskbar: the id and the program.
     Pins(Vec<(String, String)>),
+    /// The same for the Start menu of Windows.
+    StartPins(Vec<(String, String)>),
     Name(String, String),
     Recent(Vec<(String, String)>),
     Files(String, Vec<os::files::Hit>),
@@ -236,8 +240,29 @@ pub fn downloads(link: &Link) -> Sender<()> {
     });
     tx
 }
+/// Ask the hardware something, unless it has not yet answered the last time.
+fn ask(link: &Link, name: &str, busy: &'static AtomicBool, f: impl FnOnce() -> Msg + Send + 'static) {
+    if busy.swap(true, SeqCst) {
+        return;
+    }
+    let link = link.clone();
+    thread(name, move || {
+        let m = f();
+        busy.store(false, SeqCst);
+        link.send(m);
+    });
+}
+pub fn heat(link: &Link) {
+    static BUSY: AtomicBool = AtomicBool::new(false);
+    ask(link, "heat", &BUSY, || Msg::Heat(os::heat::read()));
+}
+pub fn gadgets(link: &Link) {
+    static BUSY: AtomicBool = AtomicBool::new(false);
+    ask(link, "gadgets", &BUSY, || Msg::Gadgets(os::net::batteries()));
+}
 
 static APPS: AtomicU64 = AtomicU64::new(0);
+/// `start`: also what is pinned in the Start menu of Windows.
 pub fn apps(link: &Link) {
     let link = link.clone();
     let turn = APPS.fetch_add(1, SeqCst) + 1;
@@ -255,6 +280,8 @@ pub fn apps(link: &Link) {
         if APPS.load(SeqCst) == turn {
             link.send(Msg::Pins(pins));
             link.send(Msg::Apps(v));
+            // The first time this takes a while, so it comes last.
+            link.send(Msg::StartPins(os::apps::start_pins()));
         }
     });
 }

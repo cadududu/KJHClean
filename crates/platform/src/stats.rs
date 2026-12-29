@@ -1,5 +1,6 @@
 //! Processor, memory, disks, network traffic. Read only while something shows them.
-use std::time::Instant;
+use std::sync::mpsc::{channel, Receiver, RecvTimeoutError};
+use std::time::{Duration, Instant};
 use windows::core::*;
 use windows::Win32::Foundation::*;
 use windows::Win32::NetworkManagement::IpHelper::*;
@@ -40,6 +41,26 @@ pub struct Sampler {
     net: Option<(u64, u64, Instant)>,
     per_process: std::collections::HashMap<u32, u64>,
     process_total: u64,
+    disks: Vec<Disk>,
+    asked: Option<Instant>,
+    answer: Option<Receiver<Vec<Disk>>>,
+}
+
+/// Disks fill up slowly.
+const DISKS: Duration = Duration::from_secs(10);
+
+/// What a program has in memory for itself alone, the number of the Task Manager.
+fn memory(p: HANDLE) -> u64 {
+    unsafe {
+        let mut c = PROCESS_MEMORY_COUNTERS_EX2::default();
+        if GetProcessMemoryInfo(p, &mut c as *mut _ as _, size_of::<PROCESS_MEMORY_COUNTERS_EX2>() as u32).is_ok() {
+            return c.PrivateWorkingSetSize as u64;
+        }
+        // Windows before 22H2 only knows what was set aside, which is more and hardly ever moves.
+        let mut c = PROCESS_MEMORY_COUNTERS_EX::default();
+        let _ = GetProcessMemoryInfo(p, &mut c as *mut _ as _, size_of::<PROCESS_MEMORY_COUNTERS_EX>() as u32);
+        c.PrivateUsage as u64
+    }
 }
 
 fn ft(t: FILETIME) -> u64 {
@@ -72,7 +93,28 @@ impl Sampler {
             (down, up) = (rx.saturating_sub(r0) as f64 / s, tx.saturating_sub(t0) as f64 / s);
         }
         self.net = Some((rx, tx, now));
-        Stats { cpu: if first || dt == 0 { 0.0 } else { 1.0 - di as f32 / dt as f32 }, mem_used: m.ullTotalPhys - m.ullAvailPhys, mem_total: m.ullTotalPhys, disks: disks(), down, up }
+        Stats { cpu: if first || dt == 0 { 0.0 } else { 1.0 - di as f32 / dt as f32 }, mem_used: m.ullTotalPhys - m.ullAvailPhys, mem_total: m.ullTotalPhys, disks: self.disks(), down, up }
+    }
+
+    /// One that is asleep takes seconds to answer, and everything else must not wait for it.
+    fn disks(&mut self) -> Vec<Disk> {
+        if self.answer.is_none() && self.asked.is_none_or(|t| t.elapsed() >= DISKS) {
+            let (tx, rx) = channel();
+            crate::util::thread("disks", move || {
+                let _ = tx.send(disks());
+            });
+            (self.asked, self.answer) = (Some(Instant::now()), Some(rx));
+        }
+        if let Some(rx) = &self.answer {
+            // The first time there is nothing to show meanwhile.
+            let wait = Duration::from_millis(if self.disks.is_empty() { 200 } else { 0 });
+            match rx.recv_timeout(wait) {
+                Ok(d) => (self.disks, self.answer) = (d, None),
+                Err(RecvTimeoutError::Disconnected) => self.answer = None,
+                Err(RecvTimeoutError::Timeout) => {}
+            }
+        }
+        self.disks.clone()
     }
 
     /// The hungriest programs, processes of one program added together.
@@ -88,8 +130,7 @@ impl Sampler {
             while more {
                 let pid = e.th32ProcessID;
                 if let Some(p) = (pid > 4).then(|| OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, false, pid).ok()).flatten() {
-                    let mut c = PROCESS_MEMORY_COUNTERS_EX::default();
-                    let _ = GetProcessMemoryInfo(p, &mut c as *mut _ as _, size_of::<PROCESS_MEMORY_COUNTERS_EX>() as u32);
+                    let memory = memory(p);
                     let (mut a, mut b, mut k, mut u) = Default::default();
                     let _ = GetProcessTimes(p, &mut a, &mut b, &mut k, &mut u);
                     let (mut buf, mut len) = ([0u16; 1024], 1024u32);
@@ -102,9 +143,9 @@ impl Sampler {
                         match out.iter_mut().find(|o| o.exe == exe) {
                             Some(o) => {
                                 o.cpu += cpu;
-                                o.memory += c.PrivateUsage as u64;
+                                o.memory += memory;
                             }
-                            None => out.push(Process { exe, cpu, memory: c.PrivateUsage as u64 }),
+                            None => out.push(Process { exe, cpu, memory }),
                         }
                     }
                 }
@@ -157,4 +198,37 @@ pub fn disks() -> Vec<Disk> {
             (total > 0).then(|| Disk { letter, label: crate::util::text(&b), free, total })
         })
         .collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    /// The list has to follow what programs really use, and not what they once set aside.
+    #[test]
+    fn memory_is_live() {
+        const BIG: usize = 96 << 20;
+        let me = || memory(unsafe { GetCurrentProcess() });
+        let before = me();
+        let mut v = vec![0u8; BIG];
+        v.iter_mut().step_by(4096).for_each(|b| *b = 1);
+        std::hint::black_box(&v);
+        let during = me();
+        drop(v);
+        let after = me();
+        assert!(before > 0 && during > before + BIG as u64 * 9 / 10, "{before} {during}");
+        assert!(after < during - BIG as u64 / 2, "{during} {after}");
+    }
+    #[test]
+    fn the_list_is_sorted_by_memory() {
+        let mut s = Sampler::default();
+        let now = s.sample();
+        assert!(now.mem_used > 0 && now.mem_used < now.mem_total);
+        let mut turns = 0;
+        while s.sample().disks.is_empty() {
+            turns += 1;
+            assert!(turns < 50, "no disk ever answered");
+        }
+        let top = s.top(6, true);
+        assert!(!top.is_empty() && top.windows(2).all(|p| p[0].memory >= p[1].memory), "{top:?}");
+    }
 }

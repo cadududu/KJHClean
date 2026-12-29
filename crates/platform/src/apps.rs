@@ -27,6 +27,8 @@ pub struct App {
     pub target: String,
     /// The folder of a package or a game.
     pub place: String,
+    /// A tool of Windows or the settings of some component, not an app one would look for in a list.
+    pub tool: bool,
     pub remove: Remove,
 }
 
@@ -130,6 +132,10 @@ pub fn installed() -> Vec<App> {
         if let Some(t) = links.get_or_insert_with(shortcuts).get(&a.name.to_lowercase()).and_then(|l| installer_target(l)) {
             a.target = t;
         }
+    }
+    let system = std::env::var("SystemRoot").unwrap_or_default();
+    for (a, args) in &mut v {
+        a.tool = smooth_core::start::is_tool(&a.id, &a.name, &a.target, *args, &system);
     }
     let mut v = own_targets(v);
     // Manuals and web links next to programs only get in the way.
@@ -399,8 +405,11 @@ fn pin(list: &[u8]) -> Option<(String, String)> {
         }
         at += n;
     }
+    named(unsafe { SHCreateItemFromIDList(list.as_ptr() as *const ITEMIDLIST) }.ok()?)
+}
+/// The id behind a shortcut, and the program if it only starts one.
+fn named(i: IShellItem2) -> Option<(String, String)> {
     unsafe {
-        let i: IShellItem2 = SHCreateItemFromIDList(list.as_ptr() as *const ITEMIDLIST).ok()?;
         let target = prop(&i, &PKEY_Link_TargetParsingPath);
         let mut id = prop(&i, &PKEY_AppUserModel_ID);
         if id.is_empty() {
@@ -415,6 +424,62 @@ fn pin(list: &[u8]) -> Option<(String, String)> {
         let picture = Path::new(&target).extension().is_some_and(|e| e.eq_ignore_ascii_case("ico"));
         let behind = if picture { i.GetDisplayName(SIGDN_FILESYSPATH).ok().and_then(|p| installer_target(Path::new(&take(p)))) } else { None };
         Some((id, if plain { behind.unwrap_or(target) } else { String::new() }))
+    }
+}
+
+/// What is pinned in the Start menu of Windows 11, in its order, the same way. Empty where Windows does not tell.
+pub fn start_pins() -> Vec<(String, String)> {
+    use smooth_core::start::{pins, Pin};
+    let known = |p| match p {
+        Pin::App(id) => Some((id, String::new())),
+        Pin::Link(at) => {
+            let at = match at.strip_prefix('%').and_then(|r| r.split_once('%')) {
+                Some((var, rest)) => std::env::var(var).ok()? + rest,
+                None => at,
+            };
+            // Nothing in the network is woken for this.
+            if !at.contains(":\\") {
+                return None;
+            }
+            named(unsafe { SHCreateItemFromParsingName(&HSTRING::from(at), None) }.ok()?)
+        }
+    };
+    start_layout().map(|t| pins(&t).into_iter().filter_map(known).collect()).unwrap_or_default()
+}
+/// Windows keeps these pins in a format of its own, and only Windows itself can write them out. The answer
+/// is kept until the pins change.
+fn start_layout() -> Option<String> {
+    static TRIED: std::sync::Mutex<Option<std::time::SystemTime>> = std::sync::Mutex::new(None);
+    let changed = |p: &Path| p.metadata().and_then(|m| m.modified()).ok();
+    let dir = PathBuf::from(std::env::var_os("LOCALAPPDATA")?).join(r"Packages\Microsoft.Windows.StartMenuExperienceHost_cw5n1h2txyewy\LocalState");
+    let theirs = ["start2.bin", "start.bin"].iter().find_map(|f| changed(&dir.join(f)))?;
+    let ours = crate::util::data_dir().join("start-layout.json");
+    // One at a time, and not again for the same pins if it did not work.
+    let mut tried = TRIED.lock().unwrap_or_else(|e| e.into_inner());
+    if changed(&ours).is_none_or(|t| t < theirs) && *tried != Some(theirs) {
+        *tried = Some(theirs);
+        let new = ours.with_file_name("start-layout-new.json");
+        let _ = std::fs::remove_file(&new);
+        if export(&new) {
+            let _ = std::fs::rename(&new, &ours);
+        }
+    }
+    store::text_limited(&ours, 4 << 20).ok()
+}
+/// What the command `Export-StartLayout` of Windows asks. It only reads, and needs no administrator.
+#[interface("0bac4102-61e9-48a5-93dd-d295aba65369")]
+unsafe trait IStartLayoutCmdlet: IUnknown {
+    fn export_start_layout(&self, path: PCWSTR) -> HRESULT;
+}
+const LAYOUT: GUID = GUID::from_u128(0x75ab852c_0441_46d4_a205_ef0a33f98255);
+/// Have Windows write the layout of its Start menu to a file.
+fn export(to: &Path) -> bool {
+    let _ = to.parent().map(std::fs::create_dir_all);
+    unsafe {
+        let ok = CoCreateInstance::<_, IStartLayoutCmdlet>(&LAYOUT, None, CLSCTX_INPROC_SERVER).is_ok_and(|c| c.export_start_layout(PCWSTR(HSTRING::from(to.as_os_str()).as_ptr())).is_ok());
+        // Nothing else here needs what this has brought into memory.
+        CoFreeUnusedLibrariesEx(0, None);
+        ok && to.is_file()
     }
 }
 
@@ -587,6 +652,19 @@ mod tests {
         for id in mended {
             println!("{id} | known {} | icon {}", known.iter().any(|a| a.0 == id), icon(&id, 48).is_some());
         }
+    }
+    /// Whatever this computer has: its tools are marked, and its Explorer is not.
+    #[test]
+    fn tools_of_windows_are_marked() {
+        let _ = unsafe { CoInitializeEx(None, COINIT_APARTMENTTHREADED) };
+        let apps = installed();
+        for a in &apps {
+            println!("{} | {} | {} | {}", if a.tool { "tool" } else { "app " }, a.name, a.id, a.target);
+        }
+        if let Some(a) = apps.iter().find(|a| a.id.to_lowercase().ends_with("iscsicpl.exe") || a.target.to_lowercase().ends_with("iscsicpl.exe")) {
+            assert!(a.tool, "{a:?}");
+        }
+        assert!(apps.iter().filter(|a| a.id == "Microsoft.Windows.Explorer").all(|a| !a.tool));
     }
     #[test]
     fn an_ordinary_shortcut_is_no_installers() {

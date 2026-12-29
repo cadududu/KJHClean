@@ -8,6 +8,7 @@ pub mod audio;
 pub mod clipboard;
 pub mod downloads;
 pub mod files;
+pub mod heat;
 pub mod image;
 pub mod keys;
 pub mod mail;
