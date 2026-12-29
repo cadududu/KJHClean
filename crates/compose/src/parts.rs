@@ -2,7 +2,7 @@
 //! started they cost the program nothing. Sizes are physical pixels.
 use crate::gfx::{Gfx, Layer};
 use crate::glass::{fade, go, put, span, ui_color};
-use crate::painter::TextStyle;
+use crate::painter::{TextStyle, MIRROR};
 use smooth_motion::Spring;
 use smooth_shapes::color::Color;
 use smooth_shapes::{rect, Rect};
@@ -226,6 +226,38 @@ impl Marquee {
         a.SetIterationBehavior(AnimationIterationBehavior::Forever)?;
         line.brush().StartAnimation(h!("Offset.X"), &a)?;
         Ok(Marquee { visual, _text: line, _mask: mask })
+    }
+}
+
+/// What is painted on a layer once more, upside down below it and fading. It shares the pixels
+/// of the layer, and its picture moves in the mirror as the layer moves outside of it.
+pub struct Mirror {
+    pub visual: ContainerVisual,
+    pub picture: SpriteVisual,
+}
+impl Mirror {
+    pub fn new(gfx: &Gfx, of: &Layer, share: f32) -> Result<Mirror> {
+        let c = &gfx.compositor;
+        let g = c.CreateLinearGradientBrush()?;
+        g.SetStartPoint(v2(0.0, 0.0))?;
+        g.SetEndPoint(v2(0.0, 1.0))?;
+        for (at, a) in [(0.0, 0.0), (1.0 - share, 0.0), (1.0, MIRROR)] {
+            g.ColorStops()?.Append(&c.CreateColorGradientStopWithOffsetAndColor(at, ui_color(Color::WHITE.alpha(a)))?)?;
+        }
+        let b = c.CreateMaskBrush()?;
+        b.SetSource(of.brush())?;
+        b.SetMask(&g)?;
+        let (visual, picture) = (c.CreateContainerVisual()?, c.CreateSpriteVisual()?);
+        picture.SetBrush(&b)?;
+        visual.Children()?.InsertAtTop(&picture)?;
+        visual.SetScale(Vector3 { X: 1.0, Y: -1.0, Z: 1.0 })?;
+        Ok(Mirror { visual, picture })
+    }
+    /// The size of the layer, whose lower edge is where the mirror begins.
+    pub fn size(&self, w: f32, h: f32) -> Result<()> {
+        self.visual.SetSize(v2(w, h))?;
+        self.visual.SetCenterPoint(v3(0.0, h))?;
+        self.picture.SetSize(v2(w, h))
     }
 }
 

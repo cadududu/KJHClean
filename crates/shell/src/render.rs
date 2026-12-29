@@ -27,7 +27,7 @@ use std::time::{Duration, Instant};
 use windows::core::Result;
 use windows::Win32::System::WinRT::*;
 
-/// `what out.png [light] [scale=1.5] [wall=picture.jpg] [accent=#rrggbb] [start=windows] [weather=full] [pill=400] [edge=left] [style=strip] [glass=clear] [along=ends] [focus=16] [corners=soft] [thick=56] [all]`.
+/// `what out.png [light] [scale=1.5] [wall=picture.jpg] [accent=#rrggbb] [start=windows] [weather=full] [pill=400] [edge=left] [style=strip] [glass=clear] [along=ends] [reflect] [focus=16] [corners=soft] [thick=56] [all]`.
 pub fn run(args: &[String]) -> Result<()> {
     unsafe {
         RoInitialize(RO_INIT_SINGLETHREADED)?;
@@ -66,6 +66,7 @@ pub fn run(args: &[String]) -> Result<()> {
         if val("along") == Some("ends") {
             st.cfg.bar.along = Along::Ends;
         }
+        st.cfg.bar.reflect = has("reflect");
         st.cfg.look.corners = match val("corners") {
             Some("soft") => Corners::Soft,
             Some("sharp") => Corners::Sharp,
@@ -172,6 +173,18 @@ fn pick(st: &mut State, name: &str) -> Option<Vec<What>> {
             return Some(vec![]);
         }
         "home" => What::Home,
+        "music" => What::Music,
+        "music-full" => {
+            st.cfg.home.backdrop = true;
+            What::Music
+        }
+        "music-plain" => {
+            // A player without a cover, and with little to offer.
+            st.cover = None;
+            let t = st.track.as_mut()?;
+            (t.cover, t.shuffle, t.repeat, t.can_seek, t.sources) = (None, None, None, false, 1);
+            What::Music
+        }
         "month" => {
             st.month = true;
             st.tab = Tab::Todo;
@@ -386,6 +399,9 @@ pub fn view(p: &mut Painter, st: &State, ctx: Ctx, w: &What, r: Rect) -> Out {
             p.stroke(r, q, 2.0, st.pal.accent);
         }
         for s in &out.sprites {
+            if s.mirror > 0.0 {
+                p.mirrored(s.r, s.mirror, |p| draw_sprite(p, &st.pal, &s.draw, p.area()));
+            }
             draw_sprite(p, &st.pal, &s.draw, s.r);
         }
         if let Some((r, c)) = out.wave {
@@ -608,6 +624,8 @@ fn demo(dark: bool, wall: Option<&str>, accent: Option<Color>) -> State {
         can_next: true,
         can_prev: true,
         can_seek: true,
+        shuffle: Some(true),
+        repeat: Some(os::media::Repeat::Off),
         sources: 2,
     });
     let dev = |id: &str, name: &str, h| os::audio::Device { id: id.into(), name: name.into(), headphones: h };

@@ -1,5 +1,19 @@
 # Mudanças
 
+## KJH Clean 0.5.37
+
+### Novo
+
+- **Cartão da música.** Clicar na música da barra abre a capa grande, com a posição, os botões, o volume e a saída de som. Ordem aleatória e repetir aparecem
+  quando o player oferece.
+- Já vem ligado. Para voltar ao painel de antes, desligue em *Configurações → Pílula e painel → Cartão com a capa*.
+- **Capa como fundo.** A capa pode ocupar o cartão inteiro, atrás dos botões. Vem desligado, no mesmo lugar.
+- **Reflexo dos ícones.** Cada ícone da barra ganha uma cópia espelhada embaixo dele, que vai sumindo, como em uma mesa de vidro. O reflexo acompanha o
+  ícone quando ele cresce com o mouse ou pula ao abrir.
+- Vem desligado. Para ligar: *Configurações → Barra → Reflexo dos ícones*. Funciona com a barra embaixo ou em cima, em qualquer estilo; no estilo *Sem fundo*
+  ele aparece mais.
+- O reflexo usa a mesma imagem do ícone, sem guardar uma segunda cópia na memória.
+
 ## KJH Clean 0.5.36
 
 ### Novo

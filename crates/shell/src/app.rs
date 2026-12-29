@@ -542,7 +542,7 @@ impl App {
             self.cancel(Tick::Stats);
         }
         // The second hand: a running timer, or a song that is being looked at.
-        let home = self.shown.panel.as_ref().is_some_and(|p| p.what == What::Home);
+        let home = self.shown.panel.as_ref().is_some_and(|p| matches!(p.what, What::Home | What::Music));
         let playing = self.st.track.as_ref().is_some_and(|t| t.playing);
         let running = self.st.timer.as_ref().filter(|t| t.paused.is_none()).map(|t| t.left());
         if let Some(left) = running {
@@ -602,7 +602,7 @@ impl App {
                     self.timer_done();
                 }
                 self.dirty |= topic::TIMER;
-                if self.panel() == Some(&What::Home) {
+                if matches!(self.panel(), Some(What::Home | What::Music)) {
                     self.dirty |= topic::MEDIA;
                 }
             }
@@ -985,6 +985,10 @@ impl App {
                     jobs::lyrics(&self.link, key, url);
                 }
                 self.dirty |= topic::MEDIA;
+                // The player is gone, and with it all there was to show.
+                if self.st.track.is_none() && self.panel() == Some(&What::Music) {
+                    self.close(false);
+                }
             }
             Msg::Levels(v) => {
                 st.levels = v;
@@ -2224,7 +2228,7 @@ impl App {
         if was.bar.pins != now.bar.pins || was.bar.start_pins != now.bar.start_pins {
             crate::search::pins_changed(&mut self.st);
         }
-        if was.bar.icons != now.bar.icons || was.bar.magnify != now.bar.magnify {
+        if was.bar.icons != now.bar.icons || was.bar.magnify != now.bar.magnify || was.bar.reflect != now.bar.reflect {
             self.after(Tick::Restyle, 0);
         }
         if matches!(self.panel(), Some(What::Folder(id)) if self.st.folder(id).is_none()) {

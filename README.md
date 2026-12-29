@@ -49,12 +49,15 @@ Tudo nesta lista foi feito aqui e não existia na versão do Smooth de onde part
 
 - **Dezesseis temas prontos**, e os seus podem ser salvos em arquivo e passados a outra pessoa.
 - **Vidro cristal e fosco liso**, cor própria para o vidro e um brilho que acompanha o mouse (vem desligado).
+- **Reflexo dos ícones**: cada ícone espelhado embaixo dele. Vem desligado; ligue em *Configurações → Barra*.
 - **Desfazer e refazer** em tudo o que você muda na aparência.
 
 **Música e som**
 
 - **Letra da música na barra**, no instante em que é cantada e com a cor da capa.
 - **Botões da música na barra**: pare o mouse nela para voltar, pausar ou pular.
+- **Cartão da música**: clique na música da barra para ver a capa grande, a posição, os botões e o volume. Prefere o painel completo?
+  Desligue em *Configurações → Pílula e painel*. Lá também dá para usar a capa como fundo do cartão inteiro.
 - **Volume de um aplicativo só**: gire a roda do mouse sobre ele na barra. Vem desligado; ligue em *Configurações → Barra*.
 
 **O dia a dia**
