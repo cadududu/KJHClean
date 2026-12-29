@@ -320,6 +320,10 @@ impl App {
                 self.st.day = d;
                 self.dirty |= topic::VIEW;
             }
+            Act::AllApps => {
+                self.st.all_apps ^= true;
+                self.dirty |= topic::SEARCH;
+            }
             Act::Month => {
                 self.st.month ^= true;
                 self.dirty |= topic::VIEW;

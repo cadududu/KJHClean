@@ -450,6 +450,8 @@ pub struct SearchCfg {
     pub recent: bool,
     /// Every app below the pins in Start; without it the search still finds them.
     pub all_apps: bool,
+    /// All of them at once. Otherwise a click on their heading brings them.
+    pub list_open: bool,
     /// Start opens next to its button. Otherwise it grows out of the pill.
     pub at_button: bool,
     /// Until something is pinned here, Start shows the pins of the Start menu of Windows. Otherwise those of the taskbar.
@@ -616,7 +618,7 @@ impl Default for WeatherCfg {
 }
 impl Default for SearchCfg {
     fn default() -> Self {
-        Self { engine: Engine::Google, files: true, recent: true, all_apps: true, at_button: true, windows_pins: true, tools: false }
+        Self { engine: Engine::Google, files: true, recent: true, all_apps: true, list_open: false, at_button: true, windows_pins: true, tools: false }
     }
 }
 impl Default for Alerts {

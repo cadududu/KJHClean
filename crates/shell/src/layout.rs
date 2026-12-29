@@ -219,10 +219,20 @@ pub fn islands(st: &State, sh: &Shared, ctx: &mut Ctx, grown: Option<(Island, (f
     placed.into_iter().map(place).collect()
 }
 
-/// The button of Start; the pill on a screen without the apps.
-pub fn start_button(st: &State, all: &[(Island, Rect)]) -> Option<Rect> {
+/// Where Start opens: over the middle of the apps, or as near to it as its button allows, which stays below it.
+/// On a screen without the apps it is over the pill.
+pub fn start_anchor(st: &State, all: &[(Island, Rect)]) -> Option<Rect> {
     let of = |i: Island| all.iter().find(|p| p.0 == i).map(|p| p.1);
-    of(Island::Apps).map(|r| bar::start_place(st, r)).or_else(|| of(Island::Pill))
+    of(Island::Apps)
+        .map(|r| {
+            let b = bar::start_place(st, r);
+            if st.cfg.bar.edge.upright() {
+                b.offset(0.0, (r.cy() - b.cy()).clamp(0.0, 120.0))
+            } else {
+                b.offset((r.cx() - b.cx()).clamp(0.0, 280.0), 0.0)
+            }
+        })
+        .or_else(|| of(Island::Pill))
 }
 /// The most room a panel that floats next to the bar has, away from the edge.
 pub fn free(st: &State, ctx: Ctx) -> (f32, f32) {
@@ -445,15 +455,19 @@ mod tests {
                     st.taskbar_pins = (0..60).map(|i| format!("app{i}")).collect();
                     let v = islands(&st, &sh, &mut ctx, None);
                     let apps = v.iter().find(|i| i.0 == Island::Apps).unwrap().1;
-                    let button = start_button(&st, &v).unwrap();
+                    let (button, from) = (bar::start_place(&st, apps), start_anchor(&st, &v).unwrap());
+                    let middle = edge.along(apps.cx(), apps.cy());
                     let here = format!("{edge:?} on {w}x{h}: {button:?} in {apps:?}");
                     assert!(button.x >= apps.x && button.right() <= apps.right() && button.y >= apps.y && button.bottom() <= apps.bottom(), "{here}");
-                    let r = above(&st, ctx, button, crate::views::start::size(&st, ctx), 10.0);
+                    let r = above(&st, ctx, from, crate::views::start::size(&st, ctx), 10.0);
                     assert!(r.x >= MARGIN && r.right() <= w - MARGIN && r.y >= MARGIN && r.bottom() <= h - MARGIN, "{r:?} {here}");
                     // It covers nothing of the bar, and its button lies along it.
                     let (from, to) = if edge.upright() { (r.y, r.bottom()) } else { (r.x, r.right()) };
                     let at = edge.along(button.cx(), button.cy());
                     assert!(from <= at && at <= to, "{r:?} {here}");
+                    if !edge.upright() && r.x > MARGIN + 1.0 && r.right() < w - MARGIN - 1.0 && apps.w < 560.0 {
+                        assert!((r.cx() - middle).abs() < 1.0, "in the middle of the dock: {r:?} {here}");
+                    }
                     let clear = match edge {
                         Edge::Bottom => r.bottom() < button.y,
                         Edge::Top => r.y > button.bottom(),
@@ -468,7 +482,7 @@ mod tests {
         let (mut ctx, mut st) = screen(1920.0, 1080.0);
         (ctx.other, st.cfg.bar.others) = (true, Some(vec![Island::Status, Island::Pill]));
         let v = islands(&st, &sh, &mut ctx, None);
-        assert_eq!(start_button(&st, &v), v.iter().find(|i| i.0 == Island::Pill).map(|i| i.1));
+        assert_eq!(start_anchor(&st, &v), v.iter().find(|i| i.0 == Island::Pill).map(|i| i.1));
     }
     #[test]
     fn the_settings_stay_on_the_screen() {

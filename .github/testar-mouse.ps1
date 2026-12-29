@@ -540,13 +540,15 @@ foreach ($junto in $true, $false) {
     Ver "o Iniciar abre com a opção $junto" { Achar $procurar } { (Partes).Nome -join '; ' }
     $campo = (Achar $procurar).R
     if ($campo) {
-        $de = if ($junto) { $botao } else { $pilula }; $longe = [math]::Abs(($campo.X + $campo.Width / 2) - ($de.X + $de.Width / 2))
-        $agora = (Achar '^(Start|Iniciar)$').R
-        Ver "o Iniciar fica junto de onde saiu, com a opção $junto" { $longe -lt 60 -or $campo.X -lt 40 -or $campo.Right -gt $tela.Width - 40 } { "campo $campo, saiu de $de" }
+        $agora = (Achar '^(Start|Iniciar)$').R; $de = if ($junto) { $botao } else { $pilula }; $x = $de.X + $de.Width / 2
+        Ver "o Iniciar fica sobre o lugar de onde saiu, com a opção $junto" { $campo.X - 30 -le $x -and $x -le $campo.Right + 30 } { "campo $campo, saiu de $de" }
         if ($junto) { Ver 'a barra não sai do lugar' { [math]::Abs($agora.X - $botao.X) -lt 6 } { "$botao para $agora" } }
     }
+    # A lista de todos os aplicativos só aparece com um clique.
+    $poucos = (Partes).Count; $foto = "iniciar-$junto"
+    if (-not $junto) { ClicarEm '^(All apps|Todos os aplicativos)$'; Start-Sleep 1; Ver 'um clique mostra todos os aplicativos' { (Partes).Count -gt $poucos + 3 } { "$poucos para $((Partes).Count)" } }
     New-Item "$env:RUNNER_TEMP\fotos" -ItemType Directory -Force | Out-Null
-    $b = New-Object Drawing.Bitmap $tela.Width, $tela.Height; $g = [Drawing.Graphics]::FromImage($b); $g.CopyFromScreen(0, 0, 0, 0, $b.Size); $b.Save("$env:RUNNER_TEMP\fotos\iniciar-$junto.png"); $g.Dispose(); $b.Dispose()
+    $b = New-Object Drawing.Bitmap $tela.Width, $tela.Height; $g = [Drawing.Graphics]::FromImage($b); $g.CopyFromScreen(0, 0, 0, 0, $b.Size); $b.Save("$env:RUNNER_TEMP\fotos\$foto.png"); $g.Dispose(); $b.Dispose()
     Start-Process $Programa '--quit' -Wait
 }
 if ($falhas) { throw "$($falhas -join ' | ')" }

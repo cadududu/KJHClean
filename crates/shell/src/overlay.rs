@@ -330,7 +330,7 @@ impl Overlay {
         let mut places = layout::islands(st, &sh, &mut self.ctx, grown);
         if let Some(p) = panel.as_mut().filter(|p| p.what == What::Start) {
             // However it was opened, and wherever the bar has moved to since.
-            p.from = layout::start_button(st, &places).unwrap_or(p.from);
+            p.from = layout::start_anchor(st, &places).unwrap_or(p.from);
         }
         let under = layout::plates(st, self.ctx, &places);
         if self.alone {

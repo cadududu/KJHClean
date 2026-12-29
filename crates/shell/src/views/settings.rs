@@ -780,6 +780,7 @@ fn rows(l: &mut List, p: Page) {
             l.toggle(tr("Show recent files"), "", cfg.search.recent, |c| c.search.recent ^= true);
             l.toggle(tr("Show all apps"), tr("Without them only the pinned ones; search still finds everything"), cfg.search.all_apps, |c| c.search.all_apps ^= true);
             if cfg.search.all_apps {
+                l.toggle(tr("Keep the list of apps open"), tr("Off, only your pins are there and a click brings the list"), cfg.search.list_open, |c| c.search.list_open ^= true);
                 l.toggle(tr("Windows tools in the list"), tr("Such as iSCSI Initiator and settings of codecs; search always finds them"), cfg.search.tools, |c| c.search.tools ^= true);
             }
             l.section(tr("Good to know"));

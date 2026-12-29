@@ -241,6 +241,8 @@ pub enum Act {
     CopyCode,
     Day(Date),
     Month,
+    /// Open or close the list of all apps in Start.
+    AllApps,
     EventDelete(usize),
     Field(Field),
     Submit(Field),
@@ -474,6 +476,8 @@ pub struct State {
     pub tab: Tab,
     pub day: Date,
     pub month: bool,
+    /// All apps are listed in Start, for as long as it is open.
+    pub all_apps: bool,
     pub drafts: BTreeMap<Field, TextBox>,
     pub field: Option<Field>,
     pub results: Vec<Hit>,
@@ -572,6 +576,7 @@ impl State {
             tab: Tab::Stash,
             day: Date::of(now),
             month: false,
+            all_apps: false,
             drafts: Default::default(),
             field: None,
             results: vec![],

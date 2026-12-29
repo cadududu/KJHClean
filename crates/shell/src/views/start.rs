@@ -26,6 +26,10 @@ fn listed(st: &State) -> Vec<&smooth_platform::apps::App> {
     let cfg = &st.cfg.search;
     st.apps.iter().filter(|a| cfg.all_apps && (cfg.tools || !a.tool)).collect()
 }
+/// Whether they are on show, or only the heading that brings them.
+fn unfolded(st: &State) -> bool {
+    st.cfg.search.list_open || st.all_apps
+}
 fn searching(st: &State) -> bool {
     !st.draft(Field::Search).trim().is_empty()
 }
@@ -40,7 +44,11 @@ pub fn size(st: &State, ctx: Ctx) -> (f32, f32) {
     let pins = pinned(st).len().div_ceil(COLS).clamp(1, 3) as f32;
     let recent = recent(st).div_ceil(2) as f32;
     // Pins, recent files and the beginning of all apps, so that it is clear there is more below.
-    let apps = if listed(st).is_empty() { 0.0 } else { 34.0 + 2.4 * TILE };
+    let apps = match listed(st).is_empty() {
+        true => 0.0,
+        false if unfolded(st) => 34.0 + 2.4 * TILE,
+        false => 34.0,
+    };
     let list = 30.0 + pins * TILE + if recent > 0.0 { 34.0 + recent * 48.0 } else { 0.0 } + apps;
     // Next to its button it leaves the bar free.
     let (wide, high) = if st.cfg.search.at_button { crate::layout::free(st, ctx) } else { (ctx.w, ctx.h - 24.0) };
@@ -61,7 +69,11 @@ pub fn draw(ui: &mut Ui) {
     let list = 30.0
         + pinned(st).len().div_ceil(COLS).max(1) as f32 * TILE
         + if recent(st) > 0 { 34.0 + recent(st).div_ceil(2) as f32 * 48.0 } else { 0.0 }
-        + if listed(st).is_empty() { 0.0 } else { 34.0 + listed(st).len().div_ceil(COLS) as f32 * TILE };
+        + match listed(st).len() {
+            0 => 0.0,
+            n if unfolded(st) => 34.0 + n.div_ceil(COLS) as f32 * TILE,
+            _ => 34.0,
+        };
     ui.out.body = Some((a, list));
 
     let me = foot.cut_left(260.0);
@@ -130,7 +142,16 @@ pub fn body(ui: &mut Ui) {
     // The list takes a moment after the start.
     let apps = listed(st);
     if !apps.is_empty() {
-        ui.text(tr("All apps"), a.cut_top(34.0).inset(6.0, 0.0), 13.0, 600, c.dim);
+        let mut r = a.cut_top(34.0);
+        if !st.cfg.search.list_open {
+            r = r.cut_left(ui.p.measure(tr("All apps"), 13.0, 600) + 34.0);
+            ui.spot(r.inset(0.0, 3.0), tr("All apps"), 9.0, Act::AllApps).role = Role::Toggle(st.all_apps);
+            ui.p.icon(g::DOWN, r.cut_right(24.0), 9.0, c.dim);
+        }
+        ui.text(tr("All apps"), r.inset(6.0, 0.0), 13.0, 600, c.dim);
+    }
+    if !unfolded(st) {
+        return;
     }
     for row in apps.chunks(COLS) {
         for (app, r) in row.iter().zip(a.cut_top(TILE).columns(COLS, 0.0)) {
