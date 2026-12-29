@@ -1962,6 +1962,8 @@ impl App {
     }
     fn mail(&mut self, e: mail::Event) {
         match e {
+            // Sent just before the account was taken away.
+            mail::Event::State(who, _) if !self.to.mail.has(&who) => {}
             mail::Event::State(who, now) => match self.st.mail.iter_mut().find(|m| m.0 == who) {
                 Some(m) => m.1 = now,
                 None => self.st.mail.push((who, now)),

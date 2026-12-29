@@ -99,6 +99,9 @@ impl Boxes {
             vault::remove(address);
         }
     }
+    pub fn has(&self, address: &str) -> bool {
+        self.open.iter().any(|b| b.0 == address)
+    }
     fn end(&mut self, address: &str) {
         self.open.retain(|(a, s)| {
             let gone = a.eq_ignore_ascii_case(address);
