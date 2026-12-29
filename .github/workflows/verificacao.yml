@@ -157,6 +157,7 @@ jobs:
           & $e --render music "$f\music.png" lang=pt-BR scale=2 | Out-Host
           & $e --render music "$f\music-claro.png" light lang=pt-BR scale=2 | Out-Host
           & $e --render music "$f\music-canto.png" corners=sharp lang=ru scale=2 | Out-Host
+          & $e --render music-full "$f\music-full.png" lang=pt-BR scale=2 | Out-Host
           & $e --render music-plain "$f\music-plain.png" lang=pt-BR scale=2 | Out-Host
           & $e --render settings-home "$f\ajustes.png" lang=pt-BR scale=1.5 | Out-Host
           exit 0
