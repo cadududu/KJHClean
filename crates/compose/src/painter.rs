@@ -481,6 +481,16 @@ impl<'a> Painter<'a> {
             self.dc.SetTransform(&self.base)
         }
     }
+    /// The same, but everything `k` times as large: for a small picture of a whole view.
+    pub fn miniature(&mut self, r: Rect, k: f32, draw: impl FnOnce(&mut Painter)) {
+        let b = self.base;
+        let base = Matrix3x2 { M11: b.M11 * k, M22: b.M22 * k, M31: b.M31 + r.x * self.scale, M32: b.M32 + r.y * self.scale, ..b };
+        let mut p = Painter::new(self.dc, self.gfx, base, self.scale * k, (r.w / k, r.h / k));
+        p.seen = self.seen.offset(-r.x, -r.y).scale(1.0 / k);
+        draw(&mut p);
+        drop(p);
+        unsafe { self.dc.SetTransform(&self.base) }
+    }
     pub fn clip(&mut self, a: Rect) {
         unsafe { self.dc.PushAxisAlignedClip(&r(a), D2D1_ANTIALIAS_MODE_PER_PRIMITIVE) }
         self.clips.push(self.seen);

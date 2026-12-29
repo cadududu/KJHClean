@@ -28,6 +28,16 @@
   Tarefas. No Windows anterior ao 22H2 a conta continua a antiga.
 - **Um disco lento não trava mais os números.** Os discos agora são lidos à parte, a cada 10 segundos, e a memória e o processador não esperam por eles.
 
+## KJH Clean 0.5.40
+
+### Novo
+
+- **Escolha o estilo do painel rápido.** Em *Configurações → Pílula e painel*, uma miniatura de cada estilo mostra como ele fica no seu PC. Um clique troca.
+- **Blocos**, novo: volume e brilho em blocos largos, com números grandes. O bloco inteiro é o controle.
+- **Formas**, novo: Wi-Fi e Bluetooth em peças de cor cheia, volume e brilho em colunas que sobem e botões redondos só com o ícone. O nome aparece ao parar
+  o mouse.
+- **Linhas** continua sendo o de fábrica, e o **Antigo**, de até a 0.5.38, agora está na mesma lista.
+
 ## KJH Clean 0.5.39
 
 ### Novo

@@ -68,7 +68,8 @@ Tudo nesta lista foi feito aqui e não existia na versão do Smooth de onde part
 **O dia a dia**
 
 - **Um menu só**: clique na hora para ver Wi-Fi, som, brilho, itens copiados, tarefas, notificações e calendário no mesmo lugar. Prefere
-  separado, ou o painel rápido antigo? Mude em *Configurações → Pílula e painel*.
+  separado? Mude em *Configurações → Pílula e painel*.
+- **Quatro estilos de painel rápido**, com miniatura para escolher: *Linhas*, *Blocos*, *Formas* e o *Antigo*.
 - **Sete idiomas novos**, além do inglês: português do Brasil, espanhol, francês, japonês, chinês simplificado, chinês tradicional e russo.
   No automático, segue o Windows. As traduções foram feitas com ajuda de IA: se algo soar estranho, avise.
 - **Códigos de login do seu e-mail**: conecte o Gmail e o código aparece na barra, pronto para copiar. Vem desligado; ligue em

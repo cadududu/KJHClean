@@ -4,7 +4,7 @@ use crate::app::{App, Tick};
 use crate::overlay::{Cargo, Panel, Side, Slot};
 use crate::state::*;
 use crate::surface::{Place, Poke};
-use crate::ui::Role;
+use crate::ui::{Role, Way};
 use crate::uia::Ask;
 use crate::views::topic;
 use crate::win::{self, Button, Ev};
@@ -39,8 +39,8 @@ pub enum Grab {
         drag: Option<String>,
         take: Option<u64>,
     },
-    /// The slider and its box, and whether it is one of the thick ones.
-    Slide(Slide, Rect, bool),
+    /// The slider, its box and which way it goes.
+    Slide(Slide, Rect, Way),
     Text(Field, Slot),
     /// An app being moved along the bar.
     App(String, isize),
@@ -233,9 +233,9 @@ impl App {
                     _ => {}
                 }
             }
-            Grab::Slide(s, r, thick) => {
-                let (s, r, thick) = (s.clone(), *r, *thick);
-                self.slide(&s, r, thick, x);
+            Grab::Slide(s, r, way) => {
+                let (s, v) = (s.clone(), way.value(*r, x, y));
+                self.slide_to(&s, v);
             }
             Grab::Text(f, slot) => {
                 let (f, slot) = (*f, *slot);
@@ -537,9 +537,9 @@ impl App {
         win::capture(Some(h));
         self.grab = match (&spot.act, button) {
             (Act::Slide(s), Button::Left) => {
-                let thick = spot.r.h > 26.0;
-                self.slide(s, r, thick, x);
-                Grab::Slide(s.clone(), r, thick)
+                let way = spot.way.unwrap_or(if spot.r.h > 26.0 { Way::Thick } else { Way::Flat });
+                self.slide_to(s, way.value(r, x, y));
+                Grab::Slide(s.clone(), r, way)
             }
             (Act::Field(f), Button::Left) => {
                 self.set_field(Some(*f));
@@ -774,10 +774,6 @@ impl App {
         }
     }
 
-    fn slide(&mut self, s: &Slide, r: Rect, thick: bool, x: f32) {
-        let v = if thick { (x - r.x - r.h / 2.0) / (r.w - r.h) } else { (x - r.x) / r.w };
-        self.slide_to(s, v.clamp(0.0, 1.0));
-    }
     pub fn slide_to(&mut self, s: &Slide, v: f32) {
         let held = matches!(self.grab, Grab::Slide(..));
         self.st.looks.by = match s {
