@@ -1005,6 +1005,9 @@ fn rows(l: &mut List, p: Page, part: Facet) {
             l.toggle(tr("Card with the cover"), tr("A click on the song opens a large cover, its buttons and the volume"), cfg.home.player, |c| c.home.player ^= true);
             if cfg.home.player {
                 l.toggle(tr("Cover as the background"), tr("It fills the whole card, behind the buttons"), cfg.home.backdrop, |c| c.home.backdrop ^= true);
+                if cfg.home.backdrop {
+                    l.toggle(tr("Moving cover"), tr("The background comes closer and goes back, slowly"), cfg.home.drift, |c| c.home.drift ^= true);
+                }
             }
             if cfg.bar.pill_width > 0.0 {
                 l.button(tr("Width of the pill"), tr("Pull its edge on the bar to change it"), tr("Automatic"), Act::Set(Rc::new(|c| c.bar.pill_width = 0.0)));

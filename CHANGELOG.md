@@ -1,5 +1,18 @@
 # Mudanças
 
+## KJH Clean 0.5.43
+
+### Novo
+
+- **Capa em movimento.** Com a capa como fundo do cartão da música, ela pode se aproximar e se afastar bem devagar. Vem desligada. Para ligar:
+  *Configurações → Pílula e painel → Capa como fundo* e, logo abaixo, *Capa em movimento*. Ela fica parada quando as animações estão desligadas.
+
+### Melhorado
+
+- **O volume do cartão da música muda só o som do player**, como no mixer do Windows. O som do PC, dos jogos e das chamadas fica como está. Vale para o
+  Spotify e para qualquer outro player que esteja tocando. O botão de silenciar também cala só o player.
+- Enquanto o player ainda não tocou nada, a linha do volume fica apagada, porque o Windows ainda não tem o som dele para mudar.
+
 ## KJH Clean 0.5.42
 
 ### Novo

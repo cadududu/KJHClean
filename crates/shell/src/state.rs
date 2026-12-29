@@ -729,6 +729,20 @@ impl State {
         }
         self.wins.iter().find(|w| w.aumid == *from || same(&w.exe)).and_then(|w| self.owner.get(&w.hwnd).cloned())
     }
+    /// How loud the player itself is, as in the mixer of Windows. None while it has made no sound.
+    pub fn player_sound(&self) -> Option<&os::audio::Session> {
+        let from = &self.track.as_ref()?.app;
+        let programs = self.player().map(|id| self.programs(&id)).unwrap_or_default();
+        // The one that is playing comes first.
+        self.sound.sessions.iter().filter(|s| !s.exe.is_empty()).find(|s| {
+            let is = |e: &str| e.eq_ignore_ascii_case(&s.exe);
+            s.exe.rsplit('\\').next().is_some_and(|n| n.eq_ignore_ascii_case(from))
+                || is(from)
+                || programs.iter().any(|p| is(p))
+                || self.wins.iter().any(|w| w.aumid == *from && is(&w.exe))
+                || packaged(from, &s.exe)
+        })
+    }
     /// The app the call is in, or its file while the app is not known.
     pub fn caller(&self) -> Option<String> {
         let exe = &self.call.as_ref()?.exe;
@@ -936,6 +950,13 @@ impl State {
     }
 }
 
+/// Whether a file belongs to an app of the store: `Name_key!App` lives in `…\Name_version_cpu__key\…`.
+fn packaged(app: &str, exe: &str) -> bool {
+    let Some((name, key)) = app.split_once('!').and_then(|(family, _)| family.rsplit_once('_')) else { return false };
+    let (name, key) = (format!("{name}_").to_lowercase(), format!("__{key}").to_lowercase());
+    exe.to_lowercase().split('\\').any(|part| part.starts_with(&name) && part.ends_with(&key))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -978,5 +999,43 @@ mod tests {
             assert_eq!((v.len(), v[0].0, v[0].1), (1, day.at(0), day.add(1).at(0)));
         }
         assert!(st.agenda(d.add(2)).is_empty());
+    }
+
+    #[test]
+    fn the_card_finds_the_sound_of_its_own_player() {
+        let mut st = State::new(Config::default(), os::util::SystemLook { dark: true, transparency: true, animations: true, h24: true });
+        let store = r"C:\Program Files\WindowsApps\SpotifyAB.SpotifyMusic_1.2.3.0_x64__zpdnekdrzrea0\Spotify.exe";
+        let desk = r"C:\Users\a\AppData\Roaming\Spotify\Spotify.exe";
+        let ses = |exe: &str| os::audio::Session { exe: exe.into(), volume: 0.5, muted: false, playing: true };
+        let found = |st: &State| st.player_sound().map(|s| s.exe.clone());
+        st.sound.sessions = vec![ses(r"C:\Games\game.exe"), ses(store), ses("")];
+        assert_eq!(found(&st), None);
+        st.track = Some(os::media::Track {
+            app: "SpotifyAB.SpotifyMusic_zpdnekdrzrea0!Spotify".into(),
+            title: "A song".into(),
+            artist: String::new(),
+            cover: None,
+            playing: true,
+            position: 0.0,
+            duration: 0.0,
+            at: Instant::now(),
+            can_next: false,
+            can_prev: false,
+            can_seek: false,
+            shuffle: None,
+            repeat: None,
+            sources: 1,
+        });
+        assert_eq!(found(&st).as_deref(), Some(store));
+        st.sound.sessions[1] = ses(desk);
+        assert_eq!(found(&st), None);
+        st.track.as_mut().unwrap().app = "spotify.exe".into();
+        assert_eq!(found(&st).as_deref(), Some(desk));
+        // A browser goes by a name of its own, and its window tells the file.
+        st.sound.sessions.push(ses(r"C:\Apps\chrome.exe"));
+        st.track.as_mut().unwrap().app = "Chrome".into();
+        assert_eq!(found(&st), None);
+        st.wins = vec![os::wins::Win { hwnd: 7, exe: r"C:\Apps\chrome.exe".into(), title: String::new(), aumid: "Chrome".into(), pid: 1, minimized: false, monitor: 0 }];
+        assert_eq!(found(&st).as_deref(), Some(r"C:\Apps\chrome.exe"));
     }
 }

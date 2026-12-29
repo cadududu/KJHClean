@@ -200,6 +200,45 @@ pub fn fly(gfx: &Rc<Gfx>, b: &Bitmap, k: f32, from: Rect, to: Rect, radius: f32,
     Ok(v)
 }
 
+/// A picture that fills a rounded place and comes closer and goes back, for as long as it is there.
+pub struct Drift {
+    pub visual: ContainerVisual,
+    layer: crate::Layer,
+}
+impl Drift {
+    /// `time`: there and back; zero: it stands still.
+    pub fn new(gfx: &Rc<Gfx>, b: &Bitmap, (w, h): (f32, f32), k: f32, radius: f32, time: Duration) -> Result<Drift> {
+        let c = &gfx.compositor;
+        let visual = c.CreateContainerVisual()?;
+        visual.SetSize(Vector2 { X: w, Y: h })?;
+        let geo = c.CreateRoundedRectangleGeometry()?;
+        geo.SetSize(Vector2 { X: w, Y: h })?;
+        geo.SetCornerRadius(Vector2 { X: radius, Y: radius })?;
+        visual.SetClip(&c.CreateGeometricClipWithGeometry(&geo)?)?;
+        let layer = gfx.layer()?;
+        layer.paint(w / k, h / k, k, |p| p.image(b, p.area(), 0.0, 1.0))?;
+        layer.visual.SetCenterPoint(Vector3 { X: w / 2.0, Y: h / 2.0, Z: 0.0 })?;
+        visual.Children()?.InsertAtTop(&layer.visual)?;
+        if !time.is_zero() {
+            let ease = c.CreateCubicBezierEasingFunction(Vector2 { X: 0.45, Y: 0.0 }, Vector2 { X: 0.55, Y: 1.0 })?;
+            for name in [h!("Scale.X"), h!("Scale.Y")] {
+                let a = c.CreateScalarKeyFrameAnimation()?;
+                for (t, v) in [(0.0, 1.0), (0.5, 1.14), (1.0, 1.0)] {
+                    a.InsertKeyFrameWithEasingFunction(t, v, &ease)?;
+                }
+                a.SetDuration(span(time))?;
+                a.SetIterationBehavior(AnimationIterationBehavior::Forever)?;
+                layer.visual.StartAnimation(name, &a)?;
+            }
+        }
+        Ok(Drift { visual, layer })
+    }
+    /// The device it was painted with is gone.
+    pub fn stale(&self) -> bool {
+        self.layer.stale()
+    }
+}
+
 /// Light that spreads from the point of a click inside a rounded place. Stays for `time`.
 pub fn bloom(gfx: &Gfx, r: Rect, radius: f32, at: (f32, f32), col: Color, time: Duration) -> Result<ContainerVisual> {
     let c = &gfx.compositor;

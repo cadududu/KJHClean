@@ -246,6 +246,8 @@ pub struct Out {
     pub wave: Option<(Rect, Color)>,
     pub dial: Option<Countdown>,
     pub thumbs: Vec<(isize, Rect)>,
+    /// A picture behind the whole page that never quite stands still, and how round its corners are.
+    pub drift: Option<(Rc<Bitmap>, f32)>,
     /// Text too long for its place: it scrolls by.
     pub marquee: Option<(Rect, String, TextStyle)>,
     /// Text fields: where the text starts, how wide it is, its size.

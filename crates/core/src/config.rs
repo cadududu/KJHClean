@@ -461,6 +461,8 @@ pub struct Home {
     pub player: bool,
     /// The cover fills that whole card, behind the words and the buttons.
     pub backdrop: bool,
+    /// And moves there, slowly.
+    pub drift: bool,
     pub timer: bool,
     pub stash: bool,
     pub todo: bool,
@@ -661,6 +663,7 @@ impl Default for Home {
             media: true,
             player: true,
             backdrop: false,
+            drift: false,
             timer: true,
             stash: true,
             todo: true,

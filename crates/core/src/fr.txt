@@ -792,3 +792,5 @@ Troubleshoot = Résolution des problèmes
 Graphics = Graphiques
 Game Mode = Mode jeu
 Volume mixer = Mélangeur de volume
+Moving cover = Pochette animée
+The background comes closer and goes back, slowly = L’arrière-plan se rapproche et s’éloigne lentement

@@ -792,3 +792,5 @@ Troubleshoot = 疑难解答
 Graphics = 图形
 Game Mode = 游戏模式
 Volume mixer = 音量合成器
+Moving cover = 动态封面
+The background comes closer and goes back, slowly = 背景会缓慢地靠近再退回

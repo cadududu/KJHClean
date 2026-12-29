@@ -5,8 +5,8 @@ use crate::ui::{draw_sprite, Countdown, Ctx, Drawn, Out, Spot, Sprite, Ui};
 use crate::views;
 use smooth_compose::glass::{fade, go, scale, zoom};
 use smooth_compose::parts::{glide, soft_edges, Caret, Dial, Frame, Lens, Marquee, Mirror, Wave};
-use smooth_compose::play;
-use smooth_compose::{Gfx, Glass, GlassStyle, Layer, Shape};
+use smooth_compose::play::{self, Drift};
+use smooth_compose::{Bitmap, Gfx, Glass, GlassStyle, Layer, Shape};
 use smooth_core::color::Color;
 use smooth_core::config::Edge;
 use smooth_core::{rect, Rect};
@@ -252,6 +252,8 @@ pub struct Page {
     caret: Option<Caret>,
     wave: Option<(Rect, Color, Wave)>,
     dial: Option<(Countdown, Dial)>,
+    /// Of which picture, how large and how round.
+    drift: Option<(Rc<Bitmap>, Rect, f32, Drift)>,
     marquee: Option<(Rect, String, Marquee)>,
     sprites: HashMap<String, Live>,
     /// On their way out: from where to take them, and when.
@@ -261,6 +263,9 @@ pub struct Page {
     pub held: Option<String>,
     pub out: Out,
 }
+
+/// A picture behind a page comes closer and goes back once in this time.
+const DRIFT: Duration = Duration::from_secs(36);
 
 impl Page {
     fn new(cx: &Cx, glass: &Glass) -> Result<Page> {
@@ -282,6 +287,7 @@ impl Page {
             caret: None,
             wave: None,
             dial: None,
+            drift: None,
             marquee: None,
             sprites: HashMap::new(),
             gone: vec![],
@@ -383,6 +389,25 @@ impl Page {
             None => {
                 if let Some(f) = self.ring.take() {
                     self.drop_part(&f.visual);
+                }
+            }
+        }
+        match self.out.drift.clone() {
+            Some((b, q)) => {
+                let is = |d: &(Rc<Bitmap>, Rect, f32, Drift)| Rc::ptr_eq(&d.0, &b) && (d.1.w, d.1.h, d.2) == (area.0, area.1, q) && !d.3.stale();
+                if !self.drift.as_ref().is_some_and(is) {
+                    let time = if cx.motion.reduced { Duration::ZERO } else { DRIFT };
+                    let d = Drift::new(cx.gfx, &b, area, k, q * k, time)?;
+                    // Below all that is painted.
+                    kids.InsertAtBottom(&d.visual)?;
+                    if let Some(old) = self.drift.replace((b, self.size, q, d)) {
+                        self.drop_part(&old.3.visual);
+                    }
+                }
+            }
+            None => {
+                if let Some(d) = self.drift.take() {
+                    self.drop_part(&d.3.visual);
                 }
             }
         }

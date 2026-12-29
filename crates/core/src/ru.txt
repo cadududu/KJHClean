@@ -792,3 +792,5 @@ Troubleshoot = Устранение неполадок
 Graphics = Графика
 Game Mode = Режим игры
 Volume mixer = Громкость приложений
+Moving cover = Движущаяся обложка
+The background comes closer and goes back, slowly = Фон медленно приближается и отдаляется

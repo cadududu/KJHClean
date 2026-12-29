@@ -792,3 +792,5 @@ Troubleshoot = トラブルシューティング
 Graphics = グラフィック
 Game Mode = ゲーム モード
 Volume mixer = 音量ミキサー
+Moving cover = 動くジャケット
+The background comes closer and goes back, slowly = 背景がゆっくり近づいたり離れたりします

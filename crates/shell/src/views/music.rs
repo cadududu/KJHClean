@@ -57,14 +57,19 @@ pub fn draw(ui: &mut Ui) {
     let c = ui.c;
 
     // The cover runs to the edges and melts into the ground below.
-    ui.p.fill(all, q, base);
     let words = all.h - WORDS - sung(st);
     if let Some(k) = st.cover.as_ref().filter(|_| st.cfg.home.backdrop) {
         // All of it can be seen, but the words still have to stand out from the brightest cover.
-        ui.p.image(&k.1, all, q, 1.0);
+        if st.cfg.home.drift && st.look.animations && !st.cfg.look.light {
+            ui.out.drift = Some((k.1.clone(), q));
+        } else {
+            ui.p.fill(all, q, base);
+            ui.p.image(&k.1, all, q, 1.0);
+        }
         let veil = [(0.0, 0.18), (0.35, 0.3), (0.62, 0.68), (1.0, 0.84)].map(|(at, a)| (at, base.alpha(a)));
         ui.p.fill_gradient(all, q, &veil, false);
     } else {
+        ui.p.fill(all, q, base);
         let top = rect(0.0, 0.0, all.w, all.w.min(all.h));
         match &st.cover {
             Some(k) => ui.p.image(&k.1, top, q, 1.0),
@@ -138,12 +143,19 @@ pub fn draw(ui: &mut Ui) {
     a.cut_top(6.0);
 
     let mut sound = a.cut_top(28.0);
-    let muted = st.sound.muted;
     let r = sound.cut_left(28.0);
-    ui.p.icon(super::bar::volume_glyph(st), r, 15.0, Color::WHITE.alpha(0.8));
-    ui.spot(r, if muted { tr("Unmute") } else { tr("Mute") }, 14.0, Act::Mute).role = Role::Toggle(muted);
     sound.cut_left(8.0);
-    line(ui, sound.center(sound.w, 18.0), if muted { 0.0 } else { st.sound.volume }, tr("Volume"), Some(Slide::Volume));
+    let sound = sound.center(sound.w, 18.0);
+    // Only the player gets louder or quieter; the rest of the PC stays as it is.
+    if let Some(s) = st.player_sound() {
+        ui.p.icon(super::bar::loud_glyph(s.volume, s.muted), r, 15.0, Color::WHITE.alpha(0.8));
+        let label = format!("{} {name}", if s.muted { tr("Unmute") } else { tr("Mute") });
+        ui.spot(r, label.trim_end(), 14.0, Act::MuteApp(s.exe.clone(), !s.muted)).role = Role::Toggle(s.muted);
+        line(ui, sound, if s.muted { 0.0 } else { s.volume }, tr("Volume"), Some(Slide::App(s.exe.clone())));
+    } else {
+        ui.p.icon(g::VOLUME[0], r, 15.0, Color::WHITE.alpha(0.3));
+        line(ui, sound, 0.0, "", None);
+    }
     a.cut_top(8.0);
 
     // Only what this player can do.

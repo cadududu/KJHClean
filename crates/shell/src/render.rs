@@ -181,9 +181,11 @@ fn pick(st: &mut State, name: &str) -> Option<Vec<What>> {
             return Some(if name == "settings-call" { vec![What::Settings(Page::Islands)] } else { vec![] });
         }
         "home" => What::Home,
-        "music" => What::Music,
-        "music-full" => {
-            st.cfg.home.backdrop = true;
+        "music" | "music-full" | "music-drift" => {
+            (st.cfg.home.backdrop, st.cfg.home.drift) = (name != "music", name == "music-drift");
+            // The player is quieter than the PC.
+            let exe = st.track.as_ref().map(|t| t.app.clone()).unwrap_or_default();
+            st.sound.sessions.push(smooth_platform::audio::Session { exe, volume: 0.35, muted: false, playing: true });
             What::Music
         }
         "music-plain" => {
@@ -445,6 +447,13 @@ pub fn view(p: &mut Painter, st: &State, ctx: Ctx, w: &What, r: Rect) -> Out {
         let mut ui = Ui::new(p, st, ctx);
         views::draw(&mut ui, w);
         out = ui.out;
+        // What lies below is only known now.
+        if let Some((b, q)) = out.drift.take() {
+            p.image(&b, p.area(), q, 1.0);
+            let mut ui = Ui::new(p, st, ctx);
+            views::draw(&mut ui, w);
+            out = ui.out;
+        }
         if let Some((r, q)) = out.ring {
             p.stroke(r, q, 2.0, st.pal.accent);
         }
