@@ -321,6 +321,7 @@ mod tests {
         let (ctx, mut st) = screen(2560.0, 1440.0);
         st.cfg.bar.clocks = vec![smooth_core::config::City::Lisbon];
         st.typing = Some(smooth_platform::typing::Typing { short: "PT".into(), name: String::new() });
+        st.call = Some(smooth_platform::voice::Call { exe: r"C:\D\Discord.exe".into(), since: 0, mic_off: false, sound_off: false });
         // These have nothing to leave out while there is nothing to say.
         let bare = [Island::Battery, Island::Custom, Island::Weather, Island::Ai, Island::ScreenTime];
         for i in Island::ALL.iter().filter(|i| i.steps() > 0 && !bare.contains(i)) {
