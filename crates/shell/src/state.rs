@@ -667,6 +667,11 @@ impl State {
         self.cfg.bar.pins.as_deref().unwrap_or(&self.taskbar_pins)
     }
     /// Others see the screen. Whatever is shown of the user's own things goes through the four below.
+    /// Whether Home is part of the menu of the clock, on a screen this wide.
+    pub fn joined(&self, w: f32) -> bool {
+        let h = &self.cfg.home;
+        h.joined && (h.stash || h.todo || h.notifications || h.calendar) && w >= crate::views::quick::BOTH + 24.0
+    }
     pub fn presenting(&self) -> bool {
         self.cfg.alerts.presenting
     }

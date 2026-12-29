@@ -11,6 +11,8 @@ use smooth_core::{rect, Rect};
 const W: f32 = 456.0;
 const PAD: f32 = 18.0;
 const LIST: f32 = 186.0;
+/// The greeting and the time, with the air below.
+const HEAD: f32 = 62.0;
 
 fn tabs(st: &State) -> Vec<Tab> {
     let h = &st.cfg.home;
@@ -38,32 +40,56 @@ fn agenda_height(st: &State) -> f32 {
     }
 }
 
-pub fn size(st: &State, ctx: Ctx) -> (f32, f32) {
+/// How tall everything is, without the edges of the panel. `timer`: with its line.
+fn height(st: &State, timer: bool) -> f32 {
     let h = &st.cfg.home;
-    let mut y = PAD + 50.0 + 12.0;
+    let mut y = HEAD;
     if h.media && st.track.is_some() {
         y += if st.lyric().is_some() { 140.0 } else { 116.0 } + 10.0;
     }
-    if h.timer {
+    if timer {
         y += 52.0 + 10.0;
     }
     if tab(st).is_some() {
         y += 36.0 + 10.0 + LIST + 10.0;
     }
     if h.calendar {
-        y += 34.0 + 22.0 + weeks(st) as f32 * 40.0 + 8.0 + agenda_height(st) + 8.0 + 40.0 + PAD - 4.0;
+        y += 34.0 + 22.0 + weeks(st) as f32 * 40.0 + 8.0 + agenda_height(st) + 8.0 + 40.0;
     }
+    y
+}
+pub fn size(st: &State, ctx: Ctx) -> (f32, f32) {
+    let y = PAD + height(st, st.cfg.home.timer) + if st.cfg.home.calendar { PAD - 4.0 } else { 0.0 };
     (W, y.min(ctx.h - 24.0))
+}
+/// Next to Quick settings the timer only shows while one is running, unless it is asked for.
+fn timed(st: &State) -> bool {
+    st.cfg.home.joined_timer || st.timer.is_some()
+}
+/// How tall it would like to be next to Quick settings.
+pub fn column(st: &State) -> f32 {
+    height(st, timed(st))
 }
 
 pub fn draw(ui: &mut Ui) {
-    let (st, c) = (ui.st, ui.c);
-    let h = &st.cfg.home;
     let mut a = ui.p.area().inset(PAD, PAD);
     let mut head = a.cut_top(50.0);
-    a.cut_top(12.0);
+    a.cut_top(HEAD - 50.0);
     let set = head.cut_right(36.0);
     ui.icon_button(set.center(34.0, 34.0), g::SETTINGS, tr("Settings"), Act::Open(What::Settings(Page::General)));
+    greet(ui, head);
+    rest(ui, a, ui.st.cfg.home.timer, LIST);
+}
+/// The same next to Quick settings, which has the way to the settings already. The list takes up what is left over.
+pub fn beside(ui: &mut Ui, mut a: Rect) {
+    let list = (LIST + a.h - column(ui.st)).max(96.0);
+    greet(ui, a.cut_top(50.0));
+    a.cut_top(HEAD - 50.0);
+    rest(ui, a, timed(ui.st), list);
+}
+
+fn greet(ui: &mut Ui, mut head: Rect) {
+    let (st, c) = (ui.st, ui.c);
     let time = st.time(st.now);
     // The greeting next to it does not move with every digit.
     let w = ui.p.measure(&time, 30.0, 600).max(ui.p.measure(&st.time(20 * 3600), 30.0, 600)) + 6.0;
@@ -71,12 +97,17 @@ pub fn draw(ui: &mut Ui) {
     head.cut_right(10.0);
     ui.text(&greeting(st), rect(head.x, head.y + 2.0, head.w, 26.0), 19.0, 600, c.text);
     ui.text(&capital(&long_date(st.today())), rect(head.x, head.y + 28.0, head.w, 18.0), 12.5, 400, c.dim);
+}
 
+/// Everything below the greeting.
+fn rest(ui: &mut Ui, mut a: Rect, timed: bool, high: f32) {
+    let st = ui.st;
+    let h = &st.cfg.home;
     if h.media && st.track.is_some() {
         media(ui, a.cut_top(if st.lyric().is_some() { 140.0 } else { 116.0 }));
         a.cut_top(10.0);
     }
-    if h.timer {
+    if timed {
         timer(ui, a.cut_top(52.0));
         a.cut_top(10.0);
     }
@@ -94,7 +125,7 @@ pub fn draw(ui: &mut Ui) {
             .collect();
         ui.segments(a.cut_top(36.0), &items);
         a.cut_top(10.0);
-        let mut list = a.cut_top(LIST);
+        let mut list = a.cut_top(high);
         a.cut_top(10.0);
         if on == Tab::Todo {
             ui.field(list.cut_bottom(36.0), Field::Todo, tr("Add a to-do"), Some(g::ADD), 13.0);

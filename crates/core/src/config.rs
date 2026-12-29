@@ -411,6 +411,10 @@ pub struct Bar {
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Home {
+    /// All of it stands next to Quick settings, in the menu of the clock, instead of opening from the pill.
+    pub joined: bool,
+    /// The timer there too, even while none is running.
+    pub joined_timer: bool,
     pub media: bool,
     pub timer: bool,
     pub stash: bool,
@@ -600,7 +604,7 @@ impl Default for Bar {
 }
 impl Default for Home {
     fn default() -> Self {
-        Self { media: true, timer: true, stash: true, todo: true, notifications: true, calendar: true, lyrics: false, focus_minutes: 25 }
+        Self { joined: true, joined_timer: false, media: true, timer: true, stash: true, todo: true, notifications: true, calendar: true, lyrics: false, focus_minutes: 25 }
     }
 }
 impl Default for WeatherCfg {

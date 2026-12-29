@@ -112,6 +112,7 @@ pub fn run(args: &[String]) -> Result<()> {
             Some("motion") => Facet::Motion,
             _ => Facet::Themes,
         };
+        st.cfg.home.joined = !has("apart");
         if has("nameless") {
             st.cfg.general.name.clear();
         }
@@ -214,6 +215,7 @@ fn pick(st: &mut State, name: &str) -> Option<Vec<What>> {
         // A computer on a cable, without a battery, with many programs in the background.
         "quick-desktop" => {
             (st.battery, st.screens, st.timer) = (None, vec![], None);
+            st.month = std::env::var("KJH_MONTH").is_ok();
             (st.net.name, st.net.wireless, st.net.wifi, st.net.bluetooth) = ("Ethernet".into(), false, None, Some(false));
             st.sound.devices[0] = os::audio::Device { id: "a".into(), name: "LG ULTRAGEAR (NVIDIA)".into(), headphones: false };
             st.in_use.microphone = vec!["Notes".into()];

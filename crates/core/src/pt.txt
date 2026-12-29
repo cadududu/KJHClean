@@ -696,3 +696,5 @@ Crystal = Cristal
 The bar shows what is behind it without blur, so how well the words can be read depends on that. Panels stay blurred. = A barra mostra o que está atrás dela sem desfocar, então a leitura das palavras depende disso. Os painéis continuam desfocados.
 At both ends, the pill stays in the middle = Nas pontas, a pílula fica no meio
 Both ends = Pontas
+Everything in one menu = Tudo em um menu só
+Copied items, to-dos, notifications and calendar next to Quick settings = Copiados, tarefas, notificações e calendário ao lado das configurações rápidas

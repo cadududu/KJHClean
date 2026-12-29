@@ -737,10 +737,15 @@ fn rows(l: &mut List, p: Page) {
             l.toggle(tr("Scroll long titles"), "", cfg.look.marquee, |c| c.look.marquee ^= true);
             l.toggle(tr("Colour from the album cover"), "", cfg.look.album_colour, |c| c.look.album_colour ^= true);
             l.section(tr("What the pill opens"));
+            l.toggle(tr("Everything in one menu"), tr("Copied items, to-dos, notifications and calendar next to Quick settings"), cfg.home.joined, |c| c.home.joined ^= true);
             let flip = |f: fn(&mut Config)| Act::Set(Rc::new(f));
             l.grid(vec![
                 (tr("Music"), cfg.home.media, flip(|c| c.home.media ^= true)),
-                (tr("Timer and focus"), cfg.home.timer, flip(|c| c.home.timer ^= true)),
+                if cfg.home.joined {
+                    (tr("Timer and focus"), cfg.home.joined_timer, flip(|c| c.home.joined_timer ^= true))
+                } else {
+                    (tr("Timer and focus"), cfg.home.timer, flip(|c| c.home.timer ^= true))
+                },
                 (tr("Stash"), cfg.home.stash, flip(|c| c.home.stash ^= true)),
                 (tr("To do"), cfg.home.todo, flip(|c| c.home.todo ^= true)),
                 (tr("Notifications"), cfg.home.notifications, flip(|c| c.home.notifications ^= true)),

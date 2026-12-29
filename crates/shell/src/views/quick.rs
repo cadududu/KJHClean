@@ -10,14 +10,17 @@ use smooth_core::{rect, Rect};
 use smooth_platform::power::Mode;
 use std::rc::Rc;
 
-const W: f32 = 384.0;
+pub const W: f32 = 384.0;
+/// With Home next to it.
+pub const BOTH: f32 = W + SIDE + PAD * 2.0;
+const SIDE: f32 = 400.0;
 const PAD: f32 = 16.0;
 const TRAY_COLS: usize = 9;
 /// How tall the parts of the first page are.
 const CARD: f32 = 86.0;
 const LEVEL: f32 = 40.0;
 const SWITCH: f32 = 90.0;
-const SHORTCUT: f32 = 64.0;
+const SHORTCUT: f32 = 66.0;
 const TRAY_ROW: f32 = 38.0;
 const FOOT: f32 = 34.0;
 /// Between two cards of a kind, and between one kind and the next.
@@ -43,6 +46,7 @@ fn brightness(st: &State, ctx: Ctx) -> Option<&smooth_platform::power::Screen> {
 }
 
 pub fn size(st: &State, ctx: Ctx, q: Quick) -> (f32, f32) {
+    let joined = q == Quick::Main && st.joined(ctx.w);
     let h = match q {
         Quick::Main => {
             let levels = 1.0 + brightness(st, ctx).is_some() as u8 as f32;
@@ -54,12 +58,21 @@ pub fn size(st: &State, ctx: Ctx, q: Quick) -> (f32, f32) {
         Quick::Sound => (PAD * 2.0 + 48.0 + 28.0 + st.sound.devices.len() as f32 * 44.0 + 44.0 + st.sound.sessions.len().max(1) as f32 * 56.0).min(620.0),
         Quick::Power => PAD * 2.0 + 48.0 + if st.battery.is_some() { 76.0 } else { 0.0 } + if st.mode.is_some() { 28.0 + 40.0 + 12.0 } else { 0.0 } + 28.0 + st.plans.len() as f32 * 42.0 + 44.0,
     };
-    (W, h.min(ctx.h - 24.0))
+    let h = if joined { h.max(super::home::column(st) + PAD * 2.0) } else { h };
+    (if joined { BOTH } else { W }, h.min(ctx.h - 24.0))
 }
 
 pub fn draw(ui: &mut Ui, q: Quick) {
     let a = ui.p.area().inset(PAD, PAD);
     match q {
+        Quick::Main if ui.st.joined(ui.ctx.w) => {
+            let mut left = a;
+            let right = left.cut_right(SIDE);
+            let line = left.cut_right(PAD * 2.0);
+            ui.p.fill(rect(line.cx(), a.y, 1.0, a.h), 0.0, ui.c.line);
+            super::home::beside(ui, right);
+            main(ui, left);
+        }
         Quick::Main => main(ui, a),
         Quick::Wifi => wifi(ui, a),
         Quick::Bluetooth => bluetooth(ui, a),
@@ -145,8 +158,8 @@ fn switch(ui: &mut Ui, r: Rect, glyph: char, label: &str, on: bool, act: Act) {
 fn shortcut(ui: &mut Ui, r: Rect, glyph: char, label: &str, act: Act) {
     let c = ui.c;
     ui.p.fill(r, 15.0, c.card);
-    ui.p.icon(glyph, rect(r.x, r.y + 8.0, r.w, 24.0), 17.0, c.text);
-    caption(ui, label, rect(r.x + 3.0, r.y + 32.0, r.w - 6.0, 30.0), 400, c.dim);
+    ui.p.icon(glyph, rect(r.x, r.y + 10.0, r.w, 24.0), 17.0, c.text);
+    caption(ui, label, rect(r.x + 3.0, r.y + 34.0, r.w - 6.0, 30.0), 400, c.dim);
     ui.spot(r, label, 15.0, act);
 }
 
@@ -453,6 +466,7 @@ pub fn body(ui: &mut Ui, q: Quick) {
                 s.value = v;
             }
         }
+        Quick::Main => super::home::body(ui),
         _ => {}
     }
 }

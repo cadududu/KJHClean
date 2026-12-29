@@ -28,6 +28,10 @@ jobs:
           $e = 'target\fast\kjh-clean.exe'
           & $e --render quick-desktop fotos\pc-escuro.png lang=pt-BR scale=2 accent=#3b82f6 | Out-Host
           & $e --render quick-desktop fotos\pc-claro.png light lang=pt-BR scale=2 accent=#3b82f6 | Out-Host
+          & $e --render quick-desktop fotos\separado.png apart lang=pt-BR scale=2 accent=#3b82f6 | Out-Host
+          & $e --render home fotos\home.png lang=pt-BR scale=2 accent=#3b82f6 | Out-Host
+          & $e --render settings-home fotos\ajustes.png lang=pt-BR scale=1.5 accent=#3b82f6 | Out-Host
+          $env:KJH_MONTH = '1'; & $e --render quick-desktop fotos\mes.png lang=pt-BR scale=1.5 accent=#3b82f6 | Out-Host; $env:KJH_MONTH = $null
           & $e --render quick fotos\notebook.png lang=pt-BR scale=2 | Out-Host
           foreach ($l in 'es', 'fr', 'ru', 'ja', 'zh-Hans', 'zh-Hant', 'en') { & $e --render quick-desktop "fotos\$l.png" lang=$l | Out-Host }
           & $e --render cover fotos\capa.png lang=pt-BR | Out-Host
