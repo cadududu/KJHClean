@@ -408,6 +408,9 @@ pub struct State {
     pub taskbar_pins: Vec<String>,
     /// The same pins as Windows keeps them: the id and the program.
     pub shortcuts: Vec<(String, String)>,
+    /// What is pinned in the Start menu of Windows, as it is there, and those of them that are apps here.
+    pub start_shortcuts: Vec<(String, String)>,
+    pub windows_pins: Vec<String>,
     pub icons: RefCell<HashMap<String, Option<Rc<Bitmap>>>>,
     pub wanted: RefCell<HashSet<String>>,
 
@@ -517,6 +520,8 @@ impl State {
             order: vec![],
             taskbar_pins: vec![],
             shortcuts: vec![],
+            start_shortcuts: vec![],
+            windows_pins: vec![],
             icons: Default::default(),
             wanted: Default::default(),
             track: None,

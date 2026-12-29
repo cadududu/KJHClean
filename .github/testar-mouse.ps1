@@ -531,6 +531,24 @@ foreach ($t in @{ Tema = 'dark'; Cor = '#000000'; De = 0; A = 12 }, @{ Tema = 'l
     Ver "a cor do vidro $($t.Cor) aparece na barra" { $b = Brilho $cor; $b -ge $t.De -and $b -le $t.A } { "brilho $(Brilho $cor)" }
     Start-Process $Programa '--quit' -Wait
 }
+# O Iniciar abre logo acima do botão dele e não cobre a barra. Com a opção desligada, volta a sair da pílula.
+$procurar = '^(Search apps, files|Pesquisar aplicativos)'
+foreach ($junto in $true, $false) {
+    Abrir "[search]`nat_button = $("$junto".ToLower())`n"
+    $botao = (Achar '^(Start|Iniciar)$').R; $pilula = Pilula
+    ClicarEm '^(Start|Iniciar)$'; Start-Sleep 1
+    Ver "o Iniciar abre com a opção $junto" { Achar $procurar } { (Partes).Nome -join '; ' }
+    $campo = (Achar $procurar).R
+    if ($campo) {
+        $de = if ($junto) { $botao } else { $pilula }; $longe = [math]::Abs(($campo.X + $campo.Width / 2) - ($de.X + $de.Width / 2))
+        $agora = (Achar '^(Start|Iniciar)$').R
+        Ver "o Iniciar fica junto de onde saiu, com a opção $junto" { $longe -lt 60 -or $campo.X -lt 40 -or $campo.Right -gt $tela.Width - 40 } { "campo $campo, saiu de $de" }
+        if ($junto) { Ver 'a barra não sai do lugar' { [math]::Abs($agora.X - $botao.X) -lt 6 } { "$botao para $agora" } }
+    }
+    New-Item "$env:RUNNER_TEMP\fotos" -ItemType Directory -Force | Out-Null
+    $b = New-Object Drawing.Bitmap $tela.Width, $tela.Height; $g = [Drawing.Graphics]::FromImage($b); $g.CopyFromScreen(0, 0, 0, 0, $b.Size); $b.Save("$env:RUNNER_TEMP\fotos\iniciar-$junto.png"); $g.Dispose(); $b.Dispose()
+    Start-Process $Programa '--quit' -Wait
+}
 if ($falhas) { throw "$($falhas -join ' | ')" }
 $janela | Stop-Process -Force -ErrorAction SilentlyContinue
 $global:LASTEXITCODE = 0

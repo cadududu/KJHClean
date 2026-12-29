@@ -772,8 +772,16 @@ fn rows(l: &mut List, p: Page) {
             );
             l.toggle(tr("Find files"), tr("Uses the index Windows already keeps"), cfg.search.files, |c| c.search.files ^= true);
             l.section(tr("Start"));
+            l.toggle(tr("Open next to its button"), tr("Off, Start opens in the middle of the bar, from the pill"), cfg.search.at_button, |c| c.search.at_button ^= true);
+            l.toggle(tr("Pins from the Windows Start menu"), tr("Off, the ones from the taskbar"), cfg.search.windows_pins, |c| c.search.windows_pins ^= true);
+            if cfg.bar.start_pins.is_some() {
+                l.button(tr("Bring the pins back from Windows"), tr("Replaces the ones you chose here"), tr("Bring back"), Act::Set(Rc::new(|c| c.bar.start_pins = None)));
+            }
             l.toggle(tr("Show recent files"), "", cfg.search.recent, |c| c.search.recent ^= true);
             l.toggle(tr("Show all apps"), tr("Without them only the pinned ones; search still finds everything"), cfg.search.all_apps, |c| c.search.all_apps ^= true);
+            if cfg.search.all_apps {
+                l.toggle(tr("Windows tools in the list"), tr("Such as iSCSI Initiator and settings of codecs; search always finds them"), cfg.search.tools, |c| c.search.tools ^= true);
+            }
             l.section(tr("Good to know"));
             l.note(tr("Type a sum to calculate it, “timer 10” to start a timer, “yt”, “gh”, “wiki” or “maps” and a few words to search there."));
         }

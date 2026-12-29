@@ -149,6 +149,24 @@ jobs:
         if: ${{ !cancelled() && steps.abre.outcome == 'success' }}
         timeout-minutes: 12
         run: ./.github/testar-mouse.ps1 target/release/kjh-clean.exe
+      - name: Fotos (provisório)
+        if: ${{ !cancelled() }}
+        run: |
+          $f = "$env:RUNNER_TEMP\fotos"; New-Item $f -ItemType Directory -Force | Out-Null
+          Start-Process -Wait -FilePath target\release\kjh-clean.exe -ArgumentList "--render","settings-search","$f\ajustes.png","lang=pt-BR","scale=1.5"
+          Get-ChildItem "$env:LOCALAPPDATA\Packages\Microsoft.Windows.StartMenuExperienceHost_cw5n1h2txyewy\LocalState" -ErrorAction SilentlyContinue | Out-Host
+          Get-ChildItem "$env:RUNNER_TEMP\kjh-mouse" | Out-Host
+          powershell -NoLogo -NoProfile -NonInteractive -Command "Export-StartLayout -Path '$f\layout.json'" | Out-Host
+          Get-Content "$f\layout.json" -ErrorAction SilentlyContinue | Out-Host
+          cargo test --release --locked -p smooth-platform tools_of_windows -- --nocapture
+          powershell -NoLogo -NoProfile -File .github/provisorio.ps1 | Out-Host
+          exit 0
+      - name: Guardar as fotos (provisório)
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: fotos
+          path: ${{ runner.temp }}/fotos
       - name: Testar a instalação
         if: ${{ !cancelled() && steps.abre.outcome == 'success' }}
         timeout-minutes: 8

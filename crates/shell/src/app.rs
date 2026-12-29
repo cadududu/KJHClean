@@ -1126,6 +1126,12 @@ impl App {
                 self.mend_pins();
                 self.windows();
             }
+            Msg::StartPins(v) => {
+                st.start_shortcuts = v;
+                self.mend_pins();
+                crate::search::pins_changed(&mut self.st);
+                self.dirty |= topic::APPS | topic::SEARCH;
+            }
             Msg::Name(exe, name) => {
                 st.names.insert(exe, name);
                 self.dirty |= topic::APPS | topic::STATS;
@@ -1447,7 +1453,7 @@ impl App {
     pub fn refresh_apps(&mut self) {
         if self.apps_at.is_none_or(|t| t.elapsed().as_secs() > 600) {
             self.apps_at = Some(Instant::now());
-            jobs::apps(&self.link);
+            jobs::apps(&self.link, self.st.cfg.search.windows_pins);
         }
     }
     fn refresh_search(&mut self) {
@@ -1469,6 +1475,9 @@ impl App {
         let mend = |v: &[String]| smooth_core::tasks::mend(v, &st.shortcuts, &apps);
         let (bar, start) = (st.cfg.bar.pins.as_deref().map(mend), st.cfg.bar.start_pins.as_deref().map(mend));
         st.taskbar_pins = mend(&st.taskbar_pins);
+        // Windows also pins what is only offered and not installed.
+        let theirs = smooth_core::tasks::mend(&st.start_shortcuts.iter().map(|s| s.0.clone()).collect::<Vec<_>>(), &st.start_shortcuts, &apps);
+        st.windows_pins = theirs.iter().filter_map(|p| apps.iter().find(|a| a.0.eq_ignore_ascii_case(p)).map(|a| a.0.to_string())).collect();
         let mut folders = st.cfg.bar.folders.clone();
         folders.iter_mut().for_each(|f| f.apps = mend(&f.apps));
         self.set(|c| (c.bar.pins, c.bar.start_pins, c.bar.folders) = (bar, start, folders));
@@ -2195,6 +2204,13 @@ impl App {
             self.windows();
         }
         if was.bar.pins != now.bar.pins || was.bar.start_pins != now.bar.start_pins {
+            crate::search::pins_changed(&mut self.st);
+        }
+        if now.search.windows_pins && !was.search.windows_pins {
+            self.apps_at = None;
+            self.later(Tick::Apps, 0);
+        }
+        if was.search != now.search {
             crate::search::pins_changed(&mut self.st);
         }
         if was.bar.icons != now.bar.icons || was.bar.magnify != now.bar.magnify {

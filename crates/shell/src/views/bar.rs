@@ -787,6 +787,14 @@ fn in_front(st: &State, e: &Entry) -> bool {
 }
 /// Before the first and after the last app.
 const END: f32 = 5.0;
+/// The place of Start in the island of the apps.
+pub fn start_place(st: &State, apps: Rect) -> Rect {
+    if st.cfg.bar.edge.upright() {
+        rect(apps.x, apps.y + END, apps.w, slot(st))
+    } else {
+        rect(apps.x + END, apps.y, slot(st), apps.h)
+    }
+}
 /// How far along its island the app in use is, if it can be seen there.
 pub fn front(st: &State, ctx: Ctx) -> Option<f32> {
     let n = st.entries().iter().take(ctx.apps).position(|e| in_front(st, e))?;

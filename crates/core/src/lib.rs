@@ -16,6 +16,7 @@ pub mod lyrics;
 pub mod quickadd;
 pub mod removal;
 pub mod search;
+pub mod start;
 pub mod stash;
 pub mod store;
 pub mod tasks;

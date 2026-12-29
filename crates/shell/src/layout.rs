@@ -219,6 +219,22 @@ pub fn islands(st: &State, sh: &Shared, ctx: &mut Ctx, grown: Option<(Island, (f
     placed.into_iter().map(place).collect()
 }
 
+/// The button of Start; the pill on a screen without the apps.
+pub fn start_button(st: &State, all: &[(Island, Rect)]) -> Option<Rect> {
+    let of = |i: Island| all.iter().find(|p| p.0 == i).map(|p| p.1);
+    of(Island::Apps).map(|r| bar::start_place(st, r)).or_else(|| of(Island::Pill))
+}
+/// The most room a panel that floats next to the bar has, away from the edge.
+pub fn free(st: &State, ctx: Ctx) -> (f32, f32) {
+    let edge = st.cfg.bar.edge;
+    let taken = air(st) + bar::thick(st) + 10.0 + MARGIN;
+    if edge.upright() {
+        (ctx.w - taken, ctx.h - MARGIN * 2.0)
+    } else {
+        (ctx.w - MARGIN * 2.0, ctx.h - taken)
+    }
+}
+
 /// A panel of size `s` that floats next to `from`, away from the edge.
 pub fn above(st: &State, ctx: Ctx, from: Rect, s: (f32, f32), gap: f32) -> Rect {
     let edge = st.cfg.bar.edge;
@@ -412,6 +428,47 @@ mod tests {
         ] {
             assert_eq!(toward(&st, ctx, now, x, y), to, "from {now:?} to {x}, {y}");
         }
+    }
+    #[test]
+    fn start_opens_next_to_its_button() {
+        use smooth_core::tasks::Task;
+        let sh = shared();
+        for (w, h) in [(1920.0, 1080.0), (1366.0, 768.0), (1080.0, 1920.0)] {
+            for edge in [Edge::Bottom, Edge::Top, Edge::Left, Edge::Right] {
+                for apps_first in [false, true] {
+                    let (mut ctx, mut st) = screen(w, h);
+                    st.cfg.bar.edge = edge;
+                    if apps_first {
+                        st.cfg.bar.order = vec![Island::Apps, Island::Pill, Island::Status];
+                    }
+                    st.tasks = (0..6).map(|i| Task { id: format!("app{i}"), windows: vec![i + 1], pinned: true }).collect();
+                    st.taskbar_pins = (0..60).map(|i| format!("app{i}")).collect();
+                    let v = islands(&st, &sh, &mut ctx, None);
+                    let apps = v.iter().find(|i| i.0 == Island::Apps).unwrap().1;
+                    let button = start_button(&st, &v).unwrap();
+                    let here = format!("{edge:?} on {w}x{h}: {button:?} in {apps:?}");
+                    assert!(button.x >= apps.x && button.right() <= apps.right() && button.y >= apps.y && button.bottom() <= apps.bottom(), "{here}");
+                    let r = above(&st, ctx, button, crate::views::start::size(&st, ctx), 10.0);
+                    assert!(r.x >= MARGIN && r.right() <= w - MARGIN && r.y >= MARGIN && r.bottom() <= h - MARGIN, "{r:?} {here}");
+                    // It covers nothing of the bar, and its button lies along it.
+                    let (from, to) = if edge.upright() { (r.y, r.bottom()) } else { (r.x, r.right()) };
+                    let at = edge.along(button.cx(), button.cy());
+                    assert!(from <= at && at <= to, "{r:?} {here}");
+                    let clear = match edge {
+                        Edge::Bottom => r.bottom() < button.y,
+                        Edge::Top => r.y > button.bottom(),
+                        Edge::Left => r.x > button.right(),
+                        Edge::Right => r.right() < button.x,
+                    };
+                    assert!(clear, "{r:?} {here}");
+                }
+            }
+        }
+        // Without the apps, as on another screen, it is over the pill.
+        let (mut ctx, mut st) = screen(1920.0, 1080.0);
+        (ctx.other, st.cfg.bar.others) = (true, Some(vec![Island::Status, Island::Pill]));
+        let v = islands(&st, &sh, &mut ctx, None);
+        assert_eq!(start_button(&st, &v), v.iter().find(|i| i.0 == Island::Pill).map(|i| i.1));
     }
     #[test]
     fn the_settings_stay_on_the_screen() {

@@ -13,20 +13,18 @@ const ROW: f32 = 50.0;
 const CARD: f32 = 198.0;
 const LINE: f32 = 34.0;
 
-/// What is pinned in Start: the user's choice, or else the taskbar's pins.
+/// What is pinned in Start: the user's choice, or else what Windows has in its Start menu or on its taskbar.
 pub fn pinned(st: &State) -> Vec<String> {
     match &st.cfg.bar.start_pins {
         Some(p) => p.clone(),
+        None if st.cfg.search.windows_pins && !st.windows_pins.is_empty() => st.windows_pins.clone(),
         None => st.pins().to_vec(),
     }
 }
 /// The apps listed below the pins.
-fn listed(st: &State) -> &[smooth_platform::apps::App] {
-    if st.cfg.search.all_apps {
-        &st.apps
-    } else {
-        &[]
-    }
+fn listed(st: &State) -> Vec<&smooth_platform::apps::App> {
+    let cfg = &st.cfg.search;
+    st.apps.iter().filter(|a| cfg.all_apps && (cfg.tools || !a.tool)).collect()
 }
 fn searching(st: &State) -> bool {
     !st.draft(Field::Search).trim().is_empty()
@@ -44,7 +42,9 @@ pub fn size(st: &State, ctx: Ctx) -> (f32, f32) {
     // Pins, recent files and the beginning of all apps, so that it is clear there is more below.
     let apps = if listed(st).is_empty() { 0.0 } else { 34.0 + 2.4 * TILE };
     let list = 30.0 + pins * TILE + if recent > 0.0 { 34.0 + recent * 48.0 } else { 0.0 } + apps;
-    (640.0, (PAD + 48.0 + 12.0 + list + 10.0 + 40.0 + PAD).min(ctx.h - 24.0))
+    // Next to its button it leaves the bar free.
+    let (wide, high) = if st.cfg.search.at_button { crate::layout::free(st, ctx) } else { (ctx.w, ctx.h - 24.0) };
+    (640.0f32.min(wide), (PAD + 48.0 + 12.0 + list + 10.0 + 40.0 + PAD).min(high))
 }
 
 pub fn draw(ui: &mut Ui) {
@@ -128,10 +128,11 @@ pub fn body(ui: &mut Ui) {
         }
     }
     // The list takes a moment after the start.
-    if !listed(st).is_empty() {
+    let apps = listed(st);
+    if !apps.is_empty() {
         ui.text(tr("All apps"), a.cut_top(34.0).inset(6.0, 0.0), 13.0, 600, c.dim);
     }
-    for row in listed(st).chunks(COLS) {
+    for row in apps.chunks(COLS) {
         for (app, r) in row.iter().zip(a.cut_top(TILE).columns(COLS, 0.0)) {
             tile(ui, r, &app.id);
         }
