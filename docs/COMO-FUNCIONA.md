@@ -1,7 +1,7 @@
 # Como o KJH Clean funciona
 
 Este é o mapa do projeto: quais são as partes, que regras as mantêm juntas e os motivos que não dá para descobrir só lendo o código.
-Quase tudo aqui vem do [Smooth](https://github.com/fursonek/smooth), o projeto original; o texto foi traduzido e atualizado com as mudanças desta versão.
+Baseado no documento de projeto do [Smooth](https://github.com/fursonek/smooth), traduzido e atualizado com o que mudou no KJH Clean.
 
 - [Regras](#regras) · [Módulos](#módulos) · [Uma tela](#uma-tela) · [Vidro](#vidro) · [Movimento](#movimento) · [Desenho](#desenho)
 - [O ciclo principal](#o-ciclo-principal) · [Teclado](#teclado) · [Chamadas](#chamadas) · [O que foi copiado](#o-que-foi-copiado) · [Barra do Windows](#barra-do-windows)

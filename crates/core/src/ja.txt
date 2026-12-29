@@ -702,4 +702,4 @@ Turn the microphone on = マイクをオンにする
 Turn the microphone off = マイクをオフにする
 Turn the sound of the call on = 通話の音をオンにする
 Turn the sound of the call off = 通話の音をオフにする
-Only there during a call in Discord, TeamSpeak, Mumble or Zoom = Discord、TeamSpeak、Mumble、Zoom の通話中だけ表示されます
+Only during calls: Discord, TeamSpeak, Mumble, Zoom = 通話中のみ：Discord、TeamSpeak、Mumble、Zoom

@@ -702,4 +702,4 @@ Turn the microphone on = 打开麦克风
 Turn the microphone off = 关闭麦克风
 Turn the sound of the call on = 打开通话声音
 Turn the sound of the call off = 关闭通话声音
-Only there during a call in Discord, TeamSpeak, Mumble or Zoom = 仅在 Discord、TeamSpeak、Mumble 或 Zoom 通话期间显示
+Only during calls: Discord, TeamSpeak, Mumble, Zoom = 仅通话时显示：Discord、TeamSpeak、Mumble、Zoom

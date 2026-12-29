@@ -1,5 +1,5 @@
 <h1 align="center">KJH Clean</h1>
-<p align="center"><b>Uma barra de tarefas nova para o Windows 11: ilhas de vidro, pastas de aplicativos, widgets e oito idiomas.</b></p>
+<p align="center"><b>Uma barra de tarefas nova para o Windows 11, do seu jeito: pastas de aplicativos, temas, letras de música, widgets e oito idiomas.</b></p>
 
 <p align="center">
   <a href="https://github.com/cadududu/KJHClean/actions/workflows/verificacao.yml"><img src="https://github.com/cadududu/KJHClean/actions/workflows/verificacao.yml/badge.svg" alt="Situação dos testes"></a>
@@ -7,10 +7,6 @@
   <img src="https://img.shields.io/badge/idiomas-8-3fbf7f" alt="Oito idiomas: português, inglês, espanhol, francês, japonês, chinês simplificado, chinês tradicional e russo">
   <a href="LICENSE"><img src="https://img.shields.io/badge/licença-GPL_3.0-b0688c" alt="Licença GPL 3.0"></a>
 </p>
-
-> [!NOTE]
-> **Este projeto é baseado no [Smooth](https://github.com/fursonek/smooth)**, de **fursonek** e colaboradores. A ideia, o desenho e a maior parte do código
-> são deles. O KJH Clean é uma versão modificada e independente, sem vínculo com os autores originais. Veja os [créditos](#créditos).
 
 <p align="center"><img src="docs/images/capa.png" width="100%" alt="KJH Clean: configurações rápidas, Iniciar, uma pasta de aplicativos e o clima acima da barra"></p>
 
@@ -20,7 +16,7 @@
 
 <p align="center">
   <a href="#instalar">Instalar</a> ·
-  <a href="#o-que-muda-em-relação-ao-smooth">Novidades</a> ·
+  <a href="#o-que-é-novo-no-kjh-clean">Novidades</a> ·
   <a href="#telas">Telas</a> ·
   <a href="#como-usar">Como usar</a> ·
   <a href="#privacidade-e-segurança">Segurança</a> ·
@@ -28,9 +24,56 @@
   <a href="docs/COMO-FUNCIONA.md">Como funciona</a>
 </p>
 
-O KJH Clean é uma versão modificada do **[Smooth](https://github.com/fursonek/smooth)**, criado por fursonek e colaboradores
-e distribuído sob a GPL 3.0. Ele substitui a barra de tarefas, o menu Iniciar, o Alt+Tab e as configurações rápidas.
-É um único programa nativo, escrito em Rust: sem navegador embutido, sem serviço em segundo plano e sem conta.
+O KJH Clean substitui a barra de tarefas, o menu Iniciar, o Alt+Tab e as configurações rápidas do Windows. É um único programa nativo,
+escrito em Rust: sem navegador embutido, sem serviço em segundo plano e sem conta.
+
+É um projeto independente, baseado no [Smooth](https://github.com/fursonek/smooth). Veja os [créditos](#créditos).
+
+## O que é novo no KJH Clean
+
+Tudo nesta lista foi feito aqui e não existia na versão do Smooth de onde partimos (a 0.4.1, com os ajustes que vieram logo depois dela).
+
+**A barra**
+
+- **Pastas**: arraste um aplicativo sobre outro e segure um instante, como no celular. Clique para abrir, digite para renomear e arraste
+  para fora para tirar.
+- **Em qualquer lado da tela**: além de embaixo e em cima, também na esquerda e na direita.
+- **Seis formatos**: ilhas soltas, faixa única, sem fundo, clássica, de ponta a ponta, ou uma linha brilhante que se enche com o timer.
+  Os cantos, a espessura, as sombras, o espaçamento e o alinhamento também são seus.
+- **Ilhas do seu tamanho**: puxe a borda de uma ilha na própria barra, ou organize todas no editor visual.
+- **Bandeja do sistema na barra**: os ícones dos programas em segundo plano, com o clique direito de cada um.
+- **Idioma do teclado**: para quem usa mais de um, um clique troca.
+- **Mais ilhas**: próximo compromisso, tarefas, timer, relógio mundial, volume, bateria e números de um endereço ou arquivo seu.
+
+**A aparência**
+
+- **Dezesseis temas prontos**, e os seus podem ser salvos em arquivo e passados a outra pessoa.
+- **Vidro cristal e fosco liso**, cor própria para o vidro e um brilho que acompanha o mouse (vem desligado).
+- **Desfazer e refazer** em tudo o que você muda na aparência.
+
+**Música e som**
+
+- **Letra da música na barra**, no instante em que é cantada e com a cor da capa.
+- **Botões da música na barra**: pare o mouse nela para voltar, pausar ou pular.
+- **Volume de um aplicativo só**: gire a roda do mouse sobre ele na barra. Vem desligado; ligue em *Configurações → Barra*.
+- **Chamada na barra**: no Discord, TeamSpeak, Mumble ou Zoom, uma ilha mostra o tempo e desliga o microfone ou o som. Vem desligada;
+  coloque a ilha *Chamada* na barra em *Configurações → Ilhas*.
+
+**O dia a dia**
+
+- **Sete idiomas novos**, além do inglês: português do Brasil, espanhol, francês, japonês, chinês simplificado, chinês tradicional e russo.
+  No automático, segue o Windows. As traduções foram feitas com ajuda de IA: se algo soar estranho, avise.
+- **Entende português na pesquisa**: `15% de 80`, `10 km em milhas`, `dentista amanhã às 15h`.
+- **Modo apresentação**: um clique esconde notificações, itens copiados e prévias enquanto você mostra a tela.
+- **Atalhos configuráveis** e **experimentar sem salvar nada**.
+- **Clima redesenhado**: ícones próprios, cores conforme a temperatura e chance de chuva em cada dia.
+
+**Segurança**
+
+- **Dados locais criptografados** para o seu usuário do Windows.
+- **Recuperação de travamento**: se a barra congelar, o programa percebe e abre de novo.
+
+A lista completa, versão por versão, está em [CHANGELOG.md](CHANGELOG.md).
 
 ## Instalar
 
@@ -45,34 +88,6 @@ O programa ainda não tem assinatura digital, então o Windows pode avisar na pr
 
 > **Ainda é uma versão inicial.** Use `kjh-clean --try` para experimentar ao lado da barra normal do Windows: nada é salvo e, ao
 > fechar, tudo é esquecido. Também dá para começar por *Experimentar sem salvar*, na tela de boas-vindas ou em *Configurações → Sobre*.
-
-## O que muda em relação ao Smooth
-
-- **Oito idiomas**: português do Brasil, inglês, espanhol, francês, japonês, chinês simplificado, chinês tradicional e russo. No automático,
-  segue o Windows; para trocar, *Configurações → Geral → Idioma*. As traduções foram feitas com ajuda de IA: se algo soar estranho, avise.
-- **Entende o que você digita**, em português e em inglês: `timer 10`, `15% de 80`, `10 km em milhas`, `dentista amanhã às 15h`.
-- **Idioma do teclado na barra**, para quem usa mais de um: um clique troca.
-- **O formato que você preferir**: ilhas soltas, faixa única, sem fundo, clássica, de ponta a ponta, ou uma linha brilhante que se enche com o timer. Os cantos e a espessura também são seus.
-- **Vidro do seu jeito**: ao vivo, papel de parede, sólido, fosco liso ou cristal, em *Configurações → Aparência → Cores → Fundo*.
-- **Vidro com luz**: um brilho suave acompanha o mouse no vidro e na borda. Vem desligado; ligue em *Configurações → Aparência*.
-- **Ilhas do tamanho que você quiser**: puxe a borda de uma ilha na própria barra para mostrar mais ou menos.
-- **Música sem abrir nada**: pare o mouse na música da barra para voltar, pausar ou pular.
-- **Volume de um aplicativo só**: gire a roda do mouse sobre ele na barra. Vem desligado; ligue em *Configurações → Barra*.
-- **Chamada na barra**: durante uma chamada no Discord, TeamSpeak, Mumble ou Zoom, uma ilha mostra o tempo e desliga o microfone ou o som.
-  Vem desligada; coloque a ilha *Chamada* na barra em *Configurações → Ilhas*.
-- **Modo apresentação**: um clique nas configurações rápidas esconde notificações, itens copiados e prévias enquanto você mostra a tela.
-- **Barra em qualquer lado da tela**: embaixo, em cima, na esquerda ou na direita.
-- **Pastas na barra**: arraste um aplicativo sobre outro e segure um instante, como no celular. Clique para abrir, digite para renomear
-  e arraste para fora para tirar.
-- **Bandeja do sistema na barra**: os ícones dos programas em segundo plano, com o clique direito de cada um.
-- **Mais widgets**: próximo compromisso, tarefas, foco, relógio mundial, volume e bateria.
-- **Mais personalização**: sombras (desativadas, suaves ou fortes), espaçamento (compacto, normal ou amplo) e alinhamento
-  (esquerda, centro, direita ou separada nas pontas).
-- **Sombras e espaços refeitos**: a sombra de uma ilha não escurece mais a vizinha.
-- **Mais segurança**: dados locais criptografados e nenhum terminal aberto escondido.
-- **Correções**: a barra que sumia e não voltava, painéis que piscavam e o Iniciar que não percebia aplicativos instalados ou removidos.
-
-A lista completa está em [CHANGELOG.md](CHANGELOG.md).
 
 ## Telas
 
@@ -169,17 +184,17 @@ O programa fica em `target\release\kjh-clean.exe`. O funcionamento interno está
 
 ## Créditos
 
-- **Projeto original:** [Smooth](https://github.com/fursonek/smooth), criado por [fursonek](https://github.com/fursonek) e
-  [colaboradores](https://github.com/fursonek/smooth/graphs/contributors). Se você gostou do KJH Clean, conheça o projeto deles e deixe uma estrela lá.
-- **O que foi modificado:** a tradução, as correções e os recursos listados em [Mudanças](CHANGELOG.md), por
-  [cadududu](https://github.com/cadududu), desde dezembro de 2026. O histórico do Git mantém a autoria de quem escreveu cada parte.
-- **Uso de IA:** as modificações desta versão foram feitas com a ajuda do Claude, da Anthropic. Os commits feitos assim trazem essa informação.
-- **Problemas nesta versão** devem ser relatados [aqui](https://github.com/cadududu/KJHClean/issues), não no projeto original.
+- **Baseado no [Smooth](https://github.com/fursonek/smooth)**, de fursonek e [colaboradores](https://github.com/fursonek/smooth/graphs/contributors).
+  Dele vieram a barra em ilhas com a pílula no meio, o Iniciar, o Alt+Tab, as configurações rápidas e o código que serve de base a este projeto.
+- **KJH Clean:** as novidades listadas [acima](#o-que-é-novo-no-kjh-clean), a tradução e as correções são de
+  [cadududu](https://github.com/cadududu), desde dezembro de 2026. O que mudou em cada versão está no [CHANGELOG.md](CHANGELOG.md).
+- **Uso de IA:** o KJH Clean é feito com a ajuda do Claude, da Anthropic. Os commits feitos assim trazem essa informação.
+- **Problemas no KJH Clean** devem ser relatados [aqui](https://github.com/cadududu/KJHClean/issues), não no Smooth.
 
 ## Licença
 
-Software livre sob a [GNU GPL, versão 3](LICENSE), como o projeto original. Baseado no [Smooth](https://github.com/fursonek/smooth),
-© seus colaboradores, modificado em dezembro de 2026. As partes `motion`, `shapes` e `compose` também podem ser usadas sob MIT ou Apache 2.0.
+Software livre sob a [GNU GPL, versão 3](LICENSE), como o Smooth. Baseado no [Smooth](https://github.com/fursonek/smooth),
+© seus colaboradores, modificado desde dezembro de 2026. As partes `motion`, `shapes` e `compose` também podem ser usadas sob MIT ou Apache 2.0.
 Dados de clima do [Open-Meteo](https://open-meteo.com), CC BY 4.0.
 
 Projeto independente, sem ligação com a Microsoft. Windows é uma marca da Microsoft.

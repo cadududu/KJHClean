@@ -702,4 +702,4 @@ Turn the microphone on = Activer le micro
 Turn the microphone off = Couper le micro
 Turn the sound of the call on = Activer le son de l’appel
 Turn the sound of the call off = Couper le son de l’appel
-Only there during a call in Discord, TeamSpeak, Mumble or Zoom = Visible seulement pendant un appel sur Discord, TeamSpeak, Mumble ou Zoom
+Only during calls: Discord, TeamSpeak, Mumble, Zoom = Pendant les appels : Discord, TeamSpeak, Mumble, Zoom

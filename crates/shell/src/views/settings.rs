@@ -257,7 +257,7 @@ impl List<'_, '_, '_> {
         let off = tr("Remove");
         let w = if loose { self.ui.p.measure(off, 13.0, 600) + 32.0 } else { 0.0 };
         let about = match i {
-            Island::Call => tr("Only there during a call in Discord, TeamSpeak, Mumble or Zoom"),
+            Island::Call => tr("Only during calls: Discord, TeamSpeak, Mumble, Zoom"),
             _ if loose => "",
             _ => tr("Always on the bar"),
         };

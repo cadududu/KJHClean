@@ -702,4 +702,4 @@ Turn the microphone on = Включить микрофон
 Turn the microphone off = Выключить микрофон
 Turn the sound of the call on = Включить звук звонка
 Turn the sound of the call off = Выключить звук звонка
-Only there during a call in Discord, TeamSpeak, Mumble or Zoom = Появляется только во время звонка в Discord, TeamSpeak, Mumble или Zoom
+Only during calls: Discord, TeamSpeak, Mumble, Zoom = Во время звонков: Discord, TeamSpeak, Mumble, Zoom
