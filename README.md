@@ -58,6 +58,7 @@ O programa ainda não tem assinatura digital, então o Windows pode avisar na pr
 - **Ilhas do tamanho que você quiser**: puxe a borda de uma ilha na própria barra para mostrar mais ou menos.
 - **Música sem abrir nada**: pare o mouse na música da barra para voltar, pausar ou pular.
 - **Volume de um aplicativo só**: gire a roda do mouse sobre ele na barra. Vem desligado; ligue em *Configurações → Barra*.
+- **Códigos de login do seu e-mail**: conecte o Gmail e o código aparece na barra, pronto para copiar. Vem desligado; ligue em *Configurações → E-mail*.
 - **Modo apresentação**: um clique nas configurações rápidas esconde notificações, itens copiados e prévias enquanto você mostra a tela.
 - **Barra em qualquer lado da tela**: embaixo, em cima, na esquerda ou na direita.
 - **Pastas na barra**: arraste um aplicativo sobre outro e segure um instante, como no celular. Clique para abrir, digite para renomear
@@ -141,15 +142,18 @@ Não há telemetria nem conta. O programa só usa a internet para isto:
 | Atualizações | pergunta ao GitHub, a cada seis horas, qual é a versão mais nova (dá para desligar) |
 | Clima | a cidade que você digitou e as coordenadas dela, para o [Open-Meteo](https://open-meteo.com) |
 | Letras de música | título, artista e duração, para o [LRCLIB](https://lrclib.net) |
+| E-mail | só se você conectar uma conta: o endereço e a senha de app, direto para o Gmail (`imap.gmail.com`), para procurar códigos nas mensagens novas |
 | GitHub | a página pública de contribuições do usuário que você informar |
 | Calendários, limites de IA e widgets próprios | os endereços `https://` que você adicionar |
 
 Tarefas, compromissos, textos copiados e tempo de tela ficam em `%LOCALAPPDATA%\KJH Clean`, criptografados para o seu usuário do
 Windows. Códigos de login nunca são gravados, e o que você copiou é esquecido depois de 7 dias (dá para mudar).
 
+A senha de app do e-mail fica no Gerenciador de Credenciais do Windows, só neste PC. As mensagens são lidas na memória e esquecidas.
+
 O que essa proteção **não** cobre:
 
-- um vírus que já esteja rodando com o seu usuário consegue ler o que você consegue ler;
+- um vírus que já esteja rodando com o seu usuário consegue ler o que você consegue ler, inclusive a senha de app do e-mail;
 - as **imagens** copiadas e as configurações ficam em arquivos comuns, sem criptografia;
 - o executável não tem assinatura digital, então o Windows pode avisar na primeira vez.
 

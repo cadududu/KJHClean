@@ -84,7 +84,7 @@ impl<W: Wire> Session<W> {
         Ok(p)
     }
     /// The messages from that number on, at most a few. `place` moves behind them.
-    pub fn new(&mut self, place: &mut Place) -> Result<Vec<Vec<u8>>, Trouble> {
+    pub fn fresh(&mut self, place: &mut Place) -> Result<Vec<Vec<u8>>, Trouble> {
         let mut ids: Vec<u32> = vec![];
         self.ask(&format!("UID SEARCH UID {}:*", place.next), Lost, |r| {
             if let Some(l) = r.line.strip_prefix("* SEARCH") {
@@ -249,7 +249,7 @@ mod tests {
         assert_eq!(p, Place { validity: 7, next: 42 });
         s.wait(SOON, SOON).unwrap();
         s.wait(SOON, SOON).unwrap();
-        assert_eq!(s.new(&mut p).unwrap(), [b"Subject: a\r\n\r\n"]);
+        assert_eq!(s.fresh(&mut p).unwrap(), [b"Subject: a\r\n\r\n"]);
         assert_eq!(p.next, 43);
         let said = said.borrow();
         assert!(said.starts_with("k1 LOGIN \"a@b\" \"p\\\"w\"\r\n") && said.contains("k3 EXAMINE INBOX\r\n") && said.contains("k6 UID SEARCH UID 42:*\r\nk7 UID FETCH 42 (BODY.PEEK[]<0."));

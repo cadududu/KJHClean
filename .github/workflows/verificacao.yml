@@ -131,6 +131,13 @@ jobs:
       - name: Conferir se abre
         id: abre
         run: target\release\kjh-clean.exe --version
+      - name: Fotos (provisório)
+        run: |
+          mkdir fotos
+          foreach ($t in "dark","light") { Start-Process -Wait -FilePath target\release\kjh-clean.exe -ArgumentList "--render","settings-mail","fotos\$t.png",$t; Start-Process -Wait -FilePath target\release\kjh-clean.exe -ArgumentList "--render","settings-mail","fotos\$t-conectado.png",$t,"mail" }
+          cargo test --release --locked -p smooth-platform -- --ignored gmail
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with: { name: fotos, path: fotos }
       - name: Passar pelo antivírus
         timeout-minutes: 8
         run: ./.github/testar-antivirus.ps1 target/release/kjh-clean.exe
