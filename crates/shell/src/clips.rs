@@ -53,7 +53,7 @@ pub struct Flight {
     pub fresh: bool,
 }
 /// How long a screenshot stays after somebody looked at it, and after a drag that came to nothing.
-const LINGER: Duration = Duration::from_millis(2500);
+pub const LINGER: Duration = Duration::from_millis(2500);
 const AGAIN: Duration = Duration::from_secs(5);
 /// The Snipping Tool tells about its screenshot too.
 const SNIPPING: &str = "Microsoft.ScreenSketch_";

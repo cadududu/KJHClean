@@ -27,6 +27,10 @@ const AHEAD: f64 = 0.1;
 /// Something that can be shown in a piece of glass.
 #[derive(Clone, Debug, PartialEq)]
 pub enum What {
+    /// The notification that has come up by the clock.
+    Note,
+    /// How many there are from the same program, next to it.
+    Count,
     Island(Island),
     Home,
     Start,
@@ -235,6 +239,11 @@ pub enum Act {
     /// Show a thread of T3 Code.
     Agent(String),
     NoteDismiss(u32),
+    /// Press that button of the notification that has come up, or go where it can be answered.
+    NotePress(u32, usize),
+    NoteReply(u32),
+    /// Open the list of notifications.
+    Notes,
     NotesClear,
     /// The next language of the keyboard.
     Typing,
@@ -634,6 +643,14 @@ impl State {
         let app = self.apps.iter().find(|a| a.id == *id).or_else(|| self.apps.iter().filter(|a| under(&a.id)).max_by_key(|a| a.id.len()));
         app.or_else(|| self.apps.iter().find(|a| !name.is_empty() && a.name == *name)).map_or(id, |a| &a.id).clone()
     }
+    /// The notification that is up by the clock.
+    pub fn card(&self) -> Option<&Toast> {
+        self.toast.as_ref().filter(|t| self.cfg.alerts.cards && t.until > Instant::now())
+    }
+    /// How many there are from the same program.
+    pub fn stacked(&self) -> usize {
+        self.card().filter(|t| !t.note.aumid.is_empty()).map_or(0, |t| self.notes.iter().filter(|n| n.aumid == t.note.aumid).count())
+    }
     /// The app the song comes from. Some programs only give the name of their file.
     pub fn player(&self) -> Option<String> {
         let from = &self.track.as_ref()?.app;
@@ -718,7 +735,7 @@ impl State {
     }
     pub fn pill(&self) -> Pill {
         let now = Instant::now();
-        let toast = self.toast.as_ref().map(|t| t.until).filter(|t| *t > now);
+        let toast = self.toast.as_ref().map(|t| t.until).filter(|t| *t > now && !self.cfg.alerts.cards);
         let shot = self.shot.map(|s| s.until).filter(|t| *t > now && !self.presenting());
         if self.volume_until.is_some_and(|t| t > now) {
             Pill::Volume

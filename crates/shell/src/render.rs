@@ -275,6 +275,15 @@ fn pick(st: &mut State, name: &str) -> Option<Vec<What>> {
                 }
                 let soon = Instant::now() + Duration::from_secs(60);
                 match mode {
+                    "card" => {
+                        use smooth_core::toast::{Button, Offers};
+                        st.cfg.alerts.cards = true;
+                        let mut n = st.notes.first().cloned()?;
+                        (n.told, n.offers) =
+                            (Some(Default::default()), Offers { reply: true, buttons: vec![Button { label: "Marcar como lida".into(), press: Default::default() }], ..Default::default() });
+                        st.toast = Some(Toast { note: n, until: Instant::now() + Duration::from_millis(4500), to: To::Sender });
+                        return Some(vec![What::Note, What::Count]);
+                    }
                     "toast" => st.toast = st.notes.first().map(|n| Toast { note: n.clone(), until: soon, to: To::Sender }),
                     "agent" => st.agents = Some(vec![agent("Dark theme for the settings", Phase::Question)]),
                     "agents" => st.agents = Some(vec![agent("Dark theme for the settings", Phase::Working), agent("Release notes", Phase::Working)]),
@@ -390,6 +399,9 @@ pub fn view(p: &mut Painter, st: &State, ctx: Ctx, w: &What, r: Rect) -> Out {
                 let h = r.h * [0.45, 0.8, 1.0, 0.6, 0.3][i];
                 p.fill(rect(r.x + i as f32 * 5.6, r.cy() - h / 2.0, 3.4, h), 1.7, c);
             }
+        }
+        if let Some(d) = out.dial {
+            p.ring(d.r.cx(), d.r.cy(), (d.r.w - Countdown::LINE) / 2.0, Countdown::LINE, d.share(), st.pal.text, Color::BLACK.alpha(0.0));
         }
         if let Some((r, t, s)) = &out.marquee {
             p.text(t, *r, *s);
@@ -647,8 +659,17 @@ fn demo(dark: bool, wall: Option<&str>, accent: Option<Color>) -> State {
         .map(|p| os::stats::Process { exe: format!(r"C:\Windows\{}.exe", p.0), cpu: p.1, memory: p.2 << 20 })
         .collect();
     let utc = os::util::now();
-    let note =
-        |id, app: &str, aumid: &str, title: &str, body: &str, ago| os::notify::Note { id, app: app.into(), aumid: aumid.into(), title: title.into(), body: body.into(), at: utc - ago, face: None };
+    let note = |id, app: &str, aumid: &str, title: &str, body: &str, ago| os::notify::Note {
+        id,
+        app: app.into(),
+        aumid: aumid.into(),
+        title: title.into(),
+        body: body.into(),
+        at: utc - ago,
+        face: None,
+        offers: Default::default(),
+        told: None,
+    };
     st.notes = vec![
         note(1, "E-mail", "MSEdge", "Léo Martins", "Tudo certo para amanhã? Posso levar as fotos impressas.", 240),
         note(2, "Calendário", "Microsoft.WindowsNotepad_8wekyb3d8bbwe!App", "Reunião de projeto", "Começa em 15 minutos na sala pequena", 3000),

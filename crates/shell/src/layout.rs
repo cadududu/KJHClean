@@ -1,7 +1,7 @@
 //! Where the islands of one screen go.
 use crate::state::State;
 use crate::ui::Ctx;
-use crate::views::bar;
+use crate::views::{bar, note};
 use smooth_compose::painter::Shared;
 use smooth_compose::Finish;
 use smooth_core::config::{Along, Edge, Glass, Island, Style};
@@ -233,6 +233,16 @@ pub fn above(st: &State, ctx: Ctx, from: Rect, s: (f32, f32), gap: f32) -> Rect 
     let bottom = ctx.h - bar;
     let y = if st.cfg.bar.edge == Edge::Bottom { from.y.min(bottom + 3.0) - gap - s.1 } else { from.bottom().max(bar - 3.0) + gap };
     rect(x, y.clamp(MARGIN, (ctx.h - s.1 - MARGIN).max(MARGIN)), s.0, s.1)
+}
+/// The places of a notification next to `from`, and of the number beside it. Both move together.
+pub fn note(st: &State, sh: &Shared, ctx: Ctx, from: Rect) -> Option<(Rect, Option<Rect>)> {
+    st.card()?;
+    let (s, n) = (note::size(st, sh), note::count_size(st, sh));
+    let beside = if st.stacked() == 0 { 0.0 } else { n.0 + note::COUNT_GAP };
+    let all = above(st, ctx, from, (s.0 + beside, s.1), 10.0);
+    // On the side of the bar.
+    let y = if st.cfg.bar.edge == Edge::Top { all.y } else { all.bottom() - n.1 };
+    Some((rect(all.x, all.y, s.0, s.1), (beside > 0.0).then(|| rect(all.right() - n.0, y, n.0, n.1))))
 }
 /// A menu at a point: beside the pointer, or next to the bar, never off the screen.
 pub fn at(st: &State, ctx: Ctx, x: f32, y: f32, s: (f32, f32)) -> Rect {
@@ -521,6 +531,46 @@ mod tests {
                             assert_eq!(plates(&st, ctx, &v).len(), if style == Style::Strip { 3 } else { 0 }, "{here}");
                         }
                     }
+                }
+            }
+        }
+    }
+    #[test]
+    fn a_notification_comes_up_by_the_clock() {
+        use crate::state::{Pill, To, Toast};
+        let sh = shared();
+        for (w, h) in [(1920.0, 1080.0), (1366.0, 768.0), (1080.0, 1920.0)] {
+            for edge in [Edge::Bottom, Edge::Top, Edge::Left, Edge::Right] {
+                for body in [String::new(), "word ".repeat(60)] {
+                    let (mut ctx, mut st) = screen(w, h);
+                    st.cfg.bar.edge = edge;
+                    let one = |id| smooth_platform::notify::Note {
+                        id,
+                        app: "Chat".into(),
+                        aumid: "chat".into(),
+                        title: "Maya".into(),
+                        body: body.clone(),
+                        at: 0,
+                        face: None,
+                        offers: Default::default(),
+                        told: None,
+                    };
+                    let rest = islands(&st, &sh, &mut ctx, None);
+                    st.notes = vec![one(1), one(2)];
+                    st.toast = Some(Toast { note: one(2), until: std::time::Instant::now() + std::time::Duration::from_secs(60), to: To::Sender });
+                    assert_eq!(islands(&st, &sh, &mut ctx, None), rest, "the bar stays as it is");
+                    let clock = rest.iter().find(|i| i.0 == Island::Status).unwrap().1;
+                    let (r, n) = note(&st, &sh, ctx, clock).unwrap();
+                    let n = n.unwrap();
+                    let here = format!("{edge:?} on {w}x{h}: {r:?} {n:?}");
+                    assert!(n.x > r.right() && n.y >= r.y && n.bottom() <= r.bottom(), "{here}");
+                    for r in [r, n] {
+                        assert!(r.x >= MARGIN && r.right() <= w - MARGIN && r.y >= MARGIN && r.bottom() <= h - MARGIN, "{here}");
+                        assert!(rest.iter().all(|(_, i)| i.right() <= r.x || i.x >= r.right() || i.bottom() <= r.y || i.y >= r.bottom()), "{here} covers {rest:?}");
+                    }
+                    // As it was before.
+                    st.cfg.alerts.cards = false;
+                    assert!(st.pill() == Pill::Toast && note(&st, &sh, ctx, clock).is_none(), "{here}");
                 }
             }
         }

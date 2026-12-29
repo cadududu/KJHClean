@@ -1,5 +1,18 @@
 # Mudanças
 
+## KJH Clean (próxima versão)
+
+### Novo
+
+- **As notificações aparecem perto do relógio.** Cada uma sobe em um cartão próprio, com o ícone grande, o nome do aplicativo e o texto, e some sozinha. A
+  pílula continua livre para a música e o timer.
+- **Botões na notificação.** Aparecem os botões do próprio aplicativo, como *Marcar como lida*, quando ele deixa outro programa usá-los. *Responder* abre a
+  conversa no aplicativo. Sem botões próprios, aparece *Abrir*.
+- **Tempo que falta e contador.** Um anel em volta do X mostra quanto falta para ela sumir, e o tempo não acaba com o mouse em cima. Ao lado, um contador
+  mostra quantas notificações há daquele aplicativo.
+- Para voltar ao de antes: *Configurações → Notificações → Onde → Na pílula*.
+- Tudo é lido no seu PC, na lista que o Windows já guarda. Nada é gravado nem enviado.
+
 ## KJH Clean 0.5.35
 
 ### Novo

@@ -180,6 +180,24 @@ impl Bins {
     }
 }
 
+/// A ring around something that goes away by itself.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Countdown {
+    pub r: Rect,
+    pub until: std::time::Instant,
+    /// How long a full ring lasts.
+    pub whole: std::time::Duration,
+}
+impl Countdown {
+    pub const LINE: f32 = 2.5;
+    pub fn left(&self) -> std::time::Duration {
+        self.until.saturating_duration_since(std::time::Instant::now())
+    }
+    pub fn share(&self) -> f32 {
+        (self.left().as_secs_f32() / self.whole.as_secs_f32().max(0.001)).clamp(0.0, 1.0)
+    }
+}
+
 /// Everything a view declares besides what it paints.
 #[derive(Default, Clone)]
 pub struct Out {
@@ -192,6 +210,7 @@ pub struct Out {
     pub ring: Option<(Rect, f32)>,
     pub sprites: Vec<Sprite>,
     pub wave: Option<(Rect, Color)>,
+    pub dial: Option<Countdown>,
     pub thumbs: Vec<(isize, Rect)>,
     /// Text too long for its place: it scrolls by.
     pub marquee: Option<(Rect, String, TextStyle)>,

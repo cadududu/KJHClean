@@ -1,10 +1,10 @@
 //! A piece of glass together with what is in it. Painting happens only here; everything that
 //! moves is handed to the compositor.
 use crate::state::{Field, State, What};
-use crate::ui::{draw_sprite, Ctx, Drawn, Out, Spot, Sprite, Ui};
+use crate::ui::{draw_sprite, Countdown, Ctx, Drawn, Out, Spot, Sprite, Ui};
 use crate::views;
 use smooth_compose::glass::{fade, go, scale, zoom};
-use smooth_compose::parts::{glide, soft_edges, Caret, Frame, Lens, Marquee, Wave};
+use smooth_compose::parts::{glide, soft_edges, Caret, Dial, Frame, Lens, Marquee, Wave};
 use smooth_compose::play;
 use smooth_compose::{Gfx, Glass, GlassStyle, Layer, Shape};
 use smooth_core::color::Color;
@@ -237,6 +237,7 @@ pub struct Page {
     focus: Option<Frame>,
     caret: Option<Caret>,
     wave: Option<(Rect, Color, Wave)>,
+    dial: Option<(Countdown, Dial)>,
     marquee: Option<(Rect, String, Marquee)>,
     sprites: HashMap<String, Live>,
     /// On their way out: from where to take them, and when.
@@ -266,6 +267,7 @@ impl Page {
             focus: None,
             caret: None,
             wave: None,
+            dial: None,
             marquee: None,
             sprites: HashMap::new(),
             gone: vec![],
@@ -394,6 +396,16 @@ impl Page {
                 if let Some(w) = self.wave.take() {
                     self.drop_part(&w.2.visual);
                 }
+            }
+        }
+        if self.dial.as_ref().map(|d| d.0) != self.out.dial {
+            if let Some(d) = self.dial.take() {
+                self.drop_part(&d.1.visual);
+            }
+            if let Some(o) = self.out.dial {
+                let d = Dial::new(cx.gfx, px(o.r, k), Countdown::LINE * k, o.share(), o.left(), pal.text)?;
+                kids.InsertAtTop(&d.visual)?;
+                self.dial = Some((o, d));
             }
         }
         match self.out.marquee.clone() {

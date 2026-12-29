@@ -58,6 +58,7 @@ O programa ainda não tem assinatura digital, então o Windows pode avisar na pr
 - **Ilhas do tamanho que você quiser**: puxe a borda de uma ilha na própria barra para mostrar mais ou menos.
 - **Música sem abrir nada**: pare o mouse na música da barra para voltar, pausar ou pular.
 - **Volume de um aplicativo só**: gire a roda do mouse sobre ele na barra. Vem desligado; ligue em *Configurações → Barra*.
+- **Notificações perto do relógio**: um cartão com os botões do aplicativo, o tempo que falta e quantas há. Se preferir na pílula, troque em *Configurações → Notificações*.
 - **Modo apresentação**: um clique nas configurações rápidas esconde notificações, itens copiados e prévias enquanto você mostra a tela.
 - **Barra em qualquer lado da tela**: embaixo, em cima, na esquerda ou na direita.
 - **Pastas na barra**: arraste um aplicativo sobre outro e segure um instante, como no celular. Clique para abrir, digite para renomear

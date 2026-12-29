@@ -531,6 +531,25 @@ foreach ($t in @{ Tema = 'dark'; Cor = '#000000'; De = 0; A = 12 }, @{ Tema = 'l
     Ver "a cor do vidro $($t.Cor) aparece na barra" { $b = Brilho $cor; $b -ge $t.De -and $b -le $t.A } { "brilho $(Brilho $cor)" }
     Start-Process $Programa '--quit' -Wait
 }
+# Uma notificação sobe perto do relógio, avisa quanto falta e some.
+Abrir "`n[alerts]`nseconds = 20`n"
+Add-Type -AssemblyName System.Drawing
+$icone = New-Object Windows.Forms.NotifyIcon -Property @{ Icon = [Drawing.SystemIcons]::Information; Visible = $true; Text = 'Teste' }
+Start-Sleep 2
+$icone.ShowBalloonTip(5000, 'Maya', 'Vamos almoçar às 12:30?', 'Info')
+Ver 'a notificação aparece' { Achar '^(Dismiss|Dispensar)' } { (Partes).Nome -join '; ' }
+Ver 'ela fica acima da barra' { (Achar '^(Dismiss|Dispensar)').R.Bottom -lt $tela.Height - 60 } { "$((Achar '^(Dismiss|Dispensar)').R)" }
+# PROVISORIO
+function Foto($nome) {
+    $b = New-Object Drawing.Bitmap $tela.Width, 300; $g = [Drawing.Graphics]::FromImage($b); $g.CopyFromScreen(0, $tela.Height - 300, 0, 0, $b.Size); $g.Dispose()
+    New-Item "$env:RUNNER_TEMP\fotos" -ItemType Directory -Force | Out-Null; $b.Save("$env:RUNNER_TEMP\fotos\$nome.png"); $b.Dispose()
+}
+Start-Sleep 1; Foto 'viva-1'; Start-Sleep 7; Foto 'viva-2'
+# FIM
+ClicarEm '^(Dismiss|Dispensar)'
+Ver 'o X tira a notificação' { -not (Achar '^(Dismiss|Dispensar)') } { (Partes).Nome -join '; ' }
+$icone.Dispose()
+Start-Process $Programa '--quit' -Wait
 if ($falhas) { throw "$($falhas -join ' | ')" }
 $janela | Stop-Process -Force -ErrorAction SilentlyContinue
 $global:LASTEXITCODE = 0

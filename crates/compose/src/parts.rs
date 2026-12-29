@@ -184,6 +184,39 @@ impl Wave {
     }
 }
 
+/// A ring that empties by itself while time runs out, clockwise from the top.
+pub struct Dial {
+    pub visual: ShapeVisual,
+}
+impl Dial {
+    /// `share` of it is full now, and nothing after `left`.
+    pub fn new(gfx: &Gfx, r: Rect, line: f32, share: f32, left: Duration, col: Color) -> Result<Dial> {
+        let c = &gfx.compositor;
+        let visual = c.CreateShapeVisual()?;
+        visual.SetSize(v2(r.w, r.h))?;
+        visual.SetOffset(v3(r.x, r.y))?;
+        let mid = v2(r.w / 2.0, r.h / 2.0);
+        let geo = c.CreateEllipseGeometry()?;
+        geo.SetCenter(mid)?;
+        geo.SetRadius(v2((r.w - line) / 2.0, (r.h - line) / 2.0))?;
+        let shape = c.CreateSpriteShapeWithGeometry(&geo)?;
+        shape.SetStrokeThickness(line)?;
+        shape.SetStrokeBrush(&c.CreateColorBrushWithColor(ui_color(col))?)?;
+        shape.SetStrokeStartCap(CompositionStrokeCap::Round)?;
+        shape.SetStrokeEndCap(CompositionStrokeCap::Round)?;
+        // An ellipse begins on the right.
+        shape.SetCenterPoint(mid)?;
+        shape.SetRotationAngleInDegrees(-90.0)?;
+        visual.Shapes()?.Append(&shape)?;
+        let a = c.CreateScalarKeyFrameAnimation()?;
+        a.InsertKeyFrame(0.0, share.clamp(0.0, 1.0))?;
+        a.InsertKeyFrameWithEasingFunction(1.0, 0.0, &c.CreateLinearEasingFunction()?)?;
+        a.SetDuration(span(left.max(Duration::from_millis(1))))?;
+        geo.StartAnimation(h!("TrimEnd"), &a)?;
+        Ok(Dial { visual })
+    }
+}
+
 /// A line of text too long for its place, passing by with soft edges.
 pub struct Marquee {
     pub visual: SpriteVisual,
