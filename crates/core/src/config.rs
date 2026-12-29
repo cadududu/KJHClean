@@ -80,6 +80,10 @@ choice!(
     Style { Islands, Strip, Bare, Classic, Line }
 );
 choice!(
+    /// How the first page of Quick settings is drawn: in thin lines, or with the tiles it had up to 0.5.38.
+    QuickLook { Lines, Before }
+);
+choice!(
     /// The corners of all glass.
     Corners { Round, Soft, Sharp }
 );
@@ -228,6 +232,8 @@ pub enum Island {
     Battery,
     Volume,
     Weather,
+    /// The call in Discord and the like, while there is one.
+    Call,
 }
 
 impl Island {
@@ -248,6 +254,7 @@ impl Island {
         Island::Todo,
         Island::Timer,
         Island::Clocks,
+        Island::Call,
         Island::Volume,
         Island::Weather,
         Island::Battery,
@@ -395,6 +402,8 @@ pub struct Bar {
     /// Only while the bar never hides.
     pub reserve_space: bool,
     pub magnify: bool,
+    /// The icons are mirrored under themselves, on a bar that lies.
+    pub reflect: bool,
     /// The wheel over an app changes how loud that app is.
     pub wheel: bool,
     pub labels: bool,
@@ -411,7 +420,16 @@ pub struct Bar {
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Home {
+    /// All of it stands next to Quick settings, in the menu of the clock, instead of opening from the pill.
+    pub joined: bool,
+    /// The timer there too, even while none is running.
+    pub joined_timer: bool,
+    pub quick: QuickLook,
     pub media: bool,
+    /// A click on the song opens a card with its cover instead of the whole panel.
+    pub player: bool,
+    /// The cover fills that whole card, behind the words and the buttons.
+    pub backdrop: bool,
     pub timer: bool,
     pub stash: bool,
     pub todo: bool,
@@ -595,6 +613,7 @@ impl Default for Bar {
             hide: Hide::Never,
             reserve_space: true,
             magnify: true,
+            reflect: false,
             wheel: false,
             labels: true,
             pins: None,
@@ -608,7 +627,21 @@ impl Default for Bar {
 }
 impl Default for Home {
     fn default() -> Self {
-        Self { media: true, timer: true, stash: true, todo: true, notifications: true, calendar: true, lyrics: false, focus_minutes: 25 }
+        Self {
+            joined: true,
+            joined_timer: false,
+            quick: QuickLook::Lines,
+            media: true,
+            player: true,
+            backdrop: false,
+            timer: true,
+            stash: true,
+            todo: true,
+            notifications: true,
+            calendar: true,
+            lyrics: false,
+            focus_minutes: 25,
+        }
     }
 }
 impl Default for WeatherCfg {

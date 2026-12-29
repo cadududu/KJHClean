@@ -11,7 +11,7 @@ use smooth_core::removal::Remove;
 use smooth_core::stash::StashKind;
 use smooth_core::store::{OwnEvent, Todo};
 use smooth_core::{quickadd, Rect};
-use smooth_platform::{apps, audio, clipboard, media, net, notify, power, taskbar, tray, util, wallpaper, wins};
+use smooth_platform::{apps, audio, clipboard, media, net, notify, power, taskbar, tray, util, voice, wallpaper, wins};
 use std::time::{Duration, Instant};
 
 /// Where an action was started.
@@ -195,15 +195,20 @@ impl App {
                 }
             }
             Act::Update => self.update_now(),
+            Act::CallMic(off) => {
+                let _ = self.to.voice.send(voice::Cmd::Mic(off));
+            }
+            Act::CallSound(off) => {
+                let _ = self.to.voice.send(voice::Cmd::Sound(off));
+            }
+            Act::Caller => {
+                if let Some(id) = self.st.caller() {
+                    self.show_app(id);
+                }
+            }
             Act::Player => {
-                let Some(id) = self.st.player() else { return };
-                // Always to the front: unlike on the bar, a second click does not mean "away with it".
-                match self.windows_of(&id).first().copied() {
-                    Some(h) => {
-                        self.close(false);
-                        wins::activate(h);
-                    }
-                    None => self.launch(id, false),
+                if let Some(id) = self.st.player() {
+                    self.show_app(id);
                 }
             }
             Act::Media(c) => {
@@ -551,6 +556,16 @@ impl App {
                 self.poke(id, Poke::Hop(STEP));
                 wins::activate(first);
             }
+        }
+    }
+    /// Always to the front: unlike on the bar, a second click does not mean "away with it".
+    fn show_app(&mut self, id: String) {
+        match self.windows_of(&id).first().copied() {
+            Some(h) => {
+                self.close(false);
+                wins::activate(h);
+            }
+            None => self.launch(id, false),
         }
     }
     fn launch(&mut self, id: String, admin: bool) {

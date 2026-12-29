@@ -3,7 +3,9 @@ pub mod bar;
 pub mod clips;
 pub mod home;
 pub mod menu;
+pub mod music;
 pub mod quick;
+mod quick_before;
 pub mod settings;
 pub mod sky;
 pub mod start;
@@ -42,6 +44,7 @@ pub mod topic {
     pub const VIEW: u32 = 1 << 22;
     pub const SECONDS: u32 = 1 << 23;
     pub const KEYS: u32 = 1 << 24;
+    pub const CALL: u32 = 1 << 25;
     pub const ALL: u32 = u32::MAX;
 }
 
@@ -50,6 +53,7 @@ pub fn title(st: &State, w: &What) -> String {
     use smooth_core::i18n::tr;
     match w {
         What::Home => tr("Home").into(),
+        What::Music => tr("Music").into(),
         What::Start => tr("Start").into(),
         What::Code => tr("Login code").into(),
         What::Clips => tr("Clipboard").into(),
@@ -88,16 +92,20 @@ pub fn topics(w: &What) -> u32 {
         What::Island(I::Timer) => TIMER,
         What::Island(I::Clocks) | What::Widget(I::Clocks) => CLOCK | VIEW,
         What::Island(I::Battery) => POWER,
+        What::Island(I::Call) => CALL | ICONS,
         What::Island(I::Volume) => SOUND,
         What::Island(I::Weather) => WEATHER | VIEW,
         What::Island(I::Custom) | What::Widget(I::Custom) => VIEW,
         What::Widget(_) => VIEW,
         What::Home => SECONDS | MEDIA | TIMER | NOTES | ICONS | AGENDA | CLOCK | LISTS | EDIT | VIEW,
+        What::Music => SECONDS | MEDIA | SOUND | ICONS | VIEW,
         What::Start => SEARCH | ICONS | APPS | EDIT | VIEW,
         What::Code => PILL | VIEW,
         What::Clips => LISTS | ICONS | EDIT | VIEW | CLOCK,
         What::Shot => PILL | LISTS | ICONS | VIEW,
         What::Switcher => VIEW | ICONS | EDIT,
+        // Home may be a part of it.
+        What::Quick(Quick::Main) => SOUND | NET | POWER | TRAY | PRIVACY | topics(&What::Home),
         What::Quick(_) => SOUND | NET | POWER | TRAY | ICONS | VIEW | EDIT | TIMER,
         What::Weather => WEATHER,
         What::Windows(_) | What::Carried(_) => APPS | ICONS,
@@ -150,6 +158,7 @@ pub fn key(st: &State, w: &What) -> Key {
         ),
         What::Island(i) => (format!("{i:?}"), String::new()),
         What::Home => ("home".into(), format!("{:?}", st.tab)),
+        What::Quick(Quick::Main) => ("quick".into(), format!("{:?}", st.tab)),
         What::Clips => ("clips".into(), format!("{:?}", st.sort)),
         // The results are chrome, not a list, and the panel changes size: a page change.
         What::Start => (format!("start{}", st.draft(Field::Search).is_empty()), String::new()),
@@ -165,6 +174,7 @@ pub fn size(st: &State, sh: &Shared, ctx: Ctx, w: &What) -> (f32, f32) {
     match w {
         What::Island(i) => bar::size(st, sh, ctx, *i),
         What::Home => home::size(st, ctx),
+        What::Music => music::size(st, ctx),
         What::Start => start::size(st, ctx),
         What::Code => bar::CODE_SIZE,
         What::Clips => clips::size(ctx),
@@ -206,6 +216,7 @@ pub fn draw(ui: &mut Ui, w: &What) {
     match w {
         What::Island(i) => bar::draw(ui, *i),
         What::Home => home::draw(ui),
+        What::Music => music::draw(ui),
         What::Start => start::draw(ui),
         What::Code => bar::code(ui),
         What::Clips => clips::draw(ui),
@@ -262,5 +273,20 @@ mod tests {
         assert_eq!(change(&clips, &key(&st, &What::Clips)), Change::Content);
         assert_eq!(change(&key(&st, &What::Quick(Quick::Main)), &key(&st, &What::Quick(Quick::Wifi))), Change::Page);
         assert_eq!(change(&home, &key(&st, &What::Settings(Page::General))), Change::Page);
+    }
+    #[test]
+    fn home_stands_next_to_quick_settings_where_there_is_room() {
+        let look = smooth_platform::util::SystemLook { dark: true, transparency: true, animations: true, h24: true };
+        let mut st = State::new(Default::default(), look);
+        let ctx = |w| Ctx { apps: 10, monitor: 1, other: false, w, h: 1080.0 };
+        let wide = |st: &State, w| quick::size(st, ctx(w), Quick::Main).0;
+        assert_eq!((wide(&st, 1920.0), wide(&st, 1366.0), wide(&st, 720.0)), (quick::BOTH, quick::BOTH, quick::W));
+        // The way it was before.
+        st.cfg.home.joined = false;
+        assert_eq!(wide(&st, 1920.0), quick::W);
+        // Nothing to show there.
+        st.cfg.home.joined = true;
+        (st.cfg.home.stash, st.cfg.home.todo, st.cfg.home.notifications, st.cfg.home.calendar) = (false, false, false, false);
+        assert_eq!(wide(&st, 1920.0), quick::W);
     }
 }

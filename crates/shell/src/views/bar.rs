@@ -28,6 +28,15 @@ pub fn thick(st: &State) -> f32 {
 fn icon(st: &State) -> f32 {
     (height(st) * 0.65).round()
 }
+/// How far the pictures move up to make room for their mirror image, and how much of it is seen.
+fn mirror(st: &State) -> (f32, f32) {
+    if !st.cfg.bar.reflect || st.cfg.bar.edge.upright() {
+        return (0.0, 0.0);
+    }
+    let free = (height(st) - icon(st)) / 2.0;
+    let up = (free * 0.45).round();
+    (up, (free + up) / icon(st))
+}
 pub fn slot(st: &State) -> f32 {
     st.cfg.bar.spacing.slot() + icon(st) - 26.0
 }
@@ -158,6 +167,7 @@ fn detail(st: &State, i: Island) -> String {
         Island::Clocks => st.cfg.bar.clocks.iter().filter_map(|k| Some(format!("{}: {}", tr(k.zone().0), st.clock(minutes(there(st, *k)?))))).collect::<Vec<_>>().join(", "),
         Island::Battery => st.battery.as_ref().map_or(String::new(), |b| format!("{}%", b.percent)),
         Island::Volume => percent(st.sound.volume),
+        Island::Call => st.caller().map_or(String::new(), |a| format!("{}, {}", st.app_name(&a), countdown(st.talked()))),
         Island::Weather => st.weather.as_ref().map_or(String::new(), |w| {
             let all = [Part::Sky, Part::Feels, Part::Range, Part::Rain, Part::Wind, Part::Humidity];
             format!("{}, {}", degrees(st, w.temp), all.into_iter().filter_map(|p| part(st, w, p)).collect::<Vec<_>>().join(", "))
@@ -171,6 +181,7 @@ pub fn present(st: &State, i: Island) -> bool {
     match i {
         Island::Tray => !st.background().is_empty(),
         Island::Battery => st.battery.is_some(),
+        Island::Call => st.call.is_some(),
         _ => true,
     }
 }
@@ -212,7 +223,7 @@ fn whole(st: &State, i: Island) -> Option<(String, Act)> {
                     Act::Toggle(What::Quick(Quick::Bluetooth)),
                 )
             }
-            Pill::Media => (st.track.as_ref().map(|t| format!("{} – {}", t.title, t.artist))?, Act::Toggle(What::Home)),
+            Pill::Media => (st.track.as_ref().map(|t| format!("{} – {}", t.title, t.artist))?, Act::Toggle(if st.cfg.home.player { What::Music } else { What::Home })),
             _ => (tr("Home").to_string(), Act::Toggle(What::Home)),
         }),
         Island::Memory => w("Memory"),
@@ -234,6 +245,7 @@ fn whole(st: &State, i: Island) -> Option<(String, Act)> {
         }),
         Island::Battery => Some((tr("Battery").into(), Act::Toggle(What::Quick(Quick::Power)))),
         Island::Volume => Some((tr("Volume").into(), Act::Toggle(What::Quick(Quick::Sound)))),
+        Island::Call => Some((tr("Go to the call").into(), Act::Caller)),
         // Without a town there is nothing to open but the place to choose one.
         Island::Weather if st.cfg.weather.town.is_none() => Some((tr("Choose your town").into(), Act::Open(What::Settings(Page::Weather)))),
         Island::Weather => Some((tr("Weather").into(), if st.weather.is_some() { Act::Toggle(What::Weather) } else { Act::Open(What::Settings(Page::Weather)) })),
@@ -476,6 +488,32 @@ fn island(f: &mut Flow, st: &State, ctx: Ctx, i: Island) {
                 });
             }
             f.gap(8.0);
+            return;
+        }
+        Island::Call => {
+            let (Some(k), Some(app)) = (&st.call, st.caller()) else { return };
+            f.gap(9.0);
+            f.add(22.0, |ui, r| ui.picture(&IconRef::App(app), r.center(22.0, 22.0)));
+            if small == 0 {
+                let secs = st.talked();
+                f.gap(if f.down { 3.0 } else { 8.0 });
+                f.sized(&countdown(secs), if secs < 3600 { "88:88" } else { "8:88:88" }, 13.0, 600, c.good);
+            }
+            f.gap(if f.down { 3.0 } else { 8.0 });
+            let mic = if k.mic_off { (g::MIC_OFF, tr("Turn the microphone on")) } else { (g::MIC, tr("Turn the microphone off")) };
+            let sound = if k.sound_off { (g::MUTE, tr("Turn the sound of the call on")) } else { (g::HEADPHONES, tr("Turn the sound of the call off")) };
+            for ((glyph, label), off, act) in [(mic, k.mic_off, Act::CallMic(!k.mic_off)), (sound, k.sound_off, Act::CallSound(!k.sound_off))] {
+                f.add(30.0, |ui, r| {
+                    let r = r.center(28.0, 28.0);
+                    ui.p.fill(r, 14.0, if off { c.bad } else { c.track });
+                    ui.p.icon(glyph, r, 14.0, if off { Color::WHITE } else { c.text });
+                    let s = ui.spot(r, label, 14.0, act);
+                    s.role = Role::Toggle(off);
+                    s.tip = Some(label.into());
+                });
+                f.gap(3.0);
+            }
+            f.gap(4.0);
             return;
         }
         _ => {}
@@ -806,10 +844,11 @@ fn apps(f: &mut Flow, st: &State, ctx: Ctx) {
     let c = f.c;
     let (slot, icon, high, round) = (slot(st), icon(st), height(st), st.cfg.look.corners.bar(11.0));
     let (edge, down) = (st.cfg.bar.edge, f.down);
+    let (up, mirror) = mirror(st);
     f.gap(END);
     f.add(slot, |ui, r| {
         let a = r.center(icon + 10.0, icon + 6.0);
-        ui.out.sprites.push(Sprite { key: START.into(), r: a.center(icon, icon), draw: start(st), magnify: true });
+        ui.out.sprites.push(Sprite { key: START.into(), r: a.center(icon, icon).offset(0.0, -up), draw: start(st), magnify: true, mirror });
         let s = ui.spot(a, tr("Start"), round, Act::Toggle(What::Start));
         s.alt = Act::Open(What::Menu(Menu::Power));
         s.pic = Some(START.into());
@@ -832,8 +871,8 @@ fn apps(f: &mut Flow, st: &State, ctx: Ctx) {
             s.tip = Some(name);
             s.drag = Some(e.id().into());
             s.pic = s.drag.clone();
-            let icon = rect(r.cx() - icon / 2.0, r.cy() - icon / 2.0 - 1.0, icon, icon);
-            ui.out.sprites.push(Sprite { key: e.id().into(), r: icon, draw: drawn(st, e), magnify: true });
+            let icon = rect(r.cx() - icon / 2.0, r.cy() - icon / 2.0 - 1.0 - up, icon, icon);
+            ui.out.sprites.push(Sprite { key: e.id().into(), r: icon, draw: drawn(st, e), magnify: true, mirror });
             if windows > 0 {
                 let w = if on {
                     16.0
@@ -855,7 +894,7 @@ fn apps(f: &mut Flow, st: &State, ctx: Ctx) {
                     Edge::Right if down => rect(r.w - 6.0, r.cy() - w / 2.0 - 1.0, 3.4, w),
                     _ => rect(r.cx() - w / 2.0, r.bottom() - 6.0, w, 3.4),
                 };
-                ui.out.sprites.push(Sprite { key: format!("dot:{}", e.id()), r, draw: Drawn::Dot(col), magnify: false });
+                ui.out.sprites.push(Sprite { key: format!("dot:{}", e.id()), r, draw: Drawn::Dot(col), magnify: false, mirror: 0.0 });
             }
         });
     }
@@ -1234,10 +1273,57 @@ pub fn code(ui: &mut Ui) {
 
 #[cfg(test)]
 mod tests {
+    use super::*;
+    #[test]
+    fn the_mirror_stays_on_its_island() {
+        let look = smooth_platform::util::SystemLook { dark: true, transparency: true, animations: true, h24: true };
+        let mut st = State::new(Default::default(), look);
+        assert_eq!(mirror(&st), (0.0, 0.0));
+        st.cfg.bar.reflect = true;
+        for thick in [40.0, 46.0, 64.0] {
+            st.cfg.bar.thick = thick;
+            let ((up, share), free) = (mirror(&st), (height(&st) - icon(&st)) / 2.0);
+            assert!(up > 0.0 && up < free - 1.0, "{up} of {free}");
+            assert!(share > 0.3 && share < 0.6 && (share * icon(&st) - free - up).abs() < 0.01, "{share}");
+        }
+        st.cfg.bar.edge = Edge::Left;
+        assert_eq!(mirror(&st), (0.0, 0.0));
+    }
+    #[test]
+    fn a_click_on_the_song_opens_what_was_chosen() {
+        let mut st = State::new(Default::default(), smooth_platform::util::SystemLook { dark: true, transparency: true, animations: true, h24: true });
+        let opens = |st: &State| match whole(st, Island::Pill) {
+            Some((_, Act::Toggle(w))) => w,
+            _ => panic!("the pill opens nothing"),
+        };
+        st.track = Some(smooth_platform::media::Track {
+            app: String::new(),
+            title: "A song".into(),
+            artist: String::new(),
+            cover: None,
+            playing: true,
+            position: 0.0,
+            duration: 0.0,
+            at: std::time::Instant::now(),
+            can_next: false,
+            can_prev: false,
+            can_seek: false,
+            shuffle: None,
+            repeat: None,
+            sources: 1,
+        });
+        assert_eq!(opens(&st), What::Music);
+        st.cfg.home.player = false;
+        assert_eq!(opens(&st), What::Home, "as it was before");
+        st.cfg.home.player = true;
+        // Without a song there is no cover to show.
+        st.track = None;
+        assert_eq!(opens(&st), What::Home);
+    }
     #[test]
     fn codes_are_split_in_half() {
-        assert_eq!(super::spaced("482913"), "482 913");
-        assert_eq!(super::spaced("1234"), "1234");
-        assert_eq!(super::spaced("AB-12-CD"), "AB-12-CD");
+        assert_eq!(spaced("482913"), "482 913");
+        assert_eq!(spaced("1234"), "1234");
+        assert_eq!(spaced("AB-12-CD"), "AB-12-CD");
     }
 }

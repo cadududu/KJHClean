@@ -49,16 +49,23 @@ Tudo nesta lista foi feito aqui e não existia na versão do Smooth de onde part
 
 - **Dezesseis temas prontos**, e os seus podem ser salvos em arquivo e passados a outra pessoa.
 - **Vidro cristal e fosco liso**, cor própria para o vidro e um brilho que acompanha o mouse (vem desligado).
+- **Reflexo dos ícones**: cada ícone espelhado embaixo dele. Vem desligado; ligue em *Configurações → Barra*.
 - **Desfazer e refazer** em tudo o que você muda na aparência.
 
 **Música e som**
 
 - **Letra da música na barra**, no instante em que é cantada e com a cor da capa.
 - **Botões da música na barra**: pare o mouse nela para voltar, pausar ou pular.
+- **Cartão da música**: clique na música da barra para ver a capa grande, a posição, os botões e o volume. Prefere o painel completo?
+  Desligue em *Configurações → Pílula e painel*. Lá também dá para usar a capa como fundo do cartão inteiro.
 - **Volume de um aplicativo só**: gire a roda do mouse sobre ele na barra. Vem desligado; ligue em *Configurações → Barra*.
+- **Chamada na barra**: no Discord, TeamSpeak, Mumble ou Zoom, uma ilha mostra o tempo e desliga o microfone ou o som. Vem desligada;
+  coloque a ilha *Chamada* na barra em *Configurações → Ilhas*.
 
 **O dia a dia**
 
+- **Um menu só**: clique na hora para ver Wi-Fi, som, brilho, itens copiados, tarefas, notificações e calendário no mesmo lugar. Prefere
+  separado, ou o painel rápido antigo? Mude em *Configurações → Pílula e painel*.
 - **Sete idiomas novos**, além do inglês: português do Brasil, espanhol, francês, japonês, chinês simplificado, chinês tradicional e russo.
   No automático, segue o Windows. As traduções foram feitas com ajuda de IA: se algo soar estranho, avise.
 - **Códigos de login do seu e-mail**: conecte o Gmail e o código aparece na barra, pronto para copiar. Vem desligado; ligue em

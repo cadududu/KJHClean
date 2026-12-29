@@ -1,5 +1,6 @@
 ﻿# Usa o mouse de verdade na barra: arrasta as ilhas e clica no canto que mostra a área de trabalho.
-param([Parameter(Mandatory)][string]$Programa)
+# São duas partes independentes, para o GitHub rodar as duas ao mesmo tempo: 'uso' e 'visual'. Sem escolher, roda tudo.
+param([Parameter(Mandatory)][string]$Programa, [ValidateSet('tudo', 'uso', 'visual')][string]$Parte = 'tudo')
 $ErrorActionPreference = 'Stop'
 trap {
     Write-Host "::error::$($_.Exception.Message -replace "`r?`n", ' ')"
@@ -106,20 +107,28 @@ function Arrastar($de, $ate) {
     Start-Sleep 1
 }
 
+# A pílula é a mais alta.
+function Pilula { (Partes | Sort-Object { -$_.R.Height } | Select-Object -First 1).R }
+function Achar($nome) { Partes | Where-Object Nome -match $nome | Select-Object -First 1 }
+function ClicarEm($nome) { $r = (Achar $nome).R; [Mouse]::Ir([int]($r.X + $r.Width / 2), [int]($r.Y + $r.Height / 2)); Start-Sleep -Milliseconds 300; [Mouse]::Apertar($true); [Mouse]::Apertar($false); Start-Sleep 1 }
+[Mouse]::NaFrente() | Out-Null # Antes de medir a tela: é aqui que o teste passa a ver os pixels de verdade.
+$tela = [Windows.Forms.Screen]::PrimaryScreen.Bounds
+Add-Type 'using System; using System.Runtime.InteropServices; public static class Area { [StructLayout(LayoutKind.Sequential)] public struct R { public int l, t, r, b; } [DllImport("user32.dll")] static extern bool SystemParametersInfoW(uint a, uint n, out R r, uint f); public static R Livre() { R r; SystemParametersInfoW(48, 0, out r, 0); return r; } }'
+if (-not (Get-Process explorer -ErrorAction SilentlyContinue)) { Start-Process explorer.exe; Start-Sleep 5 }
 New-Item -ItemType Directory $env:KJH_HOME -Force | Out-Null
+
+# Primeira parte: arrastar, clicar, janelas em tela cheia, atalhos e configurações.
+if ($Parte -ne 'visual') {
 [IO.File]::WriteAllText("$env:KJH_HOME\config.toml", "[general]`nwelcomed = true`n[bar]`norder = [`"memory`", `"status`", `"pill`", `"apps`"]`n")
 $codigo = "Add-Type -AssemblyName System.Windows.Forms; [Windows.Forms.Application]::Run((New-Object Windows.Forms.Form -Property @{ Text = 'Teste Mouse' }))"
 $janela = Start-Process powershell -ArgumentList '-NoProfile', '-Command', "`"$codigo`"" -NoNewWindow -PassThru
 $p = Start-Process $Programa -PassThru
 Start-Sleep 10
 Partes | ForEach-Object { Write-Host "$($_.Nome): $($_.R)" }
-$tela = [Windows.Forms.Screen]::PrimaryScreen.Bounds
 
 $memoria = (Partes | Where-Object Nome -like 'Mem*' | Select-Object -First 1).R
 Arrastar $memoria ($tela.Width - 30)
 Conferir 'uma ilha vai para o fim da barra' { (Ordem) -eq 'status,pill,apps,memory' } { Ordem }
-# A pílula é a mais alta.
-function Pilula { (Partes | Sort-Object { -$_.R.Height } | Select-Object -First 1).R }
 $antes = Pilula
 $y = [int]($antes.Y + $antes.Height / 2)
 [Mouse]::Ir([int]$antes.Right - 4, $y); Start-Sleep -Milliseconds 300
@@ -131,7 +140,6 @@ Arrastar $pilula 30
 Conferir 'a pílula também pode ser arrastada' { (Ordem) -eq 'pill,status,apps,memory' } { Ordem }
 
 # As configurações abrem no meio e podem ser puxadas pelo topo, mas nunca para fora da tela.
-function Achar($nome) { Partes | Where-Object Nome -match $nome | Select-Object -First 1 }
 # Qualquer ilha fica menor quando a borda é puxada para dentro, e volta quando é puxada para fora.
 $antes = (Achar '^Mem').R
 function PuxarBorda($dx) {
@@ -273,7 +281,6 @@ $p = Start-Process $Programa -PassThru
 Conferir 'a barra abre para os atalhos' { [Mouse]::BarraVisivel() }
 Start-Sleep 5
 function CtrlAlt($v) { [Mouse]::Segurar(0xA2, $true); [Mouse]::Segurar(0xA4, $true); [Mouse]::Tecla($v); [Mouse]::Segurar(0xA4, $false); [Mouse]::Segurar(0xA2, $false) }
-function ClicarEm($nome) { $r = (Achar $nome).R; [Mouse]::Ir([int]($r.X + $r.Width / 2), [int]($r.Y + $r.Height / 2)); Start-Sleep -Milliseconds 300; [Mouse]::Apertar($true); [Mouse]::Apertar($false); Start-Sleep 1 }
 CtrlAlt 0x50
 Conferir 'um atalho do arquivo abre as configurações' { Achar '^(Shortcuts|Atalhos)$' } { (Partes).Nome -join '; ' }
 ClicarEm '^(Shortcuts|Atalhos)$'
@@ -366,7 +373,6 @@ Start-Process $Programa '--quit' -Wait
 $p = Start-Process $Programa -PassThru
 Start-Sleep 8
 Conferir 'a barra abre na esquerda' { [Mouse]::BarraVisivel() -and (Partes).Count -gt 3 }
-Add-Type 'using System; using System.Runtime.InteropServices; public static class Area { [StructLayout(LayoutKind.Sequential)] public struct R { public int l, t, r, b; } [DllImport("user32.dll")] static extern bool SystemParametersInfoW(uint a, uint n, out R r, uint f); public static R Livre() { R r; SystemParametersInfoW(48, 0, out r, 0); return r; } }'
 Conferir 'as janelas maximizadas deixam a esquerda livre' { $a = [Area]::Livre(); $a.l -gt 50 -and $a.l -lt 160 -and $a.b -eq $tela.Height } { $a = [Area]::Livre(); "$($a.l),$($a.t),$($a.r),$($a.b)" }
 $memoria = (Partes | Where-Object Nome -like 'Mem*' | Select-Object -First 1).R
 Conferir 'as ilhas ficam em pé' { $memoria.X -lt 30 -and $memoria.Width -lt 120 -and $memoria.Height -gt $memoria.Width } { "$memoria" }
@@ -375,7 +381,10 @@ $x = [int]($memoria.X + $memoria.Width / 2)
 [Mouse]::Apertar($true); [Mouse]::Ir($x, $tela.Height - 30); Start-Sleep -Milliseconds 400; [Mouse]::Apertar($false)
 Conferir 'uma ilha em pé vai para o fim da barra' { (Ordem) -eq 'status,pill,apps,memory' } { Ordem }
 Start-Process $Programa '--quit' -Wait
+}
 
+# Segunda parte: a luz e os estilos, medidos pelas cores na tela.
+if ($Parte -ne 'uso') {
 # A luz que segue o mouse: quanto ela custa, parada e em movimento, e se aparece e some.
 Add-Type 'using System; using System.Runtime.InteropServices; public static class Efeitos { [DllImport("user32.dll")] static extern bool SystemParametersInfoW(uint a, uint n, IntPtr v, uint f); public static void Ligar() { SystemParametersInfoW(0x1043, 0, (IntPtr)1, 0); } }'
 [Efeitos]::Ligar()
@@ -439,7 +448,7 @@ function Abrir($linhas, $visual = "theme = `"dark`"") {
 Conferir 'o fundo branco aparece' { (Brilho (Quadro ($meio - 50) ($tela.Height - 95) 100 30)) -gt 240 } { "brilho $(Brilho (Quadro ($meio - 50) ($tela.Height - 95) 100 30)), lugar $([Mouse]::Lugar('Fundo Branco') -join ','), em cima $([Mouse]::Em($meio, $tela.Height - 80))" }
 $pesos = @()
 foreach ($e in @{ Nome = 'islands'; Vao = $false; Ilha = $true }, @{ Nome = 'strip'; Vao = $true; Ilha = $true }, @{ Nome = 'bare'; Vao = $false; Ilha = $false }, @{ Nome = 'classic'; Vao = $true; Ilha = $true }, @{ Nome = 'line'; Vao = $true; Ilha = $true }) {
-    Abrir "style = `"$($e.Nome)`"`n"
+    Abrir "style = `"$($e.Nome)`"`n[home]`njoined = false`n"
     Ver "a barra abre no estilo $($e.Nome)" { Achar '^Mem' }
     $m = (Achar '^Mem').R; $y = [int]($m.Y + $m.Height / 2)
     $vao = Quadro ([int]$m.Right + 3) ($y - 5) 5 11; $ilha = Quadro ([int]$m.X + 3) ($y - 3) 5 7; $ponta = Quadro 0 ($y - 5) 3 11
@@ -469,7 +478,7 @@ Write-Host "::notice::Estilos: $($pesos -join ', ')"
 
 # O vidro cristal deixa ver o branco de trás, o fosco liso não, e o painel tem vidro inteiro nos dois.
 foreach ($v in @{ Nome = 'flat'; Escuro = $true }, @{ Nome = 'clear'; Escuro = $false }) {
-    Abrir '' "theme = `"dark`"`nglass = `"$($v.Nome)`""
+    Abrir "[home]`njoined = false`n" "theme = `"dark`"`nglass = `"$($v.Nome)`""
     Ver "a barra abre com o vidro $($v.Nome)" { Achar '^Mem' }
     $m = (Achar '^Mem').R; $y = [int]($m.Y + $m.Height / 2); $ilha = Quadro ([int]$m.X + 3) ($y - 3) 5 7
     Ver "$($v.Nome): o vidro da ilha" { ((Brilho $ilha) -lt 160) -eq $v.Escuro } { "brilho $(Brilho $ilha)" }
@@ -479,6 +488,15 @@ foreach ($v in @{ Nome = 'flat'; Escuro = $true }, @{ Nome = 'clear'; Escuro = $
     [Mouse]::Ir(300, 200); [Mouse]::TeclaNaBarra(0x1B)
     Ver "$($v.Nome): a barra volta a ser como era" { (Brilho $topo) -gt 180 -and ((Brilho $ilha) -lt 160) -eq $v.Escuro } { "brilho $(Brilho $topo) e $(Brilho $ilha)" }
     Start-Process $Programa '--quit' -Wait
+}
+# O menu da hora traz os dois lados juntos; com a opção desligada, a hora abre só o painel principal.
+foreach ($junto in $true, $false) {
+    Abrir "[home]`njoined = $("$junto".ToLower())`n"
+    ClicarEm '^(Home|Painel principal)$'
+    Ver "menu junto ${junto}: tem as tarefas" { Achar '^(To do|Tarefas)' } { (Partes).Nome -join '; ' }
+    Ver "menu junto ${junto}: o Bluetooth" { [bool](Achar '^Bluetooth: ') -eq $junto } { (Partes).Nome -join '; ' }
+    Ver "menu junto ${junto}: a linha do tempo" { [bool](Achar '5 min$') -ne $junto } { (Partes).Nome -join '; ' }
+    [Mouse]::TeclaNaBarra(0x1B); Start-Process $Programa '--quit' -Wait
 }
 # Separada nas pontas: um grupo em cada lado, a pílula no meio e nada entre eles.
 foreach ($e in 'islands', 'strip') {
@@ -492,6 +510,21 @@ foreach ($e in 'islands', 'strip') {
     Ver "pontas, $($e): o último grupo fica na direita" { (Brilho $ponta) -lt 180 } { "brilho $(Brilho $ponta)" }
     Start-Process $Programa '--quit' -Wait
 }
+
+# O reflexo: logo abaixo dos ícones não há nada, e com ele há a imagem deles.
+function Tinta {
+    $r = (Achar '^(Start|Iniciar)$').R; $b = New-Object Drawing.Bitmap 220, 2; $g = [Drawing.Graphics]::FromImage($b)
+    $g.CopyFromScreen([int]$r.X, [int]($r.Y + $r.Height / 2) + 12, 0, 0, $b.Size); $n = 0
+    for ($x = 0; $x -lt 220; $x++) { for ($y = 0; $y -lt 2; $y++) { $c = $b.GetPixel($x, $y); if ([math]::Min($c.R, [math]::Min($c.G, $c.B)) -lt 235) { $n++ } } }
+    $g.Dispose(); $b.Dispose(); $n
+}
+$tinta = @{}
+foreach ($v in 'false', 'true') {
+    Abrir "style = `"bare`"`nreflect = $v`n"
+    Ver "reflexo em $($v): a barra abre" { Achar '^(Start|Iniciar)$' } { (Partes).Nome -join '; ' }
+    $tinta[$v] = Tinta; Start-Process $Programa '--quit' -Wait
+}
+Ver 'o reflexo aparece embaixo dos ícones' { $tinta['true'] -gt $tinta['false'] + 15 } { "$($tinta['false']) para $($tinta['true'])" }
 
 # Escondendo sozinha, o vidro de ponta a ponta vai e volta com as ilhas. Mais grossa, ela reserva mais espaço.
 Abrir "style = `"classic`"`nhide = `"always`"`nthick = 60.0`n"
@@ -556,5 +589,6 @@ foreach ($junto in $true, $false) {
     Start-Process $Programa '--quit' -Wait
 }
 if ($falhas) { throw "$($falhas -join ' | ')" }
+}
 $janela | Stop-Process -Force -ErrorAction SilentlyContinue
 $global:LASTEXITCODE = 0

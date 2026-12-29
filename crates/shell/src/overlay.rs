@@ -52,7 +52,7 @@ const CORNER: f32 = 14.0;
 pub fn grows_from(st: &State, w: &What) -> Option<Island> {
     match w {
         What::Start if st.cfg.search.at_button => None,
-        What::Home | What::Start | What::Code | What::Clips | What::Shot => Some(Island::Pill),
+        What::Home | What::Music | What::Start | What::Code | What::Clips | What::Shot => Some(Island::Pill),
         What::Quick(_) => Some(Island::Status),
         _ => None,
     }

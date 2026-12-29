@@ -5,6 +5,7 @@ use smooth_shapes::color::Color;
 use smooth_shapes::{rect, Rect};
 use std::cell::RefCell;
 use std::collections::HashMap;
+use std::mem::ManuallyDrop;
 use std::rc::Rc;
 use windows::core::*;
 use windows::Win32::Graphics::Direct2D::Common::*;
@@ -13,6 +14,8 @@ use windows::Win32::Graphics::DirectWrite::*;
 use windows::Win32::Graphics::Dxgi::Common::DXGI_FORMAT_B8G8R8A8_UNORM;
 use windows_numerics::{Matrix3x2, Vector2};
 
+/// How strong a mirror image is where it touches the picture.
+pub(crate) const MIRROR: f32 = 0.5;
 const ICONS: &str = "Segoe Fluent Icons";
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Default)]
@@ -453,6 +456,30 @@ impl<'a> Painter<'a> {
         draw(&mut p);
         drop(p);
         unsafe { self.dc.SetTransform(&self.base) }
+    }
+    /// Draw something the size of `r` upside down below it, faint and gone after `share` of its height.
+    pub fn mirrored(&mut self, at: Rect, share: f32, draw: impl FnOnce(&mut Painter)) {
+        let fade = [(0.0, Color::WHITE.alpha(0.0)), (1.0 - share, Color::WHITE.alpha(0.0)), (1.0, Color::WHITE.alpha(MIRROR))];
+        let Some(fade) = self.gradient(&fade, (0.0, 0.0), (0.0, at.h)) else { return };
+        let base = Matrix3x2 { M22: -self.base.M22, M31: self.base.M31 + at.x * self.scale, M32: self.base.M32 + (at.y + 2.0 * at.h) * self.scale, ..self.base };
+        let mut p = Painter::new(self.dc, self.gfx, base, self.scale, (at.w, at.h));
+        let area = p.area();
+        let mut layer = D2D1_LAYER_PARAMETERS1 {
+            contentBounds: r(area),
+            maskAntialiasMode: D2D1_ANTIALIAS_MODE_PER_PRIMITIVE,
+            maskTransform: Matrix3x2::identity(),
+            opacity: 1.0,
+            opacityBrush: ManuallyDrop::new(fade.cast().ok()),
+            ..Default::default()
+        };
+        unsafe { self.dc.PushLayer(&layer, None) }
+        draw(&mut p);
+        drop(p);
+        unsafe {
+            self.dc.PopLayer();
+            ManuallyDrop::drop(&mut layer.opacityBrush);
+            self.dc.SetTransform(&self.base)
+        }
     }
     pub fn clip(&mut self, a: Rect) {
         unsafe { self.dc.PushAxisAlignedClip(&r(a), D2D1_ANTIALIAS_MODE_PER_PRIMITIVE) }
