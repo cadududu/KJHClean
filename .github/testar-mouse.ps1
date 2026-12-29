@@ -1,5 +1,6 @@
 ﻿# Usa o mouse de verdade na barra: arrasta as ilhas e clica no canto que mostra a área de trabalho.
-param([Parameter(Mandatory)][string]$Programa)
+# São duas partes independentes, para o GitHub rodar as duas ao mesmo tempo: 'uso' e 'visual'. Sem escolher, roda tudo.
+param([Parameter(Mandatory)][string]$Programa, [ValidateSet('tudo', 'uso', 'visual')][string]$Parte = 'tudo')
 $ErrorActionPreference = 'Stop'
 trap {
     Write-Host "::error::$($_.Exception.Message -replace "`r?`n", ' ')"
@@ -106,20 +107,27 @@ function Arrastar($de, $ate) {
     Start-Sleep 1
 }
 
+# A pílula é a mais alta.
+function Pilula { (Partes | Sort-Object { -$_.R.Height } | Select-Object -First 1).R }
+function Achar($nome) { Partes | Where-Object Nome -match $nome | Select-Object -First 1 }
+[Mouse]::NaFrente() | Out-Null # Antes de medir a tela: é aqui que o teste passa a ver os pixels de verdade.
+$tela = [Windows.Forms.Screen]::PrimaryScreen.Bounds
+Add-Type 'using System; using System.Runtime.InteropServices; public static class Area { [StructLayout(LayoutKind.Sequential)] public struct R { public int l, t, r, b; } [DllImport("user32.dll")] static extern bool SystemParametersInfoW(uint a, uint n, out R r, uint f); public static R Livre() { R r; SystemParametersInfoW(48, 0, out r, 0); return r; } }'
+if (-not (Get-Process explorer -ErrorAction SilentlyContinue)) { Start-Process explorer.exe; Start-Sleep 5 }
 New-Item -ItemType Directory $env:KJH_HOME -Force | Out-Null
+
+# Primeira parte: arrastar, clicar, janelas em tela cheia, atalhos e configurações.
+if ($Parte -ne 'visual') {
 [IO.File]::WriteAllText("$env:KJH_HOME\config.toml", "[general]`nwelcomed = true`n[bar]`norder = [`"memory`", `"status`", `"pill`", `"apps`"]`n")
 $codigo = "Add-Type -AssemblyName System.Windows.Forms; [Windows.Forms.Application]::Run((New-Object Windows.Forms.Form -Property @{ Text = 'Teste Mouse' }))"
 $janela = Start-Process powershell -ArgumentList '-NoProfile', '-Command', "`"$codigo`"" -NoNewWindow -PassThru
 $p = Start-Process $Programa -PassThru
 Start-Sleep 10
 Partes | ForEach-Object { Write-Host "$($_.Nome): $($_.R)" }
-$tela = [Windows.Forms.Screen]::PrimaryScreen.Bounds
 
 $memoria = (Partes | Where-Object Nome -like 'Mem*' | Select-Object -First 1).R
 Arrastar $memoria ($tela.Width - 30)
 Conferir 'uma ilha vai para o fim da barra' { (Ordem) -eq 'status,pill,apps,memory' } { Ordem }
-# A pílula é a mais alta.
-function Pilula { (Partes | Sort-Object { -$_.R.Height } | Select-Object -First 1).R }
 $antes = Pilula
 $y = [int]($antes.Y + $antes.Height / 2)
 [Mouse]::Ir([int]$antes.Right - 4, $y); Start-Sleep -Milliseconds 300
@@ -131,7 +139,6 @@ Arrastar $pilula 30
 Conferir 'a pílula também pode ser arrastada' { (Ordem) -eq 'pill,status,apps,memory' } { Ordem }
 
 # As configurações abrem no meio e podem ser puxadas pelo topo, mas nunca para fora da tela.
-function Achar($nome) { Partes | Where-Object Nome -match $nome | Select-Object -First 1 }
 # Qualquer ilha fica menor quando a borda é puxada para dentro, e volta quando é puxada para fora.
 $antes = (Achar '^Mem').R
 function PuxarBorda($dx) {
@@ -366,7 +373,6 @@ Start-Process $Programa '--quit' -Wait
 $p = Start-Process $Programa -PassThru
 Start-Sleep 8
 Conferir 'a barra abre na esquerda' { [Mouse]::BarraVisivel() -and (Partes).Count -gt 3 }
-Add-Type 'using System; using System.Runtime.InteropServices; public static class Area { [StructLayout(LayoutKind.Sequential)] public struct R { public int l, t, r, b; } [DllImport("user32.dll")] static extern bool SystemParametersInfoW(uint a, uint n, out R r, uint f); public static R Livre() { R r; SystemParametersInfoW(48, 0, out r, 0); return r; } }'
 Conferir 'as janelas maximizadas deixam a esquerda livre' { $a = [Area]::Livre(); $a.l -gt 50 -and $a.l -lt 160 -and $a.b -eq $tela.Height } { $a = [Area]::Livre(); "$($a.l),$($a.t),$($a.r),$($a.b)" }
 $memoria = (Partes | Where-Object Nome -like 'Mem*' | Select-Object -First 1).R
 Conferir 'as ilhas ficam em pé' { $memoria.X -lt 30 -and $memoria.Width -lt 120 -and $memoria.Height -gt $memoria.Width } { "$memoria" }
@@ -375,7 +381,10 @@ $x = [int]($memoria.X + $memoria.Width / 2)
 [Mouse]::Apertar($true); [Mouse]::Ir($x, $tela.Height - 30); Start-Sleep -Milliseconds 400; [Mouse]::Apertar($false)
 Conferir 'uma ilha em pé vai para o fim da barra' { (Ordem) -eq 'status,pill,apps,memory' } { Ordem }
 Start-Process $Programa '--quit' -Wait
+}
 
+# Segunda parte: a luz e os estilos, medidos pelas cores na tela.
+if ($Parte -ne 'uso') {
 # A luz que segue o mouse: quanto ela custa, parada e em movimento, e se aparece e some.
 Add-Type 'using System; using System.Runtime.InteropServices; public static class Efeitos { [DllImport("user32.dll")] static extern bool SystemParametersInfoW(uint a, uint n, IntPtr v, uint f); public static void Ligar() { SystemParametersInfoW(0x1043, 0, (IntPtr)1, 0); } }'
 [Efeitos]::Ligar()
@@ -547,5 +556,6 @@ foreach ($t in @{ Tema = 'dark'; Cor = '#000000'; De = 0; A = 12 }, @{ Tema = 'l
     Start-Process $Programa '--quit' -Wait
 }
 if ($falhas) { throw "$($falhas -join ' | ')" }
+}
 $janela | Stop-Process -Force -ErrorAction SilentlyContinue
 $global:LASTEXITCODE = 0

@@ -1,5 +1,6 @@
 name: publicar
-# Uma etiqueta como v0.5.3 compila o programa aqui, testa a instalação e coloca o arquivo na página de downloads.
+# Uma etiqueta como v0.5.3 pega o programa que a verificação da main compilou e testou, deste mesmo código, e o coloca na
+# página de downloads. Se essa verificação não passou, nada é publicado.
 on:
   push:
     tags: ["v*"]
@@ -15,42 +16,38 @@ jobs:
     permissions:
       # Para criar a página de download. Nenhum outro trabalho tem esta permissão.
       contents: write
+      # Para baixar o programa que a verificação guardou.
+      actions: read
     steps:
       - name: Baixar o código
         uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
         with:
           persist-credentials: false
-      - name: Preparar o Rust
-        run: rustup update stable --no-self-update && rustup default stable
-      - name: Rodar os testes
-        run: cargo test --workspace --locked
-      - name: Compilar o programa
-        run: cargo build --release --locked -p smooth-shell
+      - name: Baixar o programa já testado
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $codigo = (git rev-parse HEAD).Trim()
+          $busca = "repos/$env:GITHUB_REPOSITORY/actions/workflows/verificacao.yml/runs?branch=main&event=push&status=success&head_sha=$codigo"
+          $vez = gh api $busca --jq '.workflow_runs[0].id // empty'
+          if ($LASTEXITCODE -or -not $vez) { throw "A verificação da main não passou no código $codigo. Espere ela terminar e rode este trabalho de novo." }
+          Write-Host "::notice::Programa testado na verificação $vez"
+          gh run download $vez --name kjh-clean-x64 --dir programa
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
       - name: Passar pelo antivírus
         timeout-minutes: 8
-        run: ./.github/testar-antivirus.ps1 target/release/kjh-clean.exe
-      - name: Testar se a barra do Windows volta
-        timeout-minutes: 8
-        run: ./.github/testar-barra.ps1 target/release/kjh-clean.exe
-      - name: Testar o Alt+Tab e travamentos
-        timeout-minutes: 8
-        run: ./.github/testar-janelas.ps1 target/release/kjh-clean.exe
-      - name: Testar o mouse na barra
-        timeout-minutes: 12
-        run: ./.github/testar-mouse.ps1 target/release/kjh-clean.exe
-      - name: Testar a instalação
-        timeout-minutes: 8
-        run: ./.github/testar-instalador.ps1 target/release/kjh-clean.exe
+        run: ./.github/testar-antivirus.ps1 programa/kjh-clean.exe
       - name: Publicar
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           $ErrorActionPreference = 'Stop'
           $versao = $env:GITHUB_REF_NAME.TrimStart('v')
-          $programa = (& target/release/kjh-clean.exe --version | Out-String).Trim()
+          $programa = (& programa/kjh-clean.exe --version | Out-String).Trim()
           if ($programa -ne "KJH Clean $versao") { throw "A etiqueta é $versao, mas o programa é $programa" }
           New-Item -ItemType Directory pacote | Out-Null
-          Copy-Item target/release/kjh-clean.exe pacote/KJH-Clean-Instalar.exe
+          Copy-Item programa/kjh-clean.exe pacote/KJH-Clean-Instalar.exe
           $soma = (Get-FileHash pacote/KJH-Clean-Instalar.exe).Hash.ToLower()
           "$soma  KJH-Clean-Instalar.exe" | Set-Content pacote/SHA256.txt
           $mudancas = (Get-Content CHANGELOG.md -Raw -Encoding utf8) -split '(?m)^## ' | Where-Object { $_.StartsWith("KJH Clean $versao") } | Select-Object -First 1
