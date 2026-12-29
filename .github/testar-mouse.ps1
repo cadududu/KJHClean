@@ -506,6 +506,27 @@ foreach ($e in @{ Nome = 'islands'; Vao = $false; Ilha = $true }, @{ Nome = 'str
 }
 Write-Host "::notice::Estilos: $($pesos -join ', ')"
 
+# PROVISORIO: fotos do vidro líquido.
+function Foto($nome) {
+    $r = (Achar '^Mem').R; $l = [math]::Min(900, $tela.Width - [int]$r.X + 20); $b = New-Object Drawing.Bitmap $l, 90; $g = [Drawing.Graphics]::FromImage($b); $g.CopyFromScreen([int]$r.X - 20, $tela.Height - 90, 0, 0, $b.Size); $g.Dispose()
+    New-Item "$env:RUNNER_TEMP\fotos" -ItemType Directory -Force | Out-Null; $b.Save("$env:RUNNER_TEMP\fotos\$nome.png"); $b.Dispose()
+}
+Get-ChildItem C:\Windows\Web -Recurse -Filter *.jpg | ForEach-Object { Write-Host "imagem $($_.FullName) $($_.Length)" }
+$papel = "$env:RUNNER_TEMP\papel.png"; $b = New-Object Drawing.Bitmap $tela.Width, $tela.Height; $g = [Drawing.Graphics]::FromImage($b); $g.Clear([Drawing.Color]::FromArgb(20, 90, 150))
+for ($i = -$tela.Height; $i -lt $tela.Width; $i += 70) { $g.DrawLine((New-Object Drawing.Pen ([Drawing.Color]::FromArgb(250, 190, 90)), 22), $i, $tela.Height, $i + $tela.Height, 0); $g.DrawLine((New-Object Drawing.Pen ([Drawing.Color]::FromArgb(240, 245, 250)), 4), $i + 32, $tela.Height, $i + 32 + $tela.Height, 0) }
+$g.Dispose(); $b.Save($papel); $b.Dispose()
+Add-Type 'using System; using System.Runtime.InteropServices; public static class Papel { [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern bool SystemParametersInfoW(uint a, uint n, string v, uint f); }'
+Write-Host "papel: $([Papel]::SystemParametersInfoW(20, 0, $papel, 3))"; Start-Sleep 3
+foreach ($t in 'dark', 'light') { foreach ($v in 'live', 'clear', 'liquid') { foreach ($e in 'islands', 'strip', 'classic') {
+    if ($t -eq 'light' -and $e -ne 'islands') { continue }
+    Abrir "style = `"$e`"`nthick = 56.0`n" "theme = `"$t`"`nglass = `"$v`""
+    [Mouse]::Por('Fundo Branco', 0, 0, 400, 300); Start-Sleep 1
+    Foto "$t-$v-$e"; Write-Host "memoria $t $v $e $([math]::Round((Get-Process kjh-clean | Measure-Object PrivateMemorySize64 -Sum).Sum / 1MB, 1)) MB"
+    if ($v -eq 'liquid' -and $e -eq 'islands') { [Mouse]::Por('Fundo Branco', 0, $tela.Height - 300, $tela.Width, 300); Start-Sleep 1; Foto "$t-$v-$e-janela" }
+    Start-Process $Programa '--quit' -Wait
+} } }
+Abrir "corner = true`n" "theme = `"dark`"`nglass = `"liquid`"`ncorners = `"soft`""; [Mouse]::Por('Fundo Branco', 0, 0, 400, 300); Start-Sleep 1; Foto 'cantos'; Start-Process $Programa '--quit' -Wait
+
 # O vidro cristal deixa ver o branco de trás, o fosco liso não, e o painel tem vidro inteiro nos dois.
 foreach ($v in @{ Nome = 'flat'; Escuro = $true }, @{ Nome = 'clear'; Escuro = $false }) {
     Abrir "[home]`njoined = false`n" "theme = `"dark`"`nglass = `"$($v.Nome)`""
