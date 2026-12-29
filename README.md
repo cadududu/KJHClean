@@ -136,6 +136,8 @@ kjh-clean.exe --uninstall  remove
 
 As combinações com <kbd>A</kbd>, <kbd>B</kbd>, <kbd>S</kbd> e <kbd>V</kbd> podem ser trocadas em *Configurações → Atalhos*, onde também dá para criar outras.
 
+Nas configurações, o campo de pesquisa acha qualquer opção pelo nome. A janela fica aberta até você minimizar ou fechar.
+
 Em *Configurações → Aparência* ficam os temas, as cores, o formato da barra e as animações, com desfazer (<kbd>Ctrl</kbd>+<kbd>Z</kbd>) e refazer (<kbd>Ctrl</kbd>+<kbd>Y</kbd>). São dezesseis temas prontos. A sua aparência pode ser salva como arquivo `.kjhtheme` e passada a outra pessoa.
 
 Em *Configurações → Ilhas* um editor mostra cada ilha como um bloco: arraste para a barra, para fora dela ou para outra posição. Também dá para arrastar na própria barra.

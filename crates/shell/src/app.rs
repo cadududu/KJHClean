@@ -187,6 +187,12 @@ pub struct App {
     pub soft: bool,
     /// Whose keyboard it was before a panel took it.
     before: isize,
+    /// The settings, while another panel is open in their place.
+    waiting: Option<Panel>,
+    /// The page of the settings that were minimised.
+    tucked: Option<Page>,
+    /// They made room for choosing a file, and come back after it.
+    choosing: bool,
     active: bool,
     passing: Option<Passing>,
     /// The screen whose end of the bar is pointed at.
@@ -299,6 +305,9 @@ impl App {
             focus: None,
             soft: false,
             before: 0,
+            waiting: None,
+            tucked: None,
+            choosing: false,
             passing: None,
             corner: None,
             herald: win::herald().unwrap_or(0),
@@ -776,6 +785,14 @@ impl App {
                     return;
                 }
                 self.active = on;
+                if !on && !self.soft && self.stays() {
+                    // Only the keyboard goes: they stay in sight.
+                    self.record(None);
+                    self.show_focus(None);
+                    self.close_menu();
+                    self.set_field(None);
+                    return;
+                }
                 // Clicking anywhere else closes what is open.
                 if !on && !self.soft && self.shown.panel.is_some() && !matches!(self.panel(), Some(What::Switcher | What::Welcome(_))) {
                     self.close(false);
@@ -834,7 +851,7 @@ impl App {
                 self.save();
             }
             Ev::Call(Call::Quit) => self.quit(),
-            Ev::Call(Call::Show) => self.open(What::Settings(Page::General), None, None),
+            Ev::Call(Call::Show) => self.settings(None),
             Ev::Drop(h, files, text) => self.dropped(h, files, text),
             Ev::Drag(h, at) => self.dragged(h, at),
             Ev::Ask(h, n, a) => self.asked(h, n, a),
@@ -1206,6 +1223,11 @@ impl App {
             Msg::ChosenIcon(id, path) => self.set(move |c| {
                 c.bar.icons.insert(id.clone(), path.clone());
             }),
+            Msg::Chosen => {
+                if std::mem::take(&mut self.choosing) && self.shown.panel.is_none() {
+                    self.settings(None);
+                }
+            }
             Msg::Picked(p) => self.picked(p),
             Msg::Theme(Some(s)) => {
                 if self.add_theme(s.clone()) {
@@ -1320,11 +1342,16 @@ impl App {
             }
             return;
         }
+        let open = self.shown.panel.clone().filter(|_| self.stays());
         self.start_over();
+        if let Some(p) = open {
+            self.again(p);
+        }
         let _ = self.to.light.send(power::Cmd::Refresh);
     }
     pub fn start_over(&mut self) {
         (self.shown, self.hover, self.pointer, self.focus) = (Shown::default(), None, None, None);
+        self.waiting = None;
         self.grab = crate::input::Grab::None;
         self.cancel(Tick::Merge);
         (self.over, self.st.merge) = (None, None);
@@ -1549,7 +1576,7 @@ impl App {
         if game != self.game {
             self.game = game;
             if game {
-                self.close(false);
+                self.make_room(false);
                 self.hold_keys();
             } else {
                 self.take_over();
@@ -1567,7 +1594,7 @@ impl App {
         if let Some(m) = self.revealed {
             // Shown by the pointer at the edge; hidden again once the pointer is elsewhere.
             let near = !covered.contains(&m) && self.screens.iter().any(|s| s.m.id == m && self.near(s));
-            let busy = self.shown.panel.is_some() || self.shown.menu.is_some() || !matches!(self.grab, crate::input::Grab::None);
+            let busy = self.shown.panel.is_some() && !self.stays() || self.shown.menu.is_some() || !matches!(self.grab, crate::input::Grab::None);
             if !near && !busy {
                 self.revealed = None;
             } else {
@@ -1590,7 +1617,7 @@ impl App {
             return Some((m, Instant::now()));
         }
         let (m, at) = self.called?;
-        let busy = self.shown.panel.is_some() || self.shown.menu.is_some() || !matches!(self.grab, crate::input::Grab::None);
+        let busy = self.shown.panel.is_some() && !self.stays() || self.shown.menu.is_some() || !matches!(self.grab, crate::input::Grab::None);
         let near = at.elapsed() < Duration::from_millis(600) && self.screens.iter().any(|s| s.m.id == m && self.near(s));
         (busy || near).then_some((m, at))
     }
@@ -1712,6 +1739,65 @@ impl App {
         self.screens.iter().find(|s| s.m.id == id)
     }
 
+    /// The settings are open, and stay that way until somebody minimises or closes them.
+    pub fn stays(&self) -> bool {
+        self.st.cfg.general.settings_stay && matches!(self.panel(), Some(What::Settings(_)))
+    }
+    /// Close what is open because something else was clicked.
+    pub fn give_way(&mut self) {
+        if !self.stays() {
+            self.close(false);
+        }
+    }
+    /// Something comes up that must not lie behind the settings. `back`: they return when a file was chosen.
+    pub fn make_room(&mut self, back: bool) {
+        self.choosing = back && (self.stays() || self.waiting.is_some());
+        if let Some(What::Settings(p)) = self.waiting.take().map(|p| p.what) {
+            self.tucked = Some(p);
+        }
+        if self.stays() {
+            self.tuck();
+        } else {
+            self.close(false);
+        }
+    }
+    /// Put the settings away; `settings` brings them back as they were.
+    pub fn tuck(&mut self) {
+        let Some(What::Settings(p)) = self.panel() else { return };
+        let p = *p;
+        self.close(true);
+        self.tucked = Some(p);
+    }
+    /// Open the settings where they were left, or at the beginning.
+    pub fn settings(&mut self, monitor: Option<isize>) {
+        if matches!(self.panel(), Some(What::Settings(_))) {
+            return;
+        }
+        let page = match self.waiting.take().map(|p| p.what) {
+            Some(What::Settings(p)) => Some(p),
+            _ => self.tucked,
+        };
+        // Opening a page begins a new search.
+        let find = self.st.drafts.remove(&Field::Find).filter(|_| page.is_some());
+        self.open(What::Settings(page.unwrap_or(Page::General)), monitor, None);
+        self.st.drafts.extend(find.map(|t| (Field::Find, t)));
+    }
+    /// The same panel once more, after everything was built anew.
+    fn again(&mut self, p: Panel) {
+        if let What::Settings(page) = p.what {
+            self.tucked = Some(page);
+            self.settings(Some(p.monitor));
+        } else {
+            self.open(p.what, Some(p.monitor), None);
+        }
+    }
+    /// The keyboard is about to come from that window.
+    pub fn come_back(&mut self, from: isize) {
+        if !self.screens.iter().any(|s| s.input == from) {
+            self.before = from;
+        }
+    }
+
     /// Open a panel. `from`: what it belongs to; found out when not given.
     pub fn open(&mut self, what: What, monitor: Option<isize>, from: Option<Rect>) {
         self.close_menu();
@@ -1737,6 +1823,12 @@ impl App {
             s.island(island).or_else(|| s.island(Island::Pill))
         });
         let fresh = self.panel() != Some(&what);
+        if matches!(what, What::Settings(_)) {
+            (self.waiting, self.tucked) = (None, None);
+            self.st.drafts.remove(&Field::Find);
+        } else if self.stays() {
+            self.waiting = self.shown.panel.clone();
+        }
         let was = std::mem::take(&mut self.soft);
         self.shown.panel = Some(Panel { what: what.clone(), monitor, from: from.unwrap_or(rect(0.0, 0.0, 0.0, 0.0)) });
         self.passing = None;
@@ -1774,6 +1866,9 @@ impl App {
     }
     /// Open by pointing: no keyboard, and it leaves with the pointer.
     pub fn open_soft(&mut self, what: What, monitor: isize, from: Rect) {
+        if self.stays() {
+            self.waiting = self.shown.panel.clone();
+        }
         self.shown.panel = Some(Panel { what, monitor, from });
         self.shown.tip = None;
         self.soft = true;
@@ -1862,6 +1957,8 @@ impl App {
             wins::activate(self.before);
         }
         self.before = 0;
+        // The settings were only waiting for this one to go. The keyboard stays where it is.
+        self.shown.panel = self.waiting.take();
     }
     pub fn forget_password(&mut self) {
         self.st.wifi_ask = None;
@@ -2114,7 +2211,7 @@ impl App {
             self.start_over();
             // Stay in the settings while trying things out.
             if let Some(p) = open {
-                self.open(p.what, Some(p.monitor), None);
+                self.again(p);
             }
         }
         if (was.bar.style, was.bar.thick) != (now.bar.style, now.bar.thick) {

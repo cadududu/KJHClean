@@ -69,6 +69,8 @@ pub enum Msg {
     Wallpaper(Pixels, Option<Color>, Vec<(isize, Pixels)>),
     Wallpapers(Vec<String>),
     ChosenIcon(String, String),
+    /// The window for choosing a file is gone, whether one was chosen or not.
+    Chosen,
     /// Out of a file; `None` if that was no theme.
     Theme(Option<Skin>),
     /// The name of the file it was written to, or what went wrong.
@@ -486,6 +488,7 @@ pub fn choose_icon(link: &Link, id: String) {
             let p = if id == crate::views::bar::START { keep_start(&p).unwrap_or(p) } else { p };
             link.send(Msg::ChosenIcon(id, p));
         }
+        link.send(Msg::Chosen);
     });
 }
 
@@ -498,6 +501,7 @@ pub fn open_theme(link: &Link) {
             let name = p.file_stem().unwrap_or_default().to_string_lossy();
             link.send(Msg::Theme(smooth_core::store::text_limited(p, themes::LARGEST).ok().and_then(|t| Skin::parse(&t, &name))));
         }
+        link.send(Msg::Chosen);
     });
 }
 /// Let the user say where this one goes.
@@ -509,6 +513,7 @@ pub fn keep_theme(link: &Link, s: Skin) {
             let done = smooth_core::store::write_atomic(p, s.text().as_bytes());
             link.send(Msg::ThemeKept(done.map(|_| p.file_name().unwrap_or_default().to_string_lossy().into_owned()).map_err(|e| e.to_string())));
         }
+        link.send(Msg::Chosen);
     });
 }
 

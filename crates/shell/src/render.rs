@@ -260,6 +260,11 @@ fn pick(st: &mut State, name: &str) -> Option<Vec<What>> {
             }
             What::Settings(Page::Islands)
         }
+        "settings-find" | "settings-find-none" => {
+            st.drafts.insert(Field::Find, TextBox::new(if name.ends_with("none") { "zzz" } else { "barra" }));
+            st.field = Some(Field::Find);
+            What::Settings(Page::General)
+        }
         "recording" => {
             st.cfg.keys.home = Combo { with: CTRL | ALT, key: 0x48 };
             st.cfg.keys.todo = Combo::win('D');

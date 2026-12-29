@@ -317,6 +317,8 @@ pub struct General {
     pub updates: Updates,
     /// Windows starts with this bar, without showing its own first.
     pub clean_start: bool,
+    /// The settings stay until they are minimised or closed, wherever else somebody clicks.
+    pub settings_stay: bool,
     pub welcomed: bool,
 }
 
@@ -541,6 +543,7 @@ impl Default for General {
             week_starts_monday: true,
             updates: Updates::Install,
             clean_start: false,
+            settings_stay: true,
             welcomed: false,
         }
     }

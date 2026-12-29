@@ -153,6 +153,8 @@ pub fn key(st: &State, w: &What) -> Key {
         What::Clips => ("clips".into(), format!("{:?}", st.sort)),
         // The results are chrome, not a list, and the panel changes size: a page change.
         What::Start => (format!("start{}", st.draft(Field::Search).is_empty()), String::new()),
+        // While somebody types the list changes in place.
+        What::Settings(_) if settings::finding(st) => ("settings".into(), "find".into()),
         What::Settings(Page::Look) => ("settings".into(), format!("look{:?}", st.facet)),
         What::Settings(p) => ("settings".into(), format!("{p:?}")),
         w => (format!("{w:?}"), String::new()),
@@ -257,6 +259,12 @@ mod tests {
         let themes = key(&st, &What::Settings(Page::Look));
         st.facet = Facet::Shape;
         assert_eq!(change(&themes, &key(&st, &What::Settings(Page::Look))), Change::Content);
+        let shape = key(&st, &What::Settings(Page::Look));
+        st.drafts.insert(Field::Find, smooth_core::edit::TextBox::new("m"));
+        let found = key(&st, &What::Settings(Page::Look));
+        assert_eq!(change(&shape, &found), Change::Content);
+        st.drafts.insert(Field::Find, smooth_core::edit::TextBox::new("mo"));
+        assert_eq!(change(&found, &key(&st, &What::Settings(Page::Look))), Change::InPlace);
         let clips = key(&st, &What::Clips);
         st.sort = smooth_core::stash::Sort::Pictures;
         assert_eq!(change(&clips, &key(&st, &What::Clips)), Change::Content);

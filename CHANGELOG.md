@@ -1,5 +1,20 @@
 # Mudanças
 
+## KJH Clean 0.5.48
+
+### Novo
+
+- **Pesquisa nas configurações.** Escreva no campo que fica no alto da lista de páginas, como "barra", "som" ou "escuro", e as opções de todas as páginas
+  aparecem juntas, prontas para mudar ali mesmo. Dá para começar a escrever direto, ou usar <kbd>Ctrl</kbd>+<kbd>F</kbd>. Acentos e maiúsculas não importam.
+- O que você pesquisa não é gravado nem enviado.
+- **Botão de minimizar nas configurações**, ao lado do X. Ao abrir de novo, elas voltam na mesma página e com a mesma pesquisa.
+
+### Melhorado
+
+- **As configurações não fecham mais com um clique fora.** Elas ficam na tela até você minimizar ou fechar. Se abrir o Iniciar ou outro painel, elas dão lugar
+  a ele e voltam depois.
+- Prefere como era antes? Desligue *Configurações → Geral → Manter as configurações abertas*.
+
 ## KJH Clean 0.5.35
 
 ### Novo

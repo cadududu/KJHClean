@@ -37,8 +37,26 @@ fn page(p: Page) -> (char, &'static str) {
     }
 }
 
+fn facet(f: Facet) -> &'static str {
+    match f {
+        Facet::Themes => tr("Themes"),
+        Facet::Colours => tr("Colours"),
+        Facet::Shape => tr("Shape"),
+        Facet::Motion => tr("Motion"),
+    }
+}
+
+/// What is looked for in the settings.
+fn query(st: &State) -> &str {
+    st.draft(Field::Find).trim()
+}
+pub fn finding(st: &State) -> bool {
+    !query(st).is_empty()
+}
+
 pub fn draw(ui: &mut Ui, p: Page) {
     let c = ui.c;
+    let finding = finding(ui.st);
     let mut a = ui.p.area();
     let mut nav = a.cut_left(NAV).inset(12.0, 14.0);
     let mut top = nav.cut_top(46.0);
@@ -47,11 +65,17 @@ pub fn draw(ui: &mut Ui, p: Page) {
     top.cut_left(10.0);
     ui.text(smooth_core::APP, top, 15.0, 600, c.text);
     nav.cut_top(6.0);
+    let r = nav.cut_top(34.0);
+    ui.field(r, Field::Find, tr("Find a setting"), Some(g::SEARCH), 13.0);
+    if finding {
+        ui.icon_button(rect(r.right() - 32.0, r.y + 2.0, 30.0, 30.0), g::CLOSE, tr("Clear the search"), Act::Open(What::Settings(p)));
+    }
+    nav.cut_top(8.0);
     // On a low screen they stand closer together.
     let step = (nav.h / Page::ALL.len() as f32).min(40.0);
     for x in Page::ALL {
         let r = nav.cut_top(step).inset(0.0, 1.5);
-        let on = x == p;
+        let on = x == p && !finding;
         let (gl, name) = page(x);
         if on {
             ui.out.ring = Some((r, 12.0));
@@ -65,16 +89,35 @@ pub fn draw(ui: &mut Ui, p: Page) {
     ui.p.fill(rect(a.x, a.y + 16.0, 1.0, a.h - 32.0), 0.0, c.line);
     let mut a = a.inset(26.0, 16.0);
     let mut head = a.cut_top(42.0);
-    ui.icon_button(head.cut_right(34.0).center(32.0, 32.0), g::CLOSE, tr("Close"), Act::Close);
-    ui.text(page(p).1, head, 20.0, 600, c.text);
+    for (gl, name, act) in [(g::CLOSE, tr("Close"), Act::Close), (g::MINIMIZE, tr("Minimize"), Act::Tuck)] {
+        let r = head.cut_right(34.0).center(32.0, 32.0);
+        head.cut_right(4.0);
+        ui.p.fill(r, 16.0, c.card);
+        let away = matches!(act, Act::Tuck);
+        let s = ui.icon_button(r, gl, name, act);
+        if away {
+            s.tip = Some(tr("Minimize: opening the settings again brings them back as they were").into());
+        }
+    }
+    ui.text(if finding { tr("Search") } else { page(p).1 }, head, 20.0, 600, c.text);
     a.cut_top(8.0);
+    if finding {
+        let h = found(ui, rect(0.0, 0.0, a.w, 1e5), true);
+        if h > 0.0 {
+            ui.out.body = Some((a, h + 12.0));
+        } else {
+            ui.empty(a, g::SEARCH, tr("Nothing found"), query(ui.st));
+        }
+        return;
+    }
     if p == Page::Look {
         facets(ui, a.cut_top(46.0));
     }
     // Measure the page by laying it out without painting.
     let h = {
-        let mut l = List { ui, a: rect(0.0, 0.0, a.w, 1e5), dry: true };
-        rows(&mut l, p);
+        let mut l = List { ui, a: rect(0.0, 0.0, a.w, 1e5), dry: true, find: None };
+        let f = l.ui.st.facet;
+        rows(&mut l, p, f);
         1e5 - l.a.h
     };
     ui.out.body = Some((a, h + 12.0));
@@ -86,8 +129,7 @@ fn facets(ui: &mut Ui, r: Rect) {
     let mut r = rect(r.x, r.y, r.w, 36.0);
     let mut way = r.cut_right(76.0);
     way.cut_left(8.0);
-    let all = [(tr("Themes"), Facet::Themes), (tr("Colours"), Facet::Colours), (tr("Shape"), Facet::Shape), (tr("Motion"), Facet::Motion)];
-    ui.segments(r, &all.map(|(name, f)| (name.to_string(), f == st.facet, Act::Facet(f))));
+    ui.segments(r, &Facet::ALL.map(|f| (facet(f).to_string(), f == st.facet, Act::Facet(f))));
     for (gl, name, back) in [(g::UNDO, tr("Undo"), true), (g::REDO, tr("Redo"), false)] {
         let q = way.cut_left(34.0).center(34.0, 34.0);
         // Without anything to do it stays in its place, so that the other one does not move.
@@ -103,19 +145,105 @@ fn facets(ui: &mut Ui, r: Rect) {
 
 pub fn body(ui: &mut Ui, p: Page) {
     let a = ui.p.area();
-    rows(&mut List { ui, a, dry: false }, p);
+    if finding(ui.st) {
+        found(ui, a, false);
+    } else {
+        let f = ui.st.facet;
+        rows(&mut List { ui, a, dry: false, find: None }, p, f);
+    }
+}
+
+/// The settings that were looked for, from all pages, ready to be used. Returns how tall the list is.
+fn found(ui: &mut Ui, a: Rect, dry: bool) -> f32 {
+    let mut find = Find { query: query(ui.st), a, dry, page: Page::General, facet: None, section: String::new(), headed: false };
+    for p in Page::ALL {
+        let parts: Vec<Option<Facet>> = if p == Page::Look { Facet::ALL.map(Some).into() } else { vec![None] };
+        for f in parts {
+            (find.page, find.facet, find.headed) = (p, f, false);
+            find.section.clear();
+            // Whatever the page draws by itself goes nowhere: only rows that were found have a place.
+            let mut l = List { ui, a: rect(0.0, 0.0, a.w, 1e5), dry: true, find: Some(find) };
+            let name = f.map_or(page(p).1, facet);
+            if l.wanted(name, "", &[]) || f == Some(Facet::Themes) && l.wanted(page(p).1, "", &[]) {
+                l.link(name, "");
+            }
+            rows(&mut l, p, f.unwrap_or_default());
+            find = l.find.take().unwrap();
+        }
+    }
+    a.h - find.a.h
+}
+
+/// Looking for settings: the rows of all pages run through this, and the ones that match get a place.
+struct Find<'q> {
+    query: &'q str,
+    /// The room that is left.
+    a: Rect,
+    dry: bool,
+    page: Page,
+    facet: Option<Facet>,
+    section: String,
+    /// The name of the page is there already.
+    headed: bool,
+}
+impl Find<'_> {
+    /// Where it is, for people.
+    fn at(&self) -> String {
+        let p = page(self.page).1;
+        self.facet.map_or(p.to_string(), |f| format!("{p} · {}", facet(f)))
+    }
+    fn go(&self) -> Act {
+        self.facet.map_or(Act::Open(What::Settings(self.page)), Act::Facet)
+    }
 }
 
 struct List<'u, 'a, 'p> {
     ui: &'u mut Ui<'a, 'p>,
     a: Rect,
     dry: bool,
+    find: Option<Find<'a>>,
 }
 
 type Pick<'x> = (&'x str, bool, Change);
 
 impl List<'_, '_, '_> {
+    /// Whether this row belongs in the list. `more`: other words it can be found by.
+    fn wanted(&self, title: &str, sub: &str, more: &[&str]) -> bool {
+        self.find.as_ref().is_none_or(|f| {
+            let own: Vec<&str> = [title, sub, &f.section].into_iter().chain(more.iter().copied()).collect();
+            smooth_core::search::within(f.query, &own, &f.at())
+        })
+    }
+    /// The place for a row of that height.
+    fn place(&mut self, h: f32) -> Option<Rect> {
+        let Some(f) = &mut self.find else {
+            let r = self.a.cut_top(h);
+            return (!self.dry).then_some(r);
+        };
+        if !std::mem::replace(&mut f.headed, true) {
+            f.a.cut_top(8.0);
+            let r = f.a.cut_top(28.0).inset(4.0, 0.0);
+            if !f.dry {
+                self.ui.text(&f.at(), r, 12.5, 600, self.ui.c.dim);
+            }
+        }
+        let r = f.a.cut_top(h);
+        (!f.dry).then_some(r)
+    }
+    /// Something that can only be used on its own page: the way there.
+    fn link(&mut self, title: &str, sub: &str) {
+        let Some(act) = self.find.as_ref().map(|f| f.go()) else { return };
+        let label = tr("Open");
+        let w = self.ui.p.measure(label, 13.0, 600) + 32.0;
+        if let Some(q) = self.card(title, sub, w) {
+            self.ui.button(rect(q.right() - w, q.cy() - 16.0, w, 32.0), None, label, Kind::Normal, act).detail = title.into();
+        }
+    }
     fn section(&mut self, s: &str) {
+        if let Some(f) = &mut self.find {
+            f.section = s.into();
+            return;
+        }
         self.a.cut_top(8.0);
         let r = self.a.cut_top(28.0);
         if !self.dry {
@@ -124,10 +252,14 @@ impl List<'_, '_, '_> {
     }
     /// The frame of one setting, with a control of width `ctl`; returns the place for it.
     fn row(&mut self, title: &str, sub: &str, ctl: f32) -> Option<Rect> {
-        let r = self.a.cut_top(if sub.is_empty() { 50.0 } else { 62.0 }).inset(0.0, 3.0);
-        if self.dry {
+        if !self.wanted(title, sub, &[]) {
             return None;
         }
+        self.card(title, sub, ctl)
+    }
+    /// The same, once it is known that it belongs in the list.
+    fn card(&mut self, title: &str, sub: &str, ctl: f32) -> Option<Rect> {
+        let r = self.place(if sub.is_empty() { 50.0 } else { 62.0 })?.inset(0.0, 3.0);
         let c = self.ui.c;
         self.ui.p.fill(r, 14.0, c.card);
         let q = r.inset(16.0, 0.0);
@@ -154,6 +286,9 @@ impl List<'_, '_, '_> {
     }
     /// Many things that are simply on or off, two in a row.
     fn grid(&mut self, all: Vec<(&str, bool, Act)>) {
+        if self.find.is_some() {
+            return all.into_iter().for_each(|(title, on, act)| self.switch(title, "", on, act));
+        }
         let mut all = all.into_iter();
         while let Some(one) = all.next() {
             let line = self.a.cut_top(48.0).inset(0.0, 3.0);
@@ -182,6 +317,14 @@ impl List<'_, '_, '_> {
         for (all, title) in [(on, tr("On the bar")), (&off[..], tr("Not on the bar"))] {
             let here = std::ptr::eq(all, on);
             self.section(title);
+            if self.find.is_some() {
+                for name in all.iter().map(|i| island_name(*i)) {
+                    if self.wanted(name, "", &[]) {
+                        self.link(name, title);
+                    }
+                }
+                continue;
+            }
             let room = self.a.w - 24.0;
             let wide = |i: &Island| self.ui.p.measure(island_name(*i), 13.0, 600) + if bar.loose(*i, other) { 28.0 } else { 46.0 };
             let widths: Vec<f32> = all.iter().map(|i| wide(i).ceil()).collect();
@@ -247,6 +390,9 @@ impl List<'_, '_, '_> {
     }
     /// What can be done with the island that was clicked, without dragging anything.
     fn chosen(&mut self) {
+        if self.find.is_some() {
+            return;
+        }
         let st = self.ui.st;
         let (bar, other) = (&st.cfg.bar, st.arranging_other());
         let on = bar.islands(other);
@@ -284,6 +430,15 @@ impl List<'_, '_, '_> {
     fn skins(&mut self, all: &[Skin], own: bool) {
         let (st, c) = (self.ui.st, self.ui.c);
         let now = Skin::of(&st.cfg.look, "");
+        if self.find.is_some() {
+            for (n, s) in all.iter().enumerate() {
+                let name = if own { s.name.as_str() } else { ready_name(n) };
+                if self.wanted(name, "", &[]) {
+                    self.switch(name, "", s.alike(&now), Act::Wear(s.clone()));
+                }
+            }
+            return;
+        }
         for (row, some) in all.chunks(3).enumerate() {
             let line = self.a.cut_top(118.0).inset(0.0, 4.0);
             if self.dry {
@@ -310,9 +465,12 @@ impl List<'_, '_, '_> {
         }
     }
     fn pick(&mut self, title: &str, sub: &str, items: &[Pick]) {
+        if !self.wanted(title, sub, &items.iter().map(|i| i.0).collect::<Vec<_>>()) {
+            return;
+        }
         let w = items.iter().map(|i| self.ui.p.measure(i.0, 12.5, 600)).fold(0.0, f32::max) + 26.0;
         let w = (w * items.len() as f32).min((self.a.w - 32.0) * 0.62);
-        let Some(q) = self.row(title, sub, w) else { return };
+        let Some(q) = self.card(title, sub, w) else { return };
         let r = rect(q.right() - w, q.cy() - 17.0, w, 34.0);
         let v: Vec<_> = items.iter().map(|(l, on, f)| (l.to_string(), *on, Act::Set(f.clone()))).collect();
         let from = self.ui.out.spots.len();
@@ -322,8 +480,17 @@ impl List<'_, '_, '_> {
     }
     /// One of many: what is chosen now, and a menu with all of them.
     fn choice(&mut self, title: &str, sub: &str, now: &str, m: Menu) {
+        let all: Vec<&str> = match m {
+            Menu::Language => Language::ALL.iter().map(|l| language_name(*l)).collect(),
+            Menu::Style => Style::ALL.iter().map(|s| style_name(*s)).collect(),
+            Menu::Glass => Glass::ALL.iter().map(|g| glass_name(*g)).collect(),
+            _ => vec![now],
+        };
+        if !self.wanted(title, sub, &all) {
+            return;
+        }
         let w = self.ui.p.measure(now, 13.0, 600).ceil() + 52.0;
-        if let Some(q) = self.row(title, sub, w) {
+        if let Some(q) = self.card(title, sub, w) {
             let c = self.ui.c;
             let r = rect(q.right() - w, q.cy() - 16.0, w, 32.0);
             self.ui.p.fill(r, 16.0, c.track);
@@ -340,6 +507,13 @@ impl List<'_, '_, '_> {
         }
     }
     fn field(&mut self, title: &str, sub: &str, f: Field, hint: &str) {
+        if self.find.is_some() {
+            // One field is being typed in already.
+            if self.wanted(title, sub, &[]) {
+                self.link(title, sub);
+            }
+            return;
+        }
         let w = (self.a.w - 32.0) * 0.36;
         if let Some(q) = self.row(title, sub, w) {
             self.ui.field(rect(q.right() - w, q.cy() - 17.0, w, 34.0), f, hint, None, 13.0);
@@ -351,6 +525,13 @@ impl List<'_, '_, '_> {
     /// What opens with which keys. A click waits for new ones.
     fn keys(&mut self, s: Shortcut) {
         let (st, title) = (self.ui.st, shortcut_name(s));
+        if self.find.is_some() {
+            // Its page says what is wrong with the keys that were pressed.
+            if self.wanted(title, "", &[]) {
+                self.link(title, &st.cfg.keys.get(s).label());
+            }
+            return;
+        }
         let (now, on) = (st.cfg.keys.get(s), st.recording.is_some_and(|r| r.0 == s));
         let sub = if now.with & WIN != 0 && !st.cfg.general.win_key && s != Shortcut::Clips {
             tr("Waits for “Windows key” to be switched on below")
@@ -389,6 +570,9 @@ impl List<'_, '_, '_> {
         }
     }
     fn note(&mut self, s: &str) {
+        if self.find.is_some() {
+            return;
+        }
         let w = self.a.w - 8.0;
         let h = self.ui.p.shared().measure(s, 12.5, 400, Some(w)).1;
         let r = self.a.cut_top(h + 12.0);
@@ -557,7 +741,7 @@ pub fn island_name(i: Island) -> &'static str {
     }
 }
 
-fn rows(l: &mut List, p: Page) {
+fn rows(l: &mut List, p: Page, part: Facet) {
     let st = l.ui.st;
     let cfg = &st.cfg;
     match p {
@@ -574,6 +758,7 @@ fn rows(l: &mut List, p: Page) {
             l.pick(tr("Clock"), "", picks!(cfg.general.clock, general.clock; tr("Automatic") => Clock::Auto, "24 h" => Clock::H24, "12 h" => Clock::H12));
             l.toggle(tr("Seconds on the clock"), tr("On the bar and in the main panel"), cfg.general.seconds, |c| c.general.seconds ^= true);
             l.toggle(tr("Week starts on Monday"), "", cfg.general.week_starts_monday, |c| c.general.week_starts_monday ^= true);
+            l.toggle(tr("Keep the settings open"), tr("Until you minimize or close them. Off, a click anywhere else closes them"), cfg.general.settings_stay, |c| c.general.settings_stay ^= true);
             l.section(tr("Start button"));
             let own = cfg.bar.icons.get(START).map(|s| s.as_str());
             l.pick(
@@ -592,7 +777,7 @@ fn rows(l: &mut List, p: Page) {
                 picks!(cfg.bar.brightness, bar.brightness; tr("Only on laptops") => Light::Laptop, tr("Always") => Light::Always, tr("Never") => Light::Never),
             );
         }
-        Page::Look => match st.facet {
+        Page::Look => match part {
             Facet::Themes => {
                 l.note(tr("A theme changes colours, glass, shadows, typeface and motion, and nothing else."));
                 l.section(tr("Ready to use"));

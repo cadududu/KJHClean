@@ -167,7 +167,7 @@ impl App {
                         self.squeeze(n, slot, false);
                         self.feel(n, slot, place, None);
                         self.hide_tip();
-                        self.close(false);
+                        self.give_way();
                         self.grab = Grab::Width(p);
                         self.pull(p, x);
                     }
@@ -496,16 +496,24 @@ impl App {
         }
         let Some((slot, place)) = hit else {
             if button == Button::Left && self.in_corner(n, x, y) {
-                self.close(false);
+                self.give_way();
                 wins::toggle_desktop();
             } else if self.screens[n].on_plate(x, y) {
                 match button {
                     Button::Right => self.open_menu(What::Menu(Menu::Bar(None)), self.screens[n].m.id, x, y),
-                    _ => self.close(false),
+                    _ => self.give_way(),
                 }
             }
             return;
         };
+        if slot == Slot::Sheet && self.stays() && !self.run.hands_off {
+            // Somebody was in another window and comes back.
+            let front = wins::foreground();
+            if front != h {
+                self.come_back(front);
+                win::focus(h);
+            }
+        }
         let Some((spot, r)) = place.and_then(|p| self.screens[n].spot(slot, p)).map(|(s, r)| (s.clone(), r)) else {
             // On an empty part of the bar the right button still means the bar's menu.
             if self.is_island(n, slot) && button == Button::Right {
@@ -890,7 +898,7 @@ impl App {
     /// An island is on the pointer from now on.
     fn lift_island(&mut self, n: usize, i: Island, at: (f32, f32)) {
         self.hide_tip();
-        self.close(false);
+        self.give_way();
         let bar = &self.st.cfg.bar;
         self.grab = Grab::Island(i, (bar.order.clone(), bar.others.clone()));
         self.drag_island(n, i, at);
@@ -1101,7 +1109,9 @@ impl App {
             return;
         }
         if self.st.field.is_none() {
-            self.set_field(self.home_field());
+            // In the settings the space bar presses what has the focus.
+            let find = matches!(self.panel(), Some(What::Settings(_))) && !c.is_whitespace();
+            self.set_field(self.home_field().or(find.then_some(Field::Find)));
         }
         let Some(f) = self.st.field else { return };
         self.show_focus(None);
@@ -1143,7 +1153,7 @@ impl App {
             VK_ESCAPE if menu => return self.close_menu(),
             VK_ESCAPE => {
                 match self.st.field {
-                    Some(f) if !self.st.draft(f).is_empty() && matches!(f, Field::Search | Field::Filter | Field::Clips) => {
+                    Some(f) if !self.st.draft(f).is_empty() && matches!(f, Field::Search | Field::Filter | Field::Clips | Field::Find) => {
                         self.st.drafts.insert(f, TextBox::default());
                         self.dirty |= topic::EDIT;
                         self.edited(f);
@@ -1159,6 +1169,10 @@ impl App {
             }
             VK_Z | VK_Y if ctrl && !menu && self.st.field.is_none() && self.panel() == Some(&What::Settings(Page::Look)) => {
                 return self.look_back(k == VK_Z && !shift);
+            }
+            VK_F if ctrl && !menu && matches!(self.panel(), Some(What::Settings(_))) => {
+                self.show_focus(None);
+                return self.set_field(Some(Field::Find));
             }
             _ if self.clips_key(k, ctrl) => return,
             VK_TAB => return self.step(if shift { -1 } else { 1 }),
@@ -1372,7 +1386,7 @@ impl App {
         match k {
             Key::Typing => self.after(Tick::Typing, 120),
             Key::Win => {
-                if self.shown.panel.is_some() && !self.soft && self.panel() != Some(&What::Start) {
+                if self.shown.panel.is_some() && !self.soft && !self.stays() && self.panel() != Some(&What::Start) {
                     self.close(true)
                 } else {
                     toggle(self, What::Start)
@@ -1392,7 +1406,7 @@ impl App {
                 Shortcut::Home => toggle(self, What::Home),
                 Shortcut::Todo => self.act(Act::Todos, self.keyboard()),
                 Shortcut::Settings if matches!(self.panel(), Some(What::Settings(_))) => self.close(true),
-                Shortcut::Settings => self.open(What::Settings(Page::General), Some(self.here()), None),
+                Shortcut::Settings => self.settings(Some(self.here())),
             },
             Key::App(n, new) => {
                 let entries = self.st.entries();

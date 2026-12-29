@@ -106,6 +106,9 @@ pub enum Facet {
     Shape,
     Motion,
 }
+impl Facet {
+    pub const ALL: [Facet; 4] = [Facet::Themes, Facet::Colours, Facet::Shape, Facet::Motion];
+}
 impl Page {
     pub const ALL: [Page; 14] =
         [Page::General, Page::Look, Page::Bar, Page::Islands, Page::Home, Page::Windows, Page::Search, Page::Alerts, Page::Keys, Page::Ai, Page::Weather, Page::Feeds, Page::Privacy, Page::About];
@@ -140,6 +143,8 @@ pub enum Field {
     Filter,
     /// The search in what was copied.
     Clips,
+    /// The search in the settings.
+    Find,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -172,6 +177,10 @@ pub enum Act {
     Open(What),
     Toggle(What),
     Close,
+    /// Open the settings where they were left, or at the beginning.
+    Settings,
+    /// Put the settings away for a while.
+    Tuck,
     App(String),
     Windows(String),
     Launch(String),

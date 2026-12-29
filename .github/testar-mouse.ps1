@@ -72,6 +72,7 @@ public static class Mouse {
   [DllImport("user32.dll")] static extern bool PostMessageW(IntPtr h, uint m, IntPtr w, IntPtr l);
   // Nos testes o programa nunca pega o teclado, então a tecla vai direto para a janela dele.
   public static void TeclaNaBarra(byte v) { PostMessageW(Barra(), 0x100, (IntPtr)v, IntPtr.Zero); }
+  public static void LetraNaBarra(char c) { PostMessageW(Barra(), 0x102, (IntPtr)c, IntPtr.Zero); }
   public static bool Minimizada(string t) { return IsIconic(FindWindowW(null, t)); }
   public static void Ir(int x, int y) {
     P p; GetCursorPos(out p);
@@ -174,7 +175,7 @@ Start-Sleep 1
 $antes = (Achar '^(General|Geral)$').R
 function Puxar($dx, $dy) {
     $r = (Achar '^(General|Geral)$').R
-    $de = @([int]($r.X + 60), [int]($r.Y - 25))
+    $de = @([int]($r.X + 60), [int]($r.Y - 75))
     [Mouse]::Ir($de[0], $de[1]); Start-Sleep -Milliseconds 300
     [Mouse]::Apertar($true); [Mouse]::Ir(($de[0] + $dx), ($de[1] + $dy)); Start-Sleep -Milliseconds 300; [Mouse]::Apertar($false)
     Start-Sleep 1
@@ -183,6 +184,35 @@ Puxar -40 0
 Conferir 'as configurações vão para onde são puxadas' { [math]::Abs((Achar '^(General|Geral)$').R.X - ($antes.X - 40)) -le 3 } { "$antes para $((Achar '^(General|Geral)$').R)" }
 Puxar -900 0
 Conferir 'as configurações não saem da tela' { $x = (Achar '^(General|Geral)$').R.X; $x -ge 0 -and $x -lt $antes.X - 45 } { "$((Achar '^(General|Geral)$').R)" }
+# Ir para outra janela não fecha as configurações.
+[Mouse]::Frente('KJH Clean'); Start-Sleep 1
+Conferir 'as configurações podem ter o teclado' { [Mouse]::NaFrente() -eq 'KjhClean' } { [Mouse]::NaFrente() }
+[Mouse]::Frente('Teste Mouse'); Start-Sleep 1
+Conferir 'o teclado vai para a outra janela' { [Mouse]::NaFrente() -ne 'KjhClean' } { [Mouse]::NaFrente() }
+Start-Sleep 1
+if (-not (Achar '^(General|Geral)$')) { throw 'FALHOU: as configurações fecharam ao ir para outra janela' }
+Write-Host 'ok: as configurações ficam abertas ao ir para outra janela'
+function Clicar($nome) { $r = (Achar $nome).R; [Mouse]::Ir([int]($r.X + $r.Width / 2), [int]($r.Y + $r.Height / 2)); Start-Sleep -Milliseconds 300; [Mouse]::Apertar($true); [Mouse]::Apertar($false); Start-Sleep 1 }
+# O Iniciar toma o lugar delas, e elas voltam depois dele.
+[Mouse]::Tecla(0x5B)
+Conferir 'o Iniciar abre no lugar das configurações' { -not (Achar '^(General|Geral)$') } { (Partes).Nome -join '; ' }
+Start-Sleep 1
+[Mouse]::Tecla(0x5B)
+Conferir 'sem o Iniciar, as configurações voltam' { Achar '^(General|Geral)$' } { (Partes).Nome -join '; ' }
+Start-Sleep 1
+# A pesquisa acha uma opção de outra página, e minimizar guarda o que foi pesquisado.
+foreach ($c in 'alt+tab'.ToCharArray()) { [Mouse]::LetraNaBarra($c); Start-Sleep -Milliseconds 100 }
+Conferir 'a pesquisa acha uma opção de outra página' { Achar '^Alt\+Tab' } { (Partes).Nome -join '; ' }
+Clicar '^(Minimize|Minimizar)$'
+Conferir 'as configurações são minimizadas' { -not (Achar '^(General|Geral)$') } { (Partes).Nome -join '; ' }
+$r = (Achar '^Mem').R
+[Mouse]::Ir([int]($r.X + $r.Width / 2), [int]($r.Y + $r.Height / 2)); [Mouse]::Direito()
+Conferir 'o menu abre com elas minimizadas' { Achar '^(Settings|Configurações)$' } { (Partes).Nome -join '; ' }
+Start-Sleep 1
+Clicar '^(Settings|Configurações)$'
+Conferir 'e elas voltam como estavam' { (Achar '^(General|Geral)$') -and (Achar '^Alt\+Tab') } { (Partes).Nome -join '; ' }
+Clicar '^(Clear the search|Limpar a pesquisa)$'
+Conferir 'limpar a pesquisa volta para a página' { (Achar '^(General|Geral)$') -and -not (Achar '^Alt\+Tab') } { (Partes).Nome -join '; ' }
 # Em teste a barra nunca pega o teclado, então o Esc não chegaria até ela.
 $r = (Achar '^(Close|Fechar)$').R
 [Mouse]::Ir([int]($r.X + $r.Width / 2), [int]($r.Y + $r.Height / 2)); [Mouse]::Apertar($true); [Mouse]::Apertar($false)

@@ -110,7 +110,7 @@ fn items(st: &State, m: &Menu) -> Vec<Option<Item>> {
                 v.push(None);
             }
             v.extend([
-                i(g::SETTINGS, tr("Settings"), Act::Open(What::Settings(Page::General))),
+                i(g::SETTINGS, tr("Settings"), Act::Settings),
                 i(g::APPS, tr("What is on the bar"), Act::Open(What::Settings(Page::Islands))),
                 None,
                 i(g::SPEED, tr("Task Manager"), Act::Url(smooth_platform::util::windows_file("taskmgr.exe"))),

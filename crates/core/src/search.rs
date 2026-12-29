@@ -78,6 +78,24 @@ fn word_score(q: &[char], low: &[char], start: &dyn Fn(usize) -> bool) -> Option
         .max()
 }
 
+/// Whether every word of `query` is in one of `texts`, or in `around`, but at least one in `texts`. For lists that keep
+/// their order: nothing is guessed here. A single letter or two only count at the beginning of a word.
+pub fn within(query: &str, texts: &[&str], around: &str) -> bool {
+    let fold_all = |s: &str| s.chars().map(fold).collect::<Vec<char>>();
+    let has = |text: &[char], q: &[char]| {
+        // Chinese and Japanese put nothing between words.
+        let short = q.len() < 3 && q.iter().all(|c| !('\u{2e80}'..='\u{ffdc}').contains(c));
+        text.windows(q.len()).enumerate().any(|(i, w)| w == q && (!short || i == 0 || !text[i - 1].is_alphanumeric()))
+    };
+    let (texts, around): (Vec<_>, _) = (texts.iter().map(|t| fold_all(t)).collect(), fold_all(around));
+    let mut own = false;
+    query.split_whitespace().map(fold_all).all(|q| {
+        let here = texts.iter().any(|t| has(t, &q));
+        own |= here;
+        here || has(&around, &q)
+    }) && own
+}
+
 /// `yt lofi` and friends. Returns the label and the address.
 pub fn shortcut(query: &str) -> Option<(&'static str, String)> {
     let (key, rest) = query.trim().split_once(' ')?;
@@ -134,6 +152,20 @@ mod tests {
         assert_eq!(best("qqq", &apps), None);
         assert_eq!(best("", &apps), None);
         assert!(score("steam", "Steam") > score("steam", "Steam Support Center"));
+    }
+    #[test]
+    fn finds_settings() {
+        let row = ["Esconder sozinha", "Toque na borda da tela para trazê-la de volta", "Comportamento"];
+        for q in ["esconder", "ESCONDER barra", "traze", "bar esc", "comportamento tela", "so"] {
+            assert!(within(q, &row, "Barra"), "{q}");
+        }
+        // Only where it is, not what it is; a word that is nowhere; a letter in the middle of a word; nothing.
+        for q in ["barra", "esconder música", "ozi x", "zi", "", "  "] {
+            assert!(!within(q, &row, "Barra"), "{q}");
+        }
+        assert!(within("時計", &["世界時計"], ""));
+        assert!(within("計", &["世界時計"], ""));
+        assert!(within("яркость", &["Яркость экрана"], ""));
     }
     #[test]
     fn urls_and_shortcuts() {

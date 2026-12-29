@@ -38,7 +38,7 @@ impl App {
             Act::Open(What::Menu(m)) => {
                 // A menu of the bar has nothing to do with the panel that is open next to it.
                 if matches!(at.slot, Slot::Bar(i) if self.panel().is_some_and(|p| grows_from(p) != Some(i))) {
-                    self.close(false);
+                    self.give_way();
                 }
                 self.open_menu(What::Menu(m), at.monitor, at.x, at.y)
             }
@@ -57,6 +57,8 @@ impl App {
                 }
             }
             Act::Close => self.close(true),
+            Act::Settings => self.settings(Some(at.monitor)),
+            Act::Tuck => self.tuck(),
 
             Act::App(id) => self.app(&id),
             Act::Windows(id) => self.open(What::Windows(id), Some(at.monitor), Some(at.from)),
@@ -107,7 +109,7 @@ impl App {
                 }
             }
             Act::ChooseIcon(id) => {
-                self.close(false);
+                self.make_room(true);
                 jobs::choose_icon(&self.link, id);
             }
             Act::ResetIcon(id) => self.set(|c| {
@@ -163,6 +165,7 @@ impl App {
             }
             Act::Facet(f) => {
                 self.st.facet = f;
+                self.st.drafts.remove(&Field::Find);
                 self.dirty |= topic::VIEW;
                 // From another page.
                 if self.panel() != Some(&What::Settings(Page::Look)) {
@@ -200,7 +203,7 @@ impl App {
                 // Always to the front: unlike on the bar, a second click does not mean "away with it".
                 match self.windows_of(&id).first().copied() {
                     Some(h) => {
-                        self.close(false);
+                        self.give_way();
                         wins::activate(h);
                     }
                     None => self.launch(id, false),
@@ -293,7 +296,7 @@ impl App {
                 self.dismiss(id);
                 if let Some(n) = note.filter(|n| !n.aumid.is_empty()) {
                     self.app(&self.st.sender(&n));
-                    self.close(false);
+                    self.give_way();
                 }
             }
             Act::NoteDismiss(id) => self.dismiss(id),
@@ -422,7 +425,12 @@ impl App {
             }
             Act::Url(u) => {
                 self.expect();
-                self.close(false);
+                // What was asked for in the settings must not come up behind them.
+                if at.slot == Slot::Sheet {
+                    self.make_room(false);
+                } else {
+                    self.give_way();
+                }
                 let shot = u.starts_with("ms-screenclip:");
                 util::thread("open", move || {
                     if shot {
@@ -439,7 +447,9 @@ impl App {
             }
             Act::Copy(t) => {
                 if self.copy(&t) {
-                    self.close(true);
+                    if !self.stays() {
+                        self.close(true);
+                    }
                     let t = if self.st.presenting() { "" } else { &t };
                     self.say(tr("Copied"), t);
                 }
@@ -452,12 +462,12 @@ impl App {
             Act::Set(f) => self.set(|c| f(c)),
             Act::Wear(s) => self.set(|c| s.wear(&mut c.look)),
             Act::OpenTheme => {
-                self.close(false);
+                self.make_room(true);
                 jobs::open_theme(&self.link);
             }
             Act::KeepTheme(n) => {
                 if let Some(s) = self.st.cfg.themes.get(n).cloned() {
-                    self.close(false);
+                    self.make_room(true);
                     jobs::keep_theme(&self.link, s);
                 }
             }
@@ -469,6 +479,7 @@ impl App {
             // A second click changes one's mind.
             Act::Record(s) => self.record(Some(s).filter(|s| self.st.recording.is_none_or(|r| r.0 != *s))),
             Act::Leave => {
+                self.make_room(false);
                 if let Err(e) = crate::install::ask_to_leave() {
                     self.say(tr("That did not work"), &e.message());
                 }
@@ -527,18 +538,18 @@ impl App {
         };
         match front.filter(|_| !away) {
             Some(i) if w.len() == 1 => {
-                self.close(false);
+                self.give_way();
                 self.poke(id, Poke::Dip);
                 wins::minimize(w[i]);
             }
             Some(_) => {
-                self.close(false);
+                self.give_way();
                 self.poke(id, Poke::Hop(STEP));
                 // The one at the very back comes next, so clicking again goes through all of them.
                 wins::activate(*w.last().unwrap());
             }
             None => {
-                self.close(false);
+                self.give_way();
                 self.poke(id, Poke::Hop(STEP));
                 wins::activate(first);
             }
@@ -546,7 +557,7 @@ impl App {
     }
     fn launch(&mut self, id: String, admin: bool) {
         self.expect();
-        self.close(false);
+        self.give_way();
         self.starts(&id);
         util::thread("launch", move || {
             apps::launch(&id, admin);
@@ -604,7 +615,7 @@ impl App {
             a.dirty |= topic::EDIT;
         };
         match f {
-            Field::Search | Field::Filter | Field::Clips => {}
+            Field::Search | Field::Filter | Field::Clips | Field::Find => {}
             Field::Todo | Field::Agenda => {
                 let today = self.st.today();
                 let Some(e) = quickadd::parse(&text, today) else { return };
