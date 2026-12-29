@@ -106,6 +106,28 @@ pub enum Role {
     Field,
 }
 
+/// Where a slider starts and ends.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Way {
+    /// From edge to edge, left to right.
+    Flat,
+    /// The same with round ends, which take no part in it.
+    Thick,
+    /// From the bottom to the top.
+    Up,
+}
+impl Way {
+    /// What a slider in `r` stands at when it is held at that point.
+    pub fn value(self, r: Rect, x: f32, y: f32) -> f32 {
+        let v = match self {
+            Way::Flat => (x - r.x) / r.w,
+            Way::Thick => (x - r.x - r.h / 2.0) / (r.w - r.h),
+            Way::Up => (r.bottom() - y) / r.h,
+        };
+        v.clamp(0.0, 1.0)
+    }
+}
+
 #[derive(Clone)]
 pub struct Spot {
     pub r: Rect,
@@ -121,6 +143,8 @@ pub struct Spot {
     pub glow: Option<f32>,
     /// A slider's value.
     pub value: f32,
+    /// And which way it goes; without one, its height tells.
+    pub way: Option<Way>,
     /// Shown in a bubble while hovering.
     pub tip: Option<String>,
     /// Can be dragged along the bar.
@@ -270,6 +294,7 @@ impl<'a, 'p> Ui<'a, 'p> {
             role: Role::Button,
             glow: Some(glow),
             value: 0.0,
+            way: None,
             tip: None,
             drag: None,
             take: None,
@@ -467,4 +492,18 @@ pub fn bytes(n: u64) -> String {
     };
     let s = if v >= 100.0 || u == "KB" { format!("{v:.0}") } else { format!("{v:.1}") };
     format!("{} {u}", smooth_core::i18n::comma(&s))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn sliders_reach_both_ends() {
+        let r = rect(10.0, 20.0, 100.0, 40.0);
+        let at = |w: Way, x, y| (w.value(r, x, y) * 100.0).round();
+        assert_eq!((at(Way::Flat, 10.0, 0.0), at(Way::Flat, 60.0, 0.0), at(Way::Flat, 300.0, 0.0)), (0.0, 50.0, 100.0));
+        // The round ends count as the ends.
+        assert_eq!((at(Way::Thick, 30.0, 0.0), at(Way::Thick, 60.0, 0.0), at(Way::Thick, 90.0, 0.0)), (0.0, 50.0, 100.0));
+        assert_eq!((at(Way::Up, 0.0, 60.0), at(Way::Up, 0.0, 30.0), at(Way::Up, 0.0, 0.0)), (0.0, 75.0, 100.0));
+    }
 }
