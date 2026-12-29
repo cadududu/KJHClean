@@ -1250,9 +1250,10 @@ mod tests {
             repeat: None,
             sources: 1,
         });
-        assert_eq!(opens(&st), What::Home, "off until it is asked for");
-        st.cfg.home.player = true;
         assert_eq!(opens(&st), What::Music);
+        st.cfg.home.player = false;
+        assert_eq!(opens(&st), What::Home, "as it was before");
+        st.cfg.home.player = true;
         // Without a song there is no cover to show.
         st.track = None;
         assert_eq!(opens(&st), What::Home);

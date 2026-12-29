@@ -602,7 +602,7 @@ impl Default for Bar {
 }
 impl Default for Home {
     fn default() -> Self {
-        Self { media: true, player: false, timer: true, stash: true, todo: true, notifications: true, calendar: true, lyrics: false, focus_minutes: 25 }
+        Self { media: true, player: true, timer: true, stash: true, todo: true, notifications: true, calendar: true, lyrics: false, focus_minutes: 25 }
     }
 }
 impl Default for WeatherCfg {
