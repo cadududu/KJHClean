@@ -162,7 +162,7 @@ mod tests {
         let go = |n: usize, last: &str| {
             let mut v: VecDeque<_> = YES[..n].iter().copied().collect();
             v.extend((!last.is_empty()).then_some(last));
-            send(Fake(v, &mut String::new()), "ana@gmail.com", "x", &letter())
+            send(Fake(v, &mut String::new()), "ana@gmail.com", &"no".repeat(8), &letter())
         };
         assert_eq!(go(3, "535 no\r\n"), Err(Unsent));
         assert_eq!(go(4, "550 nobody\r\n"), Err(Unsent));
@@ -177,7 +177,7 @@ mod tests {
         for bad in ["", "a", "a@b", "a@b.c>", "a b@c.d", "a@b.c\r\nDATA", "@b.c", "a@b@c.d", "a@.c", "é@b.c"] {
             assert!(!plain(bad), "{bad}");
             let mut said = String::new();
-            assert_eq!(send(Fake(YES.into(), &mut said), "ana@gmail.com", "x", &Answer { to: bad.into(), ..letter() }), Err(Unsent));
+            assert_eq!(send(Fake(YES.into(), &mut said), "ana@gmail.com", &"no".repeat(8), &Answer { to: bad.into(), ..letter() }), Err(Unsent));
             assert!(said.is_empty());
         }
         assert!(plain("o'neil+x@mail.example.com") && name("<a@b>"));
