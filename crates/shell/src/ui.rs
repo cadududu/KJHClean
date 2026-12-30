@@ -92,7 +92,7 @@ pub mod g {
     pub const SHUFFLE: char = '\u{E8B1}';
     pub const REPEAT: char = '\u{E8EE}';
     pub const REPEAT_ONE: char = '\u{E8ED}';
-    pub const LYRICS: char = '\u{E90A}';
+    pub const NOTE: char = '\u{EC4F}';
     pub const CAST: char = '\u{EC15}';
     pub const PICKER: char = '\u{EF3C}';
     pub const ACCESS: char = '\u{E776}';

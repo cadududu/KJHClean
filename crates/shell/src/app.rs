@@ -2035,6 +2035,7 @@ impl App {
         if matches!(what, What::Settings(_)) {
             (self.waiting, self.tucked) = (None, None);
             self.st.drafts.remove(&Field::Find);
+            self.st.sought = None;
         } else if self.stays() {
             self.waiting = self.shown.panel.clone();
         }

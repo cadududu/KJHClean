@@ -33,6 +33,10 @@ impl App {
         if at.slot == Slot::Menu {
             self.close_menu();
         }
+        // Whatever is done next, the way there is no longer of interest.
+        if self.st.sought.take().is_some() {
+            self.dirty |= topic::VIEW;
+        }
         match a {
             Act::None | Act::Slide(_) => {}
             Act::Open(What::Menu(m)) => {
@@ -354,6 +358,11 @@ impl App {
                 self.after(Tick::Typing, 120);
             }
             Act::CopyConnected => jobs::connected(&self.link),
+            Act::Lyrics => {
+                self.open(What::Settings(Page::Home), Some(at.monitor), None);
+                self.st.sought = Some(tr("Lyrics"));
+                self.reveal = true;
+            }
             Act::CopyCode => {
                 if let Some(c) = self.st.code.clone() {
                     if self.copy(&c.digits) {
