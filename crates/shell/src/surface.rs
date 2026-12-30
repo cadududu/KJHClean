@@ -519,16 +519,17 @@ impl Page {
         let same = old.as_ref().is_some_and(|o| said(&o.0) == said(&words));
         // Without the movements of Windows the words still fade: that is what this is for.
         let calm = cx.motion.reduced;
-        if let Some((_, v)) = old {
+        let waited = old.as_ref().filter(|_| !same).map_or(vec![], |o| Verse::waited(&o.0, &words));
+        if let Some((was, v)) = &old {
             if same {
                 self.drop_part(&v.visual);
             } else {
-                v.leave(cx.scale, calm)?;
+                v.leave(was, !waited.is_empty(), cx.scale, calm)?;
                 self.gone.push((self.root.clone(), v.visual.cast()?, Instant::now() + Verse::OUT));
             }
         }
         if !words.is_empty() {
-            let v = Verse::new(cx.gfx, cx.scale, &words, calm, same)?;
+            let v = Verse::new(cx.gfx, cx.scale, &words, &waited, calm, same)?;
             self.root.Children()?.InsertAtTop(&v.visual)?;
             self.verse = Some((words, v));
         }
@@ -1111,6 +1112,17 @@ mod tests {
                 let said: Vec<_> = page.verse.iter().flat_map(|v| &v.0).map(|w| w.text.clone()).collect();
                 assert_eq!((said.join(" ").as_str(), page.gone.len()), (line, [0, 0, 1, 2][i]), "{i}");
             }
+            // The line that waits below is taken along word by word when it is sung.
+            let shown = |page: &mut Page, st: &mut State, lines: &[(f64, &str)]| {
+                st.lyrics = Some(smooth_core::lyrics::Lyrics { lines: lines.iter().map(|(t, l)| (*t, l.to_string())).collect() });
+                page.paint(&cx(&gfx, st, &lens), &glass, &What::Island(Island::Pill), at, false).unwrap();
+                page.verse.as_ref().unwrap().0.clone()
+            };
+            let old = shown(&mut page, &mut st, &[(0.0, "one"), (9000.0, "two three")]);
+            assert_eq!(old.iter().filter(|w| w.late).count(), 2);
+            let new = shown(&mut page, &mut st, &[(0.0, "two three"), (9000.0, "four")]);
+            assert_eq!(Verse::waited(&old, &new).len(), 2);
+            assert!(Verse::waited(&new, &old).is_empty());
         }
     }
 }

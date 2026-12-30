@@ -71,8 +71,9 @@ fn sung(ui: &mut Ui, r: Rect, now: &str, then: Option<&str>) {
     let Some(then) = then.filter(|t| ui.p.measure(t, 11.5, 400) <= r.w) else { return verse(ui, now, &[r], 13.0, 600, col) };
     let (above, below) = lines(r);
     verse(ui, now, &[above], 13.0, 600, col);
-    // It waits below in one piece.
-    ui.out.verse.push(Word { text: then.into(), r: below, style: Ui::style(11.5, 400, ui.c.dim, Align::Left), late: true });
+    let n = ui.out.verse.len();
+    verse(ui, then, &[below], 11.5, 400, ui.c.dim);
+    ui.out.verse[n..].iter_mut().for_each(|w| w.late = true);
 }
 /// A line of a song in these rows, each word on its own so that they can come one after the other.
 pub fn verse(ui: &mut Ui, text: &str, rows: &[Rect], size: f32, weight: u16, col: Color) {

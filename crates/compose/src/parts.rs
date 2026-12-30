@@ -1,7 +1,7 @@
 //! Small things that move on top of painted content. The compositor runs all of them; once
 //! started they cost the program nothing. Sizes are physical pixels.
 use crate::gfx::{Gfx, Layer};
-use crate::glass::{fade, go, put, span, ui_color};
+use crate::glass::{fade, go, put, scale as zoom, span, ui_color};
 use crate::painter::{Painter, TextStyle, MIRROR};
 use smooth_motion::Spring;
 use smooth_shapes::color::Color;
@@ -438,6 +438,7 @@ pub struct Word {
     pub late: bool,
 }
 /// Lines of a song. The words of a new one rise into their places one after the other, while the old one leaves.
+/// The one that was waiting below is there already, so it only moves up and grows into its new look.
 pub struct Verse {
     pub visual: ContainerVisual,
     layers: Vec<Layer>,
@@ -447,25 +448,69 @@ impl Verse {
     pub const OUT: Duration = Duration::from_millis(220);
     /// How far a word moves, before scaling.
     const RISE: f32 = 7.0;
-    /// `calm`: nothing moves, the words only fade in. `still`: it is there at once.
-    pub fn new(gfx: &Rc<Gfx>, scale: f32, words: &[Word], calm: bool, still: bool) -> Result<Verse> {
+    /// The words that waited in `old`, when they are what is sung in `new`.
+    pub fn waited<'w>(old: &'w [Word], new: &[Word]) -> Vec<&'w Word> {
+        let late: Vec<&Word> = old.iter().filter(|w| w.late).collect();
+        let sung = || new.iter().filter(|w| !w.late);
+        let same = late.len() == sung().count() && late.iter().zip(sung()).all(|(a, b)| a.text == b.text);
+        if same {
+            late
+        } else {
+            vec![]
+        }
+    }
+    /// `calm`: nothing moves, the words only fade in. `still`: it is there at once. `waited`: where the sung words come from.
+    pub fn new(gfx: &Rc<Gfx>, scale: f32, words: &[Word], waited: &[&Word], calm: bool, still: bool) -> Result<Verse> {
         /// Letters may reach a little out of their place.
         const AIR: f32 = 3.0;
+        let drawn = |w: &Word| -> Result<Layer> {
+            let l = gfx.layer()?;
+            l.paint(w.r.w + AIR * 2.0, w.r.h, scale, |p| p.text(&w.text, rect(AIR, 0.0, w.r.w + AIR, w.r.h), w.style))?;
+            Ok(l)
+        };
+        let ms = Duration::from_millis;
         let visual = gfx.compositor.CreateContainerVisual()?;
         let kids = visual.Children()?;
         let mut layers = vec![];
         let n = words.iter().filter(|w| !w.late).count();
         // A long line does not take longer than somebody needs to sing it.
-        let step = (420.0 / n.max(1) as f32).min(75.0);
+        let step = if waited.is_empty() { (420.0 / n.max(1) as f32).min(75.0) } else { 0.0 };
+        let mut seen = 0;
         for (i, w) in words.iter().enumerate() {
-            let l = gfx.layer()?;
-            l.paint(w.r.w + AIR * 2.0, w.r.h, scale, |p| p.text(&w.text, rect(AIR, 0.0, w.r.w + AIR, w.r.h), w.style))?;
+            let l = drawn(w)?;
             let (x, y) = (((w.r.x - AIR) * scale).round(), (w.r.y * scale).round());
             l.visual.SetOffset(v3(x, y))?;
             kids.InsertAtTop(&l.visual)?;
-            if !still {
-                let after = Duration::from_millis(if w.late { 60 + (n as f32 * step) as u64 } else { 60 + (i as f32 * step) as u64 });
-                fade(&l.visual, Some(0.0), 1.0, Duration::from_millis(460), after)?;
+            let from = if w.late || still || calm { None } else { waited.get(seen) };
+            seen += usize::from(!w.late);
+            if let Some(o) = from {
+                // Both looks go the same way in one another's place. The old one stays until the new one covers it.
+                let grown = w.style.size / o.style.size;
+                let (ox, oy) = ((o.r.x - AIR) * scale, o.r.y * scale);
+                let g = drawn(o)?;
+                g.visual.SetOffset(v3(ox, oy))?;
+                kids.InsertAtBottom(&g.visual)?;
+                let on = Some(Spring::new(11.0, 1.0));
+                let air = AIR * scale * (grown - 1.0);
+                for (v, from, to, size) in [(&g.visual, (ox, oy), (x - air, y), (1.0, grown)), (&l.visual, (ox + air / grown, oy), (x, y), (1.0 / grown, 1.0))] {
+                    go(v, h!("Offset.X"), Some(from.0), to.0, on, Duration::ZERO)?;
+                    go(v, h!("Offset.Y"), Some(from.1), to.1, on, Duration::ZERO)?;
+                    zoom(v, Some(size.0), size.1, on, Duration::ZERO)?;
+                }
+                fade(&l.visual, Some(0.0), 1.0, ms(300), Duration::ZERO)?;
+                fade(&g.visual, Some(1.0), 0.0, ms(260), ms(120))?;
+                layers.push(g);
+            } else if !still {
+                let after = ms(if w.late {
+                    if waited.is_empty() {
+                        60 + (n as f32 * step) as u64
+                    } else {
+                        160
+                    }
+                } else {
+                    60 + (i as f32 * step) as u64
+                });
+                fade(&l.visual, Some(0.0), 1.0, ms(460), after)?;
                 if !calm {
                     go(&l.visual, h!("Offset.Y"), Some(y + Self::RISE * scale), y, Some(Spring::new(13.0, 1.0)), after)?;
                 }
@@ -474,7 +519,15 @@ impl Verse {
         }
         Ok(Verse { visual, layers })
     }
-    pub fn leave(&self, scale: f32, calm: bool) -> Result<()> {
+    /// `taken`: the line that waited goes on in the new one, so here it is gone at once.
+    pub fn leave(&self, words: &[Word], taken: bool, scale: f32, calm: bool) -> Result<()> {
+        if taken && !calm {
+            // The words that wait were added last.
+            let late = words.iter().filter(|w| w.late).count();
+            for l in self.layers.iter().rev().take(late) {
+                fade(&l.visual, None, 0.0, Duration::ZERO, Duration::ZERO)?;
+            }
+        }
         fade(&self.visual, None, 0.0, Self::OUT, Duration::ZERO)?;
         if !calm {
             go(&self.visual, h!("Offset.Y"), Some(0.0), -Self::RISE * scale, Some(Spring::new(16.0, 1.0)), Duration::ZERO)?;

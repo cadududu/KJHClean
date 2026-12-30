@@ -1,5 +1,20 @@
 # Mudanças
 
+## KJH Clean 0.5.75
+
+### Corrigido
+
+- **O próximo verso sobe em vez de recomeçar.** Em *Mostrar só a letra*, o verso de baixo agora desliza para a linha de cima, cresce e ganha a cor no caminho. Só o verso seguinte entra
+  embaixo. Antes, ele sumia e aparecia de novo, palavra por palavra.
+
+## KJH Clean 0.5.74
+
+### Corrigido
+
+- **O desenho do som se mexe mesmo com os efeitos de animação do Windows desligados.** Antes, ele ficava parado sem explicar o motivo. No *modo leve*, ele continua parado.
+- **Som baixo demais não vira mais um traço reto.** Quando o Windows informa quase nada do volume, o desenho faz um movimento próprio enquanto a música toca.
+- Nenhum som é gravado nem enviado.
+
 ## KJH Clean 0.5.73
 
 ### Novo

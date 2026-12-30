@@ -302,9 +302,10 @@ pub fn stop_listening() {
 const N: usize = 1024;
 /// When no band is louder than this, the mix may not be what is heard.
 const FAINT: f32 = 0.2;
-/// A program is as good as silent below this, and after so long it is Windows that does not tell.
-const NOTHING: f32 = 0.0005;
+/// Something plays, so when nothing louder than `FAINT` was measured for so long, it is Windows that does not tell.
 const UNHEARD: Duration = Duration::from_millis(1500);
+/// How loud it is taken to be then.
+const OWN_PEAK: f32 = 0.25;
 
 /// What tells how loud each program is, on every output. Not of ourselves, and not of who only talks.
 fn players(e: &IMMDeviceEnumerator) -> Result<Vec<IAudioMeterInformation>> {
@@ -413,11 +414,14 @@ fn follow(me: u32, post: &Post<[f32; BANDS]>) -> Result<()> {
                 meters = players(&e).unwrap_or_default();
             }
             let peak = meters.iter().filter_map(|m| unsafe { m.GetPeakValue() }.ok()).fold(0.0, f32::max);
-            if peak > NOTHING || now.iter().any(|v| *v > 0.0) {
+            let t = begun.elapsed().as_secs_f32();
+            let mut guess = from_peak(peak, t);
+            // A trace of sound is no better than none: the drawing would be a flat line all the same.
+            if guess.iter().any(|v| *v >= FAINT) {
                 heard = Instant::now();
+            } else if heard.elapsed() > UNHEARD {
+                guess = from_peak(OWN_PEAK, t);
             }
-            let peak = if heard.elapsed() > UNHEARD { 0.25 } else { peak };
-            let guess = from_peak(peak, begun.elapsed().as_secs_f32());
             now = std::array::from_fn(|b| now[b].max(guess[b]));
         } else {
             heard = Instant::now();
@@ -494,6 +498,9 @@ mod tests {
             assert!((0..BANDS).all(|b| soft[b] < loud[b] && loud[b] <= 1.0), "{t}: {soft:?} {loud:?}");
             assert!(loud[0].max(loud[1]) > 0.3, "{t}: {loud:?}");
         }
+        // What stands in for a device that does not tell is never a flat line, and a trace of sound is not enough.
+        assert!((0..300).all(|i| from_peak(OWN_PEAK, i as f32 * 0.033).iter().any(|v| *v >= FAINT)));
+        assert!(from_peak(0.003, 1.0).iter().all(|v| *v < FAINT));
         // The same loudness all the time does not stand still.
         assert!((from_peak(0.5, 0.0)[0] - from_peak(0.5, 0.3)[0]).abs() > 0.1);
     }

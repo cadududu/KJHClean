@@ -659,7 +659,9 @@ impl App {
             self.cancel(Tick::Pill);
             self.at(Tick::Pill, t);
         }
-        let dance = self.visible && !self.game && playing && !self.motion.reduced && self.screens.iter().any(|s| s.has_wave());
+        // Small, and telling something: that music plays. So it also moves where Windows has its animations switched off.
+        let lite = self.st.cfg.look.light;
+        let dance = self.visible && !self.game && playing && !lite && self.screens.iter().any(|s| s.has_wave());
         if dance != self.listening {
             self.listening = dance;
             if dance {
@@ -668,8 +670,8 @@ impl App {
                 audio::stop_listening();
             }
         }
-        // Without movement it still looks like what was chosen, and not like a flat line.
-        let rest = if playing && self.motion.reduced { smooth_compose::parts::STILL } else { [0.0; 5] };
+        // In lite mode it still looks like what was chosen, and not like a flat line.
+        let rest = if playing && lite { smooth_compose::parts::STILL } else { [0.0; 5] };
         if !dance && self.st.levels != rest {
             self.st.levels = rest;
             for s in &self.screens {
