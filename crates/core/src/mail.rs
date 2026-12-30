@@ -23,6 +23,10 @@ pub struct Mail {
 pub struct Page {
     /// The address itself. Anybody can choose any name.
     pub address: String,
+    /// Where an answer goes, if somebody reads those.
+    pub reply: Option<String>,
+    /// The name of the message, for an answer to it.
+    pub id: Option<String>,
     /// Paragraphs. An empty one is a gap.
     pub text: Vec<String>,
     /// What the attached files are called.
@@ -42,8 +46,13 @@ impl Page {
         let (short, long) = (p.plain.trim().len(), html.trim().len());
         let (text, cut) = tidy(if short == 0 || short < 200 && long > 4 * short { &html } else { &p.plain });
         let from = words(&header(head, "from").unwrap_or_default());
-        let address = from.rsplit_once('<').map_or(from.as_str(), |x| x.1.trim_end_matches('>'));
-        Page { address: address.trim().chars().filter(|c| seen(*c)).take(120).collect(), text, files: p.files, cut: cut || raw.len() == WHOLE }
+        let inner = |s: &str| s.rsplit_once('<').map_or(s, |x| x.1.trim_end_matches('>')).trim().to_string();
+        let address = inner(&from);
+        let reply = header(head, "reply-to").map(|r| inner(&words(&r))).filter(|r| !r.is_empty()).unwrap_or_else(|| address.clone());
+        let deaf = ["noreply", "no-reply", "no_reply", "donotreply", "do-not-reply", "naoresponda", "nao-responda", "nao_responda"];
+        let reply = Some(reply).filter(|r| crate::smtp::plain(r) && !deaf.iter().any(|d| r.to_ascii_lowercase().contains(d)));
+        let id = header(head, "message-id").filter(|i| crate::smtp::name(i));
+        Page { reply, id, address: address.chars().filter(|c| seen(*c)).take(120).collect(), text, files: p.files, cut: cut || raw.len() == WHOLE }
     }
 }
 /// Not the marks without a width, nor those that turn the direction of writing around to look like something else.
@@ -556,7 +565,10 @@ mod tests {
             "--m\nContent-Type: text/plain\nContent-Disposition: attachment; filename*0=\"no\"; filename*1=\"tas.txt\"\n\nsecret\n",
             "--m\nContent-Type: application/zip; name=\"=?UTF-8?Q?=C3=A1.zip?=\"\n\nx\n--m--\n"
         ));
-        assert_eq!(p.address, "x@evil.example");
+        assert_eq!((p.address.as_str(), p.reply.as_deref(), p.id), ("x@evil.example", Some("x@evil.example"), None));
+        let q = page("From: Loja <no-reply@a.b>\nMessage-ID: <1@a.b>\n\n");
+        assert_eq!((q.reply, q.id.as_deref()), (None, Some("<1@a.b>")));
+        assert_eq!(page("From: Loja <no-reply@a.b>\nReply-To: \"SAC\" <sac@a.b>\n\n").reply.as_deref(), Some("sac@a.b"));
         assert_eq!(p.text, ["Olá, você – tudo bem?", "", "Tchau"]);
         assert_eq!(p.files, ["orçamento.pdf", "notas.txt", "á.zip"]);
         assert!(!p.cut);

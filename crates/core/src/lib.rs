@@ -26,6 +26,7 @@ pub mod mail;
 pub mod quickadd;
 pub mod removal;
 pub mod search;
+pub mod smtp;
 pub mod start;
 pub mod stash;
 pub mod store;

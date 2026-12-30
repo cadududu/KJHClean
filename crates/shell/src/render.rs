@@ -132,7 +132,15 @@ pub fn run(args: &[String]) -> Result<()> {
             st.letters = vec![("ana@gmail.com".into(), letters())];
             if has("read") {
                 let letter = st.letters[0].1[0].clone();
-                st.reading = Some(crate::state::OpenMail { address: "ana@gmail.com".into(), letter, page: (!has("opening")).then(|| Some(page())) });
+                st.reading = Some(crate::state::OpenMail {
+                    address: "ana@gmail.com".into(),
+                    letter,
+                    page: (!has("opening")).then(|| Some(page())),
+                    answer: if has("failed") { Answering::Failed(smooth_core::smtp::Failed::Unsent) } else { Answering::No },
+                });
+                if has("failed") {
+                    st.drafts.insert(Field::Reply, TextBox::new("Que ótimo! Levo a sobremesa no domingo."));
+                }
             }
         }
         st.cfg.alerts.presenting = has("present");
