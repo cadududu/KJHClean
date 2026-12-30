@@ -85,7 +85,9 @@ fn broken(text: &str, rows: &[Rect], wide: impl Fn(&str) -> f32) -> Vec<(String,
         let signs: Vec<char> = w.chars().collect();
         if signs.iter().any(|c| *c >= '\u{2e80}') {
             words.extend(signs.chunks(2).map(|c| c.iter().collect()));
-            words.extend(words.pop().map(|last| last + " "));
+            if let Some(last) = words.last_mut() {
+                last.push(' ');
+            }
         } else {
             words.push(format!("{w} "));
         }
