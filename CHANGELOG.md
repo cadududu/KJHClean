@@ -1,5 +1,16 @@
 # Mudanças
 
+## KJH Clean 0.5.53
+
+### Novo
+
+- **Modelos prontos para o Iniciar em blocos.** Em *Configurações → Iniciar e pesquisa → Blocos*, quatro miniaturas mostram como o Iniciar fica. Um clique arruma tudo:
+  - **Padrão**: fixados, calendário, música, tarefas e recentes.
+  - **Trabalho**: fixados, calendário, recentes, tarefas, notificações e pastas do Windows.
+  - **Música**: a música em destaque, com o volume de cada aplicativo, os fixados e as pastas.
+  - **Completo**: todos os blocos de uma vez.
+- Depois de escolher um modelo, você ainda pode ligar e desligar cada bloco logo abaixo.
+
 ## KJH Clean 0.5.52
 
 ### Novo

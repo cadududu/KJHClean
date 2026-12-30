@@ -34,6 +34,27 @@ impl Tile {
         Tile { block: self.block, w: self.w.clamp(w0, w1), h: self.h.clamp(h0, h1) }
     }
 }
+/// Blocks that go well together, ready to use.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Model {
+    Usual,
+    Work,
+    Music,
+    Everything,
+}
+impl Model {
+    pub const ALL: [Model; 4] = [Model::Usual, Model::Work, Model::Music, Model::Everything];
+    pub fn tiles(self) -> Vec<Tile> {
+        use Block::*;
+        let all: &[(Block, usize, usize)] = match self {
+            Model::Usual => &[(Pinned, 2, 2), (Calendar, 2, 2), (Music, 2, 1), (Todo, 2, 2), (Recent, 2, 1)],
+            Model::Work => &[(Pinned, 2, 1), (Calendar, 2, 2), (Recent, 2, 1), (Todo, 2, 2), (Notes, 2, 1), (Places, 2, 1)],
+            Model::Music => &[(Music, 2, 1), (Mixer, 2, 2), (Pinned, 2, 2), (Places, 2, 1)],
+            Model::Everything => &[(Pinned, 2, 2), (Calendar, 2, 2), (Music, 2, 1), (Todo, 1, 2), (Mixer, 1, 2), (Recent, 2, 1), (Notes, 2, 1), (Places, 2, 1)],
+        };
+        all.iter().map(|&(block, w, h)| Tile { block, w, h }).collect()
+    }
+}
 /// Every block once, in a size that suits it.
 pub fn tidy(tiles: &mut Vec<Tile>) {
     let mut seen = vec![];
@@ -90,5 +111,17 @@ mod tests {
         switch(&mut v, Block::Todo);
         assert_eq!(v, [t(Block::Pinned, 1, 1), t(Block::Todo, 2, 2)]);
         assert!(Block::ALL.iter().all(|b| b.usual().fit() == b.usual()));
+    }
+    #[test]
+    fn models_leave_no_gaps() {
+        assert_eq!(Model::Usual.tiles(), crate::config::HubCfg::default().tiles);
+        for m in Model::ALL {
+            let mut v = m.tiles();
+            tidy(&mut v);
+            assert_eq!(v, m.tiles(), "{m:?}");
+            let sizes: Vec<_> = v.iter().map(|t| (t.w, t.h)).collect();
+            assert_eq!(pack(&sizes, COLS).1 * COLS, sizes.iter().map(|s| s.0 * s.1).sum::<usize>(), "{m:?}");
+        }
+        assert_eq!(Model::Everything.tiles().len(), Block::ALL.len());
     }
 }
