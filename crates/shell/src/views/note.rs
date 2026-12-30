@@ -38,6 +38,9 @@ impl Card {
     /// The answer first, then what the program itself offers, as far as somebody can be told about it.
     fn buttons(st: &State, t: &Toast) -> Vec<(String, Act)> {
         let n = &t.note;
+        if let To::Mail(who, letter) = &t.to {
+            return vec![(tr("Open").into(), Act::MailOpen(who.clone(), letter.clone()))];
+        }
         if n.aumid.is_empty() {
             return vec![];
         }
@@ -62,10 +65,17 @@ impl Card {
         let act = match &t.to {
             To::Sender => Act::NoteOpen(n.id),
             To::Thread(id) => Act::Agent(id.clone()),
+            To::Mail(who, letter) => Act::MailOpen(who.clone(), letter.clone()),
         };
         ui.spot(r, &format!("{}: {}. {}", n.app, n.title, n.body), 0.0, act).glow = None;
         let mut a = r.inset(Self::PAD, Self::PAD);
-        super::bar::whose(ui, n, rect(a.x, a.y, Self::FACE, Self::FACE));
+        let face = rect(a.x, a.y, Self::FACE, Self::FACE);
+        if matches!(t.to, To::Mail(..)) {
+            ui.p.fill(face, Self::FACE * 0.26, c.track);
+            ui.p.icon(g::MAIL, face, 22.0, c.accent);
+        } else {
+            super::bar::whose(ui, n, face);
+        }
         a.cut_left(Self::FACE + Self::GAP);
         if !self.buttons.is_empty() {
             let row = a.cut_bottom(Self::BUTTON);

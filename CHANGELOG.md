@@ -1,5 +1,14 @@
 # Mudanças
 
+## KJH Clean 0.5.59
+
+### Novo
+
+- **Aviso de e-mail novo.** Quem escreveu e o assunto aparecem ao lado do relógio, e um clique abre a mensagem no painel. Vem desligado: ligue em *Configurações → Contas e
+  serviços → E-mail → Avisar quando chegar e-mail*.
+- O que o Gmail separa como promoção ou rede social não avisa. *Não perturbe*, o foco e o *Modo apresentação* também seguram os avisos, e uma mensagem com código de login
+  continua mostrando só o código.
+
 ## KJH Clean 0.5.58
 
 ### Novo

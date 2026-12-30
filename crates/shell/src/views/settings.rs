@@ -1416,6 +1416,9 @@ fn rows(l: &mut List, p: Page, part: Facet) {
                 let show = move |c: &mut Config| if on { c.bar.order.retain(|x| *x != Island::Mail) } else { c.bar.order.push(Island::Mail) };
                 l.switch(tr("Show on the bar"), tr("The newest messages of the inbox, and how many are unread"), on, Act::Set(Rc::new(show)));
             }
+            if !st.mail.is_empty() {
+                l.toggle(tr("Tell me about new e-mails"), tr("Who wrote and the subject. Advertising and social networks stay quiet"), cfg.alerts.mail, |c| c.alerts.mail ^= true);
+            }
             if !cfg.alerts.codes {
                 l.toggle(tr("Offer login codes"), tr("Switched off, so codes from e-mails are not shown either"), false, |c| c.alerts.codes = true);
             }

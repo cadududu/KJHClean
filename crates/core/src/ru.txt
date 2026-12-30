@@ -835,3 +835,5 @@ There are no words in this message, maybe only pictures. Gmail shows them = В �
 The message goes on in Gmail = Продолжение письма — в Gmail
 Attached files = Вложения
 A message opens with its words only. Pictures are never loaded, so the sender does not find out that you read it. = Письмо открывается только с текстом. Картинки никогда не загружаются, поэтому отправитель не узнает, что вы его прочитали.
+Tell me about new e-mails = Сообщать о новых письмах
+Who wrote and the subject. Advertising and social networks stay quiet = Отправитель и тема. О рекламе и соцсетях не сообщается

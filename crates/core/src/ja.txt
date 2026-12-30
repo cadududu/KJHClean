@@ -835,3 +835,5 @@ There are no words in this message, maybe only pictures. Gmail shows them = こ�
 The message goes on in Gmail = 続きは Gmail にあります
 Attached files = 添付ファイル
 A message opens with its words only. Pictures are never loaded, so the sender does not find out that you read it. = メッセージは文章だけを表示します。画像は読み込まないので、読んだことは送信者に伝わりません。
+Tell me about new e-mails = 新着メールを知らせる
+Who wrote and the subject. Advertising and social networks stay quiet = 差出人と件名を表示します。プロモーションとソーシャルは知らせません

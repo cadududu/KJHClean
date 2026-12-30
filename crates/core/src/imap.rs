@@ -32,6 +32,8 @@ const FEW: u32 = 10;
 /// Lines of the inbox that are shown.
 pub const SHOWN: u32 = 50;
 
+/// What is known about a new message, and the beginning of it.
+pub type Arrived = (Option<Letter>, Vec<u8>);
 /// A line, with the longer pieces that belong to it.
 #[derive(Default)]
 struct Reply {
@@ -51,13 +53,15 @@ pub struct Session<W: Wire> {
     got: Vec<u8>,
     count: u32,
     idles: bool,
+    /// Knows how to search the way Gmail does.
+    sorts: bool,
     /// Messages in the box.
     total: u32,
 }
 
 impl<W: Wire> Session<W> {
     pub fn open(wire: W) -> Result<Self, Trouble> {
-        let mut s = Session { wire, got: vec![], count: 0, idles: false, total: 0 };
+        let mut s = Session { wire, got: vec![], count: 0, idles: false, sorts: false, total: 0 };
         let hello = s.reply(SOON)?.ok_or(Lost)?;
         if hello.line.starts_with("* OK") {
             Ok(s)
@@ -73,9 +77,13 @@ impl<W: Wire> Session<W> {
         }
         let q = |s: &str| s.replace('\\', "\\\\").replace('"', "\\\"");
         self.ask(&format!("LOGIN \"{}\" \"{}\"", q(user), q(password)), Refused, |_| ())?;
-        let mut idles = false;
-        self.ask("CAPABILITY", Lost, |r| idles |= r.line.starts_with("* CAPABILITY") && r.line.split(' ').any(|w| w == "IDLE"))?;
-        self.idles = idles;
+        let (mut idles, mut sorts) = (false, false);
+        self.ask("CAPABILITY", Lost, |r| {
+            let can = |what: &str| r.line.starts_with("* CAPABILITY") && r.line.split(' ').any(|w| w == what);
+            idles |= can("IDLE");
+            sorts |= can("X-GM-EXT-1");
+        })?;
+        (self.idles, self.sorts) = (idles, sorts);
         Ok(())
     }
     /// Open the box, for looking only.
@@ -91,14 +99,28 @@ impl<W: Wire> Session<W> {
         }
         Ok(p)
     }
-    /// The messages from that number on, at most a few. `place` moves behind them.
-    pub fn fresh(&mut self, place: &mut Place) -> Result<Vec<Vec<u8>>, Trouble> {
+    fn search(&mut self, what: &str, no: Trouble) -> Result<Vec<u32>, Trouble> {
         let mut ids: Vec<u32> = vec![];
-        self.ask(&format!("UID SEARCH UID {}:*", place.next), Lost, |r| {
+        self.ask(&format!("UID SEARCH {what}"), no, |r| {
             if let Some(l) = r.line.strip_prefix("* SEARCH") {
                 ids.extend(l.split_whitespace().filter_map(|n| n.parse::<u32>().ok()));
             }
         })?;
+        Ok(ids)
+    }
+    /// Which of the messages from that number on are advertising or come from social networks, as far as Gmail knows.
+    pub fn noise(&mut self, from: u32) -> Result<Vec<u32>, Trouble> {
+        if !self.sorts {
+            return Ok(vec![]);
+        }
+        match self.search(&format!("UID {from}:* X-GM-RAW \"category:promotions OR category:social\""), Refused) {
+            Err(Refused) => Ok(vec![]),
+            r => r,
+        }
+    }
+    /// The messages from that number on, at most a few. `place` moves behind them.
+    pub fn fresh(&mut self, place: &mut Place) -> Result<Vec<Arrived>, Trouble> {
+        let mut ids = self.search(&format!("UID {}:*", place.next), Lost)?;
         // `*` is the last message, even when that one is older.
         ids.retain(|i| *i >= place.next);
         ids.sort_unstable();
@@ -106,9 +128,9 @@ impl<W: Wire> Session<W> {
         let Some(last) = ids.last().copied() else { return Ok(vec![]) };
         let mut out = vec![];
         for id in &ids[ids.len().saturating_sub(FEW as usize)..] {
-            self.ask(&format!("UID FETCH {id} (BODY.PEEK[]<0.{}>)", crate::mail::MOST), Lost, |r| {
+            self.ask(&format!("UID FETCH {id} (UID FLAGS INTERNALDATE X-GM-THRID BODY.PEEK[]<0.{}>)", crate::mail::MOST), Lost, |r| {
                 if r.line.contains(" FETCH ") {
-                    out.append(&mut r.pieces);
+                    out.extend(r.pieces.pop().map(|p| (Letter::new(&r.line, &p), p)));
                 }
             })?;
         }
@@ -296,7 +318,7 @@ mod tests {
     fn hears_of_a_new_message() {
         let (w, said) = fake(&[
             HI,
-            "k1 OK in\n* CAPABILITY IMAP4rev1 IDLE UIDPLUS\nk2 OK\n",
+            "k1 OK in\n* CAPABILITY IMAP4rev1 IDLE X-GM-EXT-1\nk2 OK\n",
             "* 3 EXISTS\n* OK [UIDVALIDITY 7] x\n* OK [UIDN",
             "EXT 42] next\nk3 OK [READ-ONLY]\n",
             "+ idling\n",
@@ -305,8 +327,10 @@ mod tests {
             "+ idling\n* 4 EXISTS\n",
             "k5 OK\n",
             "* SEARCH 41 42\nk6 OK\n",
-            "* 4 FETCH (UID 42 BODY[]<0> {14}\nSubject:",
+            "* 4 FETCH (X-GM-THRID 9 UID 42 FLAGS () INTERNALDATE \"17-Jul-2026 02:44:25 -0700\" BODY[]<0> {14}\nSubject:",
             " a\n\n)\nk7 OK\n",
+            "* SEARCH 42\nk8 OK\n",
+            "k9 NO cannot\n",
         ]);
         let mut s = Session::open(w).ok().unwrap();
         s.login("a@b", &["p", "w"].join("\"")).unwrap();
@@ -314,10 +338,17 @@ mod tests {
         assert_eq!(p, Place { validity: 7, next: 42 });
         s.wait(SOON, SOON, false).unwrap();
         s.wait(SOON, SOON, false).unwrap();
-        assert_eq!(s.fresh(&mut p).unwrap(), [b"Subject: a\r\n\r\n"]);
+        let new = s.fresh(&mut p).unwrap();
+        assert_eq!(new[0].1, b"Subject: a\r\n\r\n");
+        assert_eq!(new[0].0.as_ref().map(|l| (l.id, l.subject.as_str(), l.seen)), Some((42, "a", false)));
+        assert_eq!((s.noise(42), s.noise(42)), (Ok(vec![42]), Ok(vec![])));
         assert_eq!(p.next, 43);
         let said = said.borrow();
-        assert!(said.starts_with("k1 LOGIN \"a@b\" \"p\\\"w\"\r\n") && said.contains("k3 EXAMINE INBOX\r\n") && said.contains("k6 UID SEARCH UID 42:*\r\nk7 UID FETCH 42 (BODY.PEEK[]<0."));
+        assert!(
+            said.starts_with("k1 LOGIN \"a@b\" \"p\\\"w\"\r\n")
+                && said.contains("k3 EXAMINE INBOX\r\n")
+                && said.contains("k6 UID SEARCH UID 42:*\r\nk7 UID FETCH 42 (UID FLAGS INTERNALDATE X-GM-THRID BODY.PEEK[]<0.")
+        );
         // Nothing that could change the box.
         for bad in ["SELECT", "STORE", "EXPUNGE", "COPY", "MOVE", "APPEND", "DELETE"] {
             assert!(!said.contains(bad), "{bad}");

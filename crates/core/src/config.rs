@@ -546,6 +546,8 @@ pub struct Alerts {
     pub agents: Agents,
     /// Screenshots wait in the pill for a moment, to be dragged somewhere.
     pub shots: bool,
+    /// Say who wrote when an e-mail comes in.
+    pub mail: bool,
     pub muted: Vec<String>,
 }
 
@@ -714,7 +716,7 @@ impl Default for SearchCfg {
 }
 impl Default for Alerts {
     fn default() -> Self {
-        Self { do_not_disturb: false, presenting: false, codes: true, seconds: 6, agents: Agents::Off, shots: true, muted: vec![] }
+        Self { do_not_disturb: false, presenting: false, codes: true, seconds: 6, agents: Agents::Off, shots: true, mail: false, muted: vec![] }
     }
 }
 impl Default for Games {

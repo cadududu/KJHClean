@@ -311,7 +311,7 @@ pub enum Act {
     Bluetooth(bool),
     Connect(String, bool),
     /// Read a message of this account, or go back to the list.
-    MailOpen(String, u32),
+    MailOpen(String, Letter),
     MailBack,
     /// Forget an e-mail account and its password.
     MailRemove(String),
@@ -403,6 +403,8 @@ pub enum To {
     Sender,
     /// A thread of T3 Code.
     Thread(String),
+    /// A message of this e-mail account.
+    Mail(String, Letter),
 }
 
 #[derive(Clone, Debug, PartialEq)]
