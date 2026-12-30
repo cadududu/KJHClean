@@ -78,6 +78,7 @@ Tudo nesta lista foi feito aqui e não existia na versão do Smooth de onde part
   *Configurações → Contas e serviços → E-mail*.
 - **Iniciar do seu jeito**: abre em cima dos aplicativos da barra, com os fixados que você já tinha no Windows. Arraste um sobre o outro para criar uma pasta, ou para o lado para mudar a ordem. O resto fica a um clique, sem as
   ferramentas do sistema no meio.
+- **Iniciar em blocos**, se você ligar: fixados, calendário, música, tarefas e arquivos recentes lado a lado.
 - **Entende português na pesquisa**: `15% de 80`, `10 km em milhas`, `dentista amanhã às 15h`.
 - **Notificações perto do relógio**: um cartão com os botões do aplicativo, o tempo que falta e quantas há.
 - **Modo apresentação**: um clique esconde notificações, itens copiados e prévias enquanto você mostra a tela.

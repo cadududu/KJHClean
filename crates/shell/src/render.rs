@@ -220,6 +220,19 @@ fn pick(st: &mut State, name: &str) -> Option<Vec<What>> {
             What::Home
         }
         "start" => What::Start,
+        // Its calendar has something on it, and the player may be silent.
+        "hub" | "hub-quiet" | "hub-small" | "hub-drag" => {
+            st.cfg.hub.on = true;
+            if name == "hub-quiet" {
+                (st.track, st.todos, st.recent) = (None, vec![], vec![]);
+            }
+            if name == "hub-small" {
+                st.cfg.hub.tiles.iter_mut().for_each(|t| (t.w, t.h) = (1, 1));
+                st.cfg.repair();
+            }
+            st.carry = views::start::pinned(st).get(3).filter(|_| name == "hub-drag").map(|p| (p.clone(), 60.0, 80.0));
+            What::Start
+        }
         // Two folders among the pins, one of them open, and a pin on its way into the other.
         "start-folders" | "start-folder" | "start-drag" => {
             let pins = views::start::pinned(st);

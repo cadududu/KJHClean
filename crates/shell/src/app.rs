@@ -1961,7 +1961,7 @@ impl App {
     }
     /// Whether the panel that is open shows what Home shows, or the song by itself.
     fn at_home(&self) -> bool {
-        self.shown.panel.as_ref().is_some_and(|p| matches!(p.what, What::Home | What::Music) || p.what == self.really(What::Home, p.monitor))
+        self.shown.panel.as_ref().is_some_and(|p| matches!(p.what, What::Home | What::Music) || p.what == self.really(What::Home, p.monitor) || p.what == What::Start && self.st.cfg.hub.on)
     }
     /// Open a panel. `from`: what it belongs to; found out when not given.
     pub fn open(&mut self, what: What, monitor: Option<isize>, from: Option<Rect>) {
@@ -2050,6 +2050,8 @@ impl App {
                 self.st.drafts.insert(Field::Search, TextBox::default());
                 self.st.all_apps = false;
                 self.st.start_folder = None;
+                // Its calendar begins with today.
+                self.st.day = self.st.today();
                 (self.st.results, self.st.selected) = (vec![], 0);
                 self.set_field(Some(Field::Search));
                 self.refresh_apps();

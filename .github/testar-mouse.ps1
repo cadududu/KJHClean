@@ -697,6 +697,14 @@ if ((Achar $bloco) -and (Achar $registro)) {
     Ver 'pastas: Esc volta para os fixados' { (Achar '^(Folder|Pasta)$') -and -not (Achar '^(Back|Voltar)$') } { (Partes).Nome -join '; ' }
 }
 Start-Process $Programa '--quit' -Wait
+# Em blocos: o Iniciar mostra o mês e as tarefas, uma tarefa é escrita ali mesmo, e digitar depois volta a pesquisar.
+Abrir "[hub]`non = true`n"
+ClicarEm '^(Start|Iniciar)$'; Start-Sleep 1
+Ver 'blocos: fixados, mês e tarefas no Iniciar' { (Achar '^(Later|Próximo)$') -and (Achar '^(Add a to-do|Adicionar uma tarefa)$') } { (Partes).Nome -join '; ' }
+ClicarEm '^(Add a to-do|Adicionar uma tarefa)$'
+'regar'.ToCharArray() | ForEach-Object { [Mouse]::LetraNaBarra($_) }; Start-Sleep -Milliseconds 300; [Mouse]::TeclaNaBarra(0x0D); Start-Sleep 1
+Ver 'blocos: a tarefa escrita aparece na lista' { Achar '^regar$' } { (Partes).Nome -join '; ' }
+Start-Process $Programa '--quit' -Wait
 # Com os widgets livres, o da memória fica onde é solto, cresce pela lateral e volta para a barra.
 Abrir "free = true`n"
 $m = (Achar '^Mem').R; $de = @([int]($m.X + $m.Width / 2), [int]($m.Y + $m.Height / 2)); $alvo = @([int]($tela.Width * 0.3), [int]($tela.Height * 0.3))

@@ -1,5 +1,15 @@
 # Mudanças
 
+## KJH Clean 0.5.51
+
+### Novo
+
+- **Iniciar em blocos.** Com a tecla <kbd>Win</kbd> ou o botão Iniciar, os fixados, o calendário, a música, as tarefas e os arquivos recentes aparecem lado a lado, em um painel só.
+  Vem desligado. Para ligar: *Configurações → Iniciar e pesquisa → Iniciar em blocos*. Ali também dá para escolher quais blocos aparecem.
+- No calendário, clique em um dia para ver o que está marcado e adicionar compromissos. As tarefas podem ser escritas e marcadas ali mesmo, e a música tem os
+  botões de sempre.
+- A pesquisa continua igual: é só começar a digitar. Durante uma apresentação, as tarefas e os arquivos recentes ficam ocultos nos blocos.
+
 ## KJH Clean 0.5.50
 
 ### Novo

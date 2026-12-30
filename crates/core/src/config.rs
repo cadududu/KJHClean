@@ -301,6 +301,7 @@ pub struct Config {
     pub home: Home,
     pub weather: WeatherCfg,
     pub search: SearchCfg,
+    pub hub: HubCfg,
     pub alerts: Alerts,
     pub games: Games,
     pub keys: Keys,
@@ -506,6 +507,30 @@ pub struct SearchCfg {
     pub engine: Engine,
     pub files: bool,
     pub recent: bool,
+}
+
+choice!(
+    /// What Start can show side by side.
+    Block { Pinned, Calendar, Music, Todo, Recent }
+);
+/// A block and how many columns and rows it takes up.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Tile {
+    pub block: Block,
+    pub w: usize,
+    pub h: usize,
+}
+/// Start in blocks. Off by default.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct HubCfg {
+    pub on: bool,
+    pub tiles: Vec<Tile>,
+}
+impl Default for HubCfg {
+    fn default() -> Self {
+        HubCfg { on: false, tiles: Block::ALL.iter().map(|b| b.usual()).collect() }
+    }
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -863,6 +888,7 @@ impl Config {
             home: section(&t, "home"),
             weather: section(&t, "weather"),
             search: section(&t, "search"),
+            hub: section(&t, "hub"),
             alerts: section(&t, "alerts"),
             games: section(&t, "games"),
             keys: section(&t, "keys"),
@@ -913,6 +939,7 @@ impl Config {
         self.bar.thick = if t.is_finite() { t.round().clamp(THICK.0, THICK.2) } else { THICK.1 };
         tidy(&mut self.bar.folders, FOLDER);
         tidy(&mut self.bar.start_folders, START_FOLDER);
+        crate::hub::tidy(&mut self.hub.tiles);
         self.look.tint = if self.look.tint.is_finite() { self.look.tint.clamp(0.3, 0.95) } else { 0.62 };
         if !self.look.accent.is_empty() && Color::parse(&self.look.accent).is_none() {
             self.look.accent.clear();

@@ -672,7 +672,7 @@ impl App {
                 self.drag_piece(n, i, x, y);
                 self.drop_piece(n);
             }
-            Grab::Pin(id) => self.drop_pin(&id),
+            Grab::Pin(id) => self.drop_pin(n, &id),
             Grab::Window => self.drop_window(),
             // On its way nobody was told where it is; screen readers have to know now.
             Grab::Sheet(..) => self.dirty |= topic::VIEW,
@@ -1021,9 +1021,9 @@ impl App {
         self.st.carry = at.map(|(x, y)| (id.clone(), x, y));
         self.dirty |= topic::SEARCH;
     }
-    fn drop_pin(&mut self, id: &str) {
+    fn drop_pin(&mut self, n: usize, id: &str) {
         use smooth_core::start::Aim;
-        let aim = crate::views::start::aimed(&self.st);
+        let aim = crate::views::start::aimed(&self.st, self.screens[n].ctx);
         self.st.carry = None;
         self.dirty |= topic::SEARCH;
         let Some(aim) = aim else { return };
