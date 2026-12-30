@@ -1,4 +1,5 @@
 //! Start and search are one panel: typing turns the first into the second.
+use super::hub;
 use crate::state::*;
 use crate::ui::*;
 use smooth_core::config::Folder;
@@ -6,16 +7,15 @@ use smooth_core::i18n::tr;
 use smooth_core::start::{places, Aim, Place};
 use smooth_core::{rect, Rect};
 
-const PAD: f32 = 18.0;
+pub const PAD: f32 = 18.0;
 const COLS: usize = 6;
-const TILE: f32 = 92.0;
+pub const TILE: f32 = 92.0;
 pub const ROWS: usize = 7;
 const ROW: f32 = 50.0;
 /// The line above the pins.
-const HEAD: f32 = 30.0;
-/// How wide the panel is, and its list.
+pub const HEAD: f32 = 30.0;
+/// How wide the panel is.
 const W: f32 = 640.0;
-const WIDE: f32 = W - 2.0 * PAD;
 /// The way back and the name of an open folder.
 const NAME: f32 = 48.0;
 /// The card next to the results: its picture, names and button, and a line for everything else that can be done.
@@ -41,29 +41,68 @@ pub fn inside(st: &State) -> Vec<String> {
     let pins = pinned(st);
     f.apps.iter().filter(|a| pins.contains(a)).cloned().collect()
 }
+/// Where the pins are in the list.
+pub struct Grid {
+    pub x: f32,
+    pub y: f32,
+    pub cols: usize,
+    /// How wide each is.
+    pub w: f32,
+}
+impl Grid {
+    fn cell(&self, i: usize) -> Rect {
+        rect(self.x + (i % self.cols) as f32 * self.w, self.y + (i / self.cols) as f32 * TILE, self.w, TILE)
+    }
+}
+fn width(st: &State, ctx: Ctx) -> f32 {
+    let room = crate::layout::free(st, ctx).0;
+    if st.cfg.hub.on {
+        hub::width(room).min(room)
+    } else {
+        W.min(room)
+    }
+}
+/// Apps next to each other across all of the panel.
+fn across(st: &State, ctx: Ctx) -> usize {
+    if st.cfg.hub.on {
+        (((width(st, ctx) - 2.0 * PAD) / 100.0) as usize).max(1)
+    } else {
+        COLS
+    }
+}
+fn grid(st: &State, ctx: Ctx) -> Option<Grid> {
+    let blocks = st.cfg.hub.on && opened(st).is_none();
+    if blocks {
+        return hub::pins(st, crate::layout::free(st, ctx).0);
+    }
+    let cols = across(st, ctx);
+    let y = if opened(st).is_some() { 0.0 } else { HEAD };
+    Some(Grid { x: 0.0, y, cols, w: (width(st, ctx) - 2.0 * PAD) / cols as f32 })
+}
 /// How many places there are above the rest.
-fn count(st: &State) -> usize {
+pub fn count(st: &State) -> usize {
     match opened(st) {
         Some(_) => inside(st).len(),
         None => places(&pinned(st), &st.cfg.bar.start_folders).len(),
     }
 }
 /// Where the pin that is being dragged would go.
-pub fn aimed(st: &State) -> Option<Aim> {
+pub fn aimed(st: &State, ctx: Ctx) -> Option<Aim> {
     let (id, x, y) = st.carry.as_ref()?;
     let pins = pinned(st);
-    let (top, n, from, joins) = match opened(st) {
+    let g = grid(st, ctx)?;
+    let (n, from, joins) = match opened(st) {
         Some(_) => {
             let all = inside(st);
-            (0.0, all.len(), all.iter().position(|a| a == id)?, false)
+            (all.len(), all.iter().position(|a| a == id)?, false)
         }
         None => {
             let all = places(&pins, &st.cfg.bar.start_folders);
             let from = all.iter().position(|p| p.id() == id)?;
-            (HEAD, all.len(), from, all[from].folder.is_none())
+            (all.len(), from, all[from].folder.is_none())
         }
     };
-    smooth_core::start::aim(n, COLS, x / (WIDE / COLS as f32), (y - top) / TILE, from, joins)
+    smooth_core::start::aim(n, g.cols, (x - g.x) / g.w, (y - g.y) / TILE, from, joins)
 }
 /// The apps listed below the pins.
 fn listed(st: &State) -> Vec<&smooth_platform::apps::App> {
@@ -89,10 +128,10 @@ pub fn size(st: &State, ctx: Ctx) -> (f32, f32) {
         false if st.all_apps => 34.0 + 2.4 * TILE,
         false => 34.0,
     };
-    let list = HEAD + pins * TILE + if recent > 0.0 { 34.0 + recent * 48.0 } else { 0.0 } + apps;
+    let list = if st.cfg.hub.on { hub::places(st, crate::layout::free(st, ctx).0).1 + apps } else { HEAD + pins * TILE + if recent > 0.0 { 34.0 + recent * 48.0 } else { 0.0 } + apps };
     // It leaves the bar free.
-    let (wide, high) = crate::layout::free(st, ctx);
-    (W.min(wide), (PAD + 48.0 + 12.0 + list + 10.0 + 40.0 + PAD).min(high))
+    let high = crate::layout::free(st, ctx).1;
+    (width(st, ctx), (PAD + 48.0 + 12.0 + list + 10.0 + 40.0 + PAD).min(high))
 }
 
 pub fn draw(ui: &mut Ui) {
@@ -112,15 +151,18 @@ pub fn draw(ui: &mut Ui) {
         ui.icon_button(head.cut_left(38.0).center(36.0, 36.0), g::BACK, tr("Back"), Act::StartFolder(None));
         head.cut_left(8.0);
         ui.field(head.cut_left(300.0), Field::Folder, tr("Name of the folder"), None, 13.5);
-        ui.out.body = Some((a, count(st).div_ceil(COLS).max(1) as f32 * TILE));
+        ui.out.body = Some((a, count(st).div_ceil(across(st, ui.ctx)).max(1) as f32 * TILE));
         return foot_line(ui, foot);
     }
-    let list = HEAD
-        + count(st).div_ceil(COLS).max(1) as f32 * TILE
-        + if recent(st) > 0 { 34.0 + recent(st).div_ceil(2) as f32 * 48.0 } else { 0.0 }
+    let above = if st.cfg.hub.on {
+        hub::places(st, crate::layout::free(st, ui.ctx).0).1
+    } else {
+        HEAD + count(st).div_ceil(COLS).max(1) as f32 * TILE + if recent(st) > 0 { 34.0 + recent(st).div_ceil(2) as f32 * 48.0 } else { 0.0 }
+    };
+    let list = above
         + match listed(st).len() {
             0 => 0.0,
-            n if st.all_apps => 34.0 + n.div_ceil(COLS) as f32 * TILE,
+            n if st.all_apps => 34.0 + n.div_ceil(across(st, ui.ctx)) as f32 * TILE,
             _ => 34.0,
         };
     ui.out.body = Some((a, list));
@@ -170,38 +212,40 @@ fn tile(ui: &mut Ui, r: Rect, id: &str) {
 pub fn body(ui: &mut Ui) {
     let (st, c) = (ui.st, ui.c);
     let mut a = ui.p.area();
+    let cols = across(st, ui.ctx);
     if opened(st).is_some() {
         let apps = inside(st);
-        for row in apps.chunks(COLS) {
-            for (id, r) in row.iter().zip(a.cut_top(TILE).columns(COLS, 0.0)) {
+        for row in apps.chunks(cols) {
+            for (id, r) in row.iter().zip(a.cut_top(TILE).columns(cols, 0.0)) {
                 tile(ui, r, id);
                 carried(ui, id);
             }
         }
-        return carry(ui, 0.0);
+        return carry(ui);
     }
-    ui.text(tr("Pinned"), a.cut_top(HEAD).inset(6.0, 0.0), 13.0, 600, c.dim);
     let pins = pinned(st);
-    if pins.is_empty() {
-        ui.text(tr("Right-click an app to pin it here"), a.cut_top(TILE).inset(6.0, 0.0), 13.0, 400, c.faint);
+    if st.cfg.hub.on {
+        let room = crate::layout::free(st, ui.ctx).0;
+        hub::draw(ui, room);
+        a.cut_top(hub::places(st, room).1);
+    } else {
+        ui.text(tr("Pinned"), a.cut_top(HEAD).inset(6.0, 0.0), 13.0, 600, c.dim);
+        if pins.is_empty() {
+            ui.text(tr("Right-click an app to pin it here"), a.inset(6.0, 0.0).cut_top(TILE), 13.0, 400, c.faint);
+        }
+        a.cut_top(count(st).div_ceil(COLS).max(1) as f32 * TILE);
     }
-    for row in places(&pins, &st.cfg.bar.start_folders).chunks(COLS) {
-        for (p, r) in row.iter().zip(a.cut_top(TILE).columns(COLS, 0.0)) {
-            pin(ui, r, p);
+    if let Some(g) = grid(st, ui.ctx) {
+        for (i, p) in places(&pins, &st.cfg.bar.start_folders).iter().enumerate() {
+            pin(ui, g.cell(i), p);
             carried(ui, p.id());
         }
     }
-    if recent(st) > 0 {
+    if recent(st) > 0 && !st.cfg.hub.on {
         ui.text(tr("Recent"), a.cut_top(34.0).inset(6.0, 0.0), 13.0, 600, c.dim);
         for row in st.recent[..recent(st)].chunks(2) {
-            for (smooth_platform::apps::Recent { name, path, at }, mut r) in row.iter().zip(a.cut_top(48.0).columns(2, 6.0)) {
-                r = r.inset(2.0, 2.0);
-                ui.spot(r, name, 12.0, Act::Url(path.clone())).alt = Act::Open(What::Menu(Menu::File(path.clone())));
-                r.cut_left(8.0);
-                ui.picture(&IconRef::File(path.clone()), r.cut_left(28.0).center(26.0, 26.0));
-                r.cut_left(10.0);
-                ui.text(name, rect(r.x, r.y + 4.0, r.w, 18.0), 12.5, 400, c.text);
-                ui.text(&super::home::ago(st, *at), rect(r.x, r.y + 22.0, r.w, 16.0), 11.0, 400, c.faint);
+            for (f, r) in row.iter().zip(a.cut_top(48.0).columns(2, 6.0)) {
+                file(ui, r.inset(2.0, 2.0), f);
             }
         }
     }
@@ -214,12 +258,23 @@ pub fn body(ui: &mut Ui) {
         ui.p.icon(g::DOWN, r.cut_right(24.0), 9.0, c.dim);
         ui.text(tr("All apps"), r.inset(6.0, 0.0), 13.0, 600, c.dim);
     }
-    for row in apps.chunks(COLS).filter(|_| st.all_apps) {
-        for (app, r) in row.iter().zip(a.cut_top(TILE).columns(COLS, 0.0)) {
+    for row in apps.chunks(cols).filter(|_| st.all_apps) {
+        for (app, r) in row.iter().zip(a.cut_top(TILE).columns(cols, 0.0)) {
             tile(ui, r, &app.id);
         }
     }
-    carry(ui, HEAD);
+    carry(ui);
+}
+
+/// A file and how long ago it was used.
+pub fn file(ui: &mut Ui, mut r: Rect, f: &smooth_platform::apps::Recent) {
+    ui.spot(r, &f.name, 12.0, Act::Url(f.path.clone())).alt = Act::Open(What::Menu(Menu::File(f.path.clone())));
+    r.cut_left(8.0);
+    ui.picture(&IconRef::File(f.path.clone()), r.cut_left(28.0).center(26.0, 26.0));
+    r.cut_left(10.0);
+    let y = r.cy() - 18.0;
+    ui.text(&f.name, rect(r.x, y, r.w, 18.0), 12.5, 400, ui.c.text);
+    ui.text(&super::home::ago(ui.st, f.at), rect(r.x, y + 18.0, r.w, 16.0), 11.0, 400, ui.c.faint);
 }
 
 /// An app or a folder among the pins.
@@ -240,15 +295,15 @@ fn carried(ui: &mut Ui, id: &str) {
     }
 }
 /// The pin on the pointer, on top of everything, and a mark where it would go.
-fn carry(ui: &mut Ui, top: f32) {
+fn carry(ui: &mut Ui) {
     let (st, c) = (ui.st, ui.c);
     let Some((id, x, y)) = &st.carry else { return };
-    let cell = |i: usize| rect((i % COLS) as f32 * WIDE / COLS as f32, top + (i / COLS) as f32 * TILE, WIDE / COLS as f32, TILE);
-    match aimed(st) {
-        Some(Aim::Onto(i)) => ui.p.stroke(cell(i).inset(5.0, 4.0), 15.0, 2.0, c.accent),
+    let Some(g) = grid(st, ui.ctx) else { return };
+    match aimed(st, ui.ctx) {
+        Some(Aim::Onto(i)) => ui.p.stroke(g.cell(i).inset(5.0, 4.0), 15.0, 2.0, c.accent),
         // After the last one of a full row it is still that row.
         Some(Aim::Before(i)) => {
-            let (r, after) = if i > 0 && i % COLS == 0 && i == count(st) { (cell(i - 1), true) } else { (cell(i), false) };
+            let (r, after) = if i > 0 && i % g.cols == 0 && i == count(st) { (g.cell(i - 1), true) } else { (g.cell(i), false) };
             let x = if after { r.right() - 2.0 } else { r.x + 1.0 };
             ui.p.fill(rect(x - 1.5, r.y + 14.0, 3.0, r.h - 28.0), 1.5, c.accent);
         }

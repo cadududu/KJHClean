@@ -2,6 +2,7 @@
 pub mod bar;
 pub mod clips;
 pub mod home;
+pub mod hub;
 pub mod menu;
 pub mod music;
 pub mod note;
@@ -118,7 +119,8 @@ pub fn topics(w: &What) -> u32 {
         What::Widget(_) => VIEW,
         What::Home => SECONDS | MEDIA | TIMER | NOTES | ICONS | AGENDA | CLOCK | LISTS | EDIT | VIEW,
         What::Music => SECONDS | MEDIA | SOUND | ICONS | VIEW,
-        What::Start => SEARCH | ICONS | APPS | EDIT | VIEW,
+        // It may have the day, the song and the to-dos in it.
+        What::Start => SEARCH | ICONS | APPS | EDIT | VIEW | CLOCK | AGENDA | LISTS | MEDIA,
         What::Code => PILL | VIEW,
         What::Clips => LISTS | ICONS | EDIT | VIEW | CLOCK,
         What::Shot => PILL | LISTS | ICONS | VIEW,

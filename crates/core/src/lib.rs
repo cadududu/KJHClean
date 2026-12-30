@@ -14,6 +14,7 @@ pub mod feeds;
 pub mod gadgets;
 pub mod heat;
 pub mod hidpp;
+pub mod hub;
 pub mod i18n;
 pub mod ics;
 pub mod imap;

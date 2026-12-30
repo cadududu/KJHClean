@@ -328,7 +328,7 @@ impl List<'_, '_, '_> {
             f(self);
         }
     }
-    fn toggle(&mut self, title: &str, sub: &str, on: bool, f: fn(&mut Config)) {
+    fn toggle(&mut self, title: &str, sub: &str, on: bool, f: impl Fn(&mut Config) + 'static) {
         self.switch(title, sub, on, Act::Set(Rc::new(f)));
     }
     fn switch(&mut self, title: &str, sub: &str, on: bool, act: Act) {
@@ -1158,6 +1158,7 @@ fn rows(l: &mut List, p: Page, part: Facet) {
                     Act::Set(Rc::new(|c| (c.bar.start_pins, c.bar.start_folders) = (None, vec![]))),
                 );
             }
+            l.toggle(tr("Start in blocks"), tr("Pinned apps, the month, music, to-dos and recent files side by side"), cfg.hub.on, |c| c.hub.on ^= true);
             l.toggle(tr("Show recent files"), "", cfg.search.recent, |c| c.search.recent ^= true);
             let own = cfg.bar.icons.get(START).map(|s| s.as_str());
             l.pick(
@@ -1169,6 +1170,12 @@ fn rows(l: &mut List, p: Page, part: Facet) {
                 ],
             );
             l.button(tr("Your own picture"), tr("PNG, ICO, JPG, WEBP or BMP"), tr("Choose…"), Act::ChooseIcon(START.into()));
+            if cfg.hub.on {
+                l.section(tr("Blocks"));
+                for &b in Block::ALL.iter().filter(|b| **b != Block::Recent || cfg.search.recent) {
+                    l.toggle(super::hub::name(b), "", cfg.hub.tiles.iter().any(|t| t.block == b), move |c| smooth_core::hub::switch(&mut c.hub.tiles, b));
+                }
+            }
             l.section(tr("Good to know"));
             l.note(tr("Type a sum to calculate it, “timer 10” to start a timer, “yt”, “gh”, “wiki” or “maps” and a few words to search there."));
         }

@@ -109,7 +109,7 @@ fn rest(ui: &mut Ui, mut a: Rect, beside: bool, high: f32) {
     let st = ui.st;
     let h = &st.cfg.home;
     if song(st, beside) {
-        media(ui, a.cut_top(if st.lyric().is_some() { 140.0 } else { 116.0 }));
+        media(ui, a.cut_top(if st.lyric().is_some() { 140.0 } else { 116.0 }), st.lyric());
         a.cut_top(10.0);
     }
     if timed(st, beside) {
@@ -159,7 +159,8 @@ fn rest(ui: &mut Ui, mut a: Rect, beside: bool, high: f32) {
     }
 }
 
-fn media(ui: &mut Ui, r: Rect) {
+/// The song on a card. `lyric`: the line being sung, if there is room for it.
+pub fn media(ui: &mut Ui, r: Rect, lyric: Option<&str>) {
     let (st, c) = (ui.st, ui.c);
     let Some(t) = &st.track else { return };
     let tint = music_color(st);
@@ -186,13 +187,13 @@ fn media(ui: &mut Ui, r: Rect) {
     }
     ui.text(&t.title, rect(top.x, top.y, top.w, 21.0), 14.5, 600, c.text);
     ui.text(if t.artist.is_empty() { tr("Unknown artist") } else { &t.artist }, rect(top.x, top.y + 20.0, top.w, 18.0), 12.5, 400, c.dim);
-    if let Some(line) = st.lyric() {
+    if let Some(line) = lyric {
         ui.text(line, rect(a.x, a.y + 2.0, a.w, 20.0), 13.0, 600, tint);
     }
     let mut keys = a.cut_bottom(32.0);
     let now = t.now();
     if t.duration > 0.0 {
-        let line = rect(a.x, a.y + if st.lyric().is_some() { 27.0 } else { 3.0 }, a.w, 14.0);
+        let line = rect(a.x, a.y + if lyric.is_some() { 27.0 } else { 3.0 }, a.w, 14.0);
         let bar = rect(line.x, line.cy() - 2.0, line.w, 4.0);
         let v = (now / t.duration) as f32;
         ui.p.fill(bar, 2.0, c.track);
@@ -315,22 +316,8 @@ pub fn body(ui: &mut Ui) {
             ui.button(clear, None, tr("Clear everything"), Kind::Quiet, Act::StashClear);
         }
         Tab::Todo => {
-            for (i, t) in st.todos.iter().enumerate() {
-                let mut r = a.cut_top(h);
-                let hit = rect(r.x, r.y + 1.0, r.w, h - 2.0);
-                let s = ui.spot(hit, &t.text, 10.0, Act::TodoDone(i));
-                s.role = Role::Toggle(t.done);
-                r.cut_left(8.0);
-                let b = r.cut_left(20.0).center(18.0, 18.0);
-                if t.done {
-                    ui.p.fill(b, 6.0, c.accent);
-                    ui.p.icon(g::CHECK, b, 11.0, c.on_accent);
-                } else {
-                    ui.p.stroke(b, 6.0, 1.6, c.faint);
-                }
-                r.cut_left(10.0);
-                ui.icon_button(r.cut_right(30.0).center(26.0, 26.0), g::CLOSE, tr("Delete"), Act::TodoDelete(i));
-                ui.text(&t.text, r, 13.0, 400, if t.done { c.faint } else { c.text });
+            for i in 0..st.todos.len() {
+                todo(ui, a.cut_top(h), i);
             }
         }
         Tab::Notes => {
@@ -353,6 +340,34 @@ pub fn body(ui: &mut Ui) {
             }
         }
     }
+}
+
+/// When something on the day that is chosen begins, and whether it is over.
+pub fn when(st: &State, (start, end, _, _, own): &(i64, i64, String, String, Option<usize>)) -> (String, bool) {
+    let all_day = end - start >= 86400 || minutes(*start) == 0 && (own.is_some() || end > start && minutes(*end) == 0);
+    if all_day {
+        (tr("All day").into(), st.day < st.today())
+    } else {
+        (clock(minutes(*start), st.h24()), *end.max(start) < st.now)
+    }
+}
+/// One thing to do, with its number in the list.
+pub fn todo(ui: &mut Ui, mut r: Rect, i: usize) {
+    let (st, c) = (ui.st, ui.c);
+    let Some(t) = st.todos.get(i) else { return };
+    let s = ui.spot(rect(r.x, r.y + 1.0, r.w, r.h - 2.0), &t.text, 10.0, Act::TodoDone(i));
+    s.role = Role::Toggle(t.done);
+    r.cut_left(8.0);
+    let b = r.cut_left(20.0).center(18.0, 18.0);
+    if t.done {
+        ui.p.fill(b, 6.0, c.accent);
+        ui.p.icon(g::CHECK, b, 11.0, c.on_accent);
+    } else {
+        ui.p.stroke(b, 6.0, 1.6, c.faint);
+    }
+    r.cut_left(10.0);
+    ui.icon_button(r.cut_right(30.0).center(26.0, 26.0), g::CLOSE, tr("Delete"), Act::TodoDelete(i));
+    ui.text(&t.text, r, 13.0, 400, if t.done { c.faint } else { c.text });
 }
 
 fn calendar(ui: &mut Ui, mut a: Rect) {
@@ -408,14 +423,12 @@ fn calendar(ui: &mut Ui, mut a: Rect) {
     if list.is_empty() {
         ui.text(tr("Nothing planned"), a.cut_top(40.0).inset(4.0, 0.0), 13.0, 400, c.dim);
     }
-    for (i, (start, end, title, place, own)) in list.iter().take(4).enumerate() {
+    for (i, (_, _, title, place, own)) in list.iter().take(4).enumerate() {
         let mut r = a.cut_top(40.0).inset(0.0, 2.0);
         ui.p.fill(r, 11.0, c.card);
-        let all_day = end - start >= 86400 || minutes(*start) == 0 && (own.is_some() || end > start && minutes(*end) == 0);
-        let past = if all_day { st.day < today } else { *end.max(start) < st.now };
+        let (when, past) = when(st, &list[i]);
         ui.p.fill(rect(r.x + 7.0, r.y + 8.0, 3.0, r.h - 16.0), 1.5, if past { c.faint } else { c.accent });
         r.cut_left(18.0);
-        let when = if all_day { tr("All day").to_string() } else { clock(minutes(*start), st.h24()) };
         ui.text(&when, r.cut_left(62.0), 12.5, 600, c.dim);
         if let Some(k) = own {
             ui.icon_button(r.cut_right(32.0).center(26.0, 26.0), g::CLOSE, tr("Delete"), Act::EventDelete(*k));
