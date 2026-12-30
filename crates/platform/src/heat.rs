@@ -8,7 +8,6 @@ use windows::Win32::Foundation::*;
 use windows::Win32::Graphics::Dxgi::*;
 use windows::Win32::Storage::FileSystem::*;
 use windows::Win32::System::Ioctl::*;
-use windows::Win32::System::Performance::*;
 use windows::Win32::System::IO::DeviceIoControl;
 
 pub fn read() -> Vec<Part> {
@@ -89,32 +88,9 @@ fn model(h: HANDLE) -> Option<String> {
 
 /// The warmest zone the board tells of.
 fn board() -> Option<Part> {
-    unsafe {
-        let mut q = PDH_HQUERY::default();
-        if PdhOpenQueryW(None, 0, &mut q) != 0 {
-            return None;
-        }
-        let kelvin = zones(q).into_iter().fold(0.0, f64::max);
-        PdhCloseQuery(q);
-        Part::new(Sensor::Board, "", (kelvin - 273.15) as f32)
-    }
-}
-unsafe fn zones(q: PDH_HQUERY) -> Vec<f64> {
-    unsafe {
-        let mut c = PDH_HCOUNTER::default();
-        if PdhAddEnglishCounterW(q, w!(r"\Thermal Zone Information(*)\Temperature"), 0, &mut c) != 0 || PdhCollectQueryData(q) != 0 {
-            return vec![];
-        }
-        let (mut size, mut n) = (0u32, 0u32);
-        PdhGetFormattedCounterArrayW(c, PDH_FMT_DOUBLE, &mut size, &mut n, None);
-        // The items come first and their names after them, hence bytes; as `u64`, so that they are aligned.
-        let mut b = vec![0u64; size.div_ceil(8) as usize];
-        if size == 0 || PdhGetFormattedCounterArrayW(c, PDH_FMT_DOUBLE, &mut size, &mut n, Some(b.as_mut_ptr() as _)) != 0 {
-            return vec![];
-        }
-        let items = std::slice::from_raw_parts(b.as_ptr() as *const PDH_FMT_COUNTERVALUE_ITEM_W, n as usize);
-        items.iter().filter(|i| matches!(i.FmtValue.CStatus, PDH_CSTATUS_VALID_DATA | PDH_CSTATUS_NEW_DATA)).map(|i| i.FmtValue.Anonymous.doubleValue).collect()
-    }
+    let zones = crate::pdh::Counter::open(w!(r"\Thermal Zone Information(*)\Temperature"))?.read();
+    let kelvin = zones.into_iter().map(|z| z.1).fold(0.0, f64::max);
+    Part::new(Sensor::Board, "", (kelvin - 273.15) as f32)
 }
 
 #[cfg(test)]

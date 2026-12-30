@@ -4,7 +4,7 @@ use crate::state::{Field, State, What};
 use crate::ui::{draw_sprite, Countdown, Ctx, Drawn, Out, Spot, Sprite, Ui};
 use crate::views;
 use smooth_compose::glass::{fade, go, scale, zoom};
-use smooth_compose::parts::{glide, soft_edges, Caret, Dial, Frame, Lens, Marquee, Mirror, Wave};
+use smooth_compose::parts::{glide, soft_edges, Caret, Dial, Frame, Lens, Look, Marquee, Mirror, Wave};
 use smooth_compose::play::{self, Drift};
 use smooth_compose::{Bitmap, Gfx, Glass, GlassStyle, Layer, Shape};
 use smooth_core::color::Color;
@@ -250,7 +250,7 @@ pub struct Page {
     ring: Option<Frame>,
     focus: Option<Frame>,
     caret: Option<Caret>,
-    wave: Option<(Rect, Color, Wave)>,
+    wave: Option<(Rect, Color, Look, Wave)>,
     dial: Option<(Countdown, Dial)>,
     /// Of which picture, how large and how round.
     drift: Option<(Rc<Bitmap>, Rect, f32, Drift)>,
@@ -422,10 +422,10 @@ impl Page {
             }
         }
         match self.out.wave {
-            Some((r, c)) => {
+            Some((r, c, look)) => {
                 let r = px(r, k);
                 match &mut self.wave {
-                    Some((at, col, w)) if *at == r => {
+                    Some((at, col, l, w)) if *at == r && *l == look => {
                         if *col != c {
                             *col = c;
                             w.color(cx.gfx, c)?;
@@ -433,17 +433,17 @@ impl Page {
                     }
                     _ => {
                         if let Some(w) = self.wave.take() {
-                            self.drop_part(&w.2.visual);
+                            self.drop_part(&w.3.visual);
                         }
-                        let w = Wave::new(cx.gfx, r, c)?;
+                        let w = Wave::new(cx.gfx, r, c, look)?;
                         kids.InsertAtTop(&w.visual)?;
-                        self.wave = Some((r, c, w));
+                        self.wave = Some((r, c, look, w));
                     }
                 }
             }
             None => {
                 if let Some(w) = self.wave.take() {
-                    self.drop_part(&w.2.visual);
+                    self.drop_part(&w.3.visual);
                 }
             }
         }
@@ -695,7 +695,7 @@ impl Page {
 
     pub fn levels(&self, v: &[f32; 5], time: Duration) {
         if let Some(w) = &self.wave {
-            let _ = w.2.set(v, time);
+            let _ = w.3.set(v, time);
         }
     }
     pub fn has_wave(&self) -> bool {

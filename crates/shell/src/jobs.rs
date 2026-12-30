@@ -209,18 +209,24 @@ fn keep_picture(p: &Pixels, png: Option<&[u8]>, from: &str) -> Option<Copied> {
     })
 }
 
-/// Measures the computer when asked: `Some(true)` also lists what takes the most memory, `Some(false)` processor.
-pub fn stats(link: &Link) -> Sender<Option<bool>> {
-    let (tx, rx) = channel::<Option<bool>>();
+/// What to measure besides what is always there.
+pub struct Measure {
+    /// `Some(true)` also lists what takes the most memory, `Some(false)` processor.
+    pub top: Option<bool>,
+    pub gpu: bool,
+}
+/// Measures the computer when asked.
+pub fn stats(link: &Link) -> Sender<Measure> {
+    let (tx, rx) = channel::<Measure>();
     let link = link.clone();
     thread("stats", move || {
         let mut s = os::stats::Sampler::default();
-        while let Ok(mut top) = rx.recv() {
-            while let Ok(t) = rx.try_recv() {
-                top = t;
+        while let Ok(mut ask) = rx.recv() {
+            while let Ok(m) = rx.try_recv() {
+                ask = m;
             }
-            let now = s.sample();
-            link.send(Msg::Stats(now, top.map(|m| s.top(6, m))));
+            let now = s.sample(ask.gpu);
+            link.send(Msg::Stats(now, ask.top.map(|m| s.top(6, m))));
         }
     });
     tx

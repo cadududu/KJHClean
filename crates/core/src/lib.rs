@@ -19,6 +19,7 @@ pub mod ics;
 pub mod imap;
 pub mod keys;
 pub mod layout;
+pub mod load;
 pub mod lyrics;
 pub mod mail;
 pub mod quickadd;

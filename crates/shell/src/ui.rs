@@ -1,6 +1,7 @@
 //! The controls. A view is a function that draws itself and says what can be clicked;
 //! anything that has to move is declared here and carried out by the compositor.
 use crate::state::*;
+use smooth_compose::parts::Look;
 use smooth_compose::{Align, Bitmap, Painter, TextStyle};
 use smooth_core::color::{Color, Palette};
 use smooth_core::{rect, Rect};
@@ -249,7 +250,7 @@ pub struct Out {
     /// The selection frame; it glides between places.
     pub ring: Option<(Rect, f32)>,
     pub sprites: Vec<Sprite>,
-    pub wave: Option<(Rect, Color)>,
+    pub wave: Option<(Rect, Color, Look)>,
     pub dial: Option<Countdown>,
     pub thumbs: Vec<(isize, Rect)>,
     /// A picture behind the whole page that never quite stands still, and how round its corners are.

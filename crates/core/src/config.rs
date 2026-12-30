@@ -85,6 +85,10 @@ choice!(
     QuickLook { Lines, Before, Blocks, Shapes }
 );
 choice!(
+    /// What dances to the music in the pill.
+    Dance { Bars, Thin, Curve, Dots }
+);
+choice!(
     /// The corners of all glass.
     Corners { Round, Soft, Sharp }
 );
@@ -242,6 +246,8 @@ pub enum Island {
     Temperature,
     /// The batteries of headphones, mice and keyboards.
     Devices,
+    /// Processor, graphics card, memory and disk, side by side as rings.
+    Rings,
 }
 
 impl Island {
@@ -268,6 +274,7 @@ impl Island {
         Island::Battery,
         Island::Devices,
         Island::Temperature,
+        Island::Rings,
         Island::Memory,
         Island::Cpu,
         Island::Disk,
@@ -461,6 +468,7 @@ pub struct Home {
     pub backdrop: bool,
     /// And moves there, slowly.
     pub drift: bool,
+    pub dance: Dance,
     pub stash: bool,
     pub todo: bool,
     pub notifications: bool,
@@ -649,7 +657,19 @@ impl Default for Bar {
 }
 impl Default for Home {
     fn default() -> Self {
-        Self { joined_timer: false, quick: QuickLook::Lines, backdrop: false, drift: false, stash: true, todo: true, notifications: true, calendar: true, lyrics: false, focus_minutes: 25 }
+        Self {
+            joined_timer: false,
+            quick: QuickLook::Lines,
+            backdrop: false,
+            drift: false,
+            dance: Dance::Bars,
+            stash: true,
+            todo: true,
+            notifications: true,
+            calendar: true,
+            lyrics: false,
+            focus_minutes: 25,
+        }
     }
 }
 impl Default for WeatherCfg {
@@ -932,7 +952,7 @@ mod tests {
     /// They ask the hardware again and again, so nobody gets them unasked.
     #[test]
     fn sensors_are_off_until_asked_for() {
-        for i in [Island::Temperature, Island::Devices] {
+        for i in [Island::Temperature, Island::Devices, Island::Rings] {
             assert!(!Config::default().bar.has(i) && Island::ALL.contains(&i));
             let c = Config::parse(&format!("[bar]\norder = [{}]", serde_json::to_string(&i).unwrap()));
             assert!(c.bar.has(i), "{i:?}");

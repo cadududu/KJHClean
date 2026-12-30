@@ -2,6 +2,7 @@
 use crate::state::*;
 use crate::ui::*;
 use smooth_compose::painter::{Painter, Shared};
+use smooth_compose::parts::Look;
 use smooth_compose::Align;
 use smooth_core::agents::Phase;
 use smooth_core::color::{Color, Palette};
@@ -154,6 +155,7 @@ fn detail(st: &State, i: Island) -> String {
     match i {
         Island::Memory if s.mem_total > 0 => format!("{}, {}", percent(s.mem_used as f32 / s.mem_total as f32), bytes(s.mem_used)),
         Island::Cpu => percent(s.cpu),
+        Island::Rings => gauges(st).iter().map(|g| format!("{} {}", g.name, g.load.map_or("–".into(), percent))).collect::<Vec<_>>().join(", "),
         Island::Disk => s.disks.first().map_or(String::new(), |d| format!("{}: {} {}", d.letter, bytes(d.free), tr("free"))),
         Island::Network => format!("{} {}, {} {}", tr("Download"), speed(s.down), tr("Upload"), speed(s.up)),
         Island::Downloads => st.downloads.iter().map(|d| [download(st, d), progress(d)].join(", ")).collect::<Vec<_>>().join("; "),
@@ -189,6 +191,11 @@ pub fn present(st: &State, i: Island) -> bool {
         _ => true,
     }
 }
+/// What dances to the music, and how wide it is.
+fn dance(st: &State) -> (Look, f32) {
+    let look = super::look(st.cfg.home.dance);
+    (look, if look == Look::Bars { 26.0 } else { 34.0 })
+}
 /// The local time in a city.
 pub fn there(st: &State, city: City) -> Option<i64> {
     Some(st.now + smooth_platform::util::ahead(city.zone().1, utc(st))?)
@@ -218,6 +225,7 @@ fn whole(st: &State, i: Island) -> Option<(String, Act)> {
         }),
         Island::Memory => w("Memory"),
         Island::Cpu => w("Processor"),
+        Island::Rings => w("PC in rings"),
         Island::Disk => w("Disks"),
         Island::Network => w("Network"),
         Island::Downloads => w("Downloads"),
@@ -348,6 +356,40 @@ pub fn thermometer(p: &Painter, r: Rect, col: Color) {
     p.stroke(rect(x - 3.0, y - 8.0, 6.0, 12.0), 3.0, 1.3, col);
     p.fill(rect(x - 0.9, y - 3.0, 1.8, 7.0), 0.9, col);
     p.circle(x, y + 5.0, 3.8, col);
+}
+
+/// One of the rings of the computer.
+pub struct Gauge {
+    /// The island that tells more about it; `Rings` for the graphics card, which has none.
+    pub island: Island,
+    pub name: String,
+    /// 0–1. `None`: nobody knows.
+    pub load: Option<f32>,
+}
+pub fn gauges(st: &State) -> [Gauge; 4] {
+    let s = &st.stats;
+    let disk = s.disks.first();
+    let share = |used: u64, total: u64| (total > 0).then_some(used as f32 / total as f32);
+    [
+        Gauge { island: Island::Cpu, name: tr("Processor").into(), load: Some(s.cpu) },
+        Gauge { island: Island::Rings, name: tr("Graphics card").into(), load: s.gpu },
+        Gauge { island: Island::Memory, name: tr("Memory").into(), load: share(s.mem_used, s.mem_total) },
+        Gauge { island: Island::Disk, name: disk.map_or(tr("Disk").into(), |d| format!("{} {}:", tr("Disk"), d.letter)), load: disk.and_then(|d| share(d.total.saturating_sub(d.free), d.total)) },
+    ]
+}
+/// Windows has no picture for a graphics card: a board with a fan on it.
+pub fn gauge_icon(p: &Painter, r: Rect, size: f32, i: Island, col: Color) {
+    match i {
+        Island::Cpu => p.icon(g::CPU, r, size, col),
+        Island::Memory => p.icon(g::MEMORY, r, size, col),
+        Island::Disk => p.icon(g::DISK, r, size, col),
+        _ => {
+            let (q, line) = (r.center(size * 1.1, size * 0.76), size * 0.1);
+            p.stroke(q, size * 0.16, line, col);
+            p.arc(q.cx() + size * 0.12, q.cy(), size * 0.18, line, 0.0, 1.0, col);
+            p.line((q.x + size * 0.2, q.y + size * 0.22), (q.x + size * 0.2, q.bottom() - size * 0.22), line, col);
+        }
+    }
 }
 
 fn gauge(f: &mut Flow, v: f32, glyph: char) {
@@ -584,7 +626,7 @@ fn island(f: &mut Flow, st: &State, ctx: Ctx, i: Island) {
         _ => {}
     }
     // A ring sits in the round end like in a socket; anything else needs a little more air.
-    let ring = matches!(i, Island::Memory | Island::Disk | Island::Battery | Island::Timer | Island::Devices | Island::Downloads);
+    let ring = matches!(i, Island::Memory | Island::Disk | Island::Battery | Island::Timer | Island::Devices | Island::Downloads | Island::Rings);
     f.gap(if ring { 9.0 } else { 13.0 });
     match i {
         Island::Memory => {
@@ -599,6 +641,23 @@ fn island(f: &mut Flow, st: &State, ctx: Ctx, i: Island) {
             if small == 0 {
                 f.gap(if f.down { 0.0 } else { 6.0 });
                 f.sized(&bytes(s.mem_used), &bytes(s.mem_total), 12.5, 400, c.dim);
+            }
+        }
+        Island::Rings => {
+            for (n, g) in gauges(st).iter().enumerate() {
+                f.gap(if n > 0 { 9.0 } else { 0.0 });
+                f.add(24.0, |ui, r| {
+                    let v = g.load.unwrap_or(0.0);
+                    ui.p.ring(r.cx(), r.cy(), 11.0, 2.4, v, load_color(&c, v), c.track);
+                    gauge_icon(ui.p, r, 10.0, g.island, c.dim);
+                });
+                if small == 0 {
+                    f.gap(if f.down { 0.0 } else { 6.0 });
+                    f.sized(&g.load.map_or("–".into(), percent), "88%", 12.5, 600, c.text);
+                }
+            }
+            if small > 0 {
+                return f.gap(9.0);
             }
         }
         Island::Cpu => {
@@ -1109,7 +1168,8 @@ fn standing(f: &mut Flow, st: &State) {
                 }
                 f.gap(9.0);
             } else {
-                f.add(20.0, |ui, r| ui.out.wave = Some((r.center(26.0, 20.0), music_color(st))));
+                let (look, w) = dance(st);
+                f.add(w - 6.0, |ui, r| ui.out.wave = Some((r.center(w, 20.0), music_color(st), look)));
                 f.gap(15.0);
             }
         }
@@ -1239,7 +1299,8 @@ fn pill(f: &mut Flow, st: &State) {
                 f.gap(12.0);
             } else {
                 f.gap(14.0);
-                f.add(26.0, |ui, r| ui.out.wave = Some((r.center(26.0, 20.0), music_color(st))));
+                let (look, w) = dance(st);
+                f.add(w, |ui, r| ui.out.wave = Some((r.center(w, 20.0), music_color(st), look)));
                 f.gap(16.0);
             }
         }

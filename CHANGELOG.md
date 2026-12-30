@@ -1,5 +1,17 @@
 # Mudanças
 
+## KJH Clean 0.5.49
+
+### Novo
+
+- **Escolha o desenho do som.** Ao lado da música, na pílula, podem dançar as barras de sempre, *barras finas*, uma *onda* ou *pontos*. Para trocar:
+  *Configurações → Pílula e painel → Música*. Quem não mexer continua com as barras.
+- **PC em anéis.** Uma ilha nova mostra processador, placa de vídeo, memória e disco em quatro anéis, lado a lado. Um clique abre os quatro maiores, e um
+  clique em processador, memória ou disco mostra os detalhes.
+- O uso da placa de vídeo é o mesmo número do Gerenciador de Tarefas. Se o seu PC não informar, aparece um traço.
+- A ilha vem desligada, e desligada não mede nada. Para ligar: *Configurações → Ilhas* e arraste *PC em anéis* para a barra. Tudo é lido no seu PC, e nada é
+  gravado nem enviado.
+
 ## KJH Clean 0.5.48
 
 ### Novo

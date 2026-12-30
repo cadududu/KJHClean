@@ -2,7 +2,7 @@
 //! started they cost the program nothing. Sizes are physical pixels.
 use crate::gfx::{Gfx, Layer};
 use crate::glass::{fade, go, put, span, ui_color};
-use crate::painter::{TextStyle, MIRROR};
+use crate::painter::{Painter, TextStyle, MIRROR};
 use smooth_motion::Spring;
 use smooth_shapes::color::Color;
 use smooth_shapes::{rect, Rect};
@@ -10,6 +10,11 @@ use std::cell::Cell;
 use std::rc::Rc;
 use std::time::Duration;
 use windows::core::*;
+use windows::Graphics::{IGeometrySource2D, IGeometrySource2D_Impl};
+use windows::Win32::Foundation::E_NOTIMPL;
+use windows::Win32::Graphics::Direct2D::Common::*;
+use windows::Win32::Graphics::Direct2D::*;
+use windows::Win32::System::WinRT::Graphics::Direct2D::*;
 use windows::UI::Composition::*;
 use windows_numerics::{Vector2, Vector3};
 
@@ -118,52 +123,214 @@ impl Frame {
     }
 }
 
-/// Bars that dance to the music.
+/// A Direct2D shape, for the compositor.
+#[implement(IGeometrySource2D, IGeometrySource2DInterop)]
+struct Source(ID2D1Geometry);
+impl IGeometrySource2D_Impl for Source_Impl {}
+impl IGeometrySource2DInterop_Impl for Source_Impl {
+    fn GetGeometry(&self) -> Result<ID2D1Geometry> {
+        Ok(self.0.clone())
+    }
+    fn TryGetGeometryUsingFactory(&self, _: Ref<ID2D1Factory>) -> Result<ID2D1Geometry> {
+        Err(E_NOTIMPL.into())
+    }
+}
+
+/// What dances to the music.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Look {
+    Bars,
+    /// Many thin ones, highest in the middle.
+    Thin,
+    /// Two lines that swing.
+    Curve,
+    Dots,
+}
+impl Look {
+    pub const ALL: [Look; 4] = [Look::Bars, Look::Thin, Look::Curve, Look::Dots];
+}
+
 pub struct Wave {
     pub visual: ShapeVisual,
     props: CompositionPropertySet,
-    shapes: Vec<CompositionSpriteShape>,
-    /// How tall the bars are, or are about to be.
+    /// Each with how much of the colour it takes, and whether that is a line instead of a surface.
+    shapes: Vec<(CompositionSpriteShape, f32, bool)>,
+    /// How loud the bands are, or are about to be.
     tall: Cell<[f32; 5]>,
 }
 /// Less than this nobody sees: a quarter of a pixel.
 const SEEN: f32 = 0.012;
 const BAR: [&HSTRING; 5] = [h!("a"), h!("b"), h!("c"), h!("d"), h!("e")];
+/// Thin bars and dots on either side of the middle one: which band moves them, and how much of the height is theirs.
+const THIN: [f32; 5] = [1.0, 0.85, 0.68, 0.5, 0.34];
+/// How many dots there are above and below the middle one.
+const DOTS: [i32; 4] = [2, 2, 1, 0];
+/// How loud it has to be for the first dot from the middle, and for the second.
+const LOUD: [f32; 2] = [0.22, 0.55];
+/// One of the lines that swing.
+struct Swing {
+    turns: f32,
+    from: f32,
+    /// How strong the colour is.
+    alpha: f32,
+    /// How much of which two bands goes into it.
+    of: [(usize, f32); 2],
+}
+const CURVES: [Swing; 2] = [Swing { turns: 2.6, from: 1.9, alpha: 0.45, of: [(1, 0.5), (3, 0.4)] }, Swing { turns: 2.0, from: 0.0, alpha: 1.0, of: [(0, 0.6), (2, 0.4)] }];
+/// The music `still` shows.
+const STILL: [f32; 5] = [0.95, 0.8, 0.7, 0.6, 0.3];
+
+/// Points of a line, from -1 to 1, that comes to rest at both ends.
+fn swing(turns: f32, from: f32) -> impl Iterator<Item = (f32, f32)> {
+    use std::f32::consts::{PI, TAU};
+    (0..=36).map(move |i| i as f32 / 36.0).map(move |t| (t, (t * TAU * turns + from).sin() * (t * PI).sin()))
+}
+/// The middle of each column and which one it is, counted from the middle.
+fn columns(n: i32, w: f32) -> impl Iterator<Item = (f32, usize)> {
+    let step = w / n as f32;
+    (0..n).map(move |i| ((i as f32 + 0.5) * step, (i - n / 2).unsigned_abs() as usize))
+}
+/// How thick a dot is, and how far apart they are above each other.
+fn dots(w: f32, h: f32) -> (f32, f32) {
+    let q = (w / 7.0 * 0.33).max(1.0);
+    (q, (w / 7.0).min((h / 2.0 - q) / 2.0))
+}
 
 impl Wave {
-    pub fn new(gfx: &Gfx, r: Rect, col: Color) -> Result<Wave> {
+    pub fn new(gfx: &Gfx, r: Rect, col: Color, look: Look) -> Result<Wave> {
         let c = &gfx.compositor;
         let visual = c.CreateShapeVisual()?;
         visual.SetSize(v2(r.w, r.h))?;
         visual.SetOffset(v3(r.x, r.y))?;
         let props = c.CreatePropertySet()?;
-        let step = r.w / BAR.len() as f32;
-        let w = (step * 0.62).round().max(2.0);
-        let mut shapes = vec![];
-        for (i, n) in BAR.iter().enumerate() {
+        for n in BAR {
             props.InsertScalar(n, 0.0)?;
+        }
+        let follow = |on: &CompositionObject, name: &HSTRING, e: String| {
+            let e = c.CreateExpressionAnimationWithExpression(&HSTRING::from(e))?;
+            e.SetReferenceParameter(h!("p"), &props)?;
+            on.StartAnimation(name, &e)
+        };
+        let mut shapes = vec![];
+        // A bar of this width around `x`, as high as the band says.
+        let bar = |x: f32, w: f32, most: f32, band: usize| {
             let geo = c.CreateRoundedRectangleGeometry()?;
             geo.SetCornerRadius(v2(w / 2.0, w / 2.0))?;
-            let x = (i as f32 * step + (step - w) / 2.0).round();
-            let tall = format!("({w} + ({} - {w}) * p.{n})", r.h);
-            for (name, e) in [(h!("Size"), format!("Vector2({w}, {tall})")), (h!("Offset"), format!("Vector2({x}, ({} - {tall}) / 2)", r.h))] {
-                let e = c.CreateExpressionAnimationWithExpression(&HSTRING::from(e))?;
-                e.SetReferenceParameter(h!("p"), &props)?;
-                geo.StartAnimation(name, &e)?;
+            let tall = format!("({w} + {} * p.{})", (most - w).max(0.0), BAR[band]);
+            follow(&geo.cast()?, h!("Size"), format!("Vector2({w}, {tall})"))?;
+            follow(&geo.cast()?, h!("Offset"), format!("Vector2({x}, ({} - {tall}) / 2)", r.h))?;
+            c.CreateSpriteShapeWithGeometry(&geo)
+        };
+        match look {
+            Look::Bars => {
+                let step = r.w / BAR.len() as f32;
+                let w = (step * 0.62).round().max(2.0);
+                for i in 0..BAR.len() {
+                    shapes.push((bar((i as f32 * step + (step - w) / 2.0).round(), w, r.h, i)?, 1.0, false));
+                }
             }
-            let s = c.CreateSpriteShapeWithGeometry(&geo)?;
-            visual.Shapes()?.Append(&s)?;
-            shapes.push(s);
+            Look::Thin => {
+                let w = (r.w / 9.0 * 0.55).round().max(2.0);
+                for (x, n) in columns(9, r.w) {
+                    shapes.push((bar((x - w / 2.0).round(), w, r.h * THIN[n], n)?, 1.0, false));
+                }
+            }
+            Look::Curve => {
+                let line = r.h * 0.09;
+                for Swing { turns, from, alpha, of: [a, b] } in CURVES {
+                    let path = unsafe {
+                        let g = gfx.factory.CreatePathGeometry()?;
+                        let s = g.Open()?;
+                        let mut all = swing(turns, from).map(|(t, y)| v2(line + t * (r.w - 2.0 * line), y * (r.h / 2.0 - line)));
+                        s.BeginFigure(all.next().unwrap_or_default(), D2D1_FIGURE_BEGIN_HOLLOW);
+                        s.AddLines(&all.collect::<Vec<_>>());
+                        s.EndFigure(D2D1_FIGURE_END_OPEN);
+                        s.Close()?;
+                        CompositionPath::Create(&IGeometrySource2D::from(Source(g.cast()?)))?
+                    };
+                    let s = c.CreateSpriteShapeWithGeometry(&c.CreatePathGeometryWithPath(&path)?)?;
+                    s.SetStrokeThickness(line)?;
+                    s.SetIsStrokeNonScaling(true)?;
+                    s.SetStrokeStartCap(CompositionStrokeCap::Round)?;
+                    s.SetStrokeEndCap(CompositionStrokeCap::Round)?;
+                    s.SetStrokeLineJoin(CompositionStrokeLineJoin::Round)?;
+                    s.SetOffset(v2(0.0, r.h / 2.0))?;
+                    // Never quite flat, or a line without height may not be drawn.
+                    follow(&s.cast()?, h!("Scale"), format!("Vector2(1, 0.03 + {} * p.{} + {} * p.{})", a.1, BAR[a.0], b.1, BAR[b.0]))?;
+                    shapes.push((s, alpha, true));
+                }
+            }
+            Look::Dots => {
+                let (q, step) = dots(r.w, r.h);
+                for (x, n) in columns(7, r.w) {
+                    for k in 0..=DOTS[n] {
+                        let geo = c.CreateEllipseGeometry()?;
+                        if k == 0 {
+                            geo.SetRadius(v2(q, q))?;
+                        } else {
+                            let size = format!("({q} * Clamp((p.{} - {}) * 5, 0, 1))", BAR[n], LOUD[k as usize - 1]);
+                            follow(&geo.cast()?, h!("Radius"), format!("Vector2({size}, {size})"))?;
+                        }
+                        // The one above and the one below are always the same.
+                        for up in if k == 0 { &[0.0][..] } else { &[-1.0, 1.0] } {
+                            let s = c.CreateSpriteShapeWithGeometry(&geo)?;
+                            s.SetOffset(v2(x, r.h / 2.0 + up * k as f32 * step))?;
+                            shapes.push((s, 1.0, false));
+                        }
+                    }
+                }
+            }
+        }
+        for s in &shapes {
+            visual.Shapes()?.Append(&s.0)?;
         }
         let w = Wave { visual, props, shapes, tall: Cell::new([0.0; 5]) };
         w.color(gfx, col)?;
         Ok(w)
     }
     pub fn color(&self, gfx: &Gfx, col: Color) -> Result<()> {
-        let b = gfx.compositor.CreateColorBrushWithColor(ui_color(col))?;
-        self.shapes.iter().try_for_each(|s| s.SetFillBrush(&b))
+        self.shapes.iter().try_for_each(|(s, alpha, line)| {
+            let b = gfx.compositor.CreateColorBrushWithColor(ui_color(col.alpha(col.a * alpha)))?;
+            if *line {
+                s.SetStrokeBrush(&b)
+            } else {
+                s.SetFillBrush(&b)
+            }
+        })
     }
-    /// Loudness of each bar, 0–1; it is reached in `time`.
+    /// The same as a picture, in the middle of a song.
+    pub fn still(p: &Painter, r: Rect, col: Color, look: Look) {
+        let bar = |x: f32, w: f32, h: f32| p.fill(rect(x - w / 2.0, r.cy() - h / 2.0, w, h), w / 2.0, col);
+        match look {
+            Look::Bars => {
+                for (i, v) in [0.45, 0.8, 1.0, 0.6, 0.3].into_iter().enumerate() {
+                    bar(r.x + (i as f32 + 0.5) * r.w / 5.0, r.w / 5.0 * 0.62, r.h * v);
+                }
+            }
+            Look::Thin => {
+                for (x, n) in columns(9, r.w) {
+                    bar(r.x + x, r.w / 9.0 * 0.55, r.h * THIN[n] * STILL[n]);
+                }
+            }
+            Look::Curve => {
+                for Swing { turns, from, alpha, of: [a, b] } in CURVES {
+                    let v = a.1 * STILL[a.0] + b.1 * STILL[b.0];
+                    p.chart(r.inset(r.h * 0.09, r.h * 0.09), &swing(turns, from).map(|(_, y)| 0.5 - y * v / 2.0).collect::<Vec<_>>(), r.h * 0.09, col.alpha(col.a * alpha), false);
+                }
+            }
+            Look::Dots => {
+                let (q, step) = dots(r.w, r.h);
+                for (x, n) in columns(7, r.w) {
+                    for k in -DOTS[n]..=DOTS[n] {
+                        if k == 0 || STILL[n] > LOUD[k.unsigned_abs() as usize - 1] {
+                            p.circle(r.x + x, r.cy() + k as f32 * step, q, col);
+                        }
+                    }
+                }
+            }
+        }
+    }
+    /// Loudness of each band, 0–1; it is reached in `time`.
     pub fn set(&self, levels: &[f32; 5], time: Duration) -> Result<()> {
         let mut tall = self.tall.get();
         let new: Vec<_> = BAR.iter().zip(levels).zip(&mut tall).filter(|((_, v), t)| (**v - **t).abs() >= SEEN || **v == 0.0 && **t != 0.0).collect();

@@ -553,6 +553,35 @@ impl List<'_, '_, '_> {
             self.ui.spot(r, name, 14.0, Act::Set(Rc::new(move |c| c.home.quick = look))).role = Role::Radio(on);
         }
     }
+    /// What dances to the music, each as a small picture of itself.
+    fn dances(&mut self) {
+        let title = tr("Drawing of the sound");
+        let all = Dance::ALL.iter().map(|d| (*d, dance_name(*d)));
+        let set = |d: Dance| Rc::new(move |c: &mut Config| c.home.dance = d) as Change;
+        let now = self.ui.st.cfg.home.dance;
+        if self.find.is_some() {
+            return self.pick(title, "", &all.map(|(d, name)| (name, d == now, set(d))).collect::<Vec<_>>());
+        }
+        self.note(title);
+        let line = self.a.cut_top(92.0).inset(0.0, 4.0);
+        if self.dry {
+            return;
+        }
+        let c = self.ui.c;
+        for ((d, name), r) in all.zip(line.columns(Dance::ALL.len(), 8.0)) {
+            let on = d == now;
+            self.ui.p.fill(r, 14.0, c.card);
+            let mut q = r.inset(6.0, 6.0);
+            let picture = q.cut_top(46.0);
+            self.ui.p.fill(picture, 10.0, c.solid);
+            smooth_compose::parts::Wave::still(self.ui.p, picture.center(41.0, 24.0), c.accent, super::look(d));
+            self.ui.center(name, q, 13.0, if on { 600 } else { 400 }, c.text);
+            if on {
+                self.ui.p.stroke(r.inset(1.0, 1.0), 13.0, 2.0, c.accent);
+            }
+            self.ui.spot(r, name, 14.0, Act::Set(set(d))).role = Role::Radio(on);
+        }
+    }
     fn pick(&mut self, title: &str, sub: &str, items: &[Pick]) {
         if !self.wanted(title, sub, &items.iter().map(|i| i.0).collect::<Vec<_>>()) {
             return;
@@ -771,6 +800,14 @@ fn ready_name(n: usize) -> &'static str {
     ];
     all.get(n).copied().unwrap_or_default()
 }
+fn dance_name(d: Dance) -> &'static str {
+    match d {
+        Dance::Bars => tr("Bars"),
+        Dance::Thin => tr("Thin bars"),
+        Dance::Curve => tr("Wave"),
+        Dance::Dots => tr("Dots"),
+    }
+}
 fn quick_look_name(l: QuickLook) -> &'static str {
     match l {
         QuickLook::Lines => tr("Lines"),
@@ -861,6 +898,7 @@ pub fn island_name(i: Island) -> &'static str {
         Island::Apps => tr("Apps"),
         Island::Memory => tr("Memory"),
         Island::Cpu => tr("Processor"),
+        Island::Rings => tr("PC in rings"),
         Island::Disk => tr("Disks"),
         Island::Network => tr("Network"),
         Island::Downloads => tr("Downloads"),
@@ -1088,6 +1126,7 @@ fn rows(l: &mut List, p: Page, part: Facet) {
                 picks!(cfg.bar.brightness, bar.brightness; tr("Only on laptops") => Light::Laptop, tr("Always") => Light::Always, tr("Never") => Light::Never),
             );
             l.section(tr("Music"));
+            l.dances();
             l.toggle(tr("Cover as the background"), tr("It fills the whole card, behind the buttons"), cfg.home.backdrop, |c| c.home.backdrop ^= true);
             if cfg.home.backdrop {
                 l.toggle(tr("Moving cover"), tr("The background comes closer and goes back, slowly"), cfg.home.drift, |c| c.home.drift ^= true);

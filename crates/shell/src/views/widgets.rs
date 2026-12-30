@@ -38,6 +38,7 @@ pub fn size(st: &State, ctx: Ctx, w: &What) -> (f32, f32) {
             Island::Disk => (330.0, PAD * 2.0 + 34.0 + st.stats.disks.len().max(1) as f32 * 72.0 + 40.0),
             Island::Ai => (404.0, (PAD * 2.0 + 34.0 + if plans(st).next().is_none() { 210.0 } else { plans_height(st) - 10.0 }).min(max).min(620.0)),
             Island::Github => (400.0, 260.0),
+            Island::Rings => (340.0, PAD * 2.0 + 34.0 + 2.0 * RING),
             Island::Temperature => (340.0, (PAD * 2.0 + 34.0 + if st.heat.is_empty() { 110.0 } else { st.heat.len() as f32 * GAUGE } + NOTE).min(max)),
             Island::Devices => (340.0, (PAD * 2.0 + 34.0 + if st.charges().is_empty() { 110.0 } else { st.charges().len().div_ceil(3) as f32 * RING } + NOTE).min(max)),
             Island::ScreenTime => (350.0, PAD * 2.0 + 40.0 + 60.0 + 118.0 + 8.0 + 6.0 * 38.0),
@@ -190,6 +191,25 @@ pub fn draw(ui: &mut Ui, w: &What) {
                 ui.empty(a, g::DOWNLOAD, tr("Nothing is coming down"), tr("From browsers and from Steam"));
             } else {
                 ui.out.body = Some((a, st.downloads.len() as f32 * ROW));
+            }
+        }
+        Island::Rings => {
+            title(ui, &mut a, tr("PC in rings"), "");
+            a.cut_top(4.0);
+            for two in gauges(st).chunks(2) {
+                for (g, r) in two.iter().zip(a.cut_top(RING).columns(2, 8.0)) {
+                    let r = r.inset(0.0, 4.0);
+                    ui.card(r);
+                    let v = g.load.unwrap_or(0.0);
+                    let (x, y) = (r.cx(), r.y + 38.0);
+                    ui.p.ring(x, y, 25.0, 5.0, v, load_color(&c, v), c.track);
+                    gauge_icon(ui.p, rect(x - 12.0, y - 12.0, 24.0, 24.0), 18.0, g.island, c.text);
+                    ui.center(&g.load.map_or("–".into(), percent), rect(r.x, r.y + 70.0, r.w, 20.0), 14.0, 600, c.text);
+                    ui.center(&g.name, rect(r.x + 6.0, r.y + 90.0, r.w - 12.0, 16.0), 11.0, 400, c.dim);
+                    if g.island != Island::Rings {
+                        ui.spot(r, &g.name, 14.0, Act::Open(What::Widget(g.island)));
+                    }
+                }
             }
         }
         Island::Temperature => {

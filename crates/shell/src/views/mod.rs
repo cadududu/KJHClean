@@ -19,6 +19,17 @@ pub mod widgets;
 use crate::state::*;
 use crate::ui::{Ctx, Ui};
 use smooth_compose::painter::Shared;
+use smooth_compose::parts::Look;
+use smooth_core::config::Dance;
+
+fn look(d: Dance) -> Look {
+    match d {
+        Dance::Bars => Look::Bars,
+        Dance::Thin => Look::Thin,
+        Dance::Curve => Look::Curve,
+        Dance::Dots => Look::Dots,
+    }
+}
 
 /// Parts of the state. A view is painted again only when one of its parts changed.
 pub mod topic {
@@ -86,8 +97,8 @@ pub fn topics(w: &What) -> u32 {
         What::Note | What::Count => PILL | NOTES | ICONS,
         What::Island(I::Status) => CLOCK | SECONDS | NET | SOUND | POWER | WEATHER | PRIVACY | KEYS,
         What::Island(I::Apps) | What::Widget(I::Apps) => APPS | ICONS,
-        What::Island(I::Memory | I::Cpu | I::Disk | I::Network | I::Temperature) => STATS,
-        What::Widget(I::Memory | I::Cpu | I::Disk | I::Network | I::Temperature) => STATS | ICONS,
+        What::Island(I::Memory | I::Cpu | I::Disk | I::Network | I::Temperature | I::Rings) => STATS,
+        What::Widget(I::Memory | I::Cpu | I::Disk | I::Network | I::Temperature | I::Rings) => STATS | ICONS,
         What::Island(I::Ai) | What::Widget(I::Ai) => LIMITS | CLOCK,
         What::Island(I::Github) | What::Widget(I::Github) => GITHUB,
         What::Island(I::ScreenTime) | What::Widget(I::ScreenTime) => SCREEN | ICONS | VIEW,

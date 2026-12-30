@@ -1,4 +1,5 @@
 //! Processor, memory, disks, network traffic. Read only while something shows them.
+use crate::pdh::Counter;
 use smooth_core::family::{owner, Member};
 use std::sync::mpsc::{channel, Receiver, RecvTimeoutError};
 use std::time::{Duration, Instant};
@@ -22,6 +23,8 @@ pub struct Disk {
 pub struct Stats {
     /// 0–1.
     pub cpu: f32,
+    /// 0–1. `None`: nobody asked, or Windows does not say.
+    pub gpu: Option<f32>,
     pub mem_used: u64,
     pub mem_total: u64,
     pub disks: Vec<Disk>,
@@ -45,6 +48,8 @@ pub struct Sampler {
     disks: Vec<Disk>,
     asked: Option<Instant>,
     answer: Option<Receiver<Vec<Disk>>>,
+    /// Open only while somebody wants the load of the graphics card.
+    engines: Option<Counter>,
 }
 
 /// Disks fill up slowly.
@@ -77,7 +82,7 @@ fn cpu_times() -> (u64, u64) {
 }
 
 impl Sampler {
-    pub fn sample(&mut self) -> Stats {
+    pub fn sample(&mut self, gpu: bool) -> Stats {
         let (idle, total) = cpu_times();
         let (di, dt) = (idle.saturating_sub(self.cpu.0), total.saturating_sub(self.cpu.1));
         let first = self.cpu.1 == 0;
@@ -94,7 +99,22 @@ impl Sampler {
             (down, up) = (rx.saturating_sub(r0) as f64 / s, tx.saturating_sub(t0) as f64 / s);
         }
         self.net = Some((rx, tx, now));
-        Stats { cpu: if first || dt == 0 { 0.0 } else { 1.0 - di as f32 / dt as f32 }, mem_used: m.ullTotalPhys - m.ullAvailPhys, mem_total: m.ullTotalPhys, disks: self.disks(), down, up }
+        let gpu = if gpu {
+            self.graphics()
+        } else {
+            self.engines = None;
+            None
+        };
+        Stats { gpu, cpu: if first || dt == 0 { 0.0 } else { 1.0 - di as f32 / dt as f32 }, mem_used: m.ullTotalPhys - m.ullAvailPhys, mem_total: m.ullTotalPhys, disks: self.disks(), down, up }
+    }
+
+    /// The same place the Task Manager looks.
+    fn graphics(&mut self) -> Option<f32> {
+        if self.engines.is_none() {
+            self.engines = Counter::open(w!(r"\GPU Engine(*)\Utilization Percentage"));
+        }
+        let all = self.engines.as_ref()?.read();
+        smooth_core::load::busiest(all.iter().map(|(n, v)| (n.as_str(), *v)))
     }
 
     /// One that is asleep takes seconds to answer, and everything else must not wait for it.
@@ -233,10 +253,11 @@ mod tests {
     #[test]
     fn the_list_is_sorted_by_memory() {
         let mut s = Sampler::default();
-        let now = s.sample();
+        let now = s.sample(true);
         assert!(now.mem_used > 0 && now.mem_used < now.mem_total);
+        assert!(now.gpu.is_none_or(|v| (0.0..=1.0).contains(&v)), "{now:?}");
         let mut turns = 0;
-        while s.sample().disks.is_empty() {
+        while s.sample(false).disks.is_empty() {
             turns += 1;
             assert!(turns < 50, "no disk ever answered");
         }
