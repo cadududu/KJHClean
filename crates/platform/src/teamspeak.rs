@@ -1,4 +1,4 @@
-//! The mute of TeamSpeak itself, through its "Remote Apps". Only while the user wants it and TeamSpeak is in a call. It
+//! The mute of TeamSpeak itself, through its "Remote Apps". Only while the user wants it and TeamSpeak is open. It
 //! talks to this computer and to nothing else, and hears of nothing it keeps but whether the user is muted.
 use crate::{util, vault};
 use smooth_core::teamspeak::{auth, frame, hello, press, Inbox, Kind, Me, News};
@@ -9,6 +9,8 @@ use std::sync::{Arc, Condvar, Mutex};
 use std::time::Duration;
 
 const CONNECT: Duration = Duration::from_secs(2);
+/// When to look again while nobody answers: the Remote Apps may be switched on at any time.
+const ABSENT: Duration = Duration::from_secs(10);
 /// How long the button is held down, and how long TeamSpeak may take to tell that it has worked.
 const HOLD: Duration = Duration::from_millis(60);
 const TOLD: Duration = Duration::from_millis(900);
@@ -110,9 +112,8 @@ fn run(shared: &Shared, key: PathBuf, port: u16) {
             let _ = std::fs::remove_file(&key);
             return;
         }
-        // TeamSpeak shuts out whoever fails too often: 10 seconds, then longer and longer, up to five minutes.
-        let wait = Duration::from_secs((10u64 << tries.min(5)).min(300));
-        tries += 1;
+        // TeamSpeak shuts out whoever fails too often: longer and longer, up to five minutes.
+        let wait = if tries == 0 { ABSENT } else { Duration::from_secs((10u64 << (tries - 1).min(5)).min(300)) };
         if n.over || shared.bell.wait_timeout_while(n, wait, |n| !n.over).is_ok_and(|n| n.0.over) {
             return;
         }
@@ -121,6 +122,7 @@ fn run(shared: &Shared, key: PathBuf, port: u16) {
 /// One connection, from the beginning to its end. `None`: the user does not want it.
 fn one(shared: &Shared, key: &Path, port: u16, tries: &mut u32) -> Option<()> {
     let Ok(mut s) = TcpStream::connect_timeout(&SocketAddr::from((Ipv4Addr::LOCALHOST, port)), CONNECT) else { return Some(()) };
+    *tries += 1;
     let _ = (s.set_nodelay(true), s.set_write_timeout(Some(CONNECT)));
     let Ok(copy) = s.try_clone() else { return Some(()) };
     {
@@ -161,7 +163,7 @@ fn one(shared: &Shared, key: &Path, port: u16, tries: &mut u32) -> Option<()> {
                         return None;
                     }
                     if let Some(News::Welcome(k)) = &news {
-                        *tries = 0;
+                        *tries = 1;
                         if *k != known {
                             let _ = vault::write(key, k.as_bytes());
                         }

@@ -32,9 +32,6 @@ impl Calls {
         }
         (over, new)
     }
-    pub fn any(&self, f: impl Fn(&str) -> bool) -> bool {
-        self.0.iter().any(|c| f(&c.0))
-    }
     /// Some programs hold the microphone all day, so the one that took it last is where somebody talks.
     pub fn now(&self) -> Option<&(String, i64)> {
         self.0.last()
