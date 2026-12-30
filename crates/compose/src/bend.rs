@@ -49,8 +49,10 @@ fn pull(ring: usize) -> f32 {
 fn cover(ring: usize, deep: f32, wide: f32) -> f32 {
     let step = wide / RINGS as f32;
     let from = if ring == 0 { 1.0 } else { (deep / step - ring as f32 + 0.5).clamp(0.0, 1.0) };
-    // All end together, where the last one shows what is there anyway.
-    from * ((wide - deep) / (step * 1.5)).clamp(0.0, 1.0)
+    // Each ends under the one that covers it, so that only the last ones, which show what is there
+    // anyway, are left where the glass opens.
+    let under = if ring + 1 == RINGS { 1.0 } else { (ring as f32 + 2.5 - deep / step).clamp(0.0, 1.0) };
+    from * under * ((wide - deep) / (step * 1.5)).clamp(0.0, 1.0)
 }
 /// The pixels of a mask that is stretched around the glass, by how much there is at each depth.
 fn mask(inset: u32, round: f32, much: impl Fn(f32) -> f32) -> (u32, Vec<u8>) {
@@ -172,6 +174,9 @@ mod tests {
         // The edge is whole, and nothing is left where the rings end.
         assert_eq!(cover(0, 0.0, WIDE), 1.0);
         assert!((0..RINGS).all(|i| cover(i, WIDE, WIDE) == 0.0));
+        assert!((0..RINGS - 2).all(|i| cover(i, WIDE * 0.95, WIDE) == 0.0));
+        // Nothing shows through before that.
+        assert!((0..80).map(|d| d as f32 / 100.0 * WIDE).all(|d| (0..RINGS).any(|i| cover(i, d, WIDE) > 0.99)));
         let (n, px) = mask(20, 20.0, |d| cover(0, d, WIDE));
         let at = |x: u32, y: u32| px[((y * n + x) * 4) as usize];
         assert_eq!(n, 42);
