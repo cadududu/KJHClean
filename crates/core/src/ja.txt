@@ -870,3 +870,6 @@ It leaves the clipboard in 30 seconds = 30 秒後にクリップボードから�
 Delete for good = 完全に削除
 It locks after 5 minutes without use and whenever Windows is locked. What is in it never leaves this PC. = 5 分間使わないとき、または Windows をロックしたときにロックされます。中身がこの PC から出ることはありません。
 Delete your settings, notes, lists and saved passwords too? = 設定、メモ、リスト、保存したパスワードも削除しますか?
+Search the safe = 金庫を検索
+Suggest a strong password = 強力なパスワードを提案
+Edit = 編集

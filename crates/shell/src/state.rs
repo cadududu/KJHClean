@@ -158,6 +158,8 @@ pub enum Field {
     SafeName,
     SafeUser,
     SafePassword,
+    /// The search in the safe.
+    SafeFind,
     Town,
     Github,
     Calendar,
@@ -474,6 +476,9 @@ pub enum SafeAct {
     Show(u64),
     CopyUser(u64),
     CopyPassword(u64),
+    Edit(u64),
+    /// Think of a strong password for the form.
+    Suggest,
     /// Is it really to go?
     Ask(u64),
     Remove(u64),
@@ -484,6 +489,7 @@ pub enum SafePage {
     List,
     New,
     One(u64),
+    Edit(u64),
     /// The same, asking whether to delete it.
     Sure(u64),
 }
@@ -498,6 +504,12 @@ pub struct SafeView {
     pub turn: u32,
     pub trouble: Option<&'static str>,
     pub page: SafePage,
+}
+impl SafeView {
+    /// A few are found faster by looking than by typing.
+    pub fn many(&self) -> bool {
+        self.open.as_ref().is_some_and(|s| s.logins.len() >= 5)
+    }
 }
 /// An e-mail in its panel.
 pub struct OpenMail {

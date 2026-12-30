@@ -1,5 +1,13 @@
 # Mudanças
 
+## KJH Clean 0.5.62
+
+### Novo
+
+- **Editar o que está no cofre.** Abra uma senha e clique em *Editar* para trocar o nome, o usuário ou a senha.
+- **Sugerir uma senha forte.** Ao adicionar ou editar, um botão cria uma senha de 20 caracteres, sorteada pelo Windows e sem letras que se confundem, como l e 1.
+- **Pesquisar no cofre.** Com cinco senhas ou mais, é só abrir o cofre e digitar parte do site ou do usuário. <kbd>Enter</kbd> abre a primeira.
+
 ## KJH Clean 0.5.61
 
 ### Novo

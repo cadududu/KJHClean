@@ -87,6 +87,10 @@ fn random<const N: usize>() -> Option<[u8; N]> {
     unsafe { BCryptGenRandom(None, &mut b, BCRYPT_USE_SYSTEM_PREFERRED_RNG) }.is_ok().then_some(b)
 }
 
+/// A strong password that nobody has thought of. `None` if Windows has no random numbers to give.
+pub fn suggest() -> Option<Secret> {
+    safe::suggest(|| random::<1>().map(|b| b[0]))
+}
 /// Is there a safe? One that cannot be looked at counts, so that no new one takes its place.
 pub fn exists(path: &Path) -> bool {
     path.try_exists().unwrap_or(true)

@@ -870,3 +870,6 @@ It leaves the clipboard in 30 seconds = 30 秒後將從剪貼簿中清除
 Delete for good = 永久刪除
 It locks after 5 minutes without use and whenever Windows is locked. What is in it never leaves this PC. = 閒置 5 分鐘或 Windows 鎖定時，保險箱會自動鎖定。其中的內容絕不會離開這台電腦。
 Delete your settings, notes, lists and saved passwords too? = 同時刪除你的設定、筆記、清單和儲存的密碼嗎？
+Search the safe = 搜尋保險箱
+Suggest a strong password = 建議高強度密碼
+Edit = 編輯

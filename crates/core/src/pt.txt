@@ -870,3 +870,6 @@ It leaves the clipboard in 30 seconds = Ela sai da área de transferência em 30
 Delete for good = Excluir de vez
 It locks after 5 minutes without use and whenever Windows is locked. What is in it never leaves this PC. = O cofre tranca depois de 5 minutos sem uso e sempre que o Windows é bloqueado. O que está nele nunca sai deste PC.
 Delete your settings, notes, lists and saved passwords too? = Excluir também suas configurações, anotações, listas e senhas guardadas?
+Search the safe = Pesquisar no cofre
+Suggest a strong password = Sugerir uma senha forte
+Edit = Editar

@@ -870,3 +870,6 @@ It leaves the clipboard in 30 seconds = Через 30 секунд он исче
 Delete for good = Удалить навсегда
 It locks after 5 minutes without use and whenever Windows is locked. What is in it never leaves this PC. = Сейф запирается через 5 минут без использования и при каждой блокировке Windows. Его содержимое никогда не покидает этот ПК.
 Delete your settings, notes, lists and saved passwords too? = Удалить также настройки, заметки, списки и сохранённые пароли?
+Search the safe = Поиск в сейфе
+Suggest a strong password = Предложить надёжный пароль
+Edit = Изменить
