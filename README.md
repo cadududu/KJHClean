@@ -66,7 +66,7 @@ Tudo nesta lista foi feito aqui e não existia na versão do Smooth de onde part
   player. Em *Configurações → Pílula e painel* dá para usar a capa como fundo do cartão inteiro, parada ou em movimento.
 - **Volume de um aplicativo só**: gire a roda do mouse sobre ele na barra. Vem desligado; ligue em *Configurações → Barra*.
 - **Chamada na barra**: no Discord, TeamSpeak, Mumble ou Zoom, uma ilha mostra o tempo e desliga o microfone ou o som. Vem desligada;
-  coloque a ilha *Chamada* na barra em *Configurações → Ilhas*.
+  coloque a ilha *Chamada* na barra em *Configurações → Ilhas*. Ali também dá para ligar o mudo dentro do próprio TeamSpeak.
 
 **O dia a dia**
 

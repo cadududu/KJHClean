@@ -1,5 +1,22 @@
 # Mudanças
 
+## KJH Clean 0.5.48
+
+### Novo
+
+- **Juntar e separar ilhas.** Arraste uma ilha até o meio de outra, espere ela mudar de cor e solte: as duas ficam no mesmo vidro. Para separar, puxe uma
+  delas para o lado. O botão direito na ilha também tem *Juntar com* e *Separar das outras*. Vale no estilo *Ilhas*, e nada vem junto de fábrica.
+- **Mudo dentro do TeamSpeak.** O microfone da ilha *Chamada* pode mutar o próprio TeamSpeak, e assim os outros veem que você está mudo. Vem desligado: ligue em
+  *Configurações → Ilhas*, onde estão os três passos para fazer uma vez. Precisa do TeamSpeak 5 ou mais novo. Se ele não responder, o microfone é
+  desligado pelo Windows, como antes.
+
+### Corrigido
+
+- **A ilha *Chamada* mostra a chamada que começou por último.** O TeamSpeak segura o microfone o tempo todo e escondia a chamada do Discord. Quando a do
+  Discord acaba, a ilha volta para o TeamSpeak. Um microfone que você desligou em uma chamada continua desligado enquanto a outra aparece.
+- **O Gmail não é mais abandonado por um erro passageiro.** Com conexões demais na conta, o Google recusa por um tempo, e o programa entendia como senha
+  errada. Agora ele tenta de novo sozinho.
+
 ## KJH Clean 0.5.47
 
 ### Novo

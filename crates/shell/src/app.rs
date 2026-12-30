@@ -191,6 +191,7 @@ pub struct App {
     pub wheeled: Option<String>,
     /// Whether calls are being looked for.
     calls: bool,
+    teamspeak: bool,
     /// When the light in the glass last moved.
     pub shone: Instant,
     /// The app or folder in the bar that a dragged app is over right now.
@@ -320,6 +321,7 @@ impl App {
             offered: None,
             wheeled: None,
             calls: false,
+            teamspeak: false,
             shone: Instant::now(),
             over: None,
             beside: None,
@@ -611,6 +613,10 @@ impl App {
         if calls != self.calls {
             self.calls = calls;
             let _ = self.to.voice.send(voice::Cmd::On(calls));
+        }
+        if self.st.cfg.bar.teamspeak != self.teamspeak {
+            self.teamspeak = self.st.cfg.bar.teamspeak;
+            let _ = self.to.voice.send(voice::Cmd::Inside(self.teamspeak));
         }
         if bar && self.st.call.is_some() {
             if !self.waiting(Tick::Talk) {

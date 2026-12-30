@@ -28,6 +28,7 @@ pub mod start;
 pub mod stash;
 pub mod store;
 pub mod tasks;
+pub mod teamspeak;
 pub mod themes;
 pub mod toast;
 pub mod usage;

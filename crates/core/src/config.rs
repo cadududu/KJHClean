@@ -430,6 +430,8 @@ pub struct Bar {
     pub magnify: bool,
     /// The icons are mirrored under themselves, on a bar that lies.
     pub reflect: bool,
+    /// The microphone on the island of the call mutes TeamSpeak itself, and not only for Windows.
+    pub teamspeak: bool,
     /// Islands can be left anywhere on the screen, and be made larger there.
     pub free: bool,
     /// Those that were. They count only while `free` is on.
@@ -630,6 +632,7 @@ impl Default for Bar {
             reserve_space: true,
             magnify: true,
             reflect: false,
+            teamspeak: false,
             free: false,
             afloat: BTreeMap::new(),
             joins: vec![],

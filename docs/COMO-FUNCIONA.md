@@ -107,6 +107,13 @@ Windows de quem usa o microfone avisaria sozinha, mas em alguns PCs ela fica mes
 O mudo do microfone o Windows esquece sozinho quando a chamada acaba. O do som ele guarda, então o programa anota em `silenced.txt` o que desligou
 e devolve no fim da chamada, ao fechar ou, se travou, na próxima vez que abrir.
 
+Com dois programas ao mesmo tempo, vale o que abriu o microfone por último (`core/voice.rs`, `Calls`).
+
+*Mudo dentro do TeamSpeak* vem desligado. Ligado, e só com o TeamSpeak em chamada, `platform/teamspeak.rs` fala com os *Remote Apps* dele em
+`127.0.0.1:5899`, sem sair do PC. Só são enviados o nome do programa e o aperto de um botão, que você liga ao mudo no TeamSpeak. Da resposta fica
+apenas se você está mudo. A permissão fica em `teamspeak.key`, lacrada pelo Windows. O microfone é desligado primeiro no Windows; quando o TeamSpeak confirma, o
+Windows devolve.
+
 ## O que foi copiado
 
 `core/stash.rs` guarda a lista e `shell/clips.rs` cuida do resto. Cabem 60 imagens e 150 outros itens, sem contar os que você fixou. Itens não fixados
