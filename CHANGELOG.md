@@ -1,5 +1,13 @@
 # Mudanças
 
+## KJH Clean 0.5.74
+
+### Corrigido
+
+- **O desenho do som se mexe mesmo com os efeitos de animação do Windows desligados.** Antes, ele ficava parado sem explicar o motivo. No *modo leve*, ele continua parado.
+- **Som baixo demais não vira mais um traço reto.** Quando o Windows informa quase nada do volume, o desenho faz um movimento próprio enquanto a música toca.
+- Nenhum som é gravado nem enviado.
+
 ## KJH Clean 0.5.72
 
 ### Novo

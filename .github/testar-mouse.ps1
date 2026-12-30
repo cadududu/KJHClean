@@ -72,6 +72,9 @@ public static class Mouse {
     return "estilo " + GetWindowLongW(h, -16).ToString("X8") + "/" + GetWindowLongW(h, -20).ToString("X8") + ", lugar " + string.Join(",", Array.ConvertAll(Lugar(t), x => x.ToString()))
       + ", maximizada " + IsZoomed(h) + ", na frente " + (GetForegroundWindow() == h ? "ela" : NaFrente()) + ", barra " + (BarraVisivel() ? "visível" : "escondida");
   }
+  [DllImport("user32.dll")] static extern bool SystemParametersInfoW(uint a, uint n, IntPtr v, uint f);
+  // Os efeitos de animação do Windows. O 2 avisa os programas abertos.
+  public static void Animacoes(bool sim) { SystemParametersInfoW(0x1043, 0, new IntPtr(sim ? 1 : 0), 2); }
   public static void Frente(string t) { SetForegroundWindow(FindWindowW(null, t)); }
   public static void Tecla(byte v) { keybd_event(v, 0, 0, UIntPtr.Zero); keybd_event(v, 0, 2, UIntPtr.Zero); }
   [DllImport("user32.dll")] static extern bool PostMessageW(IntPtr h, uint m, IntPtr w, IntPtr l);
@@ -226,10 +229,11 @@ function PartesDoSom {
     $longe = New-Object 'int[,]' $l, $a; $mais = 0
     foreach ($x in 0..($l - 1)) { foreach ($y in 0..($a - 1)) { $c = $b.GetPixel($x, $y); $d = [math]::Abs([int]$c.R + $c.G + $c.B - $fundo); $longe[$x, $y] = $d; if ($d -gt $mais) { $mais = $d } } }
     $b.Dispose()
-    $n = 0; $dentro = $false; $linhas = @{}; $script:linha = ''
+    $n = 0; $dentro = $false; $linhas = @{}; $script:linha = ''; $script:forma = ''
     foreach ($x in 0..($l - 1)) {
-        $e = $false
-        foreach ($y in 0..($a - 1)) { if ($longe[$x, $y] * 2 -gt $mais) { $e = $true; $linhas[$y] = 1 } }
+        $e = $false; $alto = 0
+        foreach ($y in 0..($a - 1)) { if ($longe[$x, $y] * 2 -gt $mais) { $e = $true; $alto++; $linhas[$y] = 1 } }
+        $script:forma += "$alto "
         $script:linha += if ($e) { '#' } else { '.' }
         if ($e -and -not $dentro) { $n++ }; $dentro = $e
     }
@@ -243,6 +247,12 @@ foreach ($d in @('^(Thin bars|Barras finas)$', 'thin'), @('^(Wave|Onda)$', 'curv
     Conferir "a pílula troca para o desenho $($d[1])" { (PartesDoSom) -eq $partes[$d[1]] } { "$(PartesDoSom) partes: $linha, altura $altura" }
     Conferir "o desenho $($d[1]) não fica reto" { (PartesDoSom) -and $altura -gt 6 } { "$(PartesDoSom) partes: $linha, altura $altura" }
 }
+# Ele também se mexe com os efeitos de animação do Windows desligados.
+function Formas { @(1..8 | ForEach-Object { [void](PartesDoSom); $forma; Start-Sleep -Milliseconds 150 } | Sort-Object -Unique).Count }
+Conferir 'o desenho se mexe' { (Formas) -ge 3 } { "$(Formas) formas, a última: $forma" }
+[Mouse]::Animacoes($false); Start-Sleep 2
+Conferir 'o desenho se mexe com as animações do Windows desligadas' { (Formas) -ge 3 } { "$(Formas) formas, a última: $forma" }
+[Mouse]::Animacoes($true); Start-Sleep 1
 $musica | Stop-Process -Force
 Clicar '^(General|Geral)$'
 # O Iniciar toma o lugar delas, e elas voltam depois dele.
