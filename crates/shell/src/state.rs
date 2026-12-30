@@ -26,7 +26,7 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 /// Words of a song appear these many seconds early: drawing and reading them takes a moment.
-const AHEAD: f64 = 0.1;
+const AHEAD: f64 = 0.25;
 
 /// Something that can be shown in a piece of glass.
 #[derive(Clone, Debug, PartialEq)]
@@ -304,6 +304,10 @@ pub enum Act {
     /// The next language of the keyboard.
     Typing,
     CopyCode,
+    /// The words of the song in the place of its cover, or back. While they are off: to the switch for them.
+    Lyrics,
+    /// Copy what is connected, for whoever misses a battery.
+    CopyConnected,
     Day(Date),
     Month,
     /// Open or close the list of all apps in Start.
@@ -630,6 +634,10 @@ pub struct State {
     pub controls: bool,
     /// Nothing is saved and nothing about Windows changes.
     pub trial: bool,
+    /// The row of the settings somebody was sent to, by its title.
+    pub sought: Option<&'static str>,
+    /// The card of the song shows its words (or its cover), because somebody said so. Until then a song with words shows them.
+    pub singing: Option<bool>,
     pub tray: Vec<os::tray::Icon>,
     /// The program behind each of them, as far as Windows tells.
     pub tray_exes: Vec<String>,
@@ -761,6 +769,8 @@ impl State {
             volume_app: None,
             controls: false,
             trial: false,
+            sought: None,
+            singing: None,
             tray: vec![],
             tray_exes: vec![],
             tray_open: false,
@@ -1113,6 +1123,11 @@ impl State {
     pub fn words(&self) -> Option<(&str, Option<&str>)> {
         let now = self.lyric().filter(|_| self.cfg.home.words)?;
         Some((now, self.lyrics.as_ref()?.after(self.track.as_ref()?.now() + AHEAD)))
+    }
+    /// Which of the lines is being sung, with the one before the first as the first.
+    pub fn sung(&self) -> usize {
+        let now = self.track.as_ref().map_or(0.0, |t| t.now() + AHEAD);
+        self.lyrics.as_ref().map_or(0, |l| l.lines.partition_point(|(at, _)| *at <= now).saturating_sub(1))
     }
     /// How long until another line is sung.
     pub fn next_lyric(&self) -> Option<Duration> {

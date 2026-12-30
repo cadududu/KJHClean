@@ -1,7 +1,7 @@
 //! The controls. A view is a function that draws itself and says what can be clicked;
 //! anything that has to move is declared here and carried out by the compositor.
 use crate::state::*;
-use smooth_compose::parts::Look;
+use smooth_compose::parts::{Look, Word};
 use smooth_compose::{Align, Bitmap, Painter, TextStyle};
 use smooth_core::color::{Color, Palette};
 use smooth_core::{rect, Rect};
@@ -92,7 +92,7 @@ pub mod g {
     pub const SHUFFLE: char = '\u{E8B1}';
     pub const REPEAT: char = '\u{E8EE}';
     pub const REPEAT_ONE: char = '\u{E8ED}';
-    pub const LYRICS: char = '\u{E90A}';
+    pub const NOTE: char = '\u{EC4F}';
     pub const CAST: char = '\u{EC15}';
     pub const PICKER: char = '\u{EF3C}';
     pub const ACCESS: char = '\u{E776}';
@@ -258,6 +258,10 @@ pub struct Out {
     pub drift: Option<(Rc<Bitmap>, f32)>,
     /// Text too long for its place: it scrolls by.
     pub marquee: Option<(Rect, String, TextStyle)>,
+    /// Lines of a song, word by word.
+    pub verse: Vec<Word>,
+    /// In the scrolled part: what it follows, whenever that changes. The top and how tall it is.
+    pub follow: Option<(f32, f32)>,
     /// Text fields: where the text starts, how wide it is, its size.
     pub edits: Vec<(Field, Rect, f32)>,
 }

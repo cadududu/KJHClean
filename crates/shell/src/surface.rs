@@ -4,7 +4,7 @@ use crate::state::{Field, State, What};
 use crate::ui::{draw_sprite, Countdown, Ctx, Drawn, Out, Spot, Sprite, Ui};
 use crate::views;
 use smooth_compose::glass::{fade, go, scale, zoom};
-use smooth_compose::parts::{glide, soft_edges, Caret, Dial, Frame, Lens, Look, Marquee, Mirror, Wave};
+use smooth_compose::parts::{glide, soft_edges, Caret, Dial, Frame, Lens, Look, Marquee, Mirror, Verse, Wave, Word};
 use smooth_compose::play::{self, Drift};
 use smooth_compose::{Bitmap, Gfx, Glass, GlassStyle, Layer, Shape};
 use smooth_core::color::Color;
@@ -70,6 +70,7 @@ struct Body {
     area: Rect,
     total: f32,
     scroll: f32,
+    followed: Option<(f32, f32)>,
     out: Out,
 }
 
@@ -91,7 +92,7 @@ impl Body {
         thumb.SetOpacity(0.0)?;
         clip.Children()?.InsertAtTop(&thumb)?;
         host.Children()?.InsertAtTop(&clip)?;
-        Ok(Body { clip, scroller, strips: BTreeMap::new(), hover, ring: None, focus: None, caret: None, thumb, area, total, scroll: 0.0, out: Out::default() })
+        Ok(Body { clip, scroller, strips: BTreeMap::new(), hover, ring: None, focus: None, caret: None, thumb, area, total, scroll: 0.0, followed: None, out: Out::default() })
     }
     fn paint(&mut self, cx: &Cx, w: &What, again: bool) -> Result<()> {
         let k = cx.scale;
@@ -255,6 +256,7 @@ pub struct Page {
     /// Of which picture, how large and how round.
     drift: Option<(Rc<Bitmap>, Rect, f32, Drift)>,
     marquee: Option<(Rect, String, Marquee)>,
+    verse: Option<(Vec<Word>, Verse)>,
     /// The further options of a page of settings were on show when it was painted last.
     more: bool,
     sprites: HashMap<String, Live>,
@@ -291,6 +293,7 @@ impl Page {
             dial: None,
             drift: None,
             marquee: None,
+            verse: None,
             more: cx.st.more,
             sprites: HashMap::new(),
             gone: vec![],
@@ -359,6 +362,16 @@ impl Page {
                 }
                 let b = self.body.as_mut().unwrap();
                 b.paint(cx, w, true)?;
+                if b.out.follow != b.followed {
+                    let first = b.followed.is_none();
+                    b.followed = b.out.follow;
+                    if let Some((y, h)) = b.followed {
+                        let spring = cx.motion.follow().filter(|_| !first).map(|_| Spring::new(9.0, 1.0));
+                        b.go(cx, w, y + h / 2.0 - b.area.h * 0.42, spring)?;
+                        // Nobody scrolled, so there is no need to show where that led.
+                        fade(&b.thumb, None, 0.0, Duration::ZERO, Duration::ZERO)?;
+                    }
+                }
                 // The way to them is at the very end, so what comes out would be out of sight.
                 if cx.st.more && !self.more && !swap && matches!(w, What::Settings(_)) {
                     let spring = cx.motion.follow().map(|s| Spring::new(s.omega, 1.0));
@@ -476,6 +489,7 @@ impl Page {
                 }
             }
         }
+        self.verse(cx)?;
         match self.out.caret {
             Some(r) => {
                 if self.caret.is_none() {
@@ -490,6 +504,33 @@ impl Page {
                     self.drop_part(&c.visual);
                 }
             }
+        }
+        Ok(())
+    }
+
+    /// The line being sung. Another one comes in word by word; the same one in another place or colour is there at once.
+    fn verse(&mut self, cx: &Cx) -> Result<()> {
+        let words = std::mem::take(&mut self.out.verse);
+        if self.verse.as_ref().is_some_and(|v| v.0 == words && !v.1.stale()) {
+            return Ok(());
+        }
+        let said = |w: &[Word]| w.iter().map(|w| w.text.as_str()).collect::<Vec<_>>().join(" ");
+        let old = self.verse.take();
+        let same = old.as_ref().is_some_and(|o| said(&o.0) == said(&words));
+        // Without the movements of Windows the words still fade: that is what this is for.
+        let calm = cx.motion.reduced;
+        if let Some((_, v)) = old {
+            if same {
+                self.drop_part(&v.visual);
+            } else {
+                v.leave(cx.scale, calm)?;
+                self.gone.push((self.root.clone(), v.visual.cast()?, Instant::now() + Verse::OUT));
+            }
+        }
+        if !words.is_empty() {
+            let v = Verse::new(cx.gfx, cx.scale, &words, calm, same)?;
+            self.root.Children()?.InsertAtTop(&v.visual)?;
+            self.verse = Some((words, v));
         }
         Ok(())
     }
@@ -1061,6 +1102,14 @@ mod tests {
                 page.levels(&[0.9, 0.7, 0.5, 0.4, 0.3], Duration::from_millis(60));
                 let n = page.root.Children().unwrap().Count().unwrap();
                 assert_eq!(*parts.get_or_insert(n), n, "{d:?}: the old one is gone");
+            }
+            // The words of a song: another line sends the old one away, and a paint in between leaves both alone.
+            (st.cfg.home.lyrics, st.cfg.home.words) = (true, true);
+            for (i, line) in ["one two", "one two", "three", ""].into_iter().enumerate() {
+                st.lyrics = (!line.is_empty()).then(|| smooth_core::lyrics::Lyrics { lines: vec![(0.0, line.into())] });
+                page.paint(&cx(&gfx, &st, &lens), &glass, &What::Island(Island::Pill), at, false).unwrap();
+                let said: Vec<_> = page.verse.iter().flat_map(|v| &v.0).map(|w| w.text.clone()).collect();
+                assert_eq!((said.join(" ").as_str(), page.gone.len()), (line, [0, 0, 1, 2][i]), "{i}");
             }
         }
     }

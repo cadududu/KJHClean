@@ -30,7 +30,7 @@ pub fn tongue(maker: u16, page: u16, takes: &[u8], long: (usize, usize)) -> Opti
     match maker {
         0x0951 | 0x03f0 if takes.contains(&0x66) && long.0 == 62 && long.1 >= 5 => Some(Tongue::HyperX),
         0x3554 | 0x373b if takes.contains(&8) && long == (17, 17) => Some(Tongue::CompX),
-        0x291d | 0x3837 if matches!(page, 0xff90 | 0xff82) && takes.contains(&0x55) && long.0 >= 3 && long.1 >= 4 => Some(Tongue::Mchose),
+        0x291d | 0x3837 if matches!(page, 0xff90 | 0xff82) && long.0 >= 3 && long.1 >= 4 => Some(Tongue::Mchose),
         _ => None,
     }
 }
@@ -127,6 +127,7 @@ mod tests {
         assert_eq!(tongue(0x03f0, 0xff00, &[0x66], (62, 62)), Some(Tongue::HyperX));
         assert_eq!(tongue(0x3554, 0xff00, &[8], (17, 17)), Some(Tongue::CompX));
         assert_eq!(tongue(0x291d, 0xff90, &[0x55], (64, 64)), Some(Tongue::Mchose));
+        assert_eq!(tongue(0x291d, 0xff90, &[], (64, 64)), Some(Tongue::Mchose), "some do not say what they take");
         assert_eq!(tongue(0x3837, 0xff07, &[0x55], (64, 64)), None, "the V9 Pro 2 speaks another way");
         // A printer of HP, another kind of message, another length, another maker.
         for (m, t, l) in [(0x03f0, 1, (62, 62)), (0x3554, 9, (17, 17)), (0x373b, 8, (65, 65)), (0x046d, 8, (17, 17))] {

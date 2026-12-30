@@ -48,7 +48,7 @@ pub fn size(st: &State, ctx: Ctx, w: &What) -> (f32, f32) {
             Island::Github => (400.0, 260.0),
             Island::Rings => (340.0, (PAD * 2.0 + 34.0 + CHOICE + 2.0 * RING + more_heat(st).len() as f32 * GAUGE + if no_processor(st) { NOTE } else { 0.0 }).min(max)),
             Island::Temperature => (340.0, (PAD * 2.0 + 34.0 + if st.heat.is_empty() { 110.0 } else { st.heat.len() as f32 * GAUGE } + NOTE).min(max)),
-            Island::Devices => (340.0, (PAD * 2.0 + 34.0 + if st.charges().is_empty() { 110.0 } else { st.charges().len().div_ceil(3) as f32 * RING } + NOTE).min(max)),
+            Island::Devices => (340.0, (PAD * 2.0 + 34.0 + if st.charges().is_empty() { 110.0 } else { st.charges().len().div_ceil(3) as f32 * RING } + NOTE + 40.0).min(max)),
             Island::ScreenTime => (350.0, PAD * 2.0 + 40.0 + 60.0 + 118.0 + 8.0 + 6.0 * 38.0),
             Island::Wallpaper => (440.0, 460.0f32.min(max)),
             Island::Custom => (380.0, (PAD * 2.0 + 34.0 + if st.cfg.widgets.is_empty() { 96.0 } else { st.cfg.widgets.len() as f32 * 58.0 }).min(max)),
@@ -300,6 +300,9 @@ pub fn draw(ui: &mut Ui, w: &What) {
         Island::Devices => {
             title(ui, &mut a, tr("Device batteries"), "");
             a.cut_top(4.0);
+            let foot = a.cut_bottom(34.0);
+            a.cut_bottom(6.0);
+            ui.button(foot, None, tr("Is a device missing? Copy details"), Kind::Normal, Act::CopyConnected);
             let note = a.cut_bottom(NOTE);
             let all = st.charges();
             for three in all.chunks(3) {

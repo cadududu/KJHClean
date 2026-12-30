@@ -1,6 +1,7 @@
 //! The song by itself: a large cover, where it is, its buttons and the volume.
 use crate::state::*;
 use crate::ui::*;
+use smooth_compose::{Align, TextStyle};
 use smooth_core::color::{Color, Palette};
 use smooth_core::date::countdown;
 use smooth_core::i18n::tr;
@@ -11,24 +12,54 @@ const W: f32 = 340.0;
 const PAD: f32 = 24.0;
 /// From the title down to the last buttons.
 const WORDS: f32 = 238.0;
-const LINE: f32 = 26.0;
+/// How large all the words together are.
+const SONG: f32 = 18.0;
 
-/// Songs with synced words get a line for them, also between two verses, so that nothing jumps.
-fn sung(st: &State) -> f32 {
-    if st.cfg.home.lyrics && st.lyrics.is_some() {
-        LINE
-    } else {
-        0.0
+/// All the words are there, where the cover would be.
+pub fn singing(st: &State) -> bool {
+    st.cfg.home.lyrics && st.singing.unwrap_or(st.lyrics.is_some())
+}
+/// The lines of the song below each other, and how tall they are together.
+fn lines<'s>(ui: &Ui, st: &'s State, w: f32) -> (Vec<(Rect, &'s str)>, f32) {
+    let mut y = 0.0;
+    let all = st.lyrics.iter().flat_map(|l| &l.lines).map(|(_, line)| {
+        let h = if line.trim().is_empty() { 0.0 } else { ui.p.height(line, SONG, 600, w).ceil() + 14.0 };
+        let r = rect(0.0, y, w, h);
+        y += h;
+        (r, line.as_str())
+    });
+    let all = all.collect();
+    (all, y)
+}
+pub fn body(ui: &mut Ui) {
+    let st = ui.st;
+    let now = st.sung();
+    for (i, (r, line)) in lines(ui, st, ui.p.area().w).0.into_iter().enumerate() {
+        let style = TextStyle { wrap: true, ..Ui::style(SONG, 600, Color::WHITE.alpha(if i == now { 1.0 } else { 0.42 }), Align::Left) };
+        ui.p.text(line, rect(r.x, r.y + 7.0, r.w, r.h), style);
+        // Nothing is sung between two verses, so there it stays with the last one.
+        if i <= now && r.h > 0.0 {
+            ui.out.follow = Some((r.y, r.h));
+        }
     }
 }
-pub fn size(st: &State, ctx: Ctx) -> (f32, f32) {
-    (W, (W - 14.0 + WORDS + sung(st)).min(ctx.h - 24.0))
+pub fn size(ctx: Ctx) -> (f32, f32) {
+    (W, (W - 14.0 + WORDS).min(ctx.h - 24.0))
 }
 
 /// Dark in the colour of the cover, whatever the theme: white words have to stand on it.
 fn ground(st: &State) -> Color {
     let (h, s, _) = super::bar::music_color(st).hsl();
     Color::from_hsl(h, s.min(0.5), 0.11)
+}
+
+/// Lines of text with a note at their end: the words of the song.
+fn words_icon(ui: &Ui, r: Rect, col: Color) {
+    let r = r.center(17.0, 14.0);
+    for (i, w) in [17.0, 9.0, 7.0].into_iter().enumerate() {
+        ui.p.fill(rect(r.x, r.y + 0.5 + i as f32 * 5.0, w, 1.5), 0.75, col);
+    }
+    ui.p.icon(g::NOTE, rect(r.right() - 9.0, r.bottom() - 9.5, 10.0, 10.0), 10.0, col);
 }
 
 /// A thin line that can be pulled.
@@ -57,7 +88,7 @@ pub fn draw(ui: &mut Ui) {
     let c = ui.c;
 
     // The cover runs to the edges and melts into the ground below.
-    let words = all.h - WORDS - sung(st);
+    let words = all.h - WORDS;
     if let Some(k) = st.cover.as_ref().filter(|_| st.cfg.home.backdrop) {
         // All of it can be seen, but the words still have to stand out from the brightest cover.
         if st.cfg.home.drift && st.look.animations && !st.cfg.look.light {
@@ -76,7 +107,7 @@ pub fn draw(ui: &mut Ui) {
             None => {
                 let tint = super::bar::music_color(st);
                 ui.p.fill_gradient(top, q, &[(0.0, base.mix(tint, 0.55)), (1.0, base)], false);
-                let free = rect(0.0, 0.0, all.w, all.h - WORDS - sung(st));
+                let free = rect(0.0, 0.0, all.w, all.h - WORDS);
                 ui.picture(&IconRef::App(t.app.clone()), free.center(96.0, 96.0));
             }
         }
@@ -91,30 +122,32 @@ pub fn draw(ui: &mut Ui) {
     }
 
     let name = st.player().map(|id| st.app_name(&id)).unwrap_or_default();
-    if !name.is_empty() {
+    if singing(st) {
+        ui.p.fill(all, q, base);
+        // The button for another player has its corner.
+        let top = if t.sources > 1 { 48.0 } else { 14.0 };
+        let r = rect(PAD, top, all.w - PAD * 2.0, words - top - 10.0);
+        if st.lyrics.is_some() {
+            let high = lines(ui, st, r.w).1;
+            ui.out.body = Some((r, high));
+        } else {
+            let style = TextStyle { wrap: true, ..Ui::style(14.0, 400, Color::WHITE.alpha(0.72), Align::Center) };
+            ui.p.text(tr("No synced words for this song"), rect(r.x, r.cy() - 20.0, r.w, 60.0), style);
+        }
+    } else if !name.is_empty() {
         let s = ui.spot(rect(0.0, 0.0, all.w, words), &tr("Open {}").replace("{}", &name), q, Act::Player);
         s.glow = None;
     }
-    let round = |ui: &mut Ui, x: f32, glyph, label: &str, act| {
-        let r = rect(x, 12.0, 32.0, 32.0);
-        ui.p.circle(r.cx(), r.cy(), 16.0, Color::BLACK.alpha(0.45));
-        ui.p.icon(glyph, r, 13.0, Color::WHITE);
-        ui.spot(r, label, 16.0, act);
-    };
-    round(ui, 12.0, g::BACK, tr("Back"), Act::Open(What::Home));
     if t.sources > 1 {
-        round(ui, all.w - 44.0, g::CAST, tr("Another player"), Act::Media(Cmd::Other));
+        let r = rect(all.w - 44.0, 12.0, 32.0, 32.0);
+        ui.p.circle(r.cx(), r.cy(), 16.0, Color::BLACK.alpha(0.45));
+        ui.p.icon(g::CAST, r, 13.0, Color::WHITE);
+        ui.spot(r, tr("Another player"), 16.0, Act::Media(Cmd::Other));
     }
 
     let mut a = rect(PAD, words, all.w - PAD * 2.0, all.h - words);
     ui.text(&t.title, a.cut_top(28.0), 20.0, 600, Color::WHITE);
     ui.text(if t.artist.is_empty() { tr("Unknown artist") } else { &t.artist }, a.cut_top(20.0), 13.5, 400, Color::WHITE.alpha(0.72));
-    if sung(st) > 0.0 {
-        let r = a.cut_top(LINE);
-        if let Some(words) = st.lyric() {
-            ui.text(words, r, 13.0, 600, c.accent);
-        }
-    }
     a.cut_top(8.0);
     let (bar, times) = (a.cut_top(18.0), a.cut_top(16.0));
     if t.duration > 0.0 {
@@ -164,8 +197,7 @@ pub fn draw(ui: &mut Ui) {
         more.push((g::SHUFFLE, tr("Shuffle"), Some(on), Act::Media(Cmd::Shuffle(!on))));
     }
     // Words come from the internet, so switching them on happens where that is explained.
-    let lyrics = st.cfg.home.lyrics;
-    more.push((g::LYRICS, tr("Lyrics"), Some(lyrics), if lyrics { Act::Set(std::rc::Rc::new(|c| c.home.lyrics = false)) } else { Act::Open(What::Settings(Page::Home)) }));
+    more.push((g::NOTE, tr("Lyrics"), Some(singing(st)), Act::Lyrics));
     more.push((g::HEADPHONES, tr("Sound output"), None, Act::Open(What::Quick(Quick::Sound))));
     if let Some(r) = t.repeat {
         let (glyph, label, next) = match r {
@@ -178,7 +210,12 @@ pub fn draw(ui: &mut Ui) {
     for ((glyph, label, on, act), r) in more.iter().zip(a.cut_top(34.0).columns(more.len(), 0.0)) {
         let r = r.center(34.0, 34.0);
         let lit = *on == Some(true);
-        ui.p.icon(*glyph, r, 16.0, if lit { c.accent } else { Color::WHITE.alpha(0.72) });
+        let col = if lit { c.accent } else { Color::WHITE.alpha(0.72) };
+        if *glyph == g::NOTE {
+            words_icon(ui, r, col);
+        } else {
+            ui.p.icon(*glyph, r, 16.0, col);
+        }
         if lit {
             ui.p.circle(r.cx(), r.bottom() - 2.0, 1.8, c.accent);
         }

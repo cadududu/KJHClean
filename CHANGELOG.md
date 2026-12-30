@@ -8,6 +8,27 @@
 - **Som baixo demais não vira mais um traço reto.** Quando o Windows informa quase nada do volume, o desenho faz um movimento próprio enquanto a música toca.
 - Nenhum som é gravado nem enviado.
 
+## KJH Clean 0.5.73
+
+### Novo
+
+- **Falta um aparelho?** No painel da bateria dos aparelhos, um botão copia os detalhes do que está ligado no PC e do que cada receptor respondeu, para você colar em uma mensagem.
+  Sem número de série, sem teclados e sem enviar nada sozinho.
+
+### Corrigido
+
+- **O fone MCHOSE V9 PRO pode aparecer na bateria dos aparelhos.** O receptor dele podia ser descartado antes da pergunta. Falta confirmar com o fone de verdade.
+- **Nenhum verso sai cortado no cartão da música.** Com as letras ligadas, a letra inteira fica no lugar da capa e acompanha o verso cantado. Frase longa continua na linha de baixo.
+- **Na pílula, em *Mostrar só a letra*, o verso longo cabe inteiro.** Ele usa as duas linhas e diminui um pouco se precisar. A pílula não cresce.
+- **O botão das letras mostra a letra.** No cartão da música, ele troca entre a letra e a capa. Ele não
+  desliga mais as letras. Com elas desligadas, abre as configurações já na opção *Letras de música*, marcada na tela. O desenho dele agora são linhas de texto com uma nota.
+- **Saiu o botão de voltar do cartão da música,** que abria o menu das horas.
+
+### Melhorado
+
+- **A letra da música troca com suavidade.** O verso que passou sobe e some, e o novo entra palavra por palavra. Vale para a pílula e para os cartões da música. Com as animações do
+  Windows desligadas, ou no modo leve, as palavras aparecem aos poucos sem se mover.
+
 ## KJH Clean 0.5.72
 
 ### Novo
