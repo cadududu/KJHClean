@@ -1,0 +1,44 @@
+name: fotos provisórias
+on:
+  push:
+    branches: [claude/project-thread-964cgx]
+permissions:
+  contents: read
+concurrency:
+  group: fotos-964cgx
+  cancel-in-progress: true
+jobs:
+  testes:
+    runs-on: windows-latest
+    timeout-minutes: 45
+    env:
+      RUSTFLAGS: -Dwarnings
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+        with:
+          persist-credentials: false
+      - run: rustup update stable --no-self-update && rustup default stable && rustup component add rustfmt clippy
+      - run: cargo fmt --all --check
+      - run: cargo clippy --workspace --all-targets --locked --keep-going
+      - run: cargo test --workspace --locked
+  fotos:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+        with:
+          persist-credentials: false
+      - run: rustup update stable --no-self-update && rustup default stable
+      - run: cargo build --profile fast --locked -p smooth-shell
+      - run: |
+          New-Item fotos -ItemType Directory -Force | Out-Null
+          $e = 'target\fast\kjh-clean.exe'
+          & $e --render settings-alerts fotos\ajustes.png lang=pt-BR scale=2 | Out-Host
+          & $e --render settings-alerts fotos\ajustes-claro.png lang=pt-BR scale=1 light edge=left | Out-Host
+          exit 0
+      - run: ./.github/provisorio.ps1 target\fast\kjh-clean.exe
+      - if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: fotos
+          path: fotos
