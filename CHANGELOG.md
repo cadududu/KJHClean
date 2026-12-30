@@ -1,5 +1,24 @@
 # Mudanças
 
+## KJH Clean 0.5.47
+
+### Novo
+
+- **Ver a senha.** Um olho no fim do campo mostra ou esconde a senha do e-mail e a do Wi-Fi. Ela começa sempre escondida.
+- **Contador da senha de app.** Ao conectar o Gmail, a tela mostra quantas das 16 letras você já digitou. Se a senha estiver errada, ela fica no campo para
+  você corrigir.
+
+### Melhorado
+
+- **Configurações mais simples.** A lista tem 11 páginas em vez de 15. Clima, agendas, e-mail e limites de IA agora ficam juntos em *Contas e serviços*, e a
+  página *Windows* passou para *Geral*.
+- **O que quase ninguém muda ficou em *Mais opções***, no fim de cada página. A pesquisa continua achando tudo.
+- **Visual em linhas finas**, como o do painel rápido.
+- **Saíram as opções que só voltavam ao jeito de antes:** tudo em um menu só, cartão com a capa, notificações perto do relógio, rolar títulos longos e mostrar
+  todos os aplicativos no Iniciar. Essas melhorias agora valem para todos.
+- *Mostrar novas* também saiu, porque *Não perturbe* faz o mesmo. Se ela estava desligada, *Não perturbe* fica ligado no lugar. O resto das suas configurações
+  continua igual.
+
 ## KJH Clean 0.5.46
 
 ### Corrigido

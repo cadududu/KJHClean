@@ -119,16 +119,11 @@ pub fn size(st: &State, sh: &Shared, ctx: Ctx, i: Island) -> (f32, f32) {
         island(&mut f, st, ctx, i);
         return (h, f.x.ceil());
     }
-    let h = if i == Island::Pill { pill_height(st) } else { height(st) };
+    // The pill stands out a little.
+    let h = if i == Island::Pill { st.cfg.bar.thick } else { height(st) };
     let mut f = Flow { ui: None, sh, c: st.pal, x: 0.0, h, down: false };
     island(&mut f, st, ctx, i);
     (f.x.ceil(), h)
-}
-fn pill_height(st: &State) -> f32 {
-    match st.pill() {
-        Pill::Toast => st.cfg.bar.thick.max(62.0),
-        _ => st.cfg.bar.thick,
-    }
 }
 pub fn draw(ui: &mut Ui, i: Island) {
     let (st, ctx, c, a) = (ui.st, ui.ctx, ui.c, ui.p.area());
@@ -206,20 +201,6 @@ fn whole(st: &State, i: Island) -> Option<(String, Act)> {
     let w = |s: &'static str| Some((tr(s).to_string(), Act::Toggle(What::Widget(i))));
     match i {
         Island::Pill => Some(match st.pill() {
-            Pill::Toast => {
-                let t = st.toast.as_ref()?;
-                (
-                    format!("{}: {}. {}", t.note.app, t.note.title, t.note.body),
-                    match &t.to {
-                        To::Sender => Act::NoteOpen(t.note.id),
-                        To::Thread(id) => Act::Agent(id.clone()),
-                    },
-                )
-            }
-            Pill::Agents => match st.busy_agents()[..] {
-                [a] if !st.presenting() => (format!("{}: {}", a.title, doing(a.phase)), Act::Agent(a.id.clone())),
-                _ => ("T3 Code".into(), st.t3().map_or(Act::Toggle(What::Home), |a| Act::App(a.id.clone()))),
-            },
             Pill::Shot => (tr("Screenshot").into(), Act::Open(What::Shot)),
             Pill::Code => (format!("{}: {}", tr("Copy"), st.code.as_ref()?.digits), Act::CopyCode),
             Pill::Device => {
@@ -232,7 +213,7 @@ fn whole(st: &State, i: Island) -> Option<(String, Act)> {
                     Act::Toggle(What::Quick(Quick::Bluetooth)),
                 )
             }
-            Pill::Media => (st.track.as_ref().map(|t| format!("{} – {}", t.title, t.artist))?, Act::Toggle(if st.cfg.home.player { What::Music } else { What::Home })),
+            Pill::Media => (st.track.as_ref().map(|t| format!("{} – {}", t.title, t.artist))?, Act::Toggle(What::Music)),
             _ => (tr("Home").to_string(), Act::Toggle(What::Home)),
         }),
         Island::Memory => w("Memory"),
@@ -1239,7 +1220,7 @@ fn pill(f: &mut Flow, st: &State) {
                 let second = st.lyric().unwrap_or(&t.artist);
                 let (title, artist) = if second.is_empty() { (r, None) } else { (lines(r).0, Some(lines(r).1)) };
                 let style = Ui::style(13.0, 600, c.text, Align::Left);
-                if full > r.w && st.cfg.look.marquee && st.look.animations && !st.cfg.look.light {
+                if full > r.w && st.look.animations && !st.cfg.look.light {
                     ui.out.marquee = Some((title, t.title.clone(), style));
                 } else {
                     ui.p.text(&t.title, title, style);
@@ -1305,23 +1286,6 @@ fn pill(f: &mut Flow, st: &State) {
                 ui.icon_button(r, gl, l, Act::TimerPause);
             });
             f.gap(8.0);
-        }
-        Pill::Toast => {
-            let Some(Toast { note: n, .. }) = &st.toast else { return };
-            f.gap(16.0);
-            f.add(32.0, |ui, r| whose(ui, n, r.center(34.0, 34.0)));
-            f.gap(13.0);
-            let body = n.body.replace('\n', " · ");
-            let w = f.sh.measure(&n.title, 13.5, 600, None).0.max(f.sh.measure(&body, 12.5, 400, None).0).clamp(150.0, 330.0).ceil() + 2.0;
-            f.add(w, |ui, r| {
-                ui.text(if n.title.is_empty() { &n.app } else { &n.title }, rect(r.x, r.cy() - 20.0, r.w, 20.0), 13.5, 600, c.text);
-                ui.text(if body.is_empty() { &n.app } else { &body }, rect(r.x, r.cy(), r.w, 18.0), 12.5, 400, c.dim);
-            });
-            f.gap(8.0);
-            f.add(30.0, |ui, r| {
-                ui.icon_button(r.center(28.0, 28.0), g::CLOSE, tr("Dismiss"), Act::NoteDismiss(n.id));
-            });
-            f.gap(12.0);
         }
         Pill::Shot => {
             let Some((shot, item, place)) = st.shot.and_then(|s| Some((s, st.stash.get(s.id)?, shot_place(st)?))) else { return };
@@ -1473,9 +1437,6 @@ mod tests {
             sources: 1,
         });
         assert_eq!(opens(&st), What::Music);
-        st.cfg.home.player = false;
-        assert_eq!(opens(&st), What::Home, "as it was before");
-        st.cfg.home.player = true;
         // Without a song there is no cover to show.
         st.track = None;
         assert_eq!(opens(&st), What::Home);

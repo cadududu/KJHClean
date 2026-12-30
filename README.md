@@ -62,25 +62,23 @@ Tudo nesta lista foi feito aqui e não existia na versão do Smooth de onde part
 - **Letra da música na barra**, no instante em que é cantada e com a cor da capa.
 - **Botões da música na barra**: pare o mouse nela para voltar, pausar ou pular.
 - **Cartão da música**: clique na música da barra para ver a capa grande, a posição, os botões e o volume, que muda só o som do
-  player. Prefere o painel completo? Desligue em *Configurações → Pílula e painel*. Lá também dá para usar a capa como fundo do cartão inteiro, parada ou em
-  movimento.
+  player. Em *Configurações → Pílula e painel* dá para usar a capa como fundo do cartão inteiro, parada ou em movimento.
 - **Volume de um aplicativo só**: gire a roda do mouse sobre ele na barra. Vem desligado; ligue em *Configurações → Barra*.
 - **Chamada na barra**: no Discord, TeamSpeak, Mumble ou Zoom, uma ilha mostra o tempo e desliga o microfone ou o som. Vem desligada;
   coloque a ilha *Chamada* na barra em *Configurações → Ilhas*.
 
 **O dia a dia**
 
-- **Um menu só**: clique na hora para ver Wi-Fi, som, brilho, itens copiados, tarefas, notificações e calendário no mesmo lugar. Prefere
-  separado? Mude em *Configurações → Pílula e painel*.
+- **Um menu só**: clique na hora para ver Wi-Fi, som, brilho, itens copiados, tarefas, notificações e calendário no mesmo lugar.
 - **Quatro estilos de painel rápido**, com miniatura para escolher: *Linhas*, *Blocos*, *Formas* e o *Antigo*.
 - **Sete idiomas novos**, além do inglês: português do Brasil, espanhol, francês, japonês, chinês simplificado, chinês tradicional e russo.
   No automático, segue o Windows. As traduções foram feitas com ajuda de IA: se algo soar estranho, avise.
 - **Códigos de login do seu e-mail**: conecte o Gmail e o código aparece na barra, pronto para copiar. Vem desligado; ligue em
-  *Configurações → E-mail*.
+  *Configurações → Contas e serviços → E-mail*.
 - **Iniciar do seu jeito**: abre em cima dos aplicativos da barra, com os fixados que você já tinha no Windows. O resto fica a um clique, sem as
   ferramentas do sistema no meio.
 - **Entende português na pesquisa**: `15% de 80`, `10 km em milhas`, `dentista amanhã às 15h`.
-- **Notificações perto do relógio**: um cartão com os botões do aplicativo, o tempo que falta e quantas há. Se preferir na pílula, troque em *Configurações → Notificações*.
+- **Notificações perto do relógio**: um cartão com os botões do aplicativo, o tempo que falta e quantas há.
 - **Modo apresentação**: um clique esconde notificações, itens copiados e prévias enquanto você mostra a tela.
 - **Atalhos configuráveis** e **experimentar sem salvar nada**.
 - **Clima redesenhado**: ícones próprios, cores conforme a temperatura e chance de chuva em cada dia.
@@ -155,7 +153,7 @@ kjh-clean.exe --uninstall  remove
 
 As combinações com <kbd>A</kbd>, <kbd>B</kbd>, <kbd>S</kbd> e <kbd>V</kbd> podem ser trocadas em *Configurações → Atalhos*, onde também dá para criar outras.
 
-Nas configurações, o campo de pesquisa acha qualquer opção pelo nome. A janela fica aberta até você minimizar ou fechar.
+Nas configurações, o campo de pesquisa acha qualquer opção pelo nome, e o que pouca gente muda fica em *Mais opções*, no fim de cada página. A janela fica aberta até você minimizar ou fechar.
 
 Em *Configurações → Aparência* ficam os temas, as cores, o formato da barra e as animações, com desfazer (<kbd>Ctrl</kbd>+<kbd>Z</kbd>) e refazer (<kbd>Ctrl</kbd>+<kbd>Y</kbd>). São dezesseis temas prontos. A sua aparência pode ser salva como arquivo `.kjhtheme` e passada a outra pessoa.
 

@@ -131,7 +131,7 @@ fn items(st: &State, m: &Menu) -> Vec<Option<Item>> {
             i(g::RESTART, tr("Restart"), Act::Session(Session::Restart)),
             i(g::POWER, tr("Shut down"), Act::Session(Session::ShutDown)),
             None,
-            i(g::PICTURE, tr("Change the Start button"), Act::Open(What::Settings(Page::General))),
+            i(g::PICTURE, tr("Change the Start button"), Act::Open(What::Settings(Page::Search))),
         ],
         Menu::Language => {
             let mut v: Vec<_> = Language::ALL

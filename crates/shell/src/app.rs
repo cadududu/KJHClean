@@ -704,7 +704,7 @@ impl App {
             Tick::Pill => {
                 let now = Instant::now();
                 // One with buttons does not go away under the pointer.
-                let read = self.st.cfg.alerts.cards && matches!(self.hover, Some((_, Slot::Note | Slot::Count, _)));
+                let read = matches!(self.hover, Some((_, Slot::Note | Slot::Count, _)));
                 if let Some(t) = self.st.toast.as_mut().filter(|t| t.until <= now) {
                     if read {
                         t.until = now + crate::clips::LINGER;
@@ -1805,7 +1805,7 @@ impl App {
         // A code is offered for longer than anyone wants the pill in the way.
         let code = st.code.as_ref().is_some_and(|c| c.until > now && (c.copied || c.until - now + secs > CODE));
         let shot = st.shot.is_some_and(|s| s.until > now);
-        st.volume_until.is_some_and(|t| t > now) || !full && (shot || !st.cfg.alerts.cards && st.toast.as_ref().is_some_and(|t| t.until > now) || code)
+        st.volume_until.is_some_and(|t| t > now) || !full && (shot || code)
     }
     /// Where the pointer is on the desktop. Automatic checks only pretend to have one.
     pub fn pointer(&self) -> (i32, i32) {
@@ -1987,6 +1987,7 @@ impl App {
         self.focus = None;
         self.set_field(None);
         if fresh {
+            (self.st.more, self.st.peek) = (false, false);
             self.st.flat = self.st.wins.iter().map(|w| w.hwnd).filter(|h| !smooth_compose::has_picture(self.host, *h)).collect();
         }
         if fresh || was {
@@ -2123,6 +2124,7 @@ impl App {
         self.st.wifi_ask = None;
         self.st.drafts.remove(&Field::WifiPassword);
         self.st.drafts.remove(&Field::MailPassword);
+        self.st.peek = false;
     }
     pub fn close_menu(&mut self) {
         if self.shown.menu.take().is_some() {
@@ -2194,7 +2196,7 @@ impl App {
                 return self.offer_code(d, from);
             }
         }
-        if self.st.cfg.alerts.in_pill && !self.st.presenting() && !self.quiet() {
+        if !self.st.presenting() && !self.quiet() {
             self.st.toast = Some(Toast { note: n, until: Instant::now() + secs, to: To::Sender });
             self.dirty |= topic::NOTES;
         }

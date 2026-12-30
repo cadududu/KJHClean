@@ -80,6 +80,7 @@ pub mod g {
     pub const CODE: char = '\u{E943}';
     pub const HOME: char = '\u{E80F}';
     pub const HIDE: char = '\u{ED1A}';
+    pub const SHOW: char = '\u{E7B3}';
     pub const WINDOW: char = '\u{E8A7}';
     pub const FOCUS: char = '\u{F272}';
     pub const TODO: char = '\u{E9D5}';
@@ -391,9 +392,26 @@ impl<'a, 'p> Ui<'a, 'p> {
         }
     }
     pub fn field(&mut self, r: Rect, f: Field, placeholder: &str, glyph: Option<char>, size: f32) {
+        self.field_until(r, f, placeholder, glyph, size, 0.0);
+    }
+    /// A field for a password, with an eye at its end that shows what is in it.
+    pub fn secret(&mut self, r: Rect, f: Field, placeholder: &str, glyph: Option<char>, size: f32) {
+        self.field_until(r, f, placeholder, glyph, size, r.h - 8.0);
+        let eye = rect(r.right() - r.h, r.y, r.h, r.h);
+        let on = !self.st.hides(f);
+        self.icon_button(
+            eye.center(30.0, 30.0),
+            if on { g::HIDE } else { g::SHOW },
+            if on { smooth_core::i18n::tr("Hide the password") } else { smooth_core::i18n::tr("Show the password") },
+            Act::Peek,
+        );
+    }
+    /// `end`: room at the right that the words leave free.
+    fn field_until(&mut self, r: Rect, f: Field, placeholder: &str, glyph: Option<char>, size: f32, end: f32) {
         let on = self.st.field == Some(f);
         self.p.fill(r, (r.h / 2.0).min(14.0), if on { self.c.raised } else { self.c.well });
         let mut a = r.inset(14.0, 0.0);
+        a.cut_right(end);
         if let Some(gl) = glyph {
             self.p.icon(gl, a.cut_left(18.0), 15.0, self.c.dim);
             a.cut_left(8.0);
@@ -408,7 +426,7 @@ impl<'a, 'p> Ui<'a, 'p> {
         let empty = Default::default();
         let t = self.st.drafts.get(&f).unwrap_or(&empty);
         let on = self.st.field == Some(f);
-        let secret = f.secret();
+        let secret = self.st.hides(f);
         let mask = |s: String| if secret { "•".repeat(s.chars().count()) } else { s };
         let shown = mask(t.text.clone());
         if shown.is_empty() {
