@@ -40,6 +40,8 @@ pub enum Msg {
     Notes(os::notify::Event),
     Mail(os::mail::Event),
     Safe(crate::safe::Opened),
+    /// A copy of the safe was made, or brought back.
+    SafeCopied(crate::safe::Copied),
     Tray(os::tray::Event),
     Windows(os::wins::Change),
     Downloads(Vec<smooth_core::downloads::Download>),

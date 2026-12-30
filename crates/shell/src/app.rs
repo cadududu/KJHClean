@@ -1327,6 +1327,7 @@ impl App {
             }
             Msg::Mail(e) => self.mail(e),
             Msg::Safe(e) => self.safe_opened(e),
+            Msg::SafeCopied(e) => self.safe_copied(e),
             Msg::Weather(w) => match w {
                 Some(w) => {
                     st.weather = Some(w);

@@ -153,6 +153,8 @@ Windows, e `shell/safe.rs` de abrir e trancar.
 - De propósito, ele não usa a proteção de dados do Windows dos outros arquivos: assim uma cópia dele continua abrindo depois de formatar o PC.
 - A chave só fica na memória com o cofre aberto. Ele tranca depois de 5 minutos sem uso, quando a tela apaga e quando o Windows é bloqueado.
 - A senha copiada leva as marcas que a deixam fora do histórico do Windows e da nuvem. Depois de 30 segundos, ou ao fechar o programa, ela é apagada, se ainda estiver lá.
+- Trocar a senha mestra cria uma chave nova, com outro sal, e grava tudo de novo. As cópias feitas antes continuam com a senha anterior.
+- Uma cópia é o mesmo arquivo lacrado. Ela só pode voltar onde não há cofre (`safe::bring`).
 - Para começar de novo sem a senha mestra, só apagando `senhas.kjh`, com tudo o que há nele.
 
 ## Barra do Windows

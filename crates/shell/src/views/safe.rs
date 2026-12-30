@@ -19,8 +19,9 @@ pub fn size(st: &State, max: f32) -> (f32, f32) {
     let inner = match (&s.open, s.page) {
         _ if st.presenting() => 140.0,
         (None, _) if s.exists => FIELD + 12.0 + 24.0 + 40.0,
-        (None, _) => WORDS + 2.0 * FIELD + 8.0 + 12.0 + 24.0 + 40.0 + trial,
+        (None, _) => WORDS + 2.0 * FIELD + 8.0 + 12.0 + 24.0 + 40.0 + 42.0 + trial,
         (_, SafePage::New | SafePage::Edit(_)) => 3.0 * FIELD + 16.0 + 42.0 + 12.0 + 24.0 + 40.0,
+        (_, SafePage::Care) => 3.0 * FIELD + 16.0 + 12.0 + 24.0 + 40.0 + 18.0 + 56.0 + 36.0,
         (_, SafePage::One(_) | SafePage::Sure(_)) => 2.0 * 62.0 + 24.0 + 36.0,
         (Some(l), SafePage::List) => (if l.logins.is_empty() { 100.0 } else { l.logins.len() as f32 * ROW }) + 48.0 + if s.many() { FIND } else { 0.0 },
     };
@@ -40,6 +41,7 @@ pub fn draw(ui: &mut Ui, mut a: Rect) {
             let mut h = a.cut_top(30.0);
             a.cut_top(6.0);
             ui.icon_button(h.cut_right(32.0).center(30.0, 30.0), g::LOCK, tr("Lock the safe"), Act::Safe(SafeAct::Lock));
+            ui.icon_button(h.cut_right(34.0).center(30.0, 30.0), g::MORE, tr("Master password and copies"), Act::Safe(SafeAct::Care));
             ui.text(tr("Passwords"), h, 15.0, 600, ui.c.text);
             ui.button(a.cut_bottom(36.0), None, tr("Add a password"), Kind::Primary, Act::Safe(SafeAct::New));
             a.cut_bottom(12.0);
@@ -68,6 +70,22 @@ pub fn draw(ui: &mut Ui, mut a: Rect) {
             a.cut_top(12.0);
             says(ui, a.cut_top(24.0));
             ui.button(a.cut_top(40.0), None, tr("Keep in the safe"), Kind::Primary, Act::Submit(Field::SafePassword));
+        }
+        SafePage::Care => {
+            head(ui, &mut a, tr("Master password and copies"));
+            if s.busy {
+                return ui.empty(a, g::KEY, tr("One moment…"), "");
+            }
+            for (f, what) in [(Field::SafeOld, tr("Current master password")), (Field::SafeKey, tr("New master password")), (Field::SafeAgain, tr("Repeat the master password"))] {
+                ui.secret(a.cut_top(FIELD), f, what, Some(g::LOCK), 13.5);
+                a.cut_top(8.0);
+            }
+            a.cut_top(4.0);
+            says(ui, a.cut_top(24.0));
+            ui.button(a.cut_top(40.0), None, tr("Change the master password"), Kind::Primary, Act::Submit(Field::SafeAgain));
+            a.cut_top(18.0);
+            ui.para(tr("Keep a copy on a USB stick, in case this PC breaks. It is encrypted and opens with the master password of today."), a.cut_top(56.0), 12.0, ui.c.dim);
+            ui.button(a.cut_top(36.0), None, tr("Save a copy"), Kind::Normal, Act::Safe(SafeAct::Copy));
         }
         SafePage::One(id) | SafePage::Sure(id) => {
             let Some(l) = safe.get(id) else { return };
@@ -143,6 +161,10 @@ fn locked(ui: &mut Ui, mut a: Rect) {
     says(ui, a.cut_top(24.0));
     let (label, f) = if new { (tr("Create the safe"), Field::SafeAgain) } else { (tr("Open the safe"), Field::SafeKey) };
     ui.button(a.cut_top(40.0), None, label, Kind::Primary, Act::Submit(f));
+    if new {
+        a.cut_top(8.0);
+        ui.button(a.cut_top(34.0), None, tr("I already have a copy"), Kind::Quiet, Act::Safe(SafeAct::Bring));
+    }
     if new && st.trial {
         a.cut_top(6.0);
         ui.center(tr("Nothing is saved"), a.cut_top(18.0), 12.0, 400, ui.c.dim);

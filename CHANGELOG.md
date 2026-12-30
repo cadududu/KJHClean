@@ -1,5 +1,14 @@
 # Mudanças
 
+## KJH Clean 0.5.63
+
+### Novo
+
+- **Trocar a senha mestra.** Com o cofre aberto, clique nos três pontinhos ao lado do cadeado. A senha atual é pedida antes.
+- **Cópia de segurança do cofre.** No mesmo lugar, *Salvar uma cópia* grava um arquivo criptografado onde você quiser, como em um pen drive. Ele só abre com a senha mestra do dia
+  em que foi feito.
+- **Trazer o cofre de volta.** Em um PC sem cofre, ou depois de formatar, escolha *Já tenho uma cópia* na tela de criar. Um cofre que já existe nunca é substituído.
+
 ## KJH Clean 0.5.62
 
 ### Novo

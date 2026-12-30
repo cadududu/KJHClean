@@ -14,10 +14,14 @@ const PATIENCE: u64 = 5 * 60_000;
 /// How long a copied password stays on the clipboard.
 const COPIED: u64 = 30_000;
 /// All fields of the safe.
-const FIELDS: [Field; 6] = [Field::SafeKey, Field::SafeAgain, Field::SafeName, Field::SafeUser, Field::SafePassword, Field::SafeFind];
+const FIELDS: [Field; 7] = [Field::SafeKey, Field::SafeOld, Field::SafeAgain, Field::SafeName, Field::SafeUser, Field::SafePassword, Field::SafeFind];
 
-/// What came of opening or making it, and which try that was.
-pub type Opened = (u32, Result<(safe::Key, Safe), safe::Trouble>);
+/// What came of opening or making it, and which try that was. With a key alone, only the master password is another one.
+pub type Opened = (u32, Result<(safe::Key, Option<Safe>), safe::Trouble>);
+pub enum Copied {
+    Made(Result<String, safe::Trouble>),
+    Brought(Result<(), safe::Trouble>),
+}
 
 fn path() -> std::path::PathBuf {
     file("senhas.kjh")
@@ -34,7 +38,7 @@ impl App {
         Secret::new(self.st.drafts.remove(&f).map_or(String::new(), |t| t.text))
     }
     pub fn forget_master(&mut self) {
-        for f in [Field::SafeKey, Field::SafeAgain] {
+        for f in [Field::SafeKey, Field::SafeOld, Field::SafeAgain] {
             drop(self.take_secret(f));
         }
     }
@@ -102,6 +106,7 @@ impl App {
             SafeAct::Back => {
                 self.set_field(None);
                 self.forget_form();
+                self.forget_master();
                 self.st.peek = false;
                 let back = if let SafePage::Edit(id) = self.st.safe.page { SafePage::One(id) } else { SafePage::List };
                 (self.st.safe.page, self.st.safe.trouble) = (back, None);
@@ -116,6 +121,31 @@ impl App {
                 }
                 (self.st.safe.page, self.st.safe.trouble) = (SafePage::Edit(id), None);
                 self.set_field(Some(Field::SafeName));
+            }
+            SafeAct::Care => {
+                self.forget_master();
+                self.st.peek = false;
+                (self.st.safe.page, self.st.safe.trouble) = (SafePage::Care, None);
+                self.set_field(Some(Field::SafeOld));
+            }
+            SafeAct::Copy => {
+                let (link, name) = (self.link.clone(), format!("senhas-{}.kjh", self.st.today().key()));
+                self.close(false);
+                util::thread("safe copy", move || {
+                    let Some(to) = crate::pick::safe(Some(&name)) else { return };
+                    let to = std::path::Path::new(&to);
+                    let done = safe::copy(&path(), to).map(|_| to.file_name().unwrap_or_default().to_string_lossy().into_owned());
+                    link.send(crate::jobs::Msg::SafeCopied(Copied::Made(done)));
+                });
+            }
+            SafeAct::Bring => {
+                let link = self.link.clone();
+                self.close(false);
+                util::thread("safe copy", move || {
+                    if let Some(from) = crate::pick::safe(None) {
+                        link.send(crate::jobs::Msg::SafeCopied(Copied::Brought(safe::bring(std::path::Path::new(&from), &path()))));
+                    }
+                });
             }
             SafeAct::Suggest => {
                 if let Some(s) = safe::suggest() {
@@ -172,13 +202,14 @@ impl App {
         self.dirty |= topic::SAFE;
         match f {
             _ if self.st.safe.busy => {}
-            Field::SafeKey if !self.st.safe.exists => self.set_field(Some(Field::SafeAgain)),
+            Field::SafeKey if !self.st.safe.exists || self.st.safe.open.is_some() => self.set_field(Some(Field::SafeAgain)),
             Field::SafeKey => {
                 if !self.st.draft(f).is_empty() {
                     let password = self.take_secret(f);
-                    self.derive(move || safe::open(&path(), &password));
+                    self.derive(move || safe::open(&path(), &password).map(|(k, s)| (k, Some(s))));
                 }
             }
+            Field::SafeOld => self.set_field(Some(Field::SafeKey)),
             Field::SafeAgain => {
                 let wrong = check(self.st.draft(Field::SafeKey), self.st.draft(f)).err();
                 self.st.safe.trouble = wrong.map(|w| match w {
@@ -186,9 +217,13 @@ impl App {
                     Weak::Different => tr("The two are not the same"),
                 });
                 if wrong.is_none() {
-                    let password = self.take_secret(Field::SafeKey);
+                    let (old, password) = (self.take_secret(Field::SafeOld), self.take_secret(Field::SafeKey));
                     self.forget_master();
-                    self.derive(move || safe::create(&path(), &password));
+                    if self.st.safe.open.is_some() {
+                        self.derive(move || safe::rekey(&path(), &old, &password).map(|k| (k, None)));
+                    } else {
+                        self.derive(move || safe::create(&path(), &password).map(|(k, s)| (k, Some(s))));
+                    }
                 }
             }
             Field::SafeFind => {
@@ -226,7 +261,7 @@ impl App {
         }
     }
     /// Making the key takes about a second, so it happens elsewhere.
-    fn derive(&mut self, work: impl FnOnce() -> Result<(safe::Key, Safe), safe::Trouble> + Send + 'static) {
+    fn derive(&mut self, work: impl FnOnce() -> Result<(safe::Key, Option<Safe>), safe::Trouble> + Send + 'static) {
         self.set_field(None);
         self.st.peek = false;
         let s = &mut self.st.safe;
@@ -242,7 +277,19 @@ impl App {
         self.st.safe.exists = exists();
         self.dirty |= topic::SAFE;
         match how {
-            Ok((key, s)) => {
+            // What is in it may have changed since, so it is saved from here.
+            Ok((key, None)) => {
+                let Some(s) = self.st.safe.open.clone() else { return };
+                let old = self.safe_key.replace(key);
+                if self.keep_safe(s) {
+                    self.st.safe.page = SafePage::List;
+                    self.say(tr("The master password is another one now"), tr("Copies made before still open with the old one"));
+                } else {
+                    self.safe_key = old;
+                }
+                self.safe_used();
+            }
+            Ok((key, Some(s))) => {
                 self.safe_key = Some(key);
                 self.st.safe.open = Some(s);
                 if matches!(self.panel(), Some(What::Widget(Island::Safe))) {
@@ -257,9 +304,17 @@ impl App {
                     safe::Trouble::Unsaved => tr("The safe could not be saved. Nothing in it was changed"),
                 });
                 if matches!(self.panel(), Some(What::Widget(Island::Safe))) {
-                    self.set_field(Some(Field::SafeKey));
+                    self.set_field(Some(if self.st.safe.open.is_some() { Field::SafeOld } else { Field::SafeKey }));
                 }
             }
+        }
+    }
+    pub fn safe_copied(&mut self, c: Copied) {
+        match c {
+            Copied::Made(Ok(name)) => self.say(tr("The copy was saved"), &name),
+            Copied::Brought(Ok(())) => self.open(What::Widget(Island::Safe), None, None),
+            Copied::Made(Err(safe::Trouble::Unsaved)) | Copied::Brought(Err(safe::Trouble::Unsaved)) => self.say(tr("That did not work"), tr("The file could not be written")),
+            Copied::Made(Err(_)) | Copied::Brought(Err(_)) => self.say(tr("This is not a safe of KJH Clean"), tr("Nothing was changed")),
         }
     }
     /// Take a copied password off the clipboard, unless something else is there by now.

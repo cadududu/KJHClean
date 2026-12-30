@@ -742,7 +742,7 @@ impl App {
 
     /// Enter in a field, or the button next to it.
     pub fn submit(&mut self, f: Field) {
-        if matches!(f, Field::SafeKey | Field::SafeAgain | Field::SafeName | Field::SafeUser | Field::SafePassword | Field::SafeFind) {
+        if matches!(f, Field::SafeKey | Field::SafeOld | Field::SafeAgain | Field::SafeName | Field::SafeUser | Field::SafePassword | Field::SafeFind) {
             return self.safe_submit(f);
         }
         let text = self.st.draft(f).trim().to_string();
@@ -752,7 +752,7 @@ impl App {
         };
         match f {
             Field::Search | Field::Filter | Field::Clips | Field::Find => {}
-            Field::SafeKey | Field::SafeAgain | Field::SafeName | Field::SafeUser | Field::SafePassword | Field::SafeFind => {}
+            Field::SafeKey | Field::SafeOld | Field::SafeAgain | Field::SafeName | Field::SafeUser | Field::SafePassword | Field::SafeFind => {}
             Field::Todo | Field::Agenda => {
                 let today = self.st.today();
                 let Some(e) = quickadd::parse(&text, today) else { return };

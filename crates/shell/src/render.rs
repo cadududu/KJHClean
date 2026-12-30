@@ -155,6 +155,7 @@ pub fn run(args: &[String]) -> Result<()> {
             }
             st.safe.page = match what {
                 "form" => SafePage::New,
+                "care" => SafePage::Care,
                 "one" => SafePage::One(1),
                 "edit" => SafePage::Edit(1),
                 "sure" => SafePage::Sure(1),
