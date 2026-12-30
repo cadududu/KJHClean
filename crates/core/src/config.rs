@@ -53,6 +53,10 @@ choice!(
     Detail { Rings, Numbers, Names }
 );
 choice!(
+    /// What the rings of the computer say.
+    Gauges { Load, Heat }
+);
+choice!(
     /// Which news of the agents in T3 Code the pill tells: none, only when one cannot go on alone, or also when one is done.
     Agents { Off, Needed, All }
 );
@@ -435,6 +439,7 @@ pub struct Bar {
     pub pill_width: f32,
     /// Seconds the pointer rests on the song until the pill offers to pause and skip it; 0: never.
     pub music_keys: u64,
+    pub rings: Gauges,
     /// How many steps the other islands were pulled smaller.
     pub small: BTreeMap<Island, u8>,
     pub hide: Hide,
@@ -669,6 +674,7 @@ impl Default for Bar {
             brightness: Light::Laptop,
             pill_width: 0.0,
             music_keys: 2,
+            rings: Gauges::Load,
             small: BTreeMap::new(),
             hide: Hide::Never,
             reserve_space: true,

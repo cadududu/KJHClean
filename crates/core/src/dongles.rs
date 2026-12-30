@@ -8,9 +8,11 @@ pub enum Tongue {
     HyperX,
     /// The chip of CompX, in mice of Pulsar, ATK, VXE, Kysona and many more.
     CompX,
+    /// Headsets of MCHOSE: V9, V9 PRO, V9 Turbo, S9, G9 and X9.
+    Mchose,
 }
-/// Kingston, HP, CompX, ATK.
-pub const MAKERS: [u16; 4] = [0x0951, 0x03f0, 0x3554, 0x373b];
+/// Kingston, HP, CompX, ATK, MCHOSE twice.
+pub const MAKERS: [u16; 6] = [0x0951, 0x03f0, 0x3554, 0x373b, 0x291d, 0x3837];
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Said {
@@ -24,10 +26,11 @@ pub enum Said {
 }
 
 /// `takes` are the kinds of message a place understands, `long` the length of one to it and of one from it.
-pub fn tongue(maker: u16, takes: &[u8], long: (usize, usize)) -> Option<Tongue> {
+pub fn tongue(maker: u16, page: u16, takes: &[u8], long: (usize, usize)) -> Option<Tongue> {
     match maker {
         0x0951 | 0x03f0 if takes.contains(&0x66) && long.0 == 62 && long.1 >= 5 => Some(Tongue::HyperX),
         0x3554 | 0x373b if takes.contains(&8) && long == (17, 17) => Some(Tongue::CompX),
+        0x291d | 0x3837 if matches!(page, 0xff90 | 0xff82) && takes.contains(&0x55) && long.0 >= 3 && long.1 >= 4 => Some(Tongue::Mchose),
         _ => None,
     }
 }
@@ -35,7 +38,7 @@ pub fn tongue(maker: u16, takes: &[u8], long: (usize, usize)) -> Option<Tongue> 
 impl Tongue {
     pub fn kind(self) -> Kind {
         match self {
-            Tongue::HyperX => Kind::Headphones,
+            Tongue::HyperX | Tongue::Mchose => Kind::Headphones,
             Tongue::CompX => Kind::Mouse,
         }
     }
@@ -50,6 +53,7 @@ impl Tongue {
                     m
                 })
                 .into(),
+            Tongue::Mchose => vec![vec![0x55, 0x65, 1]],
         }
     }
     /// What was said to question `n`.
@@ -67,6 +71,12 @@ impl Tongue {
                 (0, 3, 1) => Said::Here,
                 (0, 3, 0) => Said::Away,
                 (1, 4, p @ 0..=100) => Said::Full(p, Some(m[7] == 1)),
+                _ => Said::Nothing,
+            },
+            Tongue::Mchose if m.len() >= 4 && m[..2] == [0x55, 0x65] => match (m[2], m[3]) {
+                (_, 26) => Said::Away,
+                (p @ 0..=100, 0 | 2) => Said::Full(p, Some(false)),
+                (p @ 0..=100, 3 | 4) => Said::Full(p, Some(true)),
                 _ => Said::Nothing,
             },
             _ => Said::Nothing,
@@ -114,11 +124,13 @@ mod tests {
 
     #[test]
     fn makers_are_told_apart() {
-        assert_eq!(tongue(0x03f0, &[0x66], (62, 62)), Some(Tongue::HyperX));
-        assert_eq!(tongue(0x3554, &[8], (17, 17)), Some(Tongue::CompX));
+        assert_eq!(tongue(0x03f0, 0xff00, &[0x66], (62, 62)), Some(Tongue::HyperX));
+        assert_eq!(tongue(0x3554, 0xff00, &[8], (17, 17)), Some(Tongue::CompX));
+        assert_eq!(tongue(0x291d, 0xff90, &[0x55], (64, 64)), Some(Tongue::Mchose));
+        assert_eq!(tongue(0x3837, 0xff07, &[0x55], (64, 64)), None, "the V9 Pro 2 speaks another way");
         // A printer of HP, another kind of message, another length, another maker.
         for (m, t, l) in [(0x03f0, 1, (62, 62)), (0x3554, 9, (17, 17)), (0x373b, 8, (65, 65)), (0x046d, 8, (17, 17))] {
-            assert_eq!(tongue(m, &[t], l), None);
+            assert_eq!(tongue(m, 0xff00, &[t], l), None);
         }
     }
     #[test]
@@ -127,6 +139,17 @@ mod tests {
         assert_eq!((q[0][..3].to_vec(), q[0][16], q[1][16]), (vec![8, 3, 0], 0x4a, 0x49));
         let q = Tongue::HyperX.questions();
         assert!(q.iter().all(|m| m.len() == 62 && m[0] == 0x66 && m[1] >= 0x80 && m[2..].iter().all(|b| *b == 0)));
+    }
+    #[test]
+    fn headsets_of_mchose() {
+        let say = |m: &[u8]| battery(Tongue::Mchose, |_, hear| hear(m));
+        assert_eq!(say(&[0x55, 0x65, 20, 2, 0]), Some(Some((Charge::Percent(20), false))));
+        assert_eq!(say(&[0x55, 0x65, 20, 0]), Some(Some((Charge::Percent(20), false))));
+        assert_eq!(say(&[0x55, 0x65, 80, 3]), Some(Some((Charge::Percent(80), true))));
+        assert_eq!(say(&[0x55, 0x65, 0, 26]), Some(None));
+        for other in [&[0x55, 0x65, 101, 2][..], &[0x55, 0x65, 50, 9], &[0x55, 0x64, 50, 2], &[0x55, 0x65, 50]] {
+            assert_eq!(say(other), None);
+        }
     }
     #[test]
     fn answers_are_understood() {

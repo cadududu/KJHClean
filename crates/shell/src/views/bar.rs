@@ -6,7 +6,7 @@ use smooth_compose::parts::Look;
 use smooth_compose::Align;
 use smooth_core::agents::Phase;
 use smooth_core::color::{Color, Palette};
-use smooth_core::config::{Ai, City, Count, Detail, Detailed, Edge, Island, Part};
+use smooth_core::config::{Ai, City, Count, Detail, Detailed, Edge, Gauges, Island, Part};
 use smooth_core::date::{countdown, minutes, span, Date};
 use smooth_core::downloads::Download;
 use smooth_core::gadgets::{Charge, Gadget};
@@ -155,7 +155,7 @@ fn detail(st: &State, i: Island) -> String {
     match i {
         Island::Memory if s.mem_total > 0 => format!("{}, {}", percent(s.mem_used as f32 / s.mem_total as f32), bytes(s.mem_used)),
         Island::Cpu => percent(s.cpu),
-        Island::Rings => gauges(st).iter().map(|g| format!("{} {}", g.name, g.load.map_or("–".into(), percent))).collect::<Vec<_>>().join(", "),
+        Island::Rings => gauges(st).iter().map(|g| format!("{} {}", g.name, g.both(st))).collect::<Vec<_>>().join(", "),
         Island::Disk => s.disks.first().map_or(String::new(), |d| format!("{}: {} {}", d.letter, bytes(d.free), tr("free"))),
         Island::Network => format!("{} {}, {} {}", tr("Download"), speed(s.down), tr("Upload"), speed(s.up)),
         Island::Downloads => st.downloads.iter().map(|d| [download(st, d), progress(d)].join(", ")).collect::<Vec<_>>().join("; "),
@@ -314,9 +314,13 @@ pub fn speed(v: f64) -> String {
 }
 
 /// What a part is called: its own name, or at least what it is.
-pub fn part_name(p: &smooth_core::heat::Part) -> &str {
-    match p.kind {
-        _ if !p.name.is_empty() => &p.name,
+pub fn part_name(p: &smooth_core::heat::Part) -> String {
+    let letters: String = p.letters.iter().map(|l| format!("{l}: ")).collect();
+    letters + if p.name.is_empty() { sensor_name(p.kind) } else { &p.name }
+}
+fn sensor_name(s: Sensor) -> &'static str {
+    match s {
+        Sensor::Processor => tr("Processor"),
         Sensor::Graphics => tr("Graphics card"),
         Sensor::Disk => tr("Disk"),
         Sensor::Board => tr("Board sensor"),
@@ -363,22 +367,45 @@ pub fn thermometer(p: &Painter, r: Rect, col: Color) {
 }
 
 /// One of the rings of the computer.
-pub struct Gauge {
+pub struct Gauge<'a> {
     /// The island that tells more about it; `Rings` for the graphics card, which has none.
     pub island: Island,
     pub name: String,
     /// 0–1. `None`: nobody knows.
     pub load: Option<f32>,
+    pub heat: Option<&'a smooth_core::heat::Part>,
 }
-pub fn gauges(st: &State) -> [Gauge; 4] {
+impl Gauge<'_> {
+    /// What the ring shows, and in words: how warm it is where that was chosen and is known, or else how busy.
+    pub fn says(&self, st: &State) -> (f32, String) {
+        match self.heat.filter(|_| st.cfg.bar.rings == Gauges::Heat) {
+            Some(p) => (p.load(), degrees(st, p.celsius)),
+            None => (self.load.unwrap_or(0.0), self.load.map_or("–".into(), percent)),
+        }
+    }
+    pub fn both(&self, st: &State) -> String {
+        let load = self.load.map_or("–".into(), percent);
+        self.heat.map_or(load.clone(), |p| format!("{load} · {}", degrees(st, p.celsius)))
+    }
+}
+/// How full a disk is.
+pub fn volume<'a>(st: &'a State, d: &smooth_platform::stats::Disk) -> Gauge<'a> {
+    Gauge {
+        island: Island::Disk,
+        name: format!("{} {}:", tr("Disk"), d.letter),
+        load: (d.total > 0).then(|| d.total.saturating_sub(d.free) as f32 / d.total as f32),
+        heat: st.heat.iter().find(|p| p.letters.contains(&d.letter)),
+    }
+}
+pub fn gauges(st: &State) -> [Gauge<'_>; 4] {
     let s = &st.stats;
-    let disk = s.disks.first();
-    let share = |used: u64, total: u64| (total > 0).then_some(used as f32 / total as f32);
+    let heat = |k| smooth_core::heat::warmest(&st.heat, k);
+    let memory = (s.mem_total > 0).then(|| s.mem_used as f32 / s.mem_total as f32);
     [
-        Gauge { island: Island::Cpu, name: tr("Processor").into(), load: Some(s.cpu) },
-        Gauge { island: Island::Rings, name: tr("Graphics card").into(), load: s.gpu },
-        Gauge { island: Island::Memory, name: tr("Memory").into(), load: share(s.mem_used, s.mem_total) },
-        Gauge { island: Island::Disk, name: disk.map_or(tr("Disk").into(), |d| format!("{} {}:", tr("Disk"), d.letter)), load: disk.and_then(|d| share(d.total.saturating_sub(d.free), d.total)) },
+        Gauge { island: Island::Cpu, name: tr("Processor").into(), load: Some(s.cpu), heat: heat(Sensor::Processor) },
+        Gauge { island: Island::Rings, name: tr("Graphics card").into(), load: s.gpu, heat: heat(Sensor::Graphics) },
+        Gauge { island: Island::Memory, name: tr("Memory").into(), load: memory, heat: None },
+        s.disks.first().map_or_else(|| Gauge { island: Island::Disk, name: tr("Disk").into(), load: None, heat: None }, |d| volume(st, d)),
     ]
 }
 /// Windows has no picture for a graphics card: a board with a fan on it.
@@ -649,15 +676,15 @@ fn island(f: &mut Flow, st: &State, ctx: Ctx, i: Island) {
         }
         Island::Rings => {
             for (n, g) in gauges(st).iter().enumerate() {
+                let (v, words) = g.says(st);
                 f.gap(if n > 0 { 9.0 } else { 0.0 });
                 f.add(24.0, |ui, r| {
-                    let v = g.load.unwrap_or(0.0);
                     ui.p.ring(r.cx(), r.cy(), 11.0, 2.4, v, load_color(&c, v), c.track);
                     gauge_icon(ui.p, r, 10.0, g.island, c.dim);
                 });
                 if small == 0 {
                     f.gap(if f.down { 0.0 } else { 6.0 });
-                    f.sized(&g.load.map_or("–".into(), percent), "88%", 12.5, 600, c.text);
+                    f.sized(&words, "88%", 12.5, 600, c.text);
                 }
             }
             if small > 0 {
@@ -910,20 +937,26 @@ fn island(f: &mut Flow, st: &State, ctx: Ctx, i: Island) {
             }
         }
         Island::Temperature => {
-            let part = smooth_core::heat::hottest(&st.heat);
-            let col = part.map(|p| p.load()).filter(|v| *v > 0.8).map_or(c.dim, |v| load_color(&c, v));
+            use smooth_core::heat::{hottest, leading};
+            let col = hottest(&st.heat).map(|p| p.load()).filter(|v| *v > 0.8).map_or(c.dim, |v| load_color(&c, v));
             f.add(14.0, |ui, r| thermometer(ui.p, r, col));
-            f.gap(7.0);
-            f.sized(&part.map_or("–".into(), |p| degrees(st, p.celsius)), "88°", 13.0, 600, c.text);
-            if small == 0 && !f.down {
-                f.gap(6.0);
-                let what = match part.map(|p| p.kind) {
-                    Some(Sensor::Graphics) => tr("Graphics card"),
-                    Some(Sensor::Disk) => tr("Disk"),
-                    Some(Sensor::Board) => tr("Board sensor"),
-                    None => tr("Temperature"),
-                };
-                f.text(what, 12.5, 400, c.dim);
+            let all = leading(&st.heat);
+            if all.is_empty() {
+                f.gap(7.0);
+                f.sized("–", "88°", 13.0, 600, c.text);
+            }
+            for (n, p) in all.iter().enumerate() {
+                f.gap(if n > 0 && !f.down { 11.0 } else { 7.0 });
+                if small == 0 && !f.down {
+                    let what = match p.kind {
+                        Sensor::Processor => "CPU",
+                        Sensor::Graphics => "GPU",
+                        k => sensor_name(k),
+                    };
+                    f.text(what, 12.5, 400, c.dim);
+                    f.gap(5.0);
+                }
+                f.sized(&degrees(st, p.celsius), "88°", 13.0, 600, c.text);
             }
         }
         Island::Devices => {
