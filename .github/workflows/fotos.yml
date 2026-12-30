@@ -18,11 +18,11 @@ jobs:
           New-Item fotos -ItemType Directory -Force | Out-Null
           $e = 'target\fast\kjh-clean.exe'
           $o = 'lang=pt-BR', 'scale=1.5', 'accent=#3b82f6'
-          foreach ($d in 'list', 'form', 'one', 'edit') { & $e --render widget-safe "fotos\$d.png" "safe=$d" @o | Out-Host }
-          & $e --render widget-safe fotos\ver.png safe=edit peek @o | Out-Host
-          & $e --render widget-safe fotos\claro.png safe=list light @o | Out-Host
+          foreach ($d in 'list', 'new', 'locked', 'care') { & $e --render widget-safe "fotos\$d.png" "safe=$d" @o | Out-Host }
+          & $e --render widget-safe fotos\errada.png safe=care wrong @o | Out-Host
+          & $e --render widget-safe fotos\claro.png safe=care light @o | Out-Host
           & $e --render widget-safe fotos\achar.png safe=list find=ana @o | Out-Host
-          & $e --render widget-safe fotos\frances.png safe=form lang=fr scale=1.5 | Out-Host
+          & $e --render widget-safe fotos\frances.png safe=care lang=fr scale=1.5 | Out-Host
           & $e --render bar fotos\barra.png safe=list @o | Out-Host
           exit 0
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
