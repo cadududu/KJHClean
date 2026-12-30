@@ -6,9 +6,9 @@
 use crate::util::thread;
 use crate::Post;
 use smooth_core::imap::{Place, Session, Trouble, Wire};
-use smooth_core::mail;
+use smooth_core::mail::{self, Letter};
 use std::sync::atomic::{AtomicBool, Ordering::SeqCst};
-use std::sync::mpsc::{channel, Receiver, RecvTimeoutError};
+use std::sync::mpsc::{channel, Receiver, RecvTimeoutError, Sender};
 use std::sync::{Arc, Condvar, Mutex, Once};
 use std::time::{Duration, Instant};
 use windows::core::*;
@@ -31,6 +31,8 @@ pub enum State {
 #[derive(Clone, Debug, PartialEq)]
 pub enum Event {
     State(String, State),
+    /// The newest messages in the inbox of an account.
+    Letters(String, Vec<Letter>),
     /// Who sent it, and the code. The rest of the message is gone already.
     Code {
         from: String,
@@ -53,8 +55,18 @@ struct Stop {
     over: AtomicBool,
     socket: Mutex<Option<StreamSocket>>,
     bell: Condvar,
+    /// Is the inbox shown anywhere?
+    list: AtomicBool,
+    /// Cuts a long wait short.
+    poke: Mutex<Option<Sender<Heard>>>,
 }
 impl Stop {
+    fn list(&self, on: bool) {
+        self.list.store(on, SeqCst);
+        if let Some(p) = self.poke.lock().unwrap().as_ref().filter(|_| on) {
+            let _ = p.send(None);
+        }
+    }
     fn now(&self) {
         let mut s = self.socket.lock().unwrap();
         self.over.store(true, SeqCst);
@@ -76,11 +88,12 @@ pub struct Boxes {
     post: Post<Event>,
     /// Remember accounts for the next time.
     keep: bool,
+    list: bool,
     open: Vec<(String, Arc<Stop>)>,
 }
 impl Boxes {
     pub fn new(post: Post<Event>, keep: bool) -> Boxes {
-        let mut b = Boxes { post, keep, open: vec![] };
+        let mut b = Boxes { post, keep, list: false, open: vec![] };
         if keep {
             for address in vault::all() {
                 b.watch(address, None);
@@ -99,6 +112,16 @@ impl Boxes {
             vault::remove(address);
         }
     }
+    /// Whether anybody looks at the inbox. If not, only new messages are read, for the codes in them.
+    pub fn list(&mut self, on: bool) {
+        if self.list != on {
+            self.list = on;
+            self.open.iter().for_each(|b| b.1.list(on));
+        }
+    }
+    pub fn listing(&self) -> bool {
+        self.list
+    }
     pub fn has(&self, address: &str) -> bool {
         self.open.iter().any(|b| b.0 == address)
     }
@@ -113,6 +136,7 @@ impl Boxes {
     }
     fn watch(&mut self, address: String, password: Option<String>) {
         let stop = Arc::new(Stop::default());
+        stop.list(self.list);
         self.open.push((address.clone(), stop.clone()));
         let (post, keep) = (self.post.clone(), self.keep);
         thread("mail", move || watch(&address, password, keep, &stop, &post));
@@ -185,7 +209,14 @@ fn one(address: &str, password: &mut Option<String>, keep: bool, stop: &Stop, la
                 }
             }
             *last = Some((place, Instant::now()));
-            s.wait(IDLE, ASK)?;
+            let list = stop.list.load(SeqCst);
+            if list {
+                let all = s.list()?;
+                if !stop.over.load(SeqCst) {
+                    post(Event::Letters(address.into(), all));
+                }
+            }
+            s.wait(IDLE, ASK, list)?;
         }
     };
     let r = go().err().unwrap_or(Trouble::Lost);
@@ -206,9 +237,14 @@ fn stay() {
 /// An encrypted connection. Windows checks the certificate and that it belongs to `host`.
 struct Line {
     socket: StreamSocket,
-    /// A read that is still waiting. Cancelling one could lose what arrives in that moment, so the next call takes it over.
-    reading: Option<Receiver<Result<Vec<u8>>>>,
+    /// A read is still waiting. Cancelling one could lose what arrives in that moment, so the next call takes it over.
+    reading: bool,
+    heard: (Sender<Heard>, Receiver<Heard>),
+    /// Somebody wants something, and nobody was free to hear it.
+    poked: bool,
 }
+/// What a read brought, or nothing at all when it is only to wake up.
+type Heard = Option<Result<Vec<u8>>>;
 impl Line {
     fn open(host: &str, stop: &Stop) -> Result<Line> {
         stay();
@@ -220,7 +256,8 @@ impl Line {
             }
             *s = Some(socket.clone());
         }
-        let line = Line { socket, reading: None };
+        let line = Line { socket, reading: false, heard: channel(), poked: false };
+        *stop.poke.lock().unwrap() = Some(line.heard.0.clone());
         let a = line.socket.ConnectWithProtectionLevelAsync(&HostName::CreateHostName(&HSTRING::from(host))?, &HSTRING::from(PORT), SocketProtectionLevel::Tls12)?;
         let (tx, rx) = channel();
         a.when(move |r| drop(tx.send(r)))?;
@@ -244,27 +281,31 @@ impl Wire for Line {
         rx.recv_timeout(CONNECT).ok()?.then_some(())
     }
     fn receive(&mut self, wait: Duration) -> std::result::Result<Option<Vec<u8>>, ()> {
-        let rx = match self.reading.take() {
-            Some(rx) => rx,
-            None => {
-                let read = || -> Result<_> {
-                    let b = Buffer::Create(READ)?;
-                    let (tx, rx) = channel();
-                    let a = self.socket.InputStream()?.ReadAsync(&b, READ, InputStreamOptions::Partial)?;
-                    // Copied on the way, because what Windows hands over belongs to its own thread.
-                    a.when(move |r| _ = tx.send(r.and_then(|b| bytes(&b))))?;
-                    Ok(rx)
-                };
-                read().map_err(|_| ())?
-            }
-        };
-        let got = match rx.recv_timeout(wait) {
-            Ok(r) => r.map_err(|_| ())?,
-            Err(RecvTimeoutError::Timeout) => {
-                self.reading = Some(rx);
+        let got = loop {
+            // Only the long waits are for nothing in particular. An answer that is on its way is waited for.
+            if wait >= ASK && std::mem::take(&mut self.poked) {
                 return Ok(None);
             }
-            Err(_) => return Err(()),
+            if !self.reading {
+                let read = || -> Result<_> {
+                    let b = Buffer::Create(READ)?;
+                    let tx = self.heard.0.clone();
+                    let a = self.socket.InputStream()?.ReadAsync(&b, READ, InputStreamOptions::Partial)?;
+                    // Copied on the way, because what Windows hands over belongs to its own thread.
+                    a.when(move |r| _ = tx.send(Some(r.and_then(|b| bytes(&b)))))
+                };
+                read().map_err(|_| ())?;
+                self.reading = true;
+            }
+            match self.heard.1.recv_timeout(wait) {
+                Ok(None) => self.poked = true,
+                Ok(Some(r)) => {
+                    self.reading = false;
+                    break r.map_err(|_| ())?;
+                }
+                Err(RecvTimeoutError::Timeout) => return Ok(None),
+                Err(_) => return Err(()),
+            }
         };
         // Nothing at all: the other side has hung up.
         if got.is_empty() {

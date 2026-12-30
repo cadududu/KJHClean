@@ -74,6 +74,8 @@ Tudo nesta lista foi feito aqui e não existia na versão do Smooth de onde part
 - **Quatro estilos de painel rápido**, com miniatura para escolher: *Linhas*, *Blocos*, *Formas* e o *Antigo*.
 - **Sete idiomas novos**, além do inglês: português do Brasil, espanhol, francês, japonês, chinês simplificado, chinês tradicional e russo.
   No automático, segue o Windows. As traduções foram feitas com ajuda de IA: se algo soar estranho, avise.
+- **Seu e-mail na barra**: quantas mensagens faltam ler e a lista das mais novas do Gmail, a um clique. Vem desligado; conecte a conta em
+  *Configurações → Contas e serviços → E-mail*.
 - **Códigos de login do seu e-mail**: conecte o Gmail e o código aparece na barra, pronto para copiar. Vem desligado; ligue em
   *Configurações → Contas e serviços → E-mail*.
 - **Iniciar do seu jeito**: abre em cima dos aplicativos da barra, com os fixados que você já tinha no Windows. Arraste um sobre o outro para criar uma pasta, ou para o lado para mudar a ordem. O resto fica a um clique, sem as
@@ -177,7 +179,7 @@ Não há telemetria nem conta. O programa só usa a internet para isto:
 | Atualizações | pergunta ao GitHub, a cada seis horas, qual é a versão mais nova (dá para desligar) |
 | Clima | a cidade que você digitou e as coordenadas dela, para o [Open-Meteo](https://open-meteo.com) |
 | Letras de música | título, artista e duração, para o [LRCLIB](https://lrclib.net) |
-| E-mail | só se você conectar uma conta: o endereço e a senha de app, direto para o Gmail (`imap.gmail.com`), para procurar códigos nas mensagens novas |
+| E-mail | só se você conectar uma conta: o endereço e a senha de app, direto para o Gmail (`imap.gmail.com`), para procurar códigos nas mensagens novas e, com a ilha *E-mail* na barra, listar as 50 mais recentes |
 | GitHub | a página pública de contribuições do usuário que você informar |
 | Calendários, limites de IA e widgets próprios | os endereços `https://` que você adicionar |
 

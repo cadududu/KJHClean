@@ -166,6 +166,7 @@ fn detail(st: &State, i: Island) -> String {
         }
         Island::ScreenTime => span(st.screen.total(Date::of(st.now))),
         Island::Agenda => st.upcoming().map_or(tr("Nothing more today").into(), |(at, what)| format!("{}, {what}", st.clock(minutes(at)))),
+        Island::Mail => plural(st.unread_mail() as u64, "unread message", "unread messages"),
         Island::Todo => plural(st.todos.iter().filter(|t| !t.done).count() as u64, "task", "tasks"),
         Island::Clocks => st.cfg.bar.clocks.iter().filter_map(|k| Some(format!("{}: {}", tr(k.zone().0), st.clock(minutes(there(st, *k)?))))).collect::<Vec<_>>().join(", "),
         Island::Battery => st.battery.as_ref().map_or(String::new(), |b| format!("{}%", b.percent)),
@@ -229,6 +230,7 @@ fn whole(st: &State, i: Island) -> Option<(String, Act)> {
         Island::Disk => w("Disks"),
         Island::Network => w("Network"),
         Island::Downloads => w("Downloads"),
+        Island::Mail => w("E-mail"),
         Island::Ai => w("AI limits"),
         Island::Github => w("GitHub"),
         Island::ScreenTime => w("Screen time"),
@@ -826,6 +828,14 @@ fn island(f: &mut Flow, st: &State, ctx: Ctx, i: Island) {
                 }
                 None if f.down || small > 0 => {}
                 None => f.text(tr("Nothing more today"), 12.5, 400, c.dim),
+            }
+        }
+        Island::Mail => {
+            let n = st.unread_mail();
+            f.icon(g::MAIL, 15.0, if n > 0 { c.accent } else { c.dim });
+            if n > 0 {
+                f.gap(if f.down { 2.0 } else { 8.0 });
+                f.text(&n.to_string(), 13.0, 600, c.text);
             }
         }
         Island::Todo => {

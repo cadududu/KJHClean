@@ -1,5 +1,15 @@
 # Mudanças
 
+## KJH Clean 0.5.56
+
+### Novo
+
+- **Seu e-mail na barra.** A ilha nova *E-mail* mostra um envelope e quantas mensagens faltam ler. Um clique abre a caixa de entrada, com remetente, assunto e hora
+  das 50 mensagens mais novas. Clicar em uma delas abre a conversa no Gmail, no navegador.
+- Vem desligada. Ao conectar uma conta em *Configurações → Contas e serviços → E-mail*, a ilha aparece sozinha. Quem já tinha uma conta conectada liga em *Mostrar na
+  barra*, na mesma página, sem conectar de novo. Os códigos de login continuam funcionando com ou sem ela.
+- A lista fica só na memória e nunca é salva. O programa continua sem apagar, enviar ou marcar nada como lido, e no *Modo apresentação* a lista fica escondida.
+
 ## KJH Clean 0.5.55
 
 ### Corrigido

@@ -35,6 +35,9 @@ pub fn size(st: &State, ctx: Ctx, w: &What) -> (f32, f32) {
             Island::Memory | Island::Cpu => (340.0, PAD * 2.0 + 30.0 + 92.0 + 34.0 + TOP as f32 * 38.0),
             Island::Network => (340.0, PAD * 2.0 + 30.0 + 150.0 + 66.0),
             Island::Downloads => (360.0, (PAD * 2.0 + 30.0 + if st.downloads.is_empty() { 96.0 } else { st.downloads.len() as f32 * ROW }).min(max)),
+            Island::Mail => {
+                (420.0, (PAD * 2.0 + 30.0 + if st.presenting() || st.letters.iter().all(|l| l.1.is_empty()) { 140.0 } else { st.inbox().len() as f32 * LETTER + 44.0 }).min(max).min(600.0))
+            }
             Island::Disk => (330.0, PAD * 2.0 + 34.0 + st.stats.disks.len().max(1) as f32 * 72.0 + 40.0),
             Island::Ai => (404.0, (PAD * 2.0 + 34.0 + if plans(st).next().is_none() { 210.0 } else { plans_height(st) - 10.0 }).min(max).min(620.0)),
             Island::Github => (400.0, 260.0),
@@ -193,6 +196,36 @@ pub fn draw(ui: &mut Ui, w: &What) {
                 ui.out.body = Some((a, st.downloads.len() as f32 * ROW));
             }
         }
+        Island::Mail => {
+            let n = st.unread_mail() as u64;
+            title(ui, &mut a, tr("E-mail"), &if n > 0 { plural(n, "unread message", "unread messages") } else { String::new() });
+            let foot = a.cut_bottom(34.0);
+            a.cut_bottom(10.0);
+            let Some((address, state)) = st.mail.first() else {
+                ui.empty(a, g::MAIL, tr("No e-mail connected"), tr("Gmail, with an app password"));
+                ui.button(foot, None, tr("Connect"), Kind::Primary, Act::Open(What::Settings(Page::Mail)));
+                return;
+            };
+            use smooth_platform::mail::State as Now;
+            if st.presenting() {
+                ui.empty(a, g::HIDE, tr("Hidden while you present"), "");
+            } else if st.letters.iter().any(|l| !l.1.is_empty()) {
+                ui.out.body = Some((a, st.inbox().len() as f32 * LETTER));
+            } else {
+                let says = match state {
+                    Now::Refused => tr("Google did not accept it. Remove it and connect again"),
+                    Now::Offline => tr("No connection. It tries again by itself"),
+                    Now::Connected if !st.letters.is_empty() => tr("The inbox is empty"),
+                    _ => tr("Connecting…"),
+                };
+                ui.empty(a, g::MAIL, says, "");
+            }
+            if *state == Now::Refused {
+                ui.button(foot, None, tr("Settings"), Kind::Normal, Act::Open(What::Settings(Page::Mail)));
+            } else {
+                ui.button(foot, None, tr("Open Gmail"), Kind::Normal, Act::Url(smooth_core::mail::inbox(address)));
+            }
+        }
         Island::Rings => {
             title(ui, &mut a, tr("PC in rings"), "");
             a.cut_top(4.0);
@@ -317,6 +350,29 @@ pub fn draw(ui: &mut Ui, w: &What) {
 }
 
 /// One download with the space below it.
+/// A line of the inbox.
+const LETTER: f32 = 56.0;
+fn message(ui: &mut Ui, r: Rect, address: &str, l: &smooth_core::mail::Letter) {
+    let (st, c) = (ui.st, ui.c);
+    let at = l.at + st.now - utc(st);
+    let when = if Date::of(at) == Date::of(st.now) { st.clock(minutes(at)) } else { super::home::ago(st, l.at) };
+    let subject = if l.subject.is_empty() { tr("No subject") } else { &l.subject };
+    let act = Act::Url(if l.thread > 0 { l.page(address) } else { smooth_core::mail::inbox(address) });
+    let s = ui.spot(r, &l.from, 12.0, act);
+    s.detail = if l.seen { format!("{subject}, {when}") } else { format!("{}, {subject}, {when}", tr("Unread")) };
+    let mut q = r.inset(8.0, 0.0);
+    let dot = q.cut_left(16.0);
+    if !l.seen {
+        ui.p.fill(dot.center(8.0, 8.0), 4.0, c.accent);
+    }
+    let (weight, ink) = if l.seen { (400, c.dim) } else { (600, c.text) };
+    let mut top = rect(q.x, r.cy() - 20.0, q.w, 20.0);
+    let w = ui.p.measure(&when, 11.5, 400) + 4.0;
+    ui.right(&when, top.cut_right(w), 11.5, 400, c.faint);
+    top.cut_right(8.0);
+    ui.text(&l.from, top, 13.5, weight, c.text);
+    ui.text(subject, rect(q.x, r.cy() + 1.0, q.w, 18.0), 12.5, 400, ink);
+}
 const ROW: f32 = 74.0;
 fn coming(ui: &mut Ui, r: Rect, d: &Download) {
     let (st, c) = (ui.st, ui.c);
@@ -715,6 +771,12 @@ pub fn body(ui: &mut Ui, w: &What) {
         for d in &st.downloads {
             let r = a.cut_top(ROW);
             coming(ui, rect(r.x, r.y, r.w, r.h - 8.0), d);
+        }
+        return;
+    }
+    if *w == What::Widget(Island::Mail) {
+        for (address, l) in st.inbox() {
+            message(ui, a.cut_top(LETTER).inset(0.0, 1.0), address, l);
         }
         return;
     }
