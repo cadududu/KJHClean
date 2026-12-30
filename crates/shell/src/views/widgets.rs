@@ -361,6 +361,15 @@ fn came(st: &State, l: &smooth_core::mail::Letter) -> String {
         super::home::ago(st, l.at)
     }
 }
+/// What became of an answer.
+pub fn outcome(how: Result<(), smooth_core::smtp::Failed>) -> &'static str {
+    use smooth_core::smtp::Failed;
+    match how {
+        Ok(()) => tr("Reply sent"),
+        Err(Failed::Unsent) => tr("The reply was not sent. Try again"),
+        Err(Failed::Unsure) => tr("It may not have been sent. Look in Gmail first"),
+    }
+}
 /// The panel around a message that is being read.
 fn reading(ui: &mut Ui, mut a: Rect) {
     use smooth_platform::mail::State as Now;
@@ -373,6 +382,31 @@ fn reading(ui: &mut Ui, mut a: Rect) {
     ui.text(tr("E-mail"), h, 15.0, 600, ui.c.text);
     let foot = a.cut_bottom(34.0);
     a.cut_bottom(10.0);
+    if let Some(to) = r.page.iter().flatten().find_map(|p| p.reply.as_ref()) {
+        let mut line = a.cut_bottom(38.0);
+        a.cut_bottom(10.0);
+        let says = match r.answer {
+            Answering::OnItsWay => Some(tr("Sending…")),
+            Answering::Sent => Some(outcome(Ok(()))),
+            _ => None,
+        };
+        if let Some(says) = says {
+            ui.center(says, line, 13.0, 600, ui.c.dim);
+        } else {
+            if let Answering::Failed(how) = r.answer {
+                ui.center(outcome(Err(how)), a.cut_bottom(20.0), 12.5, 600, ui.c.text);
+                a.cut_bottom(6.0);
+            }
+            let go = line.cut_right(38.0);
+            line.cut_right(8.0);
+            // Always the address itself: it need not be the one that wrote.
+            ui.field(line, Field::Reply, &tr("Reply to {}").replace("{}", to), None, 13.5);
+            let full = !st.draft(Field::Reply).trim().is_empty();
+            ui.p.fill(go, 14.0, if full { ui.c.accent } else { ui.c.track });
+            ui.p.icon(g::SEND, go, 15.0, if full { ui.c.on_accent } else { ui.c.faint });
+            ui.spot(go, tr("Send"), 14.0, Act::Submit(Field::Reply));
+        }
+    }
     let page = if r.letter.thread > 0 { r.letter.page(&r.address) } else { smooth_core::mail::inbox(&r.address) };
     ui.button(foot, None, tr("Open in Gmail"), Kind::Normal, Act::Url(page));
     match &r.page {

@@ -7,6 +7,7 @@ use crate::util::thread;
 use crate::Post;
 use smooth_core::imap::{Place, Session, Trouble, Wire};
 use smooth_core::mail::{self, Letter, Page};
+use smooth_core::smtp::{self, Answer, Failed};
 use std::sync::atomic::{AtomicBool, Ordering::SeqCst};
 use std::sync::mpsc::{channel, Receiver, RecvTimeoutError, Sender};
 use std::sync::{Arc, Condvar, Mutex, Once};
@@ -35,6 +36,8 @@ pub enum Event {
     Letters(String, Vec<Letter>),
     /// The message that was asked for. Without a page there is no such message any more.
     Page(String, u32, Option<Page>),
+    /// What became of the answer to a message.
+    Sent(String, u32, std::result::Result<(), Failed>),
     /// A message that has just come in. The last part: there is a login code in it.
     New(String, Letter, bool),
     /// Who sent it, and the code. The rest of the message is gone already.
@@ -45,6 +48,8 @@ pub enum Event {
 }
 
 const PORT: &str = "993";
+/// Where answers go. Encrypted from the first byte, too.
+const OUT: (&str, &str) = ("smtp.gmail.com", "465");
 const CONNECT: Duration = Duration::from_secs(20);
 /// Shorter than any server's patience, and a connection that died in the night is noticed.
 const IDLE: Duration = Duration::from_secs(9 * 60);
@@ -148,6 +153,20 @@ impl Boxes {
     pub fn read(&self, address: &str, l: &Letter) {
         self.open.iter().filter(|b| b.0 == address).for_each(|b| b.1.read(Some((l.id, l.thread))));
     }
+    /// Send the user's answer to a message. The connection is there only for this one.
+    pub fn answer(&self, address: &str, id: u32, a: Answer) {
+        let (address, post) = (address.to_string(), self.post.clone());
+        thread("mail out", move || {
+            let go = || {
+                mail::server(&address).ok_or(Failed::Unsent)?;
+                let secret = vault::password(&address).ok_or(Failed::Unsent)?;
+                let line = Line::open(OUT.0, OUT.1, &Stop::default()).map_err(|_| Failed::Unsent)?;
+                smtp::send(line, &address, &secret, &a)
+            };
+            let r = go();
+            post(Event::Sent(address, id, r));
+        });
+    }
     /// Nobody waits for a message any more.
     pub fn leave(&self) {
         self.open.iter().for_each(|b| b.1.read(None));
@@ -217,7 +236,7 @@ fn one(address: &str, password: &mut Option<String>, keep: bool, stop: &Stop, la
             Some(p) => p.clone(),
             None => vault::password(address).ok_or(Trouble::Refused)?,
         };
-        let mut s = Session::open(Line::open(host, stop).map_err(|_| Trouble::Lost)?)?;
+        let mut s = Session::open(Line::open(host, PORT, stop).map_err(|_| Trouble::Lost)?)?;
         s.login(address, &secret)?;
         drop(secret);
         if keep && password.is_some() && !stop.over.load(SeqCst) && vault::save(address, password.as_deref().unwrap_or_default()).is_ok() {
@@ -313,7 +332,7 @@ struct Line {
 /// What a read brought, or nothing at all when it is only to wake up.
 type Heard = Option<Result<Vec<u8>>>;
 impl Line {
-    fn open(host: &str, stop: &Stop) -> Result<Line> {
+    fn open(host: &str, port: &str, stop: &Stop) -> Result<Line> {
         stay();
         let socket = StreamSocket::new()?;
         {
@@ -325,7 +344,7 @@ impl Line {
         }
         let line = Line { socket, reading: false, heard: channel(), poked: false };
         *stop.poke.lock().unwrap() = Some(line.heard.0.clone());
-        let a = line.socket.ConnectWithProtectionLevelAsync(&HostName::CreateHostName(&HSTRING::from(host))?, &HSTRING::from(PORT), SocketProtectionLevel::Tls12)?;
+        let a = line.socket.ConnectWithProtectionLevelAsync(&HostName::CreateHostName(&HSTRING::from(host))?, &HSTRING::from(port), SocketProtectionLevel::Tls12)?;
         let (tx, rx) = channel();
         a.when(move |r| drop(tx.send(r)))?;
         // Dropping the line closes it, and with it the attempt.
@@ -491,15 +510,17 @@ mod tests {
         let h = std::thread::spawn(move || other.after(Duration::from_secs(60)));
         s.now();
         assert!(h.join().unwrap() && t.elapsed() < Duration::from_secs(10));
-        assert!(Line::open("imap.gmail.com", &s).is_err());
+        assert!(Line::open("imap.gmail.com", PORT, &s).is_err());
     }
     /// Asks the real server, with a password that is none: `cargo test -p smooth-platform -- --ignored gmail`.
     #[test]
     #[ignore = "needs the internet"]
     fn gmail_refuses_a_wrong_password() {
-        let mut s = Session::open(Line::open("imap.gmail.com", &Stop::default()).unwrap()).ok().unwrap();
+        let mut s = Session::open(Line::open("imap.gmail.com", PORT, &Stop::default()).unwrap()).ok().unwrap();
         assert_eq!(s.login("kjh.clean.test@gmail.com", &"no".repeat(8)), Err(Trouble::Refused));
+        let a = Answer { to: "kjh.clean.test@gmail.com".into(), subject: String::new(), text: "x".into(), about: None };
+        assert_eq!(smtp::send(Line::open(OUT.0, OUT.1, &Stop::default()).unwrap(), "kjh.clean.test@gmail.com", &"no".repeat(8), &a), Err(Failed::Unsent));
         // A certificate for another name is not taken.
-        assert!(Line::open("wrong.host.badssl.com", &Stop::default()).is_err());
+        assert!(Line::open("wrong.host.badssl.com", "443", &Stop::default()).is_err());
     }
 }

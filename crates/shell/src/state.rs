@@ -149,6 +149,8 @@ pub enum Field {
     WifiPassword,
     MailAddress,
     MailPassword,
+    /// The answer to the message that is open.
+    Reply,
     Town,
     Github,
     Calendar,
@@ -447,12 +449,20 @@ pub enum Pill {
     Idle,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Answering {
+    No,
+    OnItsWay,
+    Sent,
+    Failed(smooth_core::smtp::Failed),
+}
 /// An e-mail in its panel.
 pub struct OpenMail {
     pub address: String,
     pub letter: Letter,
     /// `None` while it is on its way, and `Some(None)` when there is no such message any more.
     pub page: Option<Option<MailPage>>,
+    pub answer: Answering,
 }
 
 pub struct State {
@@ -533,6 +543,10 @@ pub struct State {
     pub letters: Vec<(String, Vec<Letter>)>,
     /// The message that is being read. It is let go of with the panel.
     pub reading: Option<OpenMail>,
+    /// The message that the unfinished answer belongs to.
+    pub reply_to: Option<(String, u32)>,
+    /// The message whose answer is on its way. One at a time, and never twice.
+    pub sending: Option<(String, u32)>,
     pub shot: Option<Shot>,
     pub volume_until: Option<Instant>,
     /// The app whose volume the pill shows; `None`: that of everything.
@@ -660,6 +674,8 @@ impl State {
             mail: vec![],
             letters: vec![],
             reading: None,
+            reply_to: None,
+            sending: None,
             shot: None,
             volume_until: None,
             volume_app: None,

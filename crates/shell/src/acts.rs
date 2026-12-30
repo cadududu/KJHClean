@@ -444,7 +444,13 @@ impl App {
                 }
                 self.to.mail.leave();
                 self.to.mail.read(&address, &letter);
-                self.st.reading = Some(crate::state::OpenMail { address, letter, page: None });
+                let this = Some((address.clone(), letter.id));
+                let answer = if self.st.sending == this { Answering::OnItsWay } else { Answering::No };
+                if self.st.reply_to != this {
+                    self.st.drafts.remove(&Field::Reply);
+                    self.st.reply_to = this;
+                }
+                self.st.reading = Some(crate::state::OpenMail { address, letter, page: None, answer });
                 self.dirty |= topic::MAIL;
             }
             Act::MailBack => self.stop_reading(),
@@ -799,6 +805,19 @@ impl App {
                     self.set(|c| c.bar.order.push(smooth_core::config::Island::Mail));
                 }
                 self.dirty |= topic::VIEW | topic::MAIL;
+            }
+            Field::Reply => {
+                if text.is_empty() || self.st.sending.is_some() {
+                    return;
+                }
+                let Some(r) = self.st.reading.as_mut() else { return };
+                let Some((to, about)) = r.page.iter().flatten().find_map(|p| Some((p.reply.clone()?, p.id.clone()))) else { return };
+                r.answer = Answering::OnItsWay;
+                let a = smooth_core::smtp::Answer { to, subject: r.letter.subject.clone(), text, about };
+                self.st.sending = Some((r.address.clone(), r.letter.id));
+                self.to.mail.answer(&r.address, r.letter.id, a);
+                self.set_field(None);
+                self.dirty |= topic::MAIL;
             }
             Field::Town => {
                 if let Some(t) = self.st.towns.first().cloned() {

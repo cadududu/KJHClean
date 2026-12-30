@@ -1,5 +1,14 @@
 # Mudanças
 
+## KJH Clean 0.5.60
+
+### Novo
+
+- **Responda um e-mail no próprio painel.** Embaixo da mensagem aberta há uma linha para escrever, que sempre mostra o endereço para onde a resposta vai. <kbd>Enter</kbd> ou o
+  botão envia, e a resposta fica na mesma conversa e nos enviados do Gmail.
+- É só texto, em uma linha. Para anexos ou uma mensagem longa, use *Abrir no Gmail*. Em mensagens de endereços que não aceitam resposta, a linha não aparece.
+- O programa só se conecta para enviar na hora em que você manda, então nada fica mais pesado.
+
 ## KJH Clean 0.5.59
 
 ### Novo

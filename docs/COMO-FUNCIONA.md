@@ -133,6 +133,8 @@ dois são testados sem rede. `platform/mail.rs` abre a conexão pelo `StreamSock
 - Quando você abre uma mensagem no painel, `Session::open_one` busca só ela (até 512 KB) e `Session::mark_read` a marca como lida: a caixa abre com `SELECT` só para esse
   comando e volta para `EXAMINE`. É a única mudança que o programa sabe fazer na caixa.
 - Com o aviso ligado, `Session::noise` pergunta ao Gmail quais das mensagens novas são promoção ou rede social (`X-GM-RAW`), e essas não avisam.
+- A resposta sai por `smtp::send`, em uma conexão criptografada (`smtp.gmail.com`, porta 465) que existe só para ela. Endereços e assunto são conferidos ou codificados, para que
+  nada escrito em um e-mail vire um comando.
 - `mail::Page` tira do HTML só o texto. Imagens, links e programas da página nunca são carregados, e dos anexos aparece só o nome.
 - Entre uma mensagem e outra a conexão dorme em `IDLE`. Ela é refeita a cada nove minutos, para notar uma conexão que morreu com o PC suspenso.
 - Da mensagem só saem o remetente e o código. O resto nunca deixa a thread.

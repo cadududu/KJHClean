@@ -2290,6 +2290,23 @@ impl App {
                 }
                 return;
             }
+            mail::Event::Sent(who, id, how) => {
+                self.st.sending = None;
+                let open = self.st.reading.as_mut().filter(|r| r.address == who && r.letter.id == id);
+                let seen = open.is_some();
+                if let Some(r) = open {
+                    r.answer = how.map_or_else(Answering::Failed, |_| Answering::Sent);
+                    self.dirty |= topic::MAIL;
+                }
+                if how.is_ok() && self.st.reply_to == Some((who, id)) {
+                    self.st.drafts.remove(&Field::Reply);
+                }
+                // The panel is gone, but it matters.
+                if !seen {
+                    self.say(crate::views::widgets::outcome(how), "");
+                }
+                return;
+            }
             mail::Event::New(who, letter, code) => {
                 // The code says enough.
                 if self.to.mail.has(&who) && !(code && self.st.cfg.alerts.codes) && !self.st.presenting() && !self.quiet() {
