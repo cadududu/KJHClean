@@ -1129,7 +1129,10 @@ fn rows(l: &mut List, p: Page, part: Facet) {
                         Some(Step::Allowed) => tr("Now: allowed by TeamSpeak. If the button does not mute it yet, do steps 2 and 3."),
                         Some(Step::Refused) => tr("Now: TeamSpeak refused. Switch this off and on again to ask once more."),
                     });
-                    l.note(tr("Once only: 1. In TeamSpeak, under Settings, Remote Apps, switch them on. The request of KJH Clean comes within a few seconds; allow it. 2. Join a server. Under Key bindings, add the action that mutes the microphone. 3. While it waits for a key, click the microphone of the Call island."));
+                    l.note(tr("Once only: 1. In TeamSpeak, under Settings, Remote Apps, switch them on. The request of KJH Clean comes within a few seconds; allow it. 2. Join a server. In the settings of TeamSpeak, under Key bindings, Microphone, choose Toggle and click +. 3. Click Send, below, go back to TeamSpeak and let it wait for a key. The button arrives 5 seconds later."));
+                    if l.ui.st.teamspeak == Some(Step::Allowed) {
+                        l.button(tr("Button for the key bindings of TeamSpeak"), tr("It is pressed there once, 5 seconds after the click"), tr("Send"), Act::CallBind);
+                    }
                 }
             }
             // Only while nothing else has changed them since.

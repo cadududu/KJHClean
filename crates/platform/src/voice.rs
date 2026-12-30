@@ -27,6 +27,8 @@ pub enum Cmd {
     On(bool),
     /// Whether TeamSpeak is to mute itself.
     Inside(bool),
+    /// Press our button in TeamSpeak once, for whoever is binding it there.
+    Press,
     /// Silence the microphone of the call, or stop that.
     Mic(bool),
     Sound(bool),
@@ -154,10 +156,11 @@ pub fn start(file: PathBuf, post: Post<Option<Call>>, tell: Post<Option<Step>>) 
                 Err(_) => break,
             };
             let mut done = None;
-            let mut want = None;
+            let (mut want, mut press) = (None, false);
             match cmd {
                 Some(Cmd::On(x)) => on = x,
                 Some(Cmd::Inside(x)) => inside = x,
+                Some(Cmd::Press) => press = true,
                 Some(Cmd::Mic(off)) => want = Some((true, off)),
                 Some(Cmd::Sound(off)) => want = Some((false, off)),
                 Some(Cmd::End(tell)) => (on, done) = (false, Some(tell)),
@@ -186,6 +189,9 @@ pub fn start(file: PathBuf, post: Post<Option<Call>>, tell: Post<Option<Step>>) 
                 link = Some(Link::new(&key, teamspeak::PORT));
             }
             steps(link.as_ref());
+            if let Some(l) = link.as_ref().filter(|_| press) {
+                l.press();
+            }
             // It lets go of the microphone while it is muted. Whoever is on a server, muted or not, is in a call.
             let there = there.filter(|_| link.as_ref().is_some_and(|l| l.muted().is_some()));
             let names = |mic: bool| if on { all.iter().filter(|l| l.mic == mic && l.active).map(|l| l.exe.as_str()).collect() } else { vec![] };

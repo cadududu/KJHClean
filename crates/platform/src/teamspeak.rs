@@ -214,7 +214,11 @@ mod tests {
     }
     fn hear(s: &mut TcpStream) -> Option<serde_json::Value> {
         let mut h = [0; 2];
-        s.read_exact(&mut h).ok()?;
+        if let Err(e) = s.read_exact(&mut h) {
+            // Rather a test that fails than one that never ends.
+            assert!(!matches!(e.kind(), std::io::ErrorKind::TimedOut | std::io::ErrorKind::WouldBlock), "the connection was never ended");
+            return None;
+        }
         let mut n = (h[1] & 0x7f) as usize;
         if n == 126 {
             let mut l = [0; 2];
@@ -230,6 +234,7 @@ mod tests {
     /// Lets one in, and turns its mute around with every press. `bound`: the button does something.
     fn server(l: TcpListener, bound: bool) -> Vec<String> {
         let (mut s, _) = l.accept().unwrap();
+        s.set_read_timeout(Some(Duration::from_secs(30))).unwrap();
         let mut b = vec![];
         while !b.ends_with(b"\r\n\r\n") {
             let mut one = [0];
