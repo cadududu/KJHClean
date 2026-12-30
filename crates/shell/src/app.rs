@@ -1574,6 +1574,7 @@ impl App {
             tray::stop();
             taskbar::give_back(Duration::ZERO);
             self.st.tray.clear();
+            self.st.tray_exes.clear();
         }
         self.reserve();
     }
@@ -2124,7 +2125,7 @@ impl App {
                     }
                     Quick::Main => {
                         // It opens on this week; the whole month is one click away.
-                        (self.st.day, self.st.now, self.st.month) = (self.st.today(), util::local_now(), false);
+                        (self.st.day, self.st.now, self.st.month, self.st.tray_open) = (self.st.today(), util::local_now(), false, false);
                         let _ = self.to.net.send(net::Cmd::Refresh);
                     }
                     _ => {}
@@ -2386,6 +2387,12 @@ impl App {
                     icons.insert(format!("tray:{i}"), b);
                 }
                 drop(icons);
+                // Only new ones are looked up: some programs change their icon many times a second.
+                let exes = v.iter().map(|t| match self.st.tray.iter().position(|o| o.hwnd == t.hwnd) {
+                    Some(o) if !self.st.tray_exe(o).is_empty() => self.st.tray_exe(o).to_string(),
+                    _ => util::process_path(tray::owner_pid(t)).unwrap_or_default(),
+                });
+                self.st.tray_exes = exes.collect();
                 self.st.tray = v;
                 self.dirty |= topic::TRAY;
             }

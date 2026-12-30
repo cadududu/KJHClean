@@ -29,6 +29,9 @@ jobs:
       - run: |
           New-Item fotos -ItemType Directory -Force | Out-Null
           $e = 'target\fast\kjh-clean.exe'
+          foreach ($n in 'quick', 'quick-desktop', 'quick-tucked', 'menu-tray') { & $e --render $n "fotos\$n.png" lang=pt-BR scale=2 | Out-Default }
+          & $e --render quick-tucked "fotos\antes-tucked.png" lang=pt-BR scale=1 quick=before | Out-Default
+          & $e --render quick-tucked "fotos\claro.png" lang=pt-BR scale=1 light | Out-Default
           exit 0
       - run: ./.github/provisorio.ps1 target\fast\kjh-clean.exe
       - if: always()

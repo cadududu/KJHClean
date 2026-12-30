@@ -903,3 +903,6 @@ Top right = Arriba a la derecha
 Bottom left = Abajo a la izquierda
 Bottom centre = Abajo en el centro
 Bottom right = Abajo a la derecha
+More actions = Más acciones
+Hide from the list = Ocultar de la lista
+Hidden from the list = Ocultos de la lista

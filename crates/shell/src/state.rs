@@ -88,8 +88,11 @@ pub enum Menu {
     Glass,
     Stash(u64),
     /// A program that may have nothing but its icon in the notification area.
-    Tray(u32),
+    Tray(TrayKey),
 }
+
+/// The window and the number of an icon in the background. Its place in the list changes.
+pub type TrayKey = (isize, u32);
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Page {
@@ -339,7 +342,13 @@ pub enum Act {
     Mode(os::power::Mode),
     Plan(u128),
     Tray(usize),
-    TrayMenu(usize),
+    TrayOpen(TrayKey),
+    /// The menu of the program itself.
+    TrayMore(TrayKey),
+    /// Out of the list, or back in it: the name of the program's file.
+    TrayHide(String, bool),
+    /// Show those that are out of the list, or not.
+    TrayHidden,
     Wallpaper(String),
     ScreenDay(i64),
     Url(String),
@@ -622,6 +631,10 @@ pub struct State {
     /// Nothing is saved and nothing about Windows changes.
     pub trial: bool,
     pub tray: Vec<os::tray::Icon>,
+    /// The program behind each of them, as far as Windows tells.
+    pub tray_exes: Vec<String>,
+    /// The ones out of the list are being shown.
+    pub tray_open: bool,
 
     pub weather: Option<Weather>,
     pub towns: Vec<Town>,
@@ -749,6 +762,8 @@ impl State {
             controls: false,
             trial: false,
             tray: vec![],
+            tray_exes: vec![],
+            tray_open: false,
             weather: None,
             towns: vec![],
             events: vec![],
@@ -883,8 +898,12 @@ impl State {
             return Some(id.clone());
         }
         // One that is only in the background has no window.
+        Some(self.app_of(exe))
+    }
+    /// The app a program belongs to, or its file while the app is not known.
+    fn app_of(&self, exe: &str) -> String {
         let apps: Vec<(&str, &str)> = self.apps.iter().map(|a| (a.id.as_str(), a.target.as_str())).collect();
-        Some(smooth_core::tasks::match_app("", exe, &apps).map_or_else(|| exe.clone(), |i| self.apps[i].id.clone()))
+        smooth_core::tasks::match_app("", exe, &apps).map_or_else(|| exe.into(), |i| self.apps[i].id.clone())
     }
     /// How long the call has lasted, in seconds.
     pub fn talked(&self) -> i64 {
@@ -1053,7 +1072,35 @@ impl State {
     }
     /// Icons in the background that are worth showing.
     pub fn background(&self) -> Vec<usize> {
-        self.tray.iter().enumerate().filter(|(_, i)| !i.hidden && !i.of_windows() && i.image.is_some()).map(|(i, _)| i).collect()
+        self.trayed(false)
+    }
+    /// The ones the user took out of the list. Their programs go on running.
+    pub fn tucked(&self) -> Vec<usize> {
+        self.trayed(true)
+    }
+    fn trayed(&self, tucked: bool) -> Vec<usize> {
+        let shown = |(n, i): &(usize, &os::tray::Icon)| !i.hidden && !i.of_windows() && i.image.is_some() && self.tray_hidden(*n) == tucked;
+        self.tray.iter().enumerate().filter(shown).map(|(n, _)| n).collect()
+    }
+    pub fn tray_exe(&self, i: usize) -> &str {
+        self.tray_exes.get(i).map_or("", |e| e)
+    }
+    /// What an icon is remembered by. The folder of a program may change with every update of it.
+    pub fn tray_file(&self, i: usize) -> String {
+        self.tray_exe(i).rsplit('\\').next().unwrap_or("").to_lowercase()
+    }
+    pub fn tray_hidden(&self, i: usize) -> bool {
+        // Mostly nothing is hidden, and then there is nothing to look for.
+        !self.cfg.bar.hidden_tray.is_empty() && self.cfg.bar.hidden_tray.contains(&self.tray_file(i))
+    }
+    pub fn tray_at(&self, k: TrayKey) -> Option<usize> {
+        self.tray.iter().position(|i| (i.hwnd, i.uid) == k)
+    }
+    pub fn tray_name(&self, i: usize) -> String {
+        match self.tray_exe(i) {
+            "" => smooth_core::i18n::tr("App in the background").into(),
+            e => self.app_name(&self.app_of(e)),
+        }
     }
     /// The lyric line for the current position, if lyrics are on and loaded.
     pub fn lyric(&self) -> Option<&str> {
@@ -1115,6 +1162,21 @@ fn packaged(app: &str, exe: &str) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn a_program_out_of_the_list_stays_out_of_it() {
+        let mut st = State::new(Config::default(), os::util::SystemLook { dark: true, transparency: true, animations: true, h24: true });
+        let icon = || os::tray::Icon::sample("", os::image::Pixels { w: 1, h: 1, bgra: vec![0; 4] });
+        st.tray = vec![icon(), icon(), icon()];
+        // Windows does not tell whose the last one is.
+        st.tray_exes = vec![r"C:\Apps\app-1.0\Chat.exe".into(), r"C:\Apps\Music.exe".into(), String::new()];
+        assert_eq!((st.background(), st.tucked()), (vec![0, 1, 2], vec![]));
+        st.cfg.bar.hidden_tray = vec![st.tray_file(0)];
+        assert_eq!((st.background(), st.tucked()), (vec![1, 2], vec![0]));
+        // After an update it is in another folder, and in another place of the list.
+        st.tray_exes = vec![r"C:\Apps\Music.exe".into(), r"C:\Apps\app-1.1\chat.exe".into(), String::new()];
+        assert_eq!((st.background(), st.tucked()), (vec![0, 2], vec![1]));
+        assert_eq!((st.tray_name(0).as_str(), st.tray_name(2).is_empty()), ("Music", false));
+    }
     #[test]
     fn a_presentation_shows_nothing_personal() {
         use smooth_core::stash::StashKind;

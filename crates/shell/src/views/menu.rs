@@ -190,7 +190,23 @@ fn items(st: &State, m: &Menu) -> Vec<Option<Item>> {
                 i(if st.cfg.look.glass == g { g::CHECK } else { BLANK }, super::settings::glass_name(g), Act::Set(Rc::new(move |c| c.look.glass = g)))
             })
             .collect(),
-        Menu::Tray(pid) => vec![bad(g::STOP, tr("End task"), Act::EndProcess(*pid))],
+        Menu::Tray(k) => {
+            // It may have gone while the menu was open.
+            let Some(n) = st.tray_at(*k) else { return vec![] };
+            let (exe, file) = (st.tray_exe(n), st.tray_file(n));
+            let mut v = vec![i(g::WINDOW, tr("Open"), Act::TrayOpen(*k)), i(g::MORE, tr("More actions"), Act::TrayMore(*k))];
+            if !file.is_empty() {
+                v.push(None);
+                v.push(if st.tray_hidden(n) { i(g::SHOW, tr("Show again"), Act::TrayHide(file, false)) } else { i(g::HIDE, tr("Hide from the list"), Act::TrayHide(file, true)) });
+                v.push(i(g::FOLDER, tr("Show in folder"), Act::Reveal(exe.into())));
+            }
+            let pid = smooth_platform::tray::owner_pid(&st.tray[n]);
+            if !smooth_platform::wins::is_shell(pid) {
+                v.push(None);
+                v.push(bad(g::STOP, tr("End task"), Act::EndProcess(pid)));
+            }
+            v
+        }
         Menu::Stash(id) => {
             let Some(x) = st.stash.items.iter().find(|i| i.id == *id) else { return vec![] };
             let mut v = vec![

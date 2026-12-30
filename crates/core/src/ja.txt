@@ -903,3 +903,6 @@ Top right = 右上
 Bottom left = 左下
 Bottom centre = 中央下
 Bottom right = 右下
+More actions = その他の操作
+Hide from the list = 一覧から隠す
+Hidden from the list = 一覧から隠したもの

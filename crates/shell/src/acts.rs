@@ -531,7 +531,31 @@ impl App {
                 }
                 self.tray_icon(i, at, if again { tray::Click::Double } else { tray::Click::Left });
             }
-            Act::TrayMenu(i) => self.tray_icon(i, at, tray::Click::Right),
+            // What opens a program is up to it: one click for some, two for others.
+            Act::TrayOpen(k) => {
+                if let Some(i) = self.st.tray_at(k) {
+                    self.tray_icon(i, at, tray::Click::Left);
+                    self.tray_icon(i, at, tray::Click::Double);
+                }
+            }
+            Act::TrayMore(k) => {
+                if let Some(i) = self.st.tray_at(k) {
+                    self.tray_icon(i, at, tray::Click::Right);
+                }
+            }
+            Act::TrayHide(file, on) => {
+                self.set(|c| {
+                    c.bar.hidden_tray.retain(|f| *f != file);
+                    if on {
+                        c.bar.hidden_tray.push(file);
+                    }
+                });
+                self.dirty |= topic::TRAY;
+            }
+            Act::TrayHidden => {
+                self.st.tray_open ^= true;
+                self.dirty |= topic::TRAY;
+            }
 
             Act::Wallpaper(p) => util::thread("set wallpaper", move || {
                 wallpaper::set(&p);

@@ -903,3 +903,6 @@ Top right = Сверху справа
 Bottom left = Снизу слева
 Bottom centre = Снизу по центру
 Bottom right = Снизу справа
+More actions = Другие действия
+Hide from the list = Скрыть из списка
+Hidden from the list = Скрытые из списка
