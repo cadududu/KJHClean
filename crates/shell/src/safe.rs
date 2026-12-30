@@ -232,12 +232,6 @@ impl App {
                     self.safe_act(SafeAct::Show(id));
                 }
             }
-            Field::SafeFind => {
-                let first = self.st.safe.open.as_ref().and_then(|s| Some(s.find(self.st.draft(f)).first()?.id));
-                if let Some(id) = first.filter(|_| !self.st.draft(f).trim().is_empty()) {
-                    self.safe_act(SafeAct::Show(id));
-                }
-            }
             Field::SafeName => self.set_field(Some(Field::SafeUser)),
             Field::SafeUser => self.set_field(Some(Field::SafePassword)),
             Field::SafePassword => {
