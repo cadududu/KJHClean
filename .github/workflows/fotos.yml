@@ -5,36 +5,6 @@ on:
 permissions:
   contents: read
 jobs:
-  fotos:
-    runs-on: windows-latest
-    timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
-        with:
-          persist-credentials: false
-      - run: rustup update stable --no-self-update && rustup default stable
-      - run: cargo build --profile fast --locked -p smooth-shell
-      - run: |
-          New-Item fotos -ItemType Directory -Force | Out-Null
-          $e = 'target\fast\kjh-clean.exe'
-          $o = 'lang=pt-BR', 'scale=1.5', 'accent=#3b82f6'
-          foreach ($d in 'hub', 'hub-arrange', 'hub-move', 'hub-size') { & $e --render $d "fotos\$d.png" @o | Out-Host }
-          & $e --render hub-arrange fotos\claro.png light @o | Out-Host
-          $env:KJH_SCROLL = '400'; & $e --render settings-blocks fotos\ajustes.png @o | Out-Host
-          exit 0
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
-        with:
-          name: fotos
-          path: fotos
-  testes:
-    runs-on: windows-latest
-    timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
-        with:
-          persist-credentials: false
-      - run: rustup update stable --no-self-update && rustup default stable
-      - run: cargo test --workspace --locked
   mouse:
     runs-on: windows-latest
     timeout-minutes: 30

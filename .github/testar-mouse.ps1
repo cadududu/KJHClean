@@ -729,7 +729,7 @@ if ($t.Width -gt 200 -and $k.Width -gt 200) {
     Ver 'arrumar: puxar o canto muda o tamanho' { (Blocos) -eq 'calendar2x2 todo1x2' } { Blocos }
     ClicarEm '^(Undo|Desfazer)$'; Start-Sleep 1
     Ver 'arrumar: desfazer volta um passo' { (Blocos) -eq 'calendar2x2 todo2x2' } { Blocos }
-    ClicarEm '^(Remove|Remover)$'; Start-Sleep 1
+    ClicarEm '^(Remove|Remover), (Calendar|Calendário)$'; Start-Sleep 1
     Ver 'arrumar: o x tira o bloco' { (Blocos) -eq 'todo2x2' } { Blocos }
     ClicarEm '^Volume$'; Start-Sleep 1
     Ver 'arrumar: um botão adiciona o que falta' { (Blocos) -eq 'todo2x2 mixer2x2' } { Blocos }
