@@ -2,6 +2,15 @@
 
 ## KJH Clean 0.5.73
 
+### Novo
+
+- **Falta um aparelho?** No painel da bateria dos aparelhos, um botão copia os detalhes do que está ligado no PC e do que cada receptor respondeu, para você colar em uma mensagem.
+  Sem número de série, sem teclados e sem enviar nada sozinho.
+
+### Corrigido
+
+- **O fone MCHOSE V9 PRO pode aparecer na bateria dos aparelhos.** O receptor dele podia ser descartado antes da pergunta. Falta confirmar com o fone de verdade.
+
 ### Melhorado
 
 - **A letra da música troca com suavidade.** O verso que passou sobe e some, e o novo entra palavra por palavra. Vale para a pílula e para os cartões da música. Com as animações do

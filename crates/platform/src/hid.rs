@@ -36,6 +36,7 @@ pub fn batteries() -> Vec<Gadget> {
 pub struct Port {
     pub path: String,
     pub maker: u16,
+    pub product: u16,
     pub page: u16,
     pub usage: u16,
     /// Length of a message to the device and of one from it, with the number of its kind in front.
@@ -47,30 +48,44 @@ pub struct Port {
 
 /// Every place of these makers that is theirs alone to define. Never a keyboard or a mouse itself.
 pub fn ports(makers: &[u16]) -> Vec<Port> {
-    paths().unwrap_or_default().into_iter().filter_map(|p| port(p, makers)).collect()
+    paths().unwrap_or_default().into_iter().filter_map(port).filter(|p| makers.contains(&p.maker) && p.page >= 0xff00).collect()
 }
-fn port(path: String, makers: &[u16]) -> Option<Port> {
+/// Every place of every device but keyboards, as it describes itself.
+pub fn everything() -> Vec<Port> {
+    paths().unwrap_or_default().into_iter().filter_map(port).filter(|p| !(p.page == DESKTOP && matches!(p.usage, 6 | 7))).collect()
+}
+fn port(path: String) -> Option<Port> {
     unsafe {
         let h = Owned::new(CreateFileW(&HSTRING::from(path.as_str()), 0, FILE_SHARE_READ | FILE_SHARE_WRITE, None, OPEN_EXISTING, Default::default(), None).ok()?);
         let mut id = HIDD_ATTRIBUTES { Size: size_of::<HIDD_ATTRIBUTES>() as u32, ..Default::default() };
         let mut data = PHIDP_PREPARSED_DATA::default();
-        if !HidD_GetAttributes(*h, &mut id) || !makers.contains(&id.VendorID) || !HidD_GetPreparsedData(*h, &mut data) {
+        if !HidD_GetAttributes(*h, &mut id) || !HidD_GetPreparsedData(*h, &mut data) {
             return None;
         }
         let told = Told(data);
         let mut caps = HIDP_CAPS::default();
-        if HidP_GetCaps(told.0, &mut caps) != HIDP_STATUS_SUCCESS || caps.UsagePage < 0xff00 {
+        if HidP_GetCaps(told.0, &mut caps) != HIDP_STATUS_SUCCESS {
             return None;
         }
-        let mut n = caps.NumberOutputValueCaps;
-        let mut all = vec![HIDP_VALUE_CAPS::default(); n as usize];
-        if n > 0 && HidP_GetValueCaps(HidP_Output, all.as_mut_ptr(), &mut n, told.0) != HIDP_STATUS_SUCCESS {
-            n = 0;
-        }
-        let takes = all.iter().take(n as usize).map(|v| v.ReportID).collect();
+        let takes = numbers(&told, HidP_Output, caps.NumberOutputValueCaps, caps.NumberOutputButtonCaps);
         let long = (caps.OutputReportByteLength as usize, caps.InputReportByteLength as usize);
-        Some(Port { path, maker: id.VendorID, page: caps.UsagePage, usage: caps.Usage, long, takes, name: product(*h).unwrap_or_default() })
+        Some(Port { path, maker: id.VendorID, product: id.ProductID, page: caps.UsagePage, usage: caps.Usage, long, takes, name: product(*h).unwrap_or_default() })
     }
+}
+/// The numbers of the kinds of message. Some makers describe theirs as values, others as a row of buttons.
+unsafe fn numbers(told: &Told, kind: HIDP_REPORT_TYPE, values: u16, buttons: u16) -> Vec<u8> {
+    let (mut v, mut n) = (vec![HIDP_VALUE_CAPS::default(); values as usize], values);
+    if n > 0 && unsafe { HidP_GetValueCaps(kind, v.as_mut_ptr(), &mut n, told.0) } != HIDP_STATUS_SUCCESS {
+        n = 0;
+    }
+    let (mut b, mut m) = (vec![HIDP_BUTTON_CAPS::default(); buttons as usize], buttons);
+    if m > 0 && unsafe { HidP_GetButtonCaps(kind, b.as_mut_ptr(), &mut m, told.0) } != HIDP_STATUS_SUCCESS {
+        m = 0;
+    }
+    let mut all: Vec<u8> = v.iter().take(n as usize).map(|v| v.ReportID).chain(b.iter().take(m as usize).map(|b| b.ReportID)).collect();
+    all.sort_unstable();
+    all.dedup();
+    all
 }
 
 /// The name the maker gave it.

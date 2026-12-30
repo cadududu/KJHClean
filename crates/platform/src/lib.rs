@@ -6,7 +6,7 @@ pub mod agents;
 pub mod apps;
 pub mod audio;
 pub mod clipboard;
-mod dongles;
+pub mod dongles;
 pub mod downloads;
 pub mod files;
 pub mod gadgets;

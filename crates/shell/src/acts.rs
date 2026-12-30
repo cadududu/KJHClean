@@ -353,6 +353,7 @@ impl App {
                 smooth_platform::typing::next();
                 self.after(Tick::Typing, 120);
             }
+            Act::CopyConnected => jobs::connected(&self.link),
             Act::CopyCode => {
                 if let Some(c) = self.st.code.clone() {
                     if self.copy(&c.digits) {

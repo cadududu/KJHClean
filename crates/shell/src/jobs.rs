@@ -48,6 +48,8 @@ pub enum Msg {
     Stats(os::stats::Stats, Option<Vec<os::stats::Process>>),
     Heat(Vec<smooth_core::heat::Part>),
     Gadgets(Vec<smooth_core::gadgets::Gadget>),
+    /// What is connected, in words, to be copied.
+    Connected(String),
     Copied(Copied),
     /// The pointer moves with something dragged out of the stash.
     Dragged,
@@ -269,6 +271,10 @@ pub fn heat(link: &Link) {
 pub fn gadgets(link: &Link) {
     static BUSY: AtomicBool = AtomicBool::new(false);
     ask(link, "gadgets", &BUSY, || Msg::Gadgets(os::gadgets::read()));
+}
+pub fn connected(link: &Link) {
+    static BUSY: AtomicBool = AtomicBool::new(false);
+    ask(link, "connected", &BUSY, || Msg::Connected(os::dongles::describe()));
 }
 
 static APPS: AtomicU64 = AtomicU64::new(0);

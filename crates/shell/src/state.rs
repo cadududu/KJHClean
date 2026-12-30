@@ -304,6 +304,8 @@ pub enum Act {
     /// The next language of the keyboard.
     Typing,
     CopyCode,
+    /// Copy what is connected, for whoever misses a battery.
+    CopyConnected,
     Day(Date),
     Month,
     /// Open or close the list of all apps in Start.
