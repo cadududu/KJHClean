@@ -4,7 +4,7 @@ use crate::util::{process_path, take};
 use crate::Post;
 use std::sync::atomic::{AtomicU32, Ordering::Relaxed};
 use std::sync::mpsc::{channel, RecvTimeoutError, Sender};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 use windows::core::*;
 use windows::Win32::Devices::Properties::DEVPKEY_Device_FriendlyName;
 use windows::Win32::Foundation::PROPERTYKEY;
@@ -300,9 +300,38 @@ pub fn stop_listening() {
 }
 
 const N: usize = 1024;
+/// When no band is louder than this, the mix may not be what is heard.
+const FAINT: f32 = 0.2;
+
+/// What tells how loud each program is, on every output. Not of ourselves, and not of who only talks.
+fn players(e: &IMMDeviceEnumerator) -> Result<Vec<IAudioMeterInformation>> {
+    let mut out = vec![];
+    unsafe {
+        let c = e.EnumAudioEndpoints(eRender, DEVICE_STATE_ACTIVE)?;
+        for i in 0..c.GetCount()? {
+            for (s, _, exe) in controls(&c.Item(i)?).unwrap_or_default() {
+                let other = s.GetProcessId().is_ok_and(|p| p != std::process::id()) && !exe.is_empty() && !smooth_core::voice::talks(&exe);
+                if other && s.GetState().is_ok_and(|s| s == AudioSessionStateActive) {
+                    out.extend(s.cast::<IAudioMeterInformation>());
+                }
+            }
+        }
+    }
+    Ok(out)
+}
+/// Bands made up from nothing but how loud a program is (0–1), at `t` seconds. They rise and fall with it, and each
+/// goes its own way.
+fn from_peak(peak: f32, t: f32) -> [f32; BANDS] {
+    let loud = ((20.0 * peak.max(1e-6).log10() + 40.0) / 38.0).clamp(0.0, 1.0);
+    const OWN: [(f32, f32); BANDS] = [(5.3, 0.95), (7.1, 0.9), (8.9, 0.8), (6.3, 0.75), (10.7, 0.6)];
+    std::array::from_fn(|b| loud * OWN[b].1 * (0.7 + 0.3 * (t * OWN[b].0 + b as f32 * 1.7).sin()))
+}
+
 fn capture(me: u32, post: &Post<[f32; BANDS]>) -> Result<()> {
     unsafe {
-        let d = enumerator()?.GetDefaultAudioEndpoint(eRender, eMultimedia)?;
+        let e = enumerator()?;
+        let d = e.GetDefaultAudioEndpoint(eRender, eMultimedia)?;
+        let id = take(d.GetId()?);
         let c: IAudioClient = d.Activate(CLSCTX_ALL, None)?;
         let f = c.GetMixFormat()?;
         let (channels, rate, bits) = ((*f).nChannels as usize, (*f).nSamplesPerSec as f32, (*f).wBitsPerSample);
@@ -319,6 +348,9 @@ fn capture(me: u32, post: &Post<[f32; BANDS]>) -> Result<()> {
         let mut at = 0;
         let mut out = [0f32; BANDS];
         let mut quiet = 0;
+        let mut meters: Vec<IAudioMeterInformation> = vec![];
+        let begun = Instant::now();
+        let mut looked = None::<Instant>;
         while LISTENING.load(Relaxed) == me {
             std::thread::sleep(Duration::from_millis(33));
             let mut any = false;
@@ -334,7 +366,21 @@ fn capture(me: u32, post: &Post<[f32; BANDS]>) -> Result<()> {
                 any |= n > 0 && !silent;
                 cap.ReleaseBuffer(n)?;
             }
-            let now = if any { bands(&ring, at, rate) } else { [0.0; BANDS] };
+            let mut now = if any { bands(&ring, at, rate) } else { [0.0; BANDS] };
+            // On some devices the sound goes past the mix of Windows, and next to nothing of it is heard here.
+            if now.iter().all(|v| *v < FAINT) {
+                if looked.is_none_or(|t| t.elapsed() > Duration::from_secs(2)) {
+                    looked = Some(Instant::now());
+                    if e.GetDefaultAudioEndpoint(eRender, eMultimedia).and_then(|d| d.GetId()).map(take).is_ok_and(|now| now != id) {
+                        // Another output is in use by now.
+                        return c.Stop();
+                    }
+                    meters = players(&e).unwrap_or_default();
+                }
+                let peak = meters.iter().filter_map(|m| m.GetPeakValue().ok()).fold(0.0, f32::max);
+                let guess = from_peak(peak, begun.elapsed().as_secs_f32());
+                now = std::array::from_fn(|b| now[b].max(guess[b]));
+            }
             for (o, n) in out.iter_mut().zip(now) {
                 // Up at once, down gently.
                 *o = if n > *o { *o + (n - *o) * 0.65 } else { *o * 0.80 + n * 0.20 };
@@ -399,6 +445,18 @@ fn fft(re: &mut [f32], im: &mut [f32]) {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn how_loud_a_program_is_moves_the_bands() {
+        assert_eq!(from_peak(0.0, 3.0), [0.0; BANDS]);
+        for i in 0..100 {
+            let t = i as f32 * 0.033;
+            let (soft, loud) = (from_peak(0.1, t), from_peak(0.5, t));
+            assert!((0..BANDS).all(|b| soft[b] < loud[b] && loud[b] <= 1.0), "{t}: {soft:?} {loud:?}");
+            assert!(loud[0].max(loud[1]) > 0.3, "{t}: {loud:?}");
+        }
+        // The same loudness all the time does not stand still.
+        assert!((from_peak(0.5, 0.0)[0] - from_peak(0.5, 0.3)[0]).abs() > 0.1);
+    }
     #[test]
     fn a_tone_lights_up_its_band() {
         for (hz, band) in [(90.0, 0), (250.0, 1), (700.0, 2), (2000.0, 3), (6000.0, 4)] {

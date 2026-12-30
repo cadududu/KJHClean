@@ -206,6 +206,14 @@ impl App {
                 }
             }
             Act::Update => self.update_now(),
+            Act::CallBind => {
+                // Time to go back to TeamSpeak, which only listens while it is asked to.
+                let to = self.to.voice.clone();
+                util::thread("bind", move || {
+                    std::thread::sleep(std::time::Duration::from_secs(5));
+                    let _ = to.send(voice::Cmd::Press);
+                });
+            }
             Act::CallMic(off) => {
                 let _ = self.to.voice.send(voice::Cmd::Mic(off));
             }
