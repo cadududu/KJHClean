@@ -182,6 +182,10 @@ jobs:
         if: matrix.grupo == 'congelamento'
         timeout-minutes: 8
         run: ./.github/testar-congelamento.ps1 programa/kjh-clean.exe
+      - name: Testar o cofre de senhas
+        if: ${{ !cancelled() && steps.baixa.outcome == 'success' && matrix.grupo == 'congelamento' }}
+        timeout-minutes: 8
+        run: ./.github/testar-cofre.ps1 programa/kjh-clean.exe
       - name: Testar o mouse na barra
         if: matrix.grupo == 'mouse'
         timeout-minutes: 12

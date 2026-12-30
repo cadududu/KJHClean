@@ -478,6 +478,9 @@ impl List<'_, '_, '_> {
         if i == Island::Downloads {
             self.note(tr("It is on the bar only while something is coming down."));
         }
+        if i == Island::Safe {
+            self.note(tr("It locks after 5 minutes without use and whenever Windows is locked. What is in it never leaves this PC."));
+        }
         // Down the side of a screen all of them are as wide as the bar.
         if i.steps() > 0 && !bar.edge.upright() {
             let now = bar.small(i);
@@ -935,6 +938,7 @@ pub fn island_name(i: Island) -> &'static str {
         Island::Network => tr("Network"),
         Island::Downloads => tr("Downloads"),
         Island::Mail => tr("E-mail"),
+        Island::Safe => tr("Passwords"),
         Island::Ai => tr("AI limits"),
         Island::Github => "GitHub",
         Island::ScreenTime => tr("Screen time"),

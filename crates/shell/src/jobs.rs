@@ -39,6 +39,7 @@ pub enum Msg {
     TeamSpeak(Option<os::teamspeak::Step>),
     Notes(os::notify::Event),
     Mail(os::mail::Event),
+    Safe(crate::safe::Opened),
     Tray(os::tray::Event),
     Windows(os::wins::Change),
     Downloads(Vec<smooth_core::downloads::Download>),

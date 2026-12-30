@@ -204,7 +204,12 @@ pub fn uninstall() -> Done {
     util::reg_delete_tree(HKEY_CURRENT_USER, REMOVE);
     // A folder chosen by a variable may hold more than our files.
     let ours = std::env::var_os("KJH_HOME").is_none() && util::data_dir().exists();
-    if ours && ask(tr("Delete your settings, notes and lists too?"), MB_YESNO | MB_ICONQUESTION | MB_DEFBUTTON2) == IDYES {
+    if ours
+        && ask(
+            if crate::safe::exists() { tr("Delete your settings, notes, lists and saved passwords too?") } else { tr("Delete your settings, notes and lists too?") },
+            MB_YESNO | MB_ICONQUESTION | MB_DEFBUTTON2,
+        ) == IDYES
+    {
         let _ = std::fs::remove_dir_all(util::data_dir());
     }
     ask(tr("KJH Clean has been removed."), MB_OK | MB_ICONINFORMATION);

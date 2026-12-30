@@ -1260,6 +1260,7 @@ impl App {
             Field::Town => self.later(Tick::Towns, 350),
             Field::Filter => self.filter_switcher(),
             Field::Clips => self.first_clip(),
+            Field::SafeName | Field::SafeUser | Field::SafePassword => self.safe_used(),
             _ => {}
         }
     }
@@ -1288,6 +1289,7 @@ impl App {
                         self.dirty |= topic::EDIT;
                         self.edited(f);
                     }
+                    _ if self.panel() == Some(&What::Widget(Island::Safe)) && self.st.safe.page != SafePage::List => self.safe_act(SafeAct::Back),
                     Some(f) if f.secret() => {
                         self.set_field(None);
                         self.forget_password();

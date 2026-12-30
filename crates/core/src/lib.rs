@@ -25,6 +25,7 @@ pub mod lyrics;
 pub mod mail;
 pub mod quickadd;
 pub mod removal;
+pub mod safe;
 pub mod search;
 pub mod smtp;
 pub mod start;

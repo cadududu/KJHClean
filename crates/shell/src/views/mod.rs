@@ -10,6 +10,7 @@ pub mod quick;
 mod quick_before;
 mod quick_blocks;
 mod quick_shapes;
+pub mod safe;
 pub mod settings;
 pub mod sky;
 pub mod start;
@@ -62,6 +63,7 @@ pub mod topic {
     pub const CALL: u32 = 1 << 25;
     pub const DOWNLOADS: u32 = 1 << 26;
     pub const MAIL: u32 = 1 << 27;
+    pub const SAFE: u32 = 1 << 28;
     pub const ALL: u32 = u32::MAX;
 }
 
@@ -117,6 +119,8 @@ pub fn topics(w: &What) -> u32 {
         What::Island(I::Downloads) => DOWNLOADS,
         What::Widget(I::Downloads) => DOWNLOADS | ICONS,
         What::Island(I::Mail) => MAIL,
+        What::Island(I::Safe) => SAFE,
+        What::Widget(I::Safe) => SAFE | VIEW | EDIT,
         What::Widget(I::Mail) => MAIL | CLOCK | VIEW | EDIT,
         What::Island(I::Custom) | What::Widget(I::Custom) => VIEW,
         What::Widget(_) => VIEW,
@@ -193,6 +197,7 @@ pub fn key(st: &State, w: &What) -> Key {
         What::Settings(p) => ("settings".into(), format!("{p:?}")),
         // A message to read is another page than the list.
         What::Widget(I::Mail) => (format!("mail{:?}", st.reading.as_ref().map(|r| (&r.address, r.letter.id))), String::new()),
+        What::Widget(I::Safe) => (format!("safe{}{}{:?}", st.safe.exists, st.safe.open.is_some(), st.safe.page), String::new()),
         w => (format!("{w:?}"), String::new()),
     };
     Key { shell, content }

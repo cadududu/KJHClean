@@ -103,6 +103,10 @@ pub enum Tick {
     Trim,
     /// The second click of a double click on a tray icon did not come.
     TrayClick,
+    /// The safe was not used for a while.
+    SafeLock,
+    /// A copied password leaves the clipboard.
+    SafeClip,
 }
 
 /// After this many failures the taskbar comes back while we keep trying.
@@ -166,6 +170,8 @@ pub struct App {
     rx: Receiver<Msg>,
     host: isize,
     pub to: Services,
+    /// Opens the safe. Only here while that is open.
+    pub safe_key: Option<smooth_platform::safe::Key>,
     pub screens: Vec<Overlay>,
     pub shown: Shown,
     pub dirty: u32,
@@ -305,6 +311,7 @@ impl App {
             rx,
             host,
             to,
+            safe_key: None,
             screens: vec![],
             shown: Shown::default(),
             dirty: topic::ALL,
@@ -886,6 +893,8 @@ impl App {
                 }
             }
             Tick::TrayClick => self.tray_click = None,
+            Tick::SafeLock => self.lock_safe(),
+            Tick::SafeClip => self.unclip(),
         }
     }
 
@@ -946,6 +955,9 @@ impl App {
                 self.screen_time();
                 self.visible = on;
                 self.dirty |= topic::CLOCK;
+                if !on {
+                    self.lock_safe();
+                }
             }
             Ev::Power => self.power(),
             Ev::Explorer => {
@@ -1314,6 +1326,7 @@ impl App {
                 }
             }
             Msg::Mail(e) => self.mail(e),
+            Msg::Safe(e) => self.safe_opened(e),
             Msg::Weather(w) => match w {
                 Some(w) => {
                     st.weather = Some(w);
@@ -2118,6 +2131,7 @@ impl App {
                 self.st.top.clear();
                 self.later(Tick::Stats, 0);
             }
+            What::Widget(Island::Safe) => self.prepare_safe(),
             What::Widget(Island::Temperature) => self.later(Tick::Heat, 0),
             What::Widget(Island::Devices) => self.later(Tick::Gadgets, 0),
             What::Folder(id) => {
@@ -2169,6 +2183,7 @@ impl App {
         self.st.wifi_ask = None;
         self.st.drafts.remove(&Field::WifiPassword);
         self.st.drafts.remove(&Field::MailPassword);
+        self.forget_master();
         self.st.peek = false;
     }
     pub fn close_menu(&mut self) {
@@ -2619,6 +2634,9 @@ impl App {
         self.keep_timer();
         self.screen_time();
         self.save();
+        if self.waiting(Tick::SafeClip) {
+            self.unclip();
+        }
         // Nobody should stay silent because this program is gone.
         let (tell, told) = std::sync::mpsc::channel();
         if self.calls && self.to.voice.send(voice::Cmd::End(tell)).is_ok() {

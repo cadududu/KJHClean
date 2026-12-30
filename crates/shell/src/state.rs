@@ -151,6 +151,13 @@ pub enum Field {
     MailPassword,
     /// The answer to the message that is open.
     Reply,
+    /// The master password of the safe, and once more for a new one.
+    SafeKey,
+    SafeAgain,
+    /// What is being put into the safe.
+    SafeName,
+    SafeUser,
+    SafePassword,
     Town,
     Github,
     Calendar,
@@ -170,9 +177,10 @@ pub enum Field {
 }
 
 impl Field {
-    /// Shown as dots, never copied out, never read aloud, and gone when the panel closes.
+    /// Shown as dots, never copied out, never read aloud, and gone when the panel closes. Only what is being put into
+    /// the safe stays until that is locked.
     pub fn secret(self) -> bool {
-        matches!(self, Field::WifiPassword | Field::MailPassword)
+        matches!(self, Field::WifiPassword | Field::MailPassword | Field::SafeKey | Field::SafeAgain | Field::SafePassword)
     }
 }
 
@@ -317,6 +325,7 @@ pub enum Act {
     MailBack,
     /// Forget an e-mail account and its password.
     MailRemove(String),
+    Safe(SafeAct),
     Disconnect,
     Output(String),
     Mute,
@@ -456,6 +465,40 @@ pub enum Answering {
     Sent,
     Failed(smooth_core::smtp::Failed),
 }
+/// What can be done in the safe. Passwords go by their number and are never part of an action.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum SafeAct {
+    Lock,
+    New,
+    Back,
+    Show(u64),
+    CopyUser(u64),
+    CopyPassword(u64),
+    /// Is it really to go?
+    Ask(u64),
+    Remove(u64),
+}
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum SafePage {
+    #[default]
+    List,
+    New,
+    One(u64),
+    /// The same, asking whether to delete it.
+    Sure(u64),
+}
+/// What the panel of the safe shows. The key is not here.
+#[derive(Default)]
+pub struct SafeView {
+    pub exists: bool,
+    /// What is in it, while it is open.
+    pub open: Option<smooth_core::safe::Safe>,
+    pub busy: bool,
+    /// Counts the tries, so that a late answer is known as one.
+    pub turn: u32,
+    pub trouble: Option<&'static str>,
+    pub page: SafePage,
+}
 /// An e-mail in its panel.
 pub struct OpenMail {
     pub address: String,
@@ -543,6 +586,7 @@ pub struct State {
     pub letters: Vec<(String, Vec<Letter>)>,
     /// The message that is being read. It is let go of with the panel.
     pub reading: Option<OpenMail>,
+    pub safe: SafeView,
     /// The message that the unfinished answer belongs to.
     pub reply_to: Option<(String, u32)>,
     /// The message whose answer is on its way. One at a time, and never twice.
@@ -675,6 +719,7 @@ impl State {
             letters: vec![],
             reading: None,
             reply_to: None,
+            safe: Default::default(),
             sending: None,
             shot: None,
             volume_until: None,

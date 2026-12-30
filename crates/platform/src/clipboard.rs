@@ -277,6 +277,35 @@ fn put(format: u32, data: &[u8]) -> bool {
         ok
     }
 }
+/// Marks that keep something out of the histories, here and in the cloud. Programs like this one respect them.
+const PRIVATE: [PCWSTR; 3] = [w!("ExcludeClipboardContentFromMonitorProcessing"), w!("CanIncludeInClipboardHistory"), w!("CanUploadToCloudClipboard")];
+/// A password: there to be pasted, and marked as nothing to remember. Without the marks it is not put there at all.
+pub fn write_secret(owner: isize, t: &str) -> bool {
+    unsafe {
+        let Some(_open) = Open::new(owner) else { return false };
+        let _ = EmptyClipboard();
+        // Two of them say no with a zero, and for the first it is enough to be there.
+        let mut b: Vec<u8> = Vec::with_capacity(t.len() * 2 + 2);
+        b.extend(t.encode_utf16().chain([0]).flat_map(u16::to_le_bytes));
+        let ok = PRIVATE.iter().all(|n| put(RegisterClipboardFormatW(*n), &0u32.to_le_bytes())) && put(CF_UNICODETEXT.0 as u32, &b);
+        smooth_core::safe::wipe(&mut b);
+        if !ok {
+            let _ = EmptyClipboard();
+        }
+        ok
+    }
+}
+/// Take a password of ours away again, if it is still there. `false`: the clipboard was busy.
+pub fn forget_secret(owner: isize) -> bool {
+    unsafe {
+        let ours = || self::owner() == owner && IsClipboardFormatAvailable(RegisterClipboardFormatW(PRIVATE[0])).is_ok();
+        if !ours() {
+            return true;
+        }
+        let Some(_open) = Open::new(owner) else { return false };
+        !ours() || EmptyClipboard().is_ok()
+    }
+}
 pub fn write(owner: isize, c: &Clip) -> bool {
     unsafe {
         let Some(_open) = Open::new(owner) else { return false };
@@ -317,6 +346,24 @@ mod tests {
     }
     fn wide(s: &str) -> Vec<u8> {
         s.encode_utf16().flat_map(u16::to_le_bytes).collect()
+    }
+    /// Only where the clipboard is nobody's.
+    #[test]
+    fn a_password_comes_and_goes() {
+        use windows::Win32::UI::WindowsAndMessaging::*;
+        if std::env::var_os("GITHUB_ACTIONS").is_none() {
+            return;
+        }
+        let h = unsafe { CreateWindowExW(Default::default(), w!("STATIC"), None, WS_POPUP, 0, 0, 1, 1, None, None, None, None) }.unwrap();
+        let me = crate::util::id(h);
+        let there = || unsafe { IsClipboardFormatAvailable(CF_UNICODETEXT.0 as u32) }.is_ok();
+        assert!(write_secret(me, "çã 1") && there());
+        assert_eq!(super::read(me), None, "marked as private");
+        assert!(forget_secret(me) && !there());
+        // What came after it is left alone.
+        assert!(write_secret(me, "x") && write(me, &Clip::Text("lista".into())) && forget_secret(me));
+        assert_eq!(super::read(me), Some(Clip::Text("lista".into())));
+        unsafe { DestroyWindow(h) }.unwrap();
     }
     #[test]
     fn text_of_any_length() {

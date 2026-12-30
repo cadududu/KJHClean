@@ -454,6 +454,7 @@ impl App {
                 self.dirty |= topic::MAIL;
             }
             Act::MailBack => self.stop_reading(),
+            Act::Safe(a) => self.safe_act(a),
             Act::MailRemove(address) => {
                 self.stop_reading();
                 self.to.mail.remove(&address);
@@ -741,6 +742,9 @@ impl App {
 
     /// Enter in a field, or the button next to it.
     pub fn submit(&mut self, f: Field) {
+        if matches!(f, Field::SafeKey | Field::SafeAgain | Field::SafeName | Field::SafeUser | Field::SafePassword) {
+            return self.safe_submit(f);
+        }
         let text = self.st.draft(f).trim().to_string();
         let clear = |a: &mut App| {
             a.st.drafts.insert(f, TextBox::default());
@@ -748,6 +752,7 @@ impl App {
         };
         match f {
             Field::Search | Field::Filter | Field::Clips | Field::Find => {}
+            Field::SafeKey | Field::SafeAgain | Field::SafeName | Field::SafeUser | Field::SafePassword => {}
             Field::Todo | Field::Agenda => {
                 let today = self.st.today();
                 let Some(e) = quickadd::parse(&text, today) else { return };

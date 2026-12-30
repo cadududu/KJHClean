@@ -143,6 +143,28 @@ pub fn run(args: &[String]) -> Result<()> {
                 }
             }
         }
+        if let Some(what) = val("safe") {
+            st.cfg.bar.order.push(Island::Safe);
+            st.safe.exists = what != "new";
+            if !matches!(what, "new" | "locked") {
+                let mut s = smooth_core::safe::Safe::default();
+                for (name, user) in [("Banco do Bairro", "ana.lima"), ("Loja de livros", "ana@example.com"), ("Roteador", ""), ("Streaming", "ana@example.com")] {
+                    s.add(name, user, smooth_core::safe::Secret::new("girassol-Trilha-42".into()));
+                }
+                st.safe.open = Some(if what == "empty" { Default::default() } else { s });
+            }
+            st.safe.page = match what {
+                "form" => SafePage::New,
+                "one" => SafePage::One(1),
+                "sure" => SafePage::Sure(1),
+                _ => SafePage::List,
+            };
+            st.peek = has("peek");
+            if has("wrong") {
+                st.safe.trouble = Some(smooth_core::i18n::tr("This password does not open the safe"));
+                st.drafts.insert(Field::SafeKey, TextBox::new("uma frase longa"));
+            }
+        }
         st.cfg.alerts.presenting = has("present");
         st.cfg.home.dance = match val("dance") {
             Some("thin") => Dance::Thin,

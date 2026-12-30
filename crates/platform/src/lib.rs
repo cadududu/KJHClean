@@ -22,6 +22,7 @@ pub mod notify;
 mod pdh;
 pub mod power;
 pub mod privacy;
+pub mod safe;
 pub mod sqlite;
 pub mod stats;
 pub mod taskbar;

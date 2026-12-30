@@ -1,5 +1,19 @@
 # Mudanças
 
+## KJH Clean 0.5.61
+
+### Novo
+
+- **Cofre de senhas.** Guarde o site, o usuário e a senha em um lugar só seu, sem depender de outro programa e sem internet. Tudo fica criptografado neste PC e só abre com a
+  sua senha mestra. Vem desligado: coloque a ilha *Senhas* na barra em *Configurações → Ilhas*.
+- **Copiar sem deixar rastro.** A senha copiada não entra no histórico do KJH Clean nem no do Windows e sai da área de transferência em 30 segundos.
+- **Tranca sozinho** depois de 5 minutos sem uso, quando a tela apaga e quando o Windows é bloqueado. No *Modo apresentação*, nada do cofre aparece.
+
+### Importante
+
+- **Não esqueça a senha mestra.** Ela não fica salva em lugar nenhum, então ninguém consegue recuperar o cofre sem ela.
+- Com o cofre aberto, um vírus que já esteja no PC ainda poderia ler as senhas.
+
 ## KJH Clean 0.5.60
 
 ### Novo

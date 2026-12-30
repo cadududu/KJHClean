@@ -249,13 +249,15 @@ pub enum Island {
     Rings,
     /// The newest messages of the inbox.
     Mail,
+    /// The safe for passwords.
+    Safe,
 }
 
 impl Island {
     /// How many times it can be pulled smaller by its edge. The pill and the apps have a width of their own.
     pub fn steps(self) -> u8 {
         match self {
-            Island::Pill | Island::Apps | Island::Tray | Island::Wallpaper => 0,
+            Island::Pill | Island::Apps | Island::Tray | Island::Wallpaper | Island::Safe => 0,
             Island::Status | Island::Memory | Island::Disk => 2,
             _ => 1,
         }
@@ -282,6 +284,7 @@ impl Island {
         Island::Network,
         Island::Downloads,
         Island::Mail,
+        Island::Safe,
         Island::ScreenTime,
         Island::Wallpaper,
         Island::Ai,

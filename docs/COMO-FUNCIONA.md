@@ -143,6 +143,18 @@ dois são testados sem rede. `platform/mail.rs` abre a conexão pelo `StreamSock
   Sem ela, essa lista não é pedida. Ligar a ilha acorda a conexão que dorme em `IDLE`.
 - A senha só vai para o Gerenciador de Credenciais (`KJH Clean/mail/…`) depois que o servidor a aceita. Com `--try`, nunca vai.
 
+## Cofre de senhas
+
+Só existe para quem coloca a ilha *Senhas* na barra e cria um. `core/safe.rs` cuida do conteúdo e do formato do arquivo, `platform/safe.rs` da criptografia, feita pelo próprio
+Windows, e `shell/safe.rs` de abrir e trancar.
+
+- A chave vem só da senha mestra: PBKDF2 com SHA-512, um milhão de rodadas e um sal aleatório. Nem a senha mestra nem a chave vão para o disco.
+- O arquivo `senhas.kjh` é lacrado com AES-256-GCM, que também percebe qualquer mudança. Cada gravação usa um número aleatório novo.
+- De propósito, ele não usa a proteção de dados do Windows dos outros arquivos: assim uma cópia dele continua abrindo depois de formatar o PC.
+- A chave só fica na memória com o cofre aberto. Ele tranca depois de 5 minutos sem uso, quando a tela apaga e quando o Windows é bloqueado.
+- A senha copiada leva as marcas que a deixam fora do histórico do Windows e da nuvem. Depois de 30 segundos, ou ao fechar o programa, ela é apagada, se ainda estiver lá.
+- Para começar de novo sem a senha mestra, só apagando `senhas.kjh`, com tudo o que há nele.
+
 ## Barra do Windows
 
 1. `hide` grava o estado atual em `taskbar.txt` e só então esconde a barra. Enquanto esse arquivo existe, há algo a devolver.
@@ -231,6 +243,7 @@ Em `%LOCALAPPDATA%\KJH Clean` (ou na pasta indicada em `KJH_HOME`):
 |---|---|:-:|
 | `config.toml` | configurações; um valor errado volta ao padrão sozinho | não |
 | `todos.json`, `events.json`, `stash.json`, `screen.json` | tarefas, compromissos, itens copiados e tempo de tela | sim |
+| `senhas.kjh` | o cofre de senhas, se você criou um | sim, com a senha mestra |
 | `stash\` | imagens copiadas | não |
 | `timer.json` | o timer em andamento, só durante um reinício | sim |
 | `taskbar.txt` | existe só enquanto a barra do Windows está oculta | não |
@@ -240,7 +253,7 @@ Em `%LOCALAPPDATA%\KJH Clean` (ou na pasta indicada em `KJH_HOME`):
 | `avisos.txt` | quais arquivos foram postos de lado, só os nomes | não |
 | `crash.txt` | a última falha, se houve; não é enviada a lugar nenhum | não |
 
-A criptografia é a proteção de dados do Windows, ligada ao seu usuário (`platform/vault.rs`). Todo arquivo é gravado ao lado do antigo e só então trocado,
+A criptografia é a proteção de dados do Windows, ligada ao seu usuário (`platform/vault.rs`), menos a do cofre de senhas. Todo arquivo é gravado ao lado do antigo e só então trocado,
 então uma queda de energia deixa a versão antiga ou a nova, nunca metade.
 
 ## O que vem de fora

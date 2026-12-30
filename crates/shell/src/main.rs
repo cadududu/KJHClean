@@ -13,6 +13,7 @@ mod layout;
 mod overlay;
 mod pick;
 mod render;
+mod safe;
 mod search;
 mod state;
 mod surface;

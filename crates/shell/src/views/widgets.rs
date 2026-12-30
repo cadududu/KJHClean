@@ -14,7 +14,7 @@ use smooth_core::usage::{seats, Plan, Window};
 use smooth_core::{rect, Rect};
 use smooth_platform::wins::Win;
 
-const PAD: f32 = 18.0;
+pub const PAD: f32 = 18.0;
 const TOP: usize = 6;
 /// One window among those of an app.
 pub const PREVIEW: (f32, f32) = (230.0, 170.0);
@@ -40,6 +40,7 @@ pub fn size(st: &State, ctx: Ctx, w: &What) -> (f32, f32) {
             Island::Mail => {
                 (420.0, (PAD * 2.0 + 30.0 + if st.presenting() || st.letters.iter().all(|l| l.1.is_empty()) { 140.0 } else { st.inbox().len() as f32 * LETTER + 44.0 }).min(max).min(600.0))
             }
+            Island::Safe => super::safe::size(st, max),
             Island::Disk => (330.0, PAD * 2.0 + 34.0 + st.stats.disks.len().max(1) as f32 * 72.0 + 40.0),
             Island::Ai => (404.0, (PAD * 2.0 + 34.0 + if plans(st).next().is_none() { 210.0 } else { plans_height(st) - 10.0 }).min(max).min(620.0)),
             Island::Github => (400.0, 260.0),
@@ -93,7 +94,7 @@ fn cell(n: usize, cols: usize) -> Rect {
 fn windows<'s>(st: &'s State, id: &str) -> Vec<&'s Win> {
     st.wins.iter().filter(|w| st.owner.get(&w.hwnd).is_some_and(|o| o == id)).collect()
 }
-fn title(ui: &mut Ui, a: &mut Rect, s: &str, right: &str) {
+pub fn title(ui: &mut Ui, a: &mut Rect, s: &str, right: &str) {
     let mut h = a.cut_top(24.0);
     a.cut_top(6.0);
     let w = ui.p.measure(right, 12.5, 400) + 4.0;
@@ -198,6 +199,7 @@ pub fn draw(ui: &mut Ui, w: &What) {
                 ui.out.body = Some((a, st.downloads.len() as f32 * ROW));
             }
         }
+        Island::Safe => super::safe::draw(ui, a),
         Island::Mail if st.reading.is_some() && !st.presenting() => reading(ui, a),
         Island::Mail => {
             let n = st.unread_mail() as u64;
@@ -885,6 +887,9 @@ pub fn body(ui: &mut Ui, w: &What) {
             plan(ui, rect(r.x, r.y, r.w, r.h - 10.0), p);
         }
         return;
+    }
+    if *w == What::Widget(Island::Safe) {
+        return super::safe::body(ui);
     }
     if *w == What::Widget(Island::Downloads) {
         for d in &st.downloads {
