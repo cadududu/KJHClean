@@ -28,7 +28,7 @@ Start-Sleep 150
 [IO.File]::WriteAllText("$env:RUNNER_TEMP\toca.ps1", $toca)
 function Tocar { Start-Process powershell -ArgumentList (@('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', "$env:RUNNER_TEMP\toca.ps1") + $args) -NoNewWindow -PassThru }
 function Partes { $ids = @(Get-Process kjh-clean).Id; foreach ($w in [Windows.Automation.AutomationElement]::RootElement.FindAll('Children', [Windows.Automation.Condition]::TrueCondition)) { if ($w.Current.ProcessId -in $ids) { $w.FindAll('Descendants', [Windows.Automation.Condition]::TrueCondition) | % { $_.Current.Name } } } }
-function Abrir($p) { [IO.File]::WriteAllText("$env:KJH_HOME\config.toml", "[general]`nwelcomed = true`n[home]`nplayers = `"$p`"`n"); Start-Process $Programa; Start-Sleep 7 }
+function Abrir($p) { [IO.File]::WriteAllText("$env:KJH_HOME\config.toml", "[general]`nwelcomed = true`n[home]`nplaying = `"$p`"`n"); Start-Process $Programa; Start-Sleep 7 }
 $ruim = @()
 function Ver($nome, $achar, $deve) { $v = (Partes) -join '; '; $ok = ($v -match $achar) -eq $deve; Write-Host "VER $nome : $ok"; if (-not $ok) { Write-Host "  $v"; $script:ruim += $nome } }
 $n = Tocar 'Chrome' 'Netflix' '""' '""' 45

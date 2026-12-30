@@ -292,7 +292,7 @@ impl App {
         let to = Services {
             audio: audio::start(link.post(Msg::Sound)),
             voice: voice::start(file("silenced.txt"), link.post(Msg::Call), link.post(Msg::TeamSpeak)),
-            media: media::start(st.cfg.home.players, link.post(Msg::Track)),
+            media: media::start(st.cfg.home.playing, link.post(Msg::Track)),
             net: net::start(link.post(Msg::Net)),
             notes: notify::start(link.post(Msg::Notes)),
             mail: mail::Boxes::new(link.post(Msg::Mail), !run.trial && !run.hands_off),
@@ -2574,8 +2574,8 @@ impl App {
             self.st.readings.clear();
             self.later(Tick::Widgets, 0);
         }
-        if was.home.players != now.home.players {
-            let _ = self.to.media.send(media::Cmd::Only(now.home.players));
+        if was.home.playing != now.home.playing {
+            let _ = self.to.media.send(media::Cmd::Only(now.home.playing));
         }
         if now.home.lyrics && !was.home.lyrics {
             // Ask again for the song that is already playing.

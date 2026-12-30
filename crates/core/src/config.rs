@@ -486,7 +486,7 @@ pub struct Home {
     /// And moves there, slowly.
     pub drift: bool,
     pub dance: Dance,
-    pub players: Players,
+    pub playing: Players,
     pub stash: bool,
     pub todo: bool,
     pub notifications: bool,
@@ -709,7 +709,7 @@ impl Default for Home {
             backdrop: false,
             drift: false,
             dance: Dance::Bars,
-            players: Players::Music,
+            playing: Players::Music,
             stash: true,
             todo: true,
             notifications: true,
