@@ -906,3 +906,5 @@ Bottom right = 右下
 More actions = その他の操作
 Hide from the list = 一覧から隠す
 Hidden from the list = 一覧から隠したもの
+Is a device missing? Copy details = デバイスがない？ 詳細をコピー
+Paste it in a message to whoever helps you = サポートしてくれる人へのメッセージに貼り付けてください

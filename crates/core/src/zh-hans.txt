@@ -906,3 +906,5 @@ Bottom right = 右下
 More actions = 更多操作
 Hide from the list = 从列表中隐藏
 Hidden from the list = 已从列表中隐藏
+Is a device missing? Copy details = 缺少设备？复制详细信息
+Paste it in a message to whoever helps you = 粘贴到消息中，发给帮助你的人
