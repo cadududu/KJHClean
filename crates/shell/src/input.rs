@@ -755,7 +755,7 @@ impl App {
     }
     fn pull(&mut self, p: Pull, x: f32) {
         // In the middle of the screen both ends move, so that the edge stays under the pointer.
-        let both = if self.st.cfg.bar.along == Along::Middle || self.st.cfg.bar.along == Along::Ends && p.what == Island::Pill { 2.0 } else { 1.0 };
+        let both = if self.st.cfg.bar.along == Along::Middle { 2.0 } else { 1.0 };
         let more = (x - p.x) * p.side;
         if let Some(was) = p.zoom {
             // Its middle stays where it is, so both sides move.

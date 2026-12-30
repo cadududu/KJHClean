@@ -1030,11 +1030,7 @@ fn rows(l: &mut List, p: Page, part: Facet) {
             );
             let docked = cfg.bar.along == Along::Dock;
             let (start, end) = if cfg.bar.edge.upright() { (tr("Top"), tr("Bottom")) } else { (tr("Left"), tr("Right")) };
-            l.pick(
-                tr("Alignment"),
-                tr("At both ends, the pill stays in the middle"),
-                picks!(if docked { Along::Middle } else { cfg.bar.along }, bar.along; start => Along::Left, tr("Centre") => Along::Middle, end => Along::Right, tr("Both ends") => Along::Ends),
-            );
+            l.pick(tr("Alignment"), "", picks!(if docked { Along::Middle } else { cfg.bar.along }, bar.along; start => Along::Left, tr("Centre") => Along::Middle, end => Along::Right));
             l.toggle(tr("Keep the dock in the middle"), tr("The other islands no longer push the apps aside"), docked, |c| {
                 c.bar.along = if c.bar.along == Along::Dock { Along::Middle } else { Along::Dock }
             });
