@@ -76,8 +76,30 @@ impl Safe {
         }
         let id = self.logins.iter().map(|l| l.id).max().unwrap_or(0).checked_add(1)?;
         self.logins.push(Login { id, name: name.trim().into(), user: user.trim().into(), password });
-        self.logins.sort_by_cached_key(|l| (l.name.to_lowercase(), l.user.to_lowercase()));
+        self.sort();
         Some(id)
+    }
+    /// `false` if there is no such login any more.
+    pub fn change(&mut self, id: u64, name: &str, user: &str, password: Secret) -> bool {
+        let Some(l) = self.logins.iter_mut().find(|l| l.id == id) else { return false };
+        *l = Login { id, name: name.trim().into(), user: user.trim().into(), password };
+        self.sort();
+        true
+    }
+    fn sort(&mut self) {
+        self.logins.sort_by_cached_key(|l| (l.name.to_lowercase(), l.user.to_lowercase()));
+    }
+    /// Those with every word of the search in their name or user, whatever the accents. Passwords are not looked at.
+    pub fn find(&self, query: &str) -> Vec<&Login> {
+        let plain = |s: &str| s.chars().map(crate::search::fold).collect::<String>();
+        let q = plain(query);
+        self.logins
+            .iter()
+            .filter(|l| {
+                let in_it = [plain(&l.name), plain(&l.user)].join(" ");
+                q.split_whitespace().all(|w| in_it.contains(w))
+            })
+            .collect()
     }
     pub fn remove(&mut self, id: u64) {
         self.logins.retain(|l| l.id != id);
@@ -93,6 +115,29 @@ impl Safe {
     }
     pub fn read(plain: &[u8]) -> Option<Safe> {
         serde_json::from_slice(plain).ok()
+    }
+}
+
+/// Letters, digits and signs, without those that are easily taken for another, like l and 1.
+const SIGNS: [&[u8]; 4] = [b"abcdefghijkmnpqrstuvwxyz", b"ABCDEFGHJKLMNPQRSTUVWXYZ", b"23456789", b"!#$%&*+-=?@_"];
+/// How long a suggested password is. That is some 120 bits.
+const LONG: usize = 20;
+/// A strong password with something of each kind, as most websites ask for. `random` gives bytes that nobody can foretell.
+pub fn suggest(mut random: impl FnMut() -> Option<u8>) -> Option<Secret> {
+    let all = SIGNS.concat();
+    loop {
+        let mut s = String::with_capacity(LONG);
+        while s.len() < LONG {
+            // What lies past the last whole round would make some signs more likely than others.
+            let b = random()? as usize;
+            if b < 256 / all.len() * all.len() {
+                s.push(all[b % all.len()] as char);
+            }
+        }
+        let s = Secret(s);
+        if SIGNS.iter().all(|kind| s.0.bytes().any(|c| kind.contains(&c))) {
+            return Some(s);
+        }
     }
 }
 
@@ -167,6 +212,37 @@ mod tests {
         assert_eq!(Safe::read(b"[1"), None);
         s.logins.resize(MOST, Login::default());
         assert_eq!(s.add("a", "", Secret::default()), None);
+    }
+    #[test]
+    fn finds_and_changes() {
+        let mut s = some();
+        s.add("Café São João", "ze", Secret::new("banco".into()));
+        let names = |s: &Safe, q: &str| s.find(q).iter().map(|l| l.name.clone()).collect::<Vec<_>>();
+        assert_eq!(names(&s, "sao CAFE"), ["Café São João"]);
+        assert_eq!(names(&s, "ana"), ["banco", "Loja"]);
+        // By what it is called, never by the password.
+        assert_eq!(names(&s, "banco"), ["banco"]);
+        assert_eq!((names(&s, " ").len(), names(&s, "nada").len()), (3, 0));
+        assert!(s.change(2, " Zebra ", "eu", Secret::new("nova".into())) && !s.change(9, "a", "", Secret::default()));
+        assert_eq!(s.logins.iter().map(|l| (l.id, l.name.as_str())).collect::<Vec<_>>(), [(3, "Café São João"), (1, "Loja"), (2, "Zebra")]);
+        assert_eq!(s.get(2).unwrap().password.show(), "nova");
+    }
+    #[test]
+    fn suggested_passwords_are_strong() {
+        let mut n = 1u32;
+        let mut random = || {
+            n = n.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
+            Some((n >> 24) as u8)
+        };
+        let mut seen = std::collections::HashSet::new();
+        for _ in 0..500 {
+            let s = suggest(&mut random).unwrap();
+            assert_eq!(s.show().len(), LONG);
+            assert!(SIGNS.iter().all(|k| s.show().bytes().any(|c| k.contains(&c))));
+            seen.extend(s.show().bytes());
+        }
+        assert_eq!(seen.len(), SIGNS.concat().len(), "all of them turn up");
+        assert_eq!(suggest(|| None), None);
     }
     #[test]
     fn passwords_do_not_slip_into_messages() {

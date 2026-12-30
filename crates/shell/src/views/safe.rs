@@ -8,6 +8,8 @@ use smooth_core::{rect, Rect};
 
 const ROW: f32 = 54.0;
 const FIELD: f32 = 42.0;
+/// The search above the list.
+const FIND: f32 = 46.0;
 /// Room for a few lines about what cannot be undone, in any language.
 const WORDS: f32 = 90.0;
 
@@ -18,9 +20,9 @@ pub fn size(st: &State, max: f32) -> (f32, f32) {
         _ if st.presenting() => 140.0,
         (None, _) if s.exists => FIELD + 12.0 + 24.0 + 40.0,
         (None, _) => WORDS + 2.0 * FIELD + 8.0 + 12.0 + 24.0 + 40.0 + trial,
-        (_, SafePage::New) => 3.0 * FIELD + 16.0 + 12.0 + 24.0 + 40.0,
+        (_, SafePage::New | SafePage::Edit(_)) => 3.0 * FIELD + 16.0 + 42.0 + 12.0 + 24.0 + 40.0,
         (_, SafePage::One(_) | SafePage::Sure(_)) => 2.0 * 62.0 + 24.0 + 36.0,
-        (Some(l), SafePage::List) => (if l.logins.is_empty() { 100.0 } else { l.logins.len() as f32 * ROW }) + 48.0,
+        (Some(l), SafePage::List) => (if l.logins.is_empty() { 100.0 } else { l.logins.len() as f32 * ROW }) + 48.0 + if s.many() { FIND } else { 0.0 },
     };
     (360.0, (PAD * 2.0 + 36.0 + inner).min(max).min(560.0))
 }
@@ -43,17 +45,26 @@ pub fn draw(ui: &mut Ui, mut a: Rect) {
             a.cut_bottom(12.0);
             if safe.logins.is_empty() {
                 ui.empty(a, g::KEY, tr("No passwords yet"), "");
-            } else {
-                ui.out.body = Some((a, safe.logins.len() as f32 * ROW));
+                return;
+            }
+            if s.many() {
+                ui.field(a.cut_top(FIND - 8.0), Field::SafeFind, tr("Search the safe"), Some(g::SEARCH), 13.5);
+                a.cut_top(8.0);
+            }
+            match shown(st).len() {
+                0 => ui.empty(a, g::SEARCH, tr("Nothing found"), ""),
+                n => ui.out.body = Some((a, n as f32 * ROW)),
             }
         }
-        SafePage::New => {
-            head(ui, &mut a, tr("Add a password"));
+        SafePage::New | SafePage::Edit(_) => {
+            head(ui, &mut a, if s.page == SafePage::New { tr("Add a password") } else { tr("Edit") });
             ui.field(a.cut_top(FIELD), Field::SafeName, tr("Website or app"), Some(g::LINK), 13.5);
             a.cut_top(8.0);
             ui.field(a.cut_top(FIELD), Field::SafeUser, tr("User or e-mail"), Some(g::PERSON), 13.5);
             a.cut_top(8.0);
             ui.secret(a.cut_top(FIELD), Field::SafePassword, tr("Password"), Some(g::KEY), 13.5);
+            a.cut_top(8.0);
+            ui.button(a.cut_top(34.0), None, tr("Suggest a strong password"), Kind::Normal, Act::Safe(SafeAct::Suggest));
             a.cut_top(12.0);
             says(ui, a.cut_top(24.0));
             ui.button(a.cut_top(40.0), None, tr("Keep in the safe"), Kind::Primary, Act::Submit(Field::SafePassword));
@@ -84,7 +95,9 @@ pub fn draw(ui: &mut Ui, mut a: Rect) {
                 ui.button(no, None, tr("Cancel"), Kind::Normal, Act::Safe(SafeAct::Show(id)));
                 ui.button(yes, None, tr("Delete for good"), Kind::Primary, Act::Safe(SafeAct::Remove(id)));
             } else {
-                ui.button(foot, None, tr("Delete"), Kind::Normal, Act::Safe(SafeAct::Ask(id)));
+                let [delete, edit] = foot.columns(2, 8.0)[..] else { return };
+                ui.button(delete, None, tr("Delete"), Kind::Normal, Act::Safe(SafeAct::Ask(id)));
+                ui.button(edit, None, tr("Edit"), Kind::Normal, Act::Safe(SafeAct::Edit(id)));
             }
         }
     }
@@ -136,10 +149,15 @@ fn locked(ui: &mut Ui, mut a: Rect) {
     }
 }
 
+/// What the search leaves of the list.
+fn shown(st: &State) -> Vec<&Login> {
+    let query = if st.safe.many() { st.draft(Field::SafeFind) } else { "" };
+    st.safe.open.as_ref().map_or(vec![], |s| s.find(query))
+}
 pub fn body(ui: &mut Ui) {
     let mut a = ui.p.area();
-    if let Some(s) = ui.st.safe.open.as_ref().filter(|_| !ui.st.presenting() && ui.st.safe.page == SafePage::List) {
-        for l in &s.logins {
+    if !ui.st.presenting() && ui.st.safe.page == SafePage::List {
+        for l in shown(ui.st) {
             row(ui, a.cut_top(ROW).inset(0.0, 2.0), l);
         }
     }

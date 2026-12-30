@@ -870,3 +870,6 @@ It leaves the clipboard in 30 seconds = Saldrá del portapapeles en 30 segundos
 Delete for good = Eliminar para siempre
 It locks after 5 minutes without use and whenever Windows is locked. What is in it never leaves this PC. = Se bloquea tras 5 minutos sin uso y siempre que se bloquea Windows. Lo que contiene nunca sale de este PC.
 Delete your settings, notes, lists and saved passwords too? = ¿Eliminar también tus ajustes, notas, listas y contraseñas guardadas?
+Search the safe = Buscar en la caja fuerte
+Suggest a strong password = Sugerir una contraseña segura
+Edit = Editar

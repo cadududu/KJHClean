@@ -870,3 +870,6 @@ It leaves the clipboard in 30 seconds = Il quittera le presse-papiers dans 30 se
 Delete for good = Supprimer définitivement
 It locks after 5 minutes without use and whenever Windows is locked. What is in it never leaves this PC. = Il se verrouille après 5 minutes sans utilisation et dès que Windows est verrouillé. Son contenu ne quitte jamais ce PC.
 Delete your settings, notes, lists and saved passwords too? = Supprimer aussi vos réglages, notes, listes et mots de passe enregistrés ?
+Search the safe = Rechercher dans le coffre
+Suggest a strong password = Proposer un mot de passe fort
+Edit = Modifier

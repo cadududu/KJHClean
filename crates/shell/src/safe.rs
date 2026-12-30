@@ -4,6 +4,7 @@ use crate::app::{file, App, Tick};
 use crate::state::*;
 use crate::views::topic;
 use smooth_core::config::Island;
+use smooth_core::edit::TextBox;
 use smooth_core::i18n::tr;
 use smooth_core::safe::{check, Safe, Secret, Weak};
 use smooth_platform::{clipboard, safe, util};
@@ -13,7 +14,7 @@ const PATIENCE: u64 = 5 * 60_000;
 /// How long a copied password stays on the clipboard.
 const COPIED: u64 = 30_000;
 /// All fields of the safe.
-const FIELDS: [Field; 5] = [Field::SafeKey, Field::SafeAgain, Field::SafeName, Field::SafeUser, Field::SafePassword];
+const FIELDS: [Field; 6] = [Field::SafeKey, Field::SafeAgain, Field::SafeName, Field::SafeUser, Field::SafePassword, Field::SafeFind];
 
 /// What came of opening or making it, and which try that was.
 pub type Opened = (u32, Result<(safe::Key, Safe), safe::Trouble>);
@@ -47,13 +48,23 @@ impl App {
         let s = &mut self.st.safe;
         s.exists = exists();
         s.trouble = None;
-        // What was being added is still there, for who had to look something up.
-        if s.page != SafePage::New {
+        // What was being written is still there, for who had to look something up.
+        if !matches!(s.page, SafePage::New | SafePage::Edit(_)) {
             s.page = SafePage::List;
         }
-        let first = if s.open.is_none() { Some(Field::SafeKey) } else { None };
-        self.set_field(first.filter(|_| !self.st.presenting()));
+        drop(self.take_secret(Field::SafeFind));
+        self.first_field();
         self.safe_used();
+    }
+    /// Where one is likely to type first.
+    fn first_field(&mut self) {
+        let s = &self.st.safe;
+        let first = match s.page {
+            _ if s.open.is_none() => Some(Field::SafeKey),
+            SafePage::List if s.many() => Some(Field::SafeFind),
+            _ => None,
+        };
+        self.set_field(first.filter(|_| !self.st.presenting()));
     }
     /// It is in use, so it stays open for a while.
     pub fn safe_used(&mut self) {
@@ -73,6 +84,7 @@ impl App {
         }
         self.forget_master();
         self.forget_form();
+        drop(self.take_secret(Field::SafeFind));
         self.st.peek = false;
         self.dirty |= topic::SAFE;
     }
@@ -91,11 +103,32 @@ impl App {
                 self.set_field(None);
                 self.forget_form();
                 self.st.peek = false;
-                (self.st.safe.page, self.st.safe.trouble) = (SafePage::List, None);
+                let back = if let SafePage::Edit(id) = self.st.safe.page { SafePage::One(id) } else { SafePage::List };
+                (self.st.safe.page, self.st.safe.trouble) = (back, None);
+                self.first_field();
+            }
+            SafeAct::Edit(id) => {
+                let Some(l) = self.one(id).cloned() else { return };
+                self.forget_form();
+                self.st.peek = false;
+                for (f, t) in [(Field::SafeName, l.name.as_str()), (Field::SafeUser, &l.user), (Field::SafePassword, l.password.show())] {
+                    self.st.drafts.insert(f, TextBox::new(t));
+                }
+                (self.st.safe.page, self.st.safe.trouble) = (SafePage::Edit(id), None);
+                self.set_field(Some(Field::SafeName));
+            }
+            SafeAct::Suggest => {
+                if let Some(s) = safe::suggest() {
+                    drop(self.take_secret(Field::SafePassword));
+                    self.st.drafts.insert(Field::SafePassword, TextBox::new(s.show()));
+                    // It is new to everybody, so it is shown.
+                    self.st.peek = true;
+                }
             }
             SafeAct::Show(id) => {
                 self.st.peek = false;
-                self.st.safe.page = SafePage::One(id);
+                self.set_field(None);
+                (self.st.safe.page, self.st.safe.trouble) = (SafePage::One(id), None);
             }
             SafeAct::CopyUser(id) => {
                 if self.one(id).is_some_and(|l| self.copy(&l.user)) {
@@ -115,6 +148,7 @@ impl App {
                 s.remove(id);
                 if self.keep_safe(s) {
                     self.st.safe.page = SafePage::List;
+                    self.first_field();
                 }
             }
         }
@@ -157,6 +191,12 @@ impl App {
                     self.derive(move || safe::create(&path(), &password));
                 }
             }
+            Field::SafeFind => {
+                let first = self.st.safe.open.as_ref().and_then(|s| Some(s.find(self.st.draft(f)).first()?.id));
+                if let Some(id) = first.filter(|_| !self.st.draft(f).trim().is_empty()) {
+                    self.safe_act(SafeAct::Show(id));
+                }
+            }
             Field::SafeName => self.set_field(Some(Field::SafeUser)),
             Field::SafeUser => self.set_field(Some(Field::SafePassword)),
             Field::SafePassword => {
@@ -166,13 +206,19 @@ impl App {
                     return;
                 }
                 let password = Secret::new(self.st.draft(f).into());
-                let Some(id) = s.add(self.st.draft(Field::SafeName), self.st.draft(Field::SafeUser), password) else {
+                let (name, user) = (self.st.draft(Field::SafeName), self.st.draft(Field::SafeUser));
+                let id = match self.st.safe.page {
+                    SafePage::Edit(id) => s.change(id, name, user, password).then_some(id),
+                    _ => s.add(name, user, password),
+                };
+                let Some(id) = id else {
                     self.st.safe.trouble = Some(tr("The safe is full"));
                     return;
                 };
                 // If it cannot be saved, what was typed stays.
                 if self.keep_safe(s) {
                     self.safe_act(SafeAct::Back);
+                    self.set_field(None);
                     self.st.safe.page = SafePage::One(id);
                 }
             }
@@ -199,6 +245,9 @@ impl App {
             Ok((key, s)) => {
                 self.safe_key = Some(key);
                 self.st.safe.open = Some(s);
+                if matches!(self.panel(), Some(What::Widget(Island::Safe))) {
+                    self.first_field();
+                }
                 self.safe_used();
             }
             Err(e) => {

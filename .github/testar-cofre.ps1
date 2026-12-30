@@ -108,6 +108,23 @@ Escrever 'Master password' $mestra
 Apertar 'Open the safe'
 Apertar 'Banco do Teste'
 Write-Host 'certo: a senha certa abre o que foi guardado'
+Apertar 'Edit'
+Escrever 'User or e-mail' 'outra.pessoa'
+Apertar 'Suggest a strong password'
+Apertar 'Keep in the safe'
+Apertar 'Back'
+Achar 'Banco do Teste, outra.pessoa' | Out-Null
+Write-Host 'certo: editar muda o que foi guardado'
+foreach ($nome in 'Loja', 'Escola', 'Correio', 'Jornal') {
+    Apertar 'Add a password'
+    Escrever 'Website or app' $nome
+    Escrever 'Password' $guardada
+    Apertar 'Keep in the safe'
+    Apertar 'Back'
+}
+Escrever 'Search the safe' 'banco'
+Ver 'a pesquisa deixa só o que combina' { (Nomes).Contains('Banco do Teste') -and -not (Nomes).Contains('Jornal') }
+Apertar 'Banco do Teste'
 $antes = (Get-FileHash $cofre).Hash
 Apertar 'Delete'
 if ((Get-FileHash $cofre).Hash -ne $antes) { throw 'Excluiu sem perguntar' }
