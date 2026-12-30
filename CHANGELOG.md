@@ -1,6 +1,6 @@
 # Mudanças
 
-## KJH Clean 0.5.67
+## KJH Clean 0.5.68
 
 ### Melhorado
 
