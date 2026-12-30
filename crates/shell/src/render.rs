@@ -232,7 +232,7 @@ fn pick(st: &mut State, name: &str) -> Option<Vec<What>> {
         "bar-lyrics" | "bar-words" | "bar-words-long" | "bar-words-last" | "settings-words" | "settings-sought" => {
             (st.code, st.timer) = (None, None);
             (st.cfg.home.lyrics, st.cfg.home.words) = (true, name != "bar-lyrics");
-            let now = if name == "bar-words-long" { "Um verso comprido, que não cabe em uma linha só e por isso ocupa o lugar das duas" } else { "O verso que está sendo cantado" };
+            let now = if name == "bar-words-long" { "Um verso bem mais comprido, que não cabe em uma linha só, ocupa o lugar das duas e fica menor" } else { "O verso que está sendo cantado" };
             let mut lines = vec![(80.0, now.to_string())];
             if name != "bar-words-last" {
                 lines.push((120.0, "E aqui embaixo vem o próximo".into()));
@@ -286,8 +286,13 @@ fn pick(st: &mut State, name: &str) -> Option<Vec<What>> {
         }
         "home" => What::Home,
         "music-words" | "music-wordless" => {
-            (st.cfg.home.lyrics, st.singing) = (true, true);
-            let verses = ["Hoje a rua acordou cantando baixinho", "E eu fui atrás do som", "Tem um verso comprido demais para caber aqui, e ele ocupa duas linhas", "Depois volta tudo ao normal"];
+            (st.cfg.home.lyrics, st.singing) = (true, Some(true));
+            let verses = [
+                "Hoje a rua acordou cantando baixinho",
+                "E eu fui atrás do som",
+                "Tem um verso comprido demais para caber aqui, que continua por mais de uma linha, desce para a outra e vai até o fim sem perder nenhuma palavra",
+                "Depois volta tudo ao normal",
+            ];
             let lines = verses.iter().cycle().take(12).enumerate().map(|(i, v)| (20.0 + i as f64 * 25.0, v.to_string())).collect();
             st.lyrics = (name == "music-words").then_some(smooth_core::lyrics::Lyrics { lines });
             What::Music

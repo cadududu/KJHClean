@@ -636,8 +636,8 @@ pub struct State {
     pub trial: bool,
     /// The row of the settings somebody was sent to, by its title.
     pub sought: Option<&'static str>,
-    /// The card of the song shows its words instead of the cover.
-    pub singing: bool,
+    /// The card of the song shows its words (or its cover), because somebody said so. Until then a song with words shows them.
+    pub singing: Option<bool>,
     pub tray: Vec<os::tray::Icon>,
     /// The program behind each of them, as far as Windows tells.
     pub tray_exes: Vec<String>,
@@ -770,7 +770,7 @@ impl State {
             controls: false,
             trial: false,
             sought: None,
-            singing: false,
+            singing: None,
             tray: vec![],
             tray_exes: vec![],
             tray_open: false,

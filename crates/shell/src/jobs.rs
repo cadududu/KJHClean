@@ -48,6 +48,8 @@ pub enum Msg {
     Stats(os::stats::Stats, Option<Vec<os::stats::Process>>),
     Heat(Vec<smooth_core::heat::Part>),
     Gadgets(Vec<smooth_core::gadgets::Gadget>),
+    /// What is connected, in words, to be copied.
+    Connected(String),
     Copied(Copied),
     /// The pointer moves with something dragged out of the stash.
     Dragged,
@@ -269,6 +271,10 @@ pub fn heat(link: &Link) {
 pub fn gadgets(link: &Link) {
     static BUSY: AtomicBool = AtomicBool::new(false);
     ask(link, "gadgets", &BUSY, || Msg::Gadgets(os::gadgets::read()));
+}
+pub fn connected(link: &Link) {
+    static BUSY: AtomicBool = AtomicBool::new(false);
+    ask(link, "connected", &BUSY, || Msg::Connected(os::dongles::describe()));
 }
 
 static APPS: AtomicU64 = AtomicU64::new(0);
@@ -608,9 +614,7 @@ fn keep_start(from: &str) -> Option<String> {
 pub fn lyrics(link: &Link, key: String, url: String) {
     let link = link.clone();
     thread("lyrics", move || {
-        let _ = &url;
-        let v = ["Hoje a rua acordou cantando baixinho", "E eu fui atrás do som", "Tem um verso comprido demais para caber aqui, e ele ocupa as duas linhas da pílula", "Depois volta tudo ao normal"];
-        let found = Some(Lyrics { lines: (0..400).map(|i| (i as f64 * 2.5, v[i % 4].to_string())).collect() });
+        let _ = &url; let v = ["Hoje a rua acordou cantando baixinho", "E eu fui atrás do som", "Tem um verso comprido demais para caber aqui, que continua por mais uma linha e vai até o fim", "Depois volta tudo ao normal"]; let found = Some(Lyrics { lines: (0..400).map(|i| (i as f64 * 2.5, v[i % 4].to_string())).collect() });
         link.send(Msg::Lyrics(key, found));
     });
 }

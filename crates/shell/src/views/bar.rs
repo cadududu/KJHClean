@@ -58,9 +58,17 @@ fn sung(ui: &mut Ui, r: Rect, now: &str, then: Option<&str>) {
     let col = music_color(ui.st);
     if ui.p.measure(now, 13.0, 600) > r.w {
         let row = |y| rect(r.x, y, r.w, 17.0);
-        return verse(ui, now, &[row(r.cy() - 17.0), row(r.cy())], 12.5, 600, col);
+        let rows = [row(r.cy() - 17.0), row(r.cy())];
+        // Rather a little smaller than without its end.
+        let whole = |size: &f32| {
+            let wide = |t: &str| ui.p.measure(t, *size, 600);
+            broken(now, &rows, wide).last().is_none_or(|(t, r)| wide(t) <= r.w + 0.5)
+        };
+        let size = [12.5, 11.5, 10.5].into_iter().find(whole).unwrap_or(10.5);
+        return verse(ui, now, &rows, size, 600, col);
     }
-    let Some(then) = then else { return verse(ui, now, &[r], 13.0, 600, col) };
+    // Half of the next one says little.
+    let Some(then) = then.filter(|t| ui.p.measure(t, 11.5, 400) <= r.w) else { return verse(ui, now, &[r], 13.0, 600, col) };
     let (above, below) = lines(r);
     verse(ui, now, &[above], 13.0, 600, col);
     // It waits below in one piece.
