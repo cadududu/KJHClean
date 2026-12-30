@@ -5,14 +5,16 @@ use crate::state::*;
 use crate::ui::*;
 use smooth_compose::{Align, TextStyle};
 use smooth_core::color::Color;
-use smooth_core::config::{City, Count, Island, Seat};
+use smooth_core::config::{City, Count, Gauges, Island, Seat};
 use smooth_core::date::{minutes, span, Date, DAY};
 use smooth_core::downloads::Download;
+use smooth_core::heat::Sensor;
 use smooth_core::i18n::{capital, plural, tr, weekday, weekday_short};
 use smooth_core::tasks::Entry;
 use smooth_core::usage::{seats, Plan, Window};
 use smooth_core::{rect, Rect};
 use smooth_platform::wins::Win;
+use std::rc::Rc;
 
 pub const PAD: f32 = 18.0;
 const TOP: usize = 6;
@@ -44,7 +46,7 @@ pub fn size(st: &State, ctx: Ctx, w: &What) -> (f32, f32) {
             Island::Disk => (330.0, PAD * 2.0 + 34.0 + st.stats.disks.len().max(1) as f32 * 72.0 + 40.0),
             Island::Ai => (404.0, (PAD * 2.0 + 34.0 + if plans(st).next().is_none() { 210.0 } else { plans_height(st) - 10.0 }).min(max).min(620.0)),
             Island::Github => (400.0, 260.0),
-            Island::Rings => (340.0, PAD * 2.0 + 34.0 + 2.0 * RING),
+            Island::Rings => (340.0, (PAD * 2.0 + 34.0 + CHOICE + 2.0 * RING + more_heat(st).len() as f32 * GAUGE + if no_processor(st) { NOTE } else { 0.0 }).min(max)),
             Island::Temperature => (340.0, (PAD * 2.0 + 34.0 + if st.heat.is_empty() { 110.0 } else { st.heat.len() as f32 * GAUGE } + NOTE).min(max)),
             Island::Devices => (340.0, (PAD * 2.0 + 34.0 + if st.charges().is_empty() { 110.0 } else { st.charges().len().div_ceil(3) as f32 * RING } + NOTE).min(max)),
             Island::ScreenTime => (350.0, PAD * 2.0 + 40.0 + 60.0 + 118.0 + 8.0 + 6.0 * 38.0),
@@ -67,6 +69,20 @@ const RING: f32 = 122.0;
 const GAUGE: f32 = 58.0;
 /// What a panel cannot show, in up to three lines at its end.
 const NOTE: f32 = 62.0;
+const DRIVER: &str = "The temperature of the processor takes a driver, and KJH Clean installs none. If you use Core Temp, it appears here while that is open.";
+/// What the rings say, to choose from.
+const CHOICE: f32 = 46.0;
+
+fn no_processor(st: &State) -> bool {
+    smooth_core::heat::warmest(&st.heat, Sensor::Processor).is_none()
+}
+/// Below the rings: the other disks, and what else tells how warm it is. A name, words, a share, and where a click leads.
+fn more_heat(st: &State) -> Vec<(String, String, f32, Island)> {
+    let disks = st.stats.disks.iter().skip(1).map(|d| volume(st, d)).map(|g| (g.name.clone(), g.both(st), g.says(st).0, Island::Disk));
+    let known = |p: &&smooth_core::heat::Part| p.kind == Sensor::Board || p.kind == Sensor::Disk && !st.stats.disks.iter().any(|d| p.letters.contains(&d.letter));
+    let rest = st.heat.iter().filter(known).map(|p| (part_name(p), degrees(st, p.celsius), p.load(), Island::Temperature));
+    disks.chain(rest).collect()
+}
 /// The name above the apps of a folder.
 const NAME: f32 = 44.0;
 
@@ -233,21 +249,38 @@ pub fn draw(ui: &mut Ui, w: &What) {
         }
         Island::Rings => {
             title(ui, &mut a, tr("PC in rings"), "");
-            a.cut_top(4.0);
+            let mut top = a.cut_top(CHOICE).inset(0.0, 6.0);
+            let now = st.cfg.bar.rings;
+            let to = |r: Gauges| Act::Set(Rc::new(move |c| c.bar.rings = r));
+            let two = [(tr("Usage"), Gauges::Load), (tr("Temperature"), Gauges::Heat)].map(|(n, r)| (n.to_string(), now == r, to(r)));
+            ui.segments(top.cut_right(210.0), &two);
+            ui.text(tr("On the bar"), top, 12.5, 400, c.dim);
+            let note = no_processor(st).then(|| a.cut_bottom(NOTE));
             for two in gauges(st).chunks(2) {
                 for (g, r) in two.iter().zip(a.cut_top(RING).columns(2, 8.0)) {
                     let r = r.inset(0.0, 4.0);
                     ui.card(r);
-                    let v = g.load.unwrap_or(0.0);
+                    let v = g.says(st).0;
                     let (x, y) = (r.cx(), r.y + 38.0);
                     ui.p.ring(x, y, 25.0, 5.0, v, load_color(&c, v), c.track);
                     gauge_icon(ui.p, rect(x - 12.0, y - 12.0, 24.0, 24.0), 18.0, g.island, c.text);
-                    ui.center(&g.load.map_or("–".into(), percent), rect(r.x, r.y + 70.0, r.w, 20.0), 14.0, 600, c.text);
+                    ui.center(&g.both(st), rect(r.x, r.y + 70.0, r.w, 20.0), 14.0, 600, c.text);
                     ui.center(&g.name, rect(r.x + 6.0, r.y + 90.0, r.w - 12.0, 16.0), 11.0, 400, c.dim);
                     if g.island != Island::Rings {
                         ui.spot(r, &g.name, 14.0, Act::Open(What::Widget(g.island)));
                     }
                 }
+            }
+            for (name, words, v, island) in more_heat(st) {
+                if a.h < GAUGE {
+                    break;
+                }
+                let r = a.cut_top(GAUGE);
+                line(ui, r, &name, &words, v, load_color(&c, v));
+                ui.spot(r.inset(0.0, 4.0), &name, 14.0, Act::Open(What::Widget(island)));
+            }
+            if let Some(n) = note {
+                ui.para(tr(DRIVER), rect(n.x, n.y + 10.0, n.w, n.h - 10.0), 11.5, c.faint);
             }
         }
         Island::Temperature => {
@@ -255,12 +288,14 @@ pub fn draw(ui: &mut Ui, w: &What) {
             a.cut_top(4.0);
             let note = a.cut_bottom(NOTE);
             for p in &st.heat {
-                line(ui, a.cut_top(GAUGE), part_name(p), &degrees(st, p.celsius), p.load(), load_color(&c, p.load()));
+                line(ui, a.cut_top(GAUGE), &part_name(p), &degrees(st, p.celsius), p.load(), load_color(&c, p.load()));
             }
             if st.heat.is_empty() {
                 ui.empty(a, g::INFO, tr("No temperature to show"), tr("This PC does not tell programs any"));
             }
-            ui.para(tr("The processor is missing because reading it takes a driver, and KJH Clean installs none."), rect(note.x, note.y + 10.0, note.w, note.h - 10.0), 11.5, c.faint);
+            if no_processor(st) {
+                ui.para(tr(DRIVER), rect(note.x, note.y + 10.0, note.w, note.h - 10.0), 11.5, c.faint);
+            }
         }
         Island::Devices => {
             title(ui, &mut a, tr("Device batteries"), "");
@@ -282,7 +317,7 @@ pub fn draw(ui: &mut Ui, w: &What) {
                 ui.empty(a, g::BLUETOOTH, tr("No battery to show"), tr("Connect a Bluetooth device"));
             }
             ui.para(
-                tr("Shows Bluetooth, Xbox, Logitech and HyperX devices, and any other that follows the USB standard. The rest only tell the program of their maker."),
+                tr("Shows Bluetooth, Xbox, Logitech, HyperX and MCHOSE devices, and any other that follows the USB standard. The rest only tell the program of their maker."),
                 rect(note.x, note.y + 10.0, note.w, note.h - 10.0),
                 11.5,
                 c.faint,
@@ -533,7 +568,7 @@ fn line(ui: &mut Ui, r: Rect, name: &str, value: &str, v: f32, col: Color) {
     ui.card(r);
     let mut q = r.inset(14.0, 9.0);
     let mut t = q.cut_top(20.0);
-    ui.right(value, t.cut_right(56.0), 13.5, 600, c.text);
+    ui.right(value, t.cut_right(92.0), 13.5, 600, c.text);
     ui.text(name, t, 13.0, 400, c.text);
     let b = rect(q.x, q.bottom() - 7.0, q.w, 6.0);
     ui.p.fill(b, 3.0, c.track);

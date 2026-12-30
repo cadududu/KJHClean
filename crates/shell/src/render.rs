@@ -250,9 +250,13 @@ fn pick(st: &mut State, name: &str) -> Option<Vec<What>> {
             st.code = None;
             return Some(vec![]);
         }
-        "bar-rings" => {
+        "bar-rings" | "bar-heat" => {
             use Island::*;
-            st.cfg.bar.order = vec![Rings, Pill, Apps, Status];
+            if name == "bar-heat" {
+                st.cfg.bar.rings = smooth_core::config::Gauges::Heat;
+                st.heat.push(smooth_core::heat::Part::new(Sensor::Processor, "", 47.0).unwrap());
+            }
+            st.cfg.bar.order = vec![Rings, Temperature, Pill, Apps, Status];
             st.code = None;
             return Some(vec![]);
         }
@@ -894,7 +898,7 @@ fn demo(dark: bool, wall: Option<&str>, accent: Option<Color>) -> State {
         .map(|p| os::stats::Process { exe: format!(r"C:\Windows\{}.exe", p.0), cpu: p.1, memory: p.2 << 20 })
         .collect();
     let part = |k, n: &str, t| smooth_core::heat::Part::new(k, n, t).unwrap();
-    st.heat = vec![part(Sensor::Graphics, "Radeon RX 7800 XT", 58.0), part(Sensor::Disk, "SSD NVMe 1 TB", 63.0), part(Sensor::Board, "", 41.0)];
+    st.heat = vec![part(Sensor::Graphics, "Radeon RX 7800 XT", 58.0), smooth_core::heat::Part { letters: vec!['C'], ..part(Sensor::Disk, "SSD NVMe 1 TB", 63.0) }, part(Sensor::Board, "", 41.0)];
     let gadget = |n: &str, kind, charge| Gadget { name: n.into(), kind, charge, plugged: false };
     st.gadgets = vec![
         gadget("Fones de ouvido", gadgets::Kind::Headphones, Charge::Percent(70)),
