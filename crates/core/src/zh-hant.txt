@@ -890,4 +890,4 @@ The file could not be written = 無法寫入檔案
 This is not a safe of KJH Clean = 這不是 KJH Clean 的保險箱
 Usage = 使用率
 Show what is playing = 顯示正在播放的內容
-Music leaves out videos in the browser, such as Netflix and YouTube = 「音樂」不包括瀏覽器中的影片，例如 Netflix 和 YouTube
+Music leaves out videos = 「音樂」不含影片

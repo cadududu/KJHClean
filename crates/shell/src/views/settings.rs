@@ -1172,7 +1172,7 @@ fn rows(l: &mut List, p: Page, part: Facet) {
             l.section(tr("Music"));
             l.pick(
                 tr("Show what is playing"),
-                tr("Music leaves out videos in the browser, such as Netflix and YouTube"),
+                tr("Music leaves out videos"),
                 picks!(cfg.home.playing, home.playing; tr("Music") => Players::Music, "Spotify" => Players::Spotify, tr("All") => Players::All),
             );
             l.dances();

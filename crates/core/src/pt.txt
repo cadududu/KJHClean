@@ -890,4 +890,4 @@ The file could not be written = Não foi possível gravar o arquivo
 This is not a safe of KJH Clean = Este não é um cofre do KJH Clean
 Usage = Uso
 Show what is playing = Mostrar o que está tocando
-Music leaves out videos in the browser, such as Netflix and YouTube = Música deixa de fora os vídeos do navegador, como Netflix e YouTube
+Music leaves out videos = Música não inclui vídeos

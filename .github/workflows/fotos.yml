@@ -21,7 +21,7 @@ jobs:
       - run: |
           New-Item fotos -ItemType Directory -Force | Out-Null
           $e = 'target\fast\kjh-clean.exe'
-          & $e --render settings-home fotos\ajustes.png find=tocando lang=pt-BR scale=2 | Out-Host
+          & $e --render settings-find fotos\ajustes.png find=tocando lang=pt-BR scale=2 | Out-Host
           exit 0
       - run: ./.github/provisorio.ps1 target\fast\kjh-clean.exe
       - if: always()
