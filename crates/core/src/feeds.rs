@@ -49,6 +49,14 @@ pub fn sky(code: i64) -> Sky {
     }
 }
 
+impl Sky {
+    fn wet(self) -> bool {
+        matches!(self, Sky::Rain | Sky::Snow | Sky::Storm)
+    }
+}
+/// A chance of rain below this is not shown, and a picture of rain would contradict that.
+pub const CHANCE: f32 = 10.0;
+
 #[derive(Clone, Debug, PartialEq)]
 pub struct Weather {
     pub temp: f32,
@@ -70,7 +78,19 @@ pub fn weather(json: &str) -> Option<Weather> {
     let now = c["time"].as_str()?;
     let h = &v["hourly"];
     let ahead = || h["time"].as_array().into_iter().flatten().enumerate().filter(|(_, t)| t.as_str().is_some_and(|t| t >= now.get(..13).unwrap_or(now)));
-    let rain = |day: &str| ahead().filter(|(_, t)| t.as_str().is_some_and(|t| t.starts_with(day))).map(|(i, _)| f(&h["precipitation_probability"][i])).fold(0.0, f32::max);
+    let of = |day: &str| ahead().filter(|(_, t)| t.as_str().is_some_and(|t| t.starts_with(day))).map(|(i, _)| i).collect::<Vec<_>>();
+    // Nothing at all if nobody knows, which is not the same as no rain.
+    let chance = |hours: &[usize]| hours.iter().filter_map(|i| h["precipitation_probability"][*i].as_f64()).map(|p| p as f32).reduce(f32::max);
+    // The forecast calls a day, or this moment, after the worst there might be, even if it is one drop in a hundred.
+    // Then what most of its hours look like is nearer to the truth.
+    let likely = |said: Sky, hours: &[usize]| {
+        if !said.wet() || chance(hours).is_none_or(|p| p >= CHANCE) {
+            return said;
+        }
+        let dry: Vec<Sky> = hours.iter().filter_map(|i| Some(sky(h["weather_code"][*i].as_i64()?))).filter(|s| !s.wet()).collect();
+        let count = |s: Sky| dry.iter().filter(|d| **d == s).count();
+        [Sky::Clear, Sky::Partly, Sky::Cloudy, Sky::Fog].into_iter().filter(|s| count(*s) > 0).max_by_key(|s| count(*s)).unwrap_or(said)
+    };
     h["time"].as_array()?;
     let hours = ahead()
         .take(24)
@@ -81,17 +101,75 @@ pub fn weather(json: &str) -> Option<Weather> {
         .as_array()?
         .iter()
         .enumerate()
-        .filter_map(|(i, t)| Some((Date::parse(t.as_str()?)?, f(&d["temperature_2m_min"][i]), f(&d["temperature_2m_max"][i]), sky(d["weather_code"][i].as_i64()?), rain(t.as_str()?))))
+        .filter_map(|(i, t)| {
+            let (date, hours) = (Date::parse(t.as_str()?)?, of(t.as_str()?));
+            let sky = likely(sky(d["weather_code"][i].as_i64()?), &hours);
+            Some((date, f(&d["temperature_2m_min"][i]), f(&d["temperature_2m_max"][i]), sky, chance(&hours).unwrap_or(0.0)))
+        })
         .collect();
     Some(Weather {
         temp: f(&c["temperature_2m"]),
         feels: f(&c["apparent_temperature"]),
         wind: f(&c["wind_speed_10m"]),
         humidity: f(&c["relative_humidity_2m"]),
-        sky: sky(c["weather_code"].as_i64()?),
+        sky: likely(sky(c["weather_code"].as_i64()?), &ahead().map(|(i, _)| i).take(1).collect::<Vec<_>>()),
         day: c["is_day"].as_i64() != Some(0),
         hours,
         days,
+    })
+}
+
+/// The corners of a box around a town, south-west and north-east, for `observed`. It is rounded to about ten kilometres,
+/// so that nobody learns more than the area.
+pub fn around(lat: f64, lon: f64) -> [f64; 4] {
+    let tenth = |v: f64| (v * 10.0).round() / 10.0;
+    let wide = tenth(0.4 / lat.to_radians().cos().max(0.1));
+    let (y, x) = (tenth(lat), tenth(lon));
+    [(y - 0.4).max(-90.0), (x - wide).max(-180.0), (y + 0.4).min(90.0), (x + wide).min(180.0)]
+}
+/// What somebody at an airport nearby really sees in the sky, out of the reports in `json`. A forecast can only guess.
+/// `now` is in seconds since 1970, in UTC.
+pub fn observed(json: &str, lat: f64, lon: f64, now: i64) -> Option<Sky> {
+    /// Kilometres. Farther away it is other weather.
+    const NEAR: f64 = 30.0;
+    /// They come once an hour, and some minutes late.
+    const OLD: i64 = 90 * 60;
+    let v: Value = serde_json::from_str(json).ok()?;
+    let reports = v.as_array()?.iter().filter_map(|r| {
+        let (y, x, at) = (r["lat"].as_f64()?, r["lon"].as_f64()?, r["obsTime"].as_i64()?);
+        let far = ((y - lat) * 111.2).hypot((x - lon) * 111.2 * lat.to_radians().cos());
+        let fresh = (-600..=OLD).contains(&now.checked_sub(at)?);
+        (far <= NEAR && fresh).then_some((far, at, seen(r)?))
+    });
+    // The nearest one, and the latest of its reports.
+    reports.min_by(|a, b| a.0.total_cmp(&b.0).then(b.1.cmp(&a.1))).map(|r| r.2)
+}
+fn seen(report: &Value) -> Option<Sky> {
+    let mut wet = None;
+    for w in report["wxString"].as_str().unwrap_or("").split_whitespace() {
+        // Not here, only in sight.
+        if w.starts_with("VC") {
+            continue;
+        }
+        let has = |k: &[&str]| k.iter().any(|k| w.contains(k));
+        let s = match w {
+            _ if has(&["TS"]) => Sky::Storm,
+            _ if has(&["SN", "SG", "PL", "IC"]) => Sky::Snow,
+            _ if has(&["RA", "DZ", "SH", "GR", "GS", "UP"]) => Sky::Rain,
+            // Not mere patches of it.
+            _ if has(&["FG"]) && !has(&["MI", "BC", "PR"]) => Sky::Fog,
+            _ => continue,
+        };
+        let rank = |s: Sky| [Sky::Fog, Sky::Rain, Sky::Snow, Sky::Storm].iter().position(|x| *x == s);
+        if wet.is_none_or(|x| rank(s) > rank(x)) {
+            wet = Some(s);
+        }
+    }
+    wet.or_else(|| match report["cover"].as_str()? {
+        "CAVOK" | "CLR" | "SKC" | "NCD" | "NSC" | "FEW" => Some(Sky::Clear),
+        "SCT" => Some(Sky::Partly),
+        "BKN" | "OVC" | "OVX" => Some(Sky::Cloudy),
+        _ => None,
     })
 }
 
@@ -158,6 +236,58 @@ mod tests {
         // The rain of this morning is over, and nothing is known of the last day.
         assert_eq!(w.days.iter().map(|d| d.4).collect::<Vec<_>>(), [30.0, 70.0, 0.0]);
         assert!(weather("{}").is_none());
+    }
+    /// São Paulo, 30 December 2026, 15:48: 36 degrees, not a cloud, and the forecast said it was raining.
+    #[test]
+    fn no_rain_that_nobody_expects() {
+        let say = |chance: &str| {
+            weather(&format!(
+                r#"{{"current":{{"time":"2026-12-30T15:45","weather_code":80,"is_day":1}},
+              "hourly":{{"time":["2026-12-30T14:00","2026-12-30T15:00","2026-12-30T16:00","2026-12-30T17:00"],"weather_code":[61,2,0,2],"precipitation_probability":{chance}}},
+              "daily":{{"time":["2026-12-30"],"weather_code":[80]}}}}"#
+            ))
+            .unwrap()
+        };
+        let w = say("[60,3,4,5]");
+        assert_eq!((w.sky, w.days[0].3), (Sky::Partly, Sky::Partly));
+        // Where rain is likely, or nobody says how likely, it stays.
+        for chance in ["[0,40,40,40]", "[null,null,null,null]", "[]"] {
+            let w = say(chance);
+            assert_eq!((w.sky, w.days[0].3), (Sky::Rain, Sky::Rain), "{chance}");
+        }
+    }
+    #[test]
+    fn sees_what_the_airport_sees() {
+        let now = 1_798_656_480;
+        let report = |lat: f64, ago: i64, wx: &str, cover: &str| format!(r#"{{"lat":{lat},"lon":-46.638,"obsTime":{},"wxString":"{wx}","cover":"{cover}"}}"#, now - ago);
+        let see = |r: &[String]| observed(&format!("[{}]", r.join(",")), -23.548, -46.636, now);
+        let one = |wx: &str, cover: &str| see(&[report(-23.509, 2880, wx, cover)]);
+        for (wx, cover, want) in [
+            ("", "FEW", Some(Sky::Clear)),
+            ("", "CAVOK", Some(Sky::Clear)),
+            ("HZ", "SCT", Some(Sky::Partly)),
+            ("BR", "OVC", Some(Sky::Cloudy)),
+            ("-RA BR", "BKN", Some(Sky::Rain)),
+            ("+TSRA", "BKN", Some(Sky::Storm)),
+            ("RA TS", "BKN", Some(Sky::Storm)),
+            ("-SN", "OVC", Some(Sky::Snow)),
+            ("FG", "OVX", Some(Sky::Fog)),
+            ("BCFG", "FEW", Some(Sky::Clear)),
+            ("VCTS VCSH", "SCT", Some(Sky::Partly)),
+            ("", "?", None),
+        ] {
+            assert_eq!(one(wx, cover), want, "{wx} {cover}");
+        }
+        // The nearest, then the latest; nothing old and nothing far away.
+        assert_eq!(see(&[report(-23.627, 60, "RA", "BKN"), report(-23.509, 3600, "RA", "BKN"), report(-23.509, 60, "", "FEW")]), Some(Sky::Clear));
+        assert_eq!(see(&[report(-23.509, 6000, "RA", "BKN"), report(-23.95, 60, "RA", "BKN")]), None);
+        assert_eq!((observed("", 0.0, 0.0, now), observed("{}", 0.0, 0.0, now)), (None, None));
+    }
+    #[test]
+    fn asks_only_for_the_area() {
+        let near = |a: [f64; 4], b: [f64; 4]| a.iter().zip(b).all(|(a, b)| (a - b).abs() < 1e-9);
+        assert!(near(around(-23.548, -46.636), [-23.9, -47.0, -23.1, -46.2]));
+        assert!(near(around(89.99, 179.99), [89.6, 176.0, 90.0, 180.0]));
     }
     #[test]
     fn reads_contributions() {
