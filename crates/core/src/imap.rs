@@ -1,5 +1,6 @@
 //! Just enough IMAP (RFC 3501) to hear of new messages. The box is opened with EXAMINE, for looking only, and messages
 //! are fetched with PEEK: nothing is ever changed, moved, sent, or marked as read.
+use crate::mail::Letter;
 use std::time::Duration;
 
 /// Bytes to and from the server, already encrypted.
@@ -27,6 +28,8 @@ const PIECE: usize = 2 * crate::mail::MOST;
 const BUSY: [&str; 5] = ["[UNAVAILABLE]", "[INUSE]", "[LIMIT]", "simultaneous connections", "bandwidth limits"];
 /// Messages looked at in one go, the newest ones.
 const FEW: u32 = 10;
+/// Lines of the inbox that are shown.
+pub const SHOWN: u32 = 50;
 
 /// A line, with the longer pieces that belong to it.
 #[derive(Default)]
@@ -47,11 +50,13 @@ pub struct Session<W: Wire> {
     got: Vec<u8>,
     count: u32,
     idles: bool,
+    /// Messages in the box.
+    total: u32,
 }
 
 impl<W: Wire> Session<W> {
     pub fn open(wire: W) -> Result<Self, Trouble> {
-        let mut s = Session { wire, got: vec![], count: 0, idles: false };
+        let mut s = Session { wire, got: vec![], count: 0, idles: false, total: 0 };
         let hello = s.reply(SOON)?.ok_or(Lost)?;
         if hello.line.starts_with("* OK") {
             Ok(s)
@@ -109,8 +114,25 @@ impl<W: Wire> Session<W> {
         place.next = last.saturating_add(1);
         Ok(out)
     }
+    /// The newest messages, only who wrote, about what, when, and whether it was read. The newest one first.
+    pub fn list(&mut self) -> Result<Vec<Letter>, Trouble> {
+        let mut out = vec![];
+        if self.total == 0 {
+            return Ok(out);
+        }
+        let from = self.total.saturating_sub(SHOWN - 1).max(1);
+        self.ask(&format!("FETCH {from}:* (UID FLAGS INTERNALDATE X-GM-THRID BODY.PEEK[HEADER.FIELDS (FROM SUBJECT)]<0.4096>)"), Lost, |r| {
+            if let Some(l) = r.pieces.first().and_then(|p| Letter::new(&r.line, p)).filter(|_| out.len() < 2 * SHOWN as usize) {
+                out.push(l);
+            }
+        })?;
+        out.sort_by_key(|l| std::cmp::Reverse((l.at, l.id)));
+        out.truncate(SHOWN as usize);
+        Ok(out)
+    }
     /// Until something happens in the box, or that long. Servers that cannot tell are asked again after `else_after`.
-    pub fn wait(&mut self, most: Duration, else_after: Duration) -> Result<(), Trouble> {
+    /// With `all`, messages that are read or deleted elsewhere count as well.
+    pub fn wait(&mut self, most: Duration, else_after: Duration, all: bool) -> Result<(), Trouble> {
         if !self.idles {
             // Nothing may come now but a goodbye.
             return match self.reply(else_after)? {
@@ -130,7 +152,7 @@ impl<W: Wire> Session<W> {
             if r.line.starts_with("* BYE") || !r.line.starts_with("* ") {
                 return Err(Lost);
             }
-            if r.line.ends_with(" EXISTS") {
+            if r.line.ends_with(" EXISTS") || all && (r.line.contains(" FETCH ") || r.line.ends_with(" EXPUNGE")) {
                 break;
             }
         }
@@ -163,6 +185,17 @@ impl<W: Wire> Session<W> {
         }
         Err(Lost)
     }
+    /// The server says by itself how many messages there are.
+    fn count_box(&mut self, line: &str) {
+        let mut w = line.split(' ');
+        if let (Some("*"), Some(Ok(n)), Some(what), None) = (w.next(), w.next().map(str::parse::<u32>), w.next(), w.next()) {
+            match what {
+                "EXISTS" => self.total = n,
+                "EXPUNGE" => self.total = self.total.saturating_sub(1),
+                _ => {}
+            }
+        }
+    }
     fn more(&mut self, wait: Duration) -> Result<bool, Trouble> {
         let b = self.wire.receive(wait).map_err(|_| Lost)?;
         Ok(b.map(|b| self.got.extend(b)).is_some())
@@ -189,7 +222,10 @@ impl<W: Wire> Session<W> {
                 return Err(Lost);
             }
             // `{123}` at the end: so many bytes follow, and then the line goes on.
-            let Some(n) = r.line.strip_suffix('}').and_then(|l| l.rsplit_once('{')).and_then(|l| l.1.parse::<usize>().ok()) else { return Ok(Some(r)) };
+            let Some(n) = r.line.strip_suffix('}').and_then(|l| l.rsplit_once('{')).and_then(|l| l.1.parse::<usize>().ok()) else {
+                self.count_box(&r.line);
+                return Ok(Some(r));
+            };
             if n > PIECE || r.pieces.len() > 8 {
                 return Err(Lost);
             }
@@ -248,8 +284,8 @@ mod tests {
         s.login("a@b", &["p", "w"].join("\"")).unwrap();
         let mut p = s.look().unwrap();
         assert_eq!(p, Place { validity: 7, next: 42 });
-        s.wait(SOON, SOON).unwrap();
-        s.wait(SOON, SOON).unwrap();
+        s.wait(SOON, SOON, false).unwrap();
+        s.wait(SOON, SOON, false).unwrap();
         assert_eq!(s.fresh(&mut p).unwrap(), [b"Subject: a\r\n\r\n"]);
         assert_eq!(p.next, 43);
         let said = said.borrow();
@@ -258,6 +294,26 @@ mod tests {
         for bad in ["SELECT", "STORE", "EXPUNGE", "COPY", "MOVE", "APPEND", "DELETE"] {
             assert!(!said.contains(bad), "{bad}");
         }
+    }
+    #[test]
+    fn lists_the_newest() {
+        let line = |n: u32, flags: &str, day: u8| {
+            format!("* {n} FETCH (X-GM-THRID 9 UID {} FLAGS ({flags}) INTERNALDATE \" {day}-Dec-2026 10:00:00 +0000\" BODY[HEADER.FIELDS (FROM SUBJECT)]<0> {{20}}\nFrom: a\nSubject:b\n)\n", n + 100)
+        };
+        let (w, said) = fake(&[
+            HI,
+            "* 80 EXISTS\n* OK [UIDNEXT 181] next\nk1 OK\n",
+            "+ idling\n* 80 EXPUNGE\n",
+            "k2 OK\n",
+            &format!("{}{}* 3 FETCH (FLAGS (\\Seen))\nk3 OK\n", line(78, "\\Seen", 8), line(79, "", 9)),
+        ]);
+        let mut s = Session::open(w).ok().unwrap();
+        s.idles = true;
+        s.look().unwrap();
+        s.wait(SOON, SOON, true).unwrap();
+        let l = s.list().unwrap();
+        assert_eq!(l.iter().map(|l| (l.id, l.seen, l.subject.as_str())).collect::<Vec<_>>(), [(179, false, "b"), (178, true, "b")]);
+        assert!(said.borrow().contains("k3 FETCH 30:* (UID FLAGS "));
     }
     #[test]
     fn a_refusal_is_not_a_lost_connection() {

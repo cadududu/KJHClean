@@ -436,7 +436,8 @@ impl App {
             Act::MailRemove(address) => {
                 self.to.mail.remove(&address);
                 self.st.mail.retain(|m| m.0 != address);
-                self.dirty |= topic::VIEW;
+                self.st.letters.retain(|m| m.0 != address);
+                self.dirty |= topic::VIEW | topic::MAIL;
             }
             Act::Wifi(on) => {
                 self.st.net.wifi = Some(on);
@@ -775,8 +776,13 @@ impl App {
                 self.st.drafts.remove(&Field::MailAddress);
                 self.set_field(None);
                 self.st.mail.retain(|m| !m.0.eq_ignore_ascii_case(&address));
+                self.st.letters.retain(|m| !m.0.eq_ignore_ascii_case(&address));
                 self.to.mail.add(&address, password);
-                self.dirty |= topic::VIEW;
+                // Who connects an account wants to see it.
+                if !self.st.cfg.bar.has(smooth_core::config::Island::Mail) {
+                    self.set(|c| c.bar.order.push(smooth_core::config::Island::Mail));
+                }
+                self.dirty |= topic::VIEW | topic::MAIL;
             }
             Field::Town => {
                 if let Some(t) = self.st.towns.first().cloned() {

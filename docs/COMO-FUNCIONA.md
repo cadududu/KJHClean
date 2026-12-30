@@ -133,6 +133,8 @@ dois são testados sem rede. `platform/mail.rs` abre a conexão pelo `StreamSock
 - Entre uma mensagem e outra a conexão dorme em `IDLE`. Ela é refeita a cada nove minutos, para notar uma conexão que morreu com o PC suspenso.
 - Da mensagem só saem o remetente e o código. O resto nunca deixa a thread.
 - Se o servidor recusa a senha, o programa para de tentar. Insistir bloquearia a conta.
+- Com a ilha *E-mail* na barra, `Session::list` pede só o remetente, o assunto, a hora e as marcas das 50 mensagens mais novas, e de novo quando algo muda na caixa.
+  Sem ela, essa lista não é pedida. Ligar a ilha acorda a conexão que dorme em `IDLE`.
 - A senha só vai para o Gerenciador de Credenciais (`KJH Clean/mail/…`) depois que o servidor a aceita. Com `--try`, nunca vai.
 
 ## Barra do Windows

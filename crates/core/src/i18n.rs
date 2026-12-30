@@ -203,7 +203,7 @@ mod tests {
     fn only_russian_has_two_plurals() {
         for (n, s) in ALL.iter().enumerate() {
             for (en, own) in table(n) {
-                let two = ["tasks", "windows", "agents are waiting for you", "agents working", "items", "characters", "days", "accounts with limits", "resets to use"].contains(en);
+                let two = ["tasks", "windows", "agents are waiting for you", "agents working", "items", "characters", "days", "accounts with limits", "resets to use", "unread messages"].contains(en);
                 assert_eq!(own.matches('|').count(), (two && s.locale == "ru-RU") as usize, "{own}");
             }
         }

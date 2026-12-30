@@ -11,6 +11,7 @@ use smooth_core::gadgets::{Charge, Gadget, Kind};
 use smooth_core::i18n::tr;
 use smooth_core::ics::Event;
 use smooth_core::lyrics::Lyrics;
+use smooth_core::mail::Letter;
 use smooth_core::stash::{Sort, Stash};
 use smooth_core::store::{OwnEvent, ScreenTime, Todo};
 use smooth_core::tasks::Task;
@@ -513,6 +514,8 @@ pub struct State {
     pub code: Option<Code>,
     /// The e-mail accounts whose codes are offered.
     pub mail: Vec<(String, os::mail::State)>,
+    /// The newest messages in the inbox of each, while the bar or a panel shows them.
+    pub letters: Vec<(String, Vec<Letter>)>,
     pub shot: Option<Shot>,
     pub volume_until: Option<Instant>,
     /// The app whose volume the pill shows; `None`: that of everything.
@@ -637,6 +640,7 @@ impl State {
             toast: None,
             code: None,
             mail: vec![],
+            letters: vec![],
             shot: None,
             volume_until: None,
             volume_app: None,
@@ -812,6 +816,17 @@ impl State {
     pub fn joined(&self, w: f32) -> bool {
         let h = &self.cfg.home;
         (h.stash || h.todo || h.notifications || h.calendar) && w >= crate::views::quick::BOTH + 24.0
+    }
+    /// The inboxes of all accounts together, the newest message first.
+    pub fn inbox(&self) -> Vec<(&str, &Letter)> {
+        let mut v: Vec<_> = self.letters.iter().flat_map(|(a, l)| l.iter().map(move |l| (a.as_str(), l))).collect();
+        v.sort_by_key(|x| std::cmp::Reverse(x.1.at));
+        v.truncate(smooth_core::imap::SHOWN as usize);
+        v
+    }
+    /// How many of them are not read yet.
+    pub fn unread_mail(&self) -> usize {
+        self.inbox().iter().filter(|x| !x.1.seen).count()
     }
     pub fn presenting(&self) -> bool {
         self.cfg.alerts.presenting

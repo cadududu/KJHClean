@@ -437,7 +437,7 @@ mod tests {
         st.typing = Some(smooth_platform::typing::Typing { short: "PT".into(), name: String::new() });
         st.call = Some(smooth_platform::voice::Call { exe: r"C:\D\Discord.exe".into(), since: 0, mic_off: false, sound_off: false });
         // These have nothing to leave out while there is nothing to say.
-        let bare = [Island::Downloads, Island::Battery, Island::Custom, Island::Weather, Island::Ai, Island::ScreenTime];
+        let bare = [Island::Downloads, Island::Mail, Island::Battery, Island::Custom, Island::Weather, Island::Ai, Island::ScreenTime];
         for i in Island::ALL.iter().filter(|i| i.steps() > 0 && !bare.contains(i)) {
             let mut was = f32::MAX;
             for n in 0..=i.steps() {

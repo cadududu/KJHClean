@@ -61,6 +61,7 @@ pub mod topic {
     pub const KEYS: u32 = 1 << 24;
     pub const CALL: u32 = 1 << 25;
     pub const DOWNLOADS: u32 = 1 << 26;
+    pub const MAIL: u32 = 1 << 27;
     pub const ALL: u32 = u32::MAX;
 }
 
@@ -115,6 +116,8 @@ pub fn topics(w: &What) -> u32 {
         What::Island(I::Weather) => WEATHER | VIEW,
         What::Island(I::Downloads) => DOWNLOADS,
         What::Widget(I::Downloads) => DOWNLOADS | ICONS,
+        What::Island(I::Mail) => MAIL,
+        What::Widget(I::Mail) => MAIL | CLOCK | VIEW,
         What::Island(I::Custom) | What::Widget(I::Custom) => VIEW,
         What::Widget(_) => VIEW,
         What::Home => SECONDS | MEDIA | TIMER | NOTES | ICONS | AGENDA | CLOCK | LISTS | EDIT | VIEW,

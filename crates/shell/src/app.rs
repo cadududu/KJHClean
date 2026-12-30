@@ -592,6 +592,12 @@ impl App {
             self.cancel(Tick::Stats);
         }
         self.watch_downloads();
+        // Without it on show, only new messages are looked at, for their codes.
+        let mail = widget == Some(Island::Mail) || self.st.cfg.bar.has(Island::Mail);
+        self.to.mail.list(mail);
+        if !mail {
+            self.st.letters.clear();
+        }
         for (i, t) in [(Island::Temperature, Tick::Heat), (Island::Devices, Tick::Gadgets)] {
             if widget != Some(i) && !(bar && self.st.cfg.bar.has(i)) {
                 self.cancel(t);
@@ -2252,10 +2258,20 @@ impl App {
                 Some(m) => m.1 = now,
                 None => self.st.mail.push((who, now)),
             },
+            mail::Event::Letters(who, all) => {
+                if self.to.mail.has(&who) && self.to.mail.listing() {
+                    self.dirty |= topic::MAIL;
+                    match self.st.letters.iter_mut().find(|l| l.0 == who) {
+                        Some(l) => l.1 = all,
+                        None => self.st.letters.push((who, all)),
+                    }
+                }
+                return;
+            }
             mail::Event::Code { from, code } if self.st.cfg.alerts.codes => self.offer_code(code, from),
             mail::Event::Code { .. } => {}
         }
-        self.dirty |= topic::VIEW;
+        self.dirty |= topic::VIEW | topic::MAIL;
     }
     /// A message of our own.
     fn install_update(&mut self, v: &str, file: &std::path::PathBuf) {

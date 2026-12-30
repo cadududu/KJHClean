@@ -17,6 +17,7 @@ use smooth_core::gadgets::{self, Charge, Gadget};
 use smooth_core::heat::Sensor;
 use smooth_core::ics::Event;
 use smooth_core::keys::{Combo, Shortcut, Trouble, ALT, CTRL};
+use smooth_core::mail::Letter;
 use smooth_core::removal::{Entry, Remove};
 use smooth_core::stash::{Picture, Sort, StashKind};
 use smooth_core::store::{OwnEvent, Todo};
@@ -128,6 +129,7 @@ pub fn run(args: &[String]) -> Result<()> {
         st.more = has("more");
         if has("mail") {
             st.mail = vec![("ana@gmail.com".into(), os::mail::State::Connected)];
+            st.letters = vec![("ana@gmail.com".into(), letters())];
         }
         st.cfg.alerts.presenting = has("present");
         st.cfg.home.dance = match val("dance") {
@@ -156,6 +158,22 @@ pub fn run(args: &[String]) -> Result<()> {
     }
 }
 
+/// An inbox that nobody has.
+fn letters() -> Vec<Letter> {
+    let all = [
+        ("Léo Martins", "Fotos da viagem de domingo", 6, false),
+        ("Biblioteca Central", "Seu livro está pronto para retirada", 48, false),
+        ("Marina Alves", "Re: almoço na sexta?", 190, true),
+        ("Loja do Bairro", "Seu pedido saiu para entrega e chega ainda hoje, até as 18 horas, no endereço que você escolheu", 1600, false),
+        ("Escola de Música", "Horários de janeiro", 3100, true),
+        ("Pedro", "", 4700, true),
+        ("Clube de Corrida", "Treino de sábado mudou de lugar", 6000, true),
+        ("Ana Souza", "Receita do bolo", 9000, true),
+        ("Condomínio", "Aviso: limpeza da caixa d'água", 12000, true),
+    ];
+    all.into_iter().zip(1..).map(|((from, subject, ago, seen), id)| Letter { id, thread: 1, from: from.into(), subject: subject.into(), at: os::util::now() - ago * 60, seen }).collect()
+}
+
 fn pick(st: &mut State, name: &str) -> Option<Vec<What>> {
     let page = |s: &str| Page::ALL.into_iter().find(|p| format!("{p:?}").to_lowercase() == s);
     let island = |s: &str| Island::ALL.iter().copied().find(|i| format!("{i:?}").to_lowercase() == s);
@@ -175,6 +193,12 @@ fn pick(st: &mut State, name: &str) -> Option<Vec<What>> {
             // There is no picture for this one here.
             st.cfg.bar.order.retain(|i| *i != Island::Wallpaper);
             trayed(st, 4);
+            return Some(vec![]);
+        }
+        "bar-mail" => {
+            use Island::*;
+            st.cfg.bar.order = vec![Mail, Volume, Pill, Apps, Status];
+            st.code = None;
             return Some(vec![]);
         }
         "bar-rings" => {

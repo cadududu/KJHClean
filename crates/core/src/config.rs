@@ -247,6 +247,8 @@ pub enum Island {
     Devices,
     /// Processor, graphics card, memory and disk, side by side as rings.
     Rings,
+    /// The newest messages of the inbox.
+    Mail,
 }
 
 impl Island {
@@ -279,6 +281,7 @@ impl Island {
         Island::Disk,
         Island::Network,
         Island::Downloads,
+        Island::Mail,
         Island::ScreenTime,
         Island::Wallpaper,
         Island::Ai,

@@ -14,6 +14,60 @@ pub struct Mail {
     pub text: String,
 }
 
+/// One line of the inbox: enough to know whether to open it.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Letter {
+    pub id: u32,
+    /// The number of the conversation at Gmail, for its page there.
+    pub thread: u64,
+    pub from: String,
+    pub subject: String,
+    /// When it came, in seconds since 1970, UTC.
+    pub at: i64,
+    pub seen: bool,
+}
+impl Letter {
+    /// From what the server says about a message, and the lines of its head.
+    pub fn new(line: &str, head: &[u8]) -> Option<Letter> {
+        let after = |name: &str| line.split_once(name).map(|x| x.1);
+        let number = |name: &str| after(name)?.split([' ', ')']).next()?.parse::<u64>().ok();
+        let flags = after("FLAGS (")?.split(')').next()?;
+        Some(Letter {
+            id: number(" UID ").or_else(|| number("(UID "))?.try_into().ok()?,
+            thread: number("X-GM-THRID ").unwrap_or(0),
+            from: sender(&words(&header(head, "from").unwrap_or_default())),
+            subject: words(&header(head, "subject").unwrap_or_default()).chars().filter(|c| !c.is_control()).take(200).collect(),
+            at: moment(after("INTERNALDATE \"")?.split('"').next()?)?,
+            seen: flags.split(' ').any(|f| f.eq_ignore_ascii_case("\\Seen")),
+        })
+    }
+    /// Its page at Gmail. The address says which of the accounts in the browser is meant.
+    pub fn page(&self, address: &str) -> String {
+        format!("{}#all/{:x}", inbox(address), self.thread)
+    }
+}
+/// The page of an account at Gmail.
+pub fn inbox(address: &str) -> String {
+    let safe: String = address.bytes().map(|b| if b.is_ascii_alphanumeric() || b".-_@".contains(&b) { (b as char).to_string() } else { format!("%{b:02X}") }).collect();
+    format!("https://mail.google.com/mail/u/?authuser={safe}")
+}
+/// `17-Jul-2026 02:44:25 -0700`
+fn moment(s: &str) -> Option<i64> {
+    let mut p = s.split_whitespace();
+    let (day, time, zone) = (p.next()?, p.next()?, p.next()?);
+    let mut d = day.split('-');
+    let (d, m, y) = (d.next()?.parse::<u8>().ok()?, d.next()?, d.next()?.parse::<i32>().ok()?);
+    let m = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"].iter().position(|n| n.eq_ignore_ascii_case(m))? as u8 + 1;
+    if !(1..=31).contains(&d) || !(1970..=9999).contains(&y) {
+        return None;
+    }
+    let t: Vec<i64> = time.split(':').map_while(|n| n.parse::<u8>().ok()).map(i64::from).collect();
+    let &[h, min, sec] = &t[..] else { return None };
+    let (minus, z) = (zone.starts_with('-'), zone.trim_start_matches(['+', '-']).parse::<u16>().ok()? as i64);
+    let ahead = (z / 100 * 60 + z % 100) * 60;
+    Some(crate::date::Date::new(y, m, d).days() * 86400 + h * 3600 + min * 60 + sec - if minus { -ahead } else { ahead })
+}
+
 /// The server for an address, for those that are known to work.
 pub fn server(address: &str) -> Option<&'static str> {
     let (name, place) = address.rsplit_once('@')?;
@@ -336,6 +390,18 @@ fn alone(l: &str) -> Option<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn a_line_of_the_inbox() {
+        let l = r#"* 12 FETCH (X-GM-THRID 1278455344230334865 UID 42 FLAGS (\Flagged \Seen) INTERNALDATE "17-Jul-2026 02:44:25 -0730" BODY[HEADER.FIELDS (FROM SUBJECT)]<0> {9})"#;
+        let head = b"From: =?UTF-8?Q?L=C3=A9o?= <leo@example.com>\r\nSubject: Fotos\r\n da viagem\r\n\r\n";
+        let m = Letter::new(l, head).unwrap();
+        assert_eq!((m.id, m.from.as_str(), m.subject.as_str(), m.seen, m.at), (42, "Léo", "Fotos da viagem", true, 1784283265));
+        assert_eq!(m.page("a+b@gmail.com"), format!("https://mail.google.com/mail/u/?authuser=a%2Bb@gmail.com#all/{:x}", 1278455344230334865u64));
+        assert!(!Letter::new(&l.replace("\\Seen", ""), head).unwrap().seen);
+        for bad in ["* 12 FETCH (FLAGS (\\Seen))", "* 1 FETCH (UID x FLAGS () INTERNALDATE \"17-Jul-2026 02:44:25 -0730\")", "* 1 FETCH (UID 1 FLAGS () INTERNALDATE \"17-Foo-2026 02:44 é\")", ""] {
+            assert_eq!(Letter::new(bad, head), None, "{bad}");
+        }
+    }
     fn found(raw: &str) -> Option<String> {
         code(&read(raw.replace('\n', "\r\n").as_bytes()))
     }

@@ -691,7 +691,7 @@ impl List<'_, '_, '_> {
             self.ui.p.icon(gl, q, size * 0.42, if gl == g::MAIL { c.on_accent } else { Color::WHITE });
         }
         a.cut_top(8.0);
-        self.ui.center(tr("Login codes from your e-mail"), a.cut_top(26.0), 17.0, 600, c.text);
+        self.ui.center(tr("Your e-mail on the bar"), a.cut_top(26.0), 17.0, 600, c.text);
         self.ui.center(tr("Gmail, with an app password"), a.cut_top(22.0), 12.5, 400, c.dim);
         a.cut_top(12.0);
         self.ui.field(a.cut_top(42.0), Field::MailAddress, tr("Your address"), Some(g::MAIL), 13.5);
@@ -934,6 +934,7 @@ pub fn island_name(i: Island) -> &'static str {
         Island::Disk => tr("Disks"),
         Island::Network => tr("Network"),
         Island::Downloads => tr("Downloads"),
+        Island::Mail => tr("E-mail"),
         Island::Ai => tr("AI limits"),
         Island::Github => "GitHub",
         Island::ScreenTime => tr("Screen time"),
@@ -1402,6 +1403,11 @@ fn rows(l: &mut List, p: Page, part: Facet) {
                 let name = if st.presenting() { "•••@gmail.com" } else { address };
                 l.button(name, how, tr("Remove"), Act::MailRemove(address.clone()));
             }
+            if !st.mail.is_empty() {
+                let on = cfg.bar.order.contains(&Island::Mail);
+                let show = move |c: &mut Config| if on { c.bar.order.retain(|x| *x != Island::Mail) } else { c.bar.order.push(Island::Mail) };
+                l.switch(tr("Show on the bar"), tr("The newest messages of the inbox, and how many are unread"), on, Act::Set(Rc::new(show)));
+            }
             if !cfg.alerts.codes {
                 l.toggle(tr("Offer login codes"), tr("Switched off, so codes from e-mails are not shown either"), false, |c| c.alerts.codes = true);
             }
@@ -1412,6 +1418,7 @@ fn rows(l: &mut List, p: Page, part: Facet) {
             l.button(tr("App passwords"), "myaccount.google.com", tr("Open page"), Act::Url("https://myaccount.google.com/apppasswords".into()));
             l.section(tr("What it does with your e-mail"));
             l.note(tr("It looks at new messages in the inbox to find a login code, and forgets them. It deletes nothing, sends nothing and marks nothing as read. This PC talks to Google directly."));
+            l.note(tr("While it is on the bar, it also shows who wrote and the subject of the 50 newest messages. They stay in memory and are never saved."));
         }
         Page::Privacy => {
             l.section(tr("While others see your screen"));
