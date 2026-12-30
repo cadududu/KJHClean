@@ -529,7 +529,7 @@ pub struct HubCfg {
 }
 impl Default for HubCfg {
     fn default() -> Self {
-        HubCfg { on: false, tiles: [Block::Pinned, Block::Calendar, Block::Music, Block::Todo, Block::Recent].map(Block::usual).into() }
+        HubCfg { on: false, tiles: crate::hub::Model::Usual.tiles() }
     }
 }
 

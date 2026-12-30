@@ -220,6 +220,19 @@ fn pick(st: &mut State, name: &str) -> Option<Vec<What>> {
             What::Home
         }
         "start" => What::Start,
+        "hub-work" | "hub-music" | "hub-everything" | "settings-blocks" => {
+            use smooth_core::hub::Model;
+            st.cfg.hub.on = true;
+            st.places = smooth_platform::util::known_places();
+            let model = match name {
+                "hub-work" => Model::Work,
+                "hub-music" => Model::Music,
+                "hub-everything" => Model::Everything,
+                _ => return Some(vec![What::Settings(Page::Search)]),
+            };
+            st.cfg.hub.tiles = model.tiles();
+            What::Start
+        }
         // Its calendar has something on it, and the player may be silent.
         "hub" | "hub-quiet" | "hub-small" | "hub-drag" | "hub-all" | "hub-more" => {
             st.cfg.hub.on = true;

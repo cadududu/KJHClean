@@ -553,6 +553,38 @@ impl List<'_, '_, '_> {
             self.ui.spot(r, name, 14.0, Act::Set(Rc::new(move |c| c.home.quick = look))).role = Role::Radio(on);
         }
     }
+    /// Blocks for Start that are ready to use, each as a small picture of itself.
+    fn models(&mut self) {
+        use smooth_core::hub::Model;
+        let name = |m| match m {
+            Model::Usual => tr("Usual"),
+            Model::Work => tr("Work"),
+            Model::Music => tr("Music"),
+            Model::Everything => tr("Everything"),
+        };
+        let set = |m: Model| Rc::new(move |c: &mut Config| c.hub.tiles = m.tiles()) as Change;
+        let now = self.ui.st.cfg.hub.tiles.clone();
+        if self.find.is_some() {
+            return self.pick(tr("Ready to use"), "", &Model::ALL.map(|m| (name(m), now == m.tiles(), set(m))));
+        }
+        let line = self.a.cut_top(142.0).inset(0.0, 4.0);
+        if self.dry {
+            return;
+        }
+        let c = self.ui.c;
+        for (m, r) in Model::ALL.into_iter().zip(line.columns(Model::ALL.len(), 8.0)) {
+            let on = now == m.tiles();
+            self.ui.p.fill(r, 14.0, c.card);
+            let mut q = r.inset(8.0, 8.0);
+            let label = q.cut_bottom(24.0);
+            super::hub::preview(self.ui, q, &m.tiles());
+            self.ui.center(name(m), label, 13.0, if on { 600 } else { 400 }, c.text);
+            if on {
+                self.ui.p.stroke(r.inset(1.0, 1.0), 13.0, 2.0, c.accent);
+            }
+            self.ui.spot(r, name(m), 14.0, Act::Set(set(m))).role = Role::Radio(on);
+        }
+    }
     /// What dances to the music, each as a small picture of itself.
     fn dances(&mut self) {
         let title = tr("Drawing of the sound");
@@ -1172,6 +1204,7 @@ fn rows(l: &mut List, p: Page, part: Facet) {
             l.button(tr("Your own picture"), tr("PNG, ICO, JPG, WEBP or BMP"), tr("Choose…"), Act::ChooseIcon(START.into()));
             if cfg.hub.on {
                 l.section(tr("Blocks"));
+                l.models();
                 for &b in Block::ALL.iter().filter(|b| **b != Block::Recent || cfg.search.recent) {
                     l.toggle(super::hub::name(b), "", cfg.hub.tiles.iter().any(|t| t.block == b), move |c| smooth_core::hub::switch(&mut c.hub.tiles, b));
                 }

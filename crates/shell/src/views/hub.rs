@@ -2,7 +2,7 @@
 use super::start::{self, file, HEAD, PAD, TILE};
 use crate::state::*;
 use crate::ui::*;
-use smooth_core::config::Block;
+use smooth_core::config::{Block, Tile};
 use smooth_core::i18n::{capital, long_date, month_year, tr, weekday_short};
 use smooth_core::{hub, rect, Rect};
 use smooth_platform::util::Known;
@@ -33,6 +33,31 @@ pub fn name(b: Block) -> &'static str {
         Block::Mixer => tr("Volume"),
         Block::Notes => tr("Notifications"),
         Block::Places => tr("Folders of Windows"),
+    }
+}
+/// What a block looks like from afar.
+fn glyph(b: Block) -> char {
+    match b {
+        Block::Pinned => g::PIN,
+        Block::Calendar => g::CALENDAR,
+        Block::Music => g::HEADPHONES,
+        Block::Todo => g::TODO,
+        Block::Recent => g::FILE,
+        Block::Mixer => g::SPEAKER,
+        Block::Notes => g::BELL,
+        Block::Places => g::FOLDER,
+    }
+}
+/// Blocks as a small picture, as large as they fit.
+pub fn preview(ui: &Ui, r: Rect, tiles: &[Tile]) {
+    let sizes: Vec<_> = tiles.iter().map(|t| (t.w, t.h)).collect();
+    let (at, rows) = hub::pack(&sizes, hub::COLS);
+    let one = (r.w / hub::COLS as f32, (r.h / rows.max(1) as f32).min(r.w / hub::COLS as f32 * 0.62));
+    let top = r.cy() - one.1 * rows as f32 / 2.0;
+    for (t, (x, y)) in tiles.iter().zip(at) {
+        let q = rect(r.x + x as f32 * one.0, top + y as f32 * one.1, t.w as f32 * one.0, t.h as f32 * one.1).inset(1.5, 1.5);
+        ui.p.fill(q, 4.0, ui.c.track);
+        ui.p.icon(glyph(t.block), q, 11.0, ui.c.dim);
     }
 }
 fn cols(room: f32) -> usize {
