@@ -288,6 +288,11 @@ pub enum Act {
     Month,
     /// Open or close the list of all apps in Start.
     AllApps,
+    /// Move the blocks of Start around, or be done with it.
+    ArrangeBlocks,
+    /// Add one, or take it away.
+    Block(smooth_core::config::Block),
+    BlocksUndo,
     /// Show what is in a folder of Start, or all pins again.
     StartFolder(Option<String>),
     RenameStartFolder(String),
@@ -545,6 +550,9 @@ pub struct State {
     pub start_folder: Option<String>,
     /// The pin that is being dragged, and where the pointer is on the page.
     pub carry: Option<(String, f32, f32)>,
+    /// The blocks of Start are being arranged, and how they were before each step.
+    pub arranging: bool,
+    pub blocks: Vec<Vec<smooth_core::config::Tile>>,
     /// The options of a page of settings that few people need are on show.
     pub more: bool,
     /// The password that is being typed can be read.
@@ -657,6 +665,8 @@ impl State {
             all_apps: false,
             start_folder: None,
             carry: None,
+            arranging: false,
+            blocks: vec![],
             more: false,
             peek: false,
             drafts: Default::default(),

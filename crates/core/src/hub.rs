@@ -74,6 +74,20 @@ pub fn switch(tiles: &mut Vec<Tile>, block: Block) {
         tiles.push(block.usual());
     }
 }
+/// A block takes the place of another, and the others move up.
+pub fn moved(tiles: &[Tile], block: Block, onto: Block) -> Vec<Tile> {
+    let mut v = tiles.to_vec();
+    let at = |b| tiles.iter().position(|t| t.block == b);
+    if let (Some(from), Some(to)) = (at(block), at(onto)) {
+        let t = v.remove(from);
+        v.insert(to, t);
+    }
+    v
+}
+/// The same blocks, one of them as large as it was pulled.
+pub fn sized(tiles: &[Tile], block: Block, w: usize, h: usize) -> Vec<Tile> {
+    tiles.iter().map(|t| if t.block == block { Tile { block, w, h }.fit() } else { *t }).collect()
+}
 /// The column and row of the corner of each, for sizes in columns and rows, and how many rows there are.
 pub fn pack(sizes: &[(usize, usize)], cols: usize) -> (Vec<(usize, usize)>, usize) {
     let mut taken: Vec<Vec<bool>> = vec![];
@@ -111,6 +125,19 @@ mod tests {
         switch(&mut v, Block::Todo);
         assert_eq!(v, [t(Block::Pinned, 1, 1), t(Block::Todo, 2, 2)]);
         assert!(Block::ALL.iter().all(|b| b.usual().fit() == b.usual()));
+    }
+    #[test]
+    fn blocks_move_and_change_size() {
+        let all = Model::Usual.tiles();
+        let order = |v: &[Tile]| v.iter().map(|t| t.block).collect::<Vec<_>>();
+        use Block::*;
+        assert_eq!(order(&moved(&all, Pinned, Music)), [Calendar, Music, Pinned, Todo, Recent]);
+        assert_eq!(order(&moved(&all, Recent, Pinned)), [Recent, Pinned, Calendar, Music, Todo]);
+        assert_eq!(moved(&all, Pinned, Pinned), all);
+        assert_eq!(moved(&all, Mixer, Pinned), all);
+        assert_eq!(sized(&all, Todo, 3, 3)[3], Tile { block: Todo, w: 3, h: 3 });
+        // No smaller and no larger than suits it.
+        assert_eq!(sized(&all, Music, 1, 5)[2], Tile { block: Music, w: 2, h: 1 });
     }
     #[test]
     fn models_leave_no_gaps() {

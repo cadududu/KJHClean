@@ -1023,6 +1023,12 @@ impl App {
     }
     fn drop_pin(&mut self, n: usize, id: &str) {
         use smooth_core::start::Aim;
+        if self.st.arranging {
+            let tiles = crate::views::hub::arranged(&self.st, crate::layout::free(&self.st, self.screens[n].ctx).0);
+            self.st.carry = None;
+            self.dirty |= topic::SEARCH;
+            return self.set_blocks(tiles);
+        }
         let aim = crate::views::start::aimed(&self.st, self.screens[n].ctx);
         self.st.carry = None;
         self.dirty |= topic::SEARCH;
@@ -1287,6 +1293,7 @@ impl App {
                         self.forget_password();
                         self.dirty |= topic::VIEW;
                     }
+                    _ if self.panel() == Some(&What::Start) && self.st.arranging => self.act(Act::ArrangeBlocks, self.keyboard()),
                     _ if self.panel() == Some(&What::Start) && self.st.start_folder.is_some() => self.start_folder(None),
                     _ => self.close(true),
                 }
@@ -1295,6 +1302,7 @@ impl App {
             VK_Z | VK_Y if ctrl && !menu && self.st.field.is_none() && self.panel() == Some(&What::Settings(Page::Look)) => {
                 return self.look_back(k == VK_Z && !shift);
             }
+            VK_Z if ctrl && !menu && !searching && self.panel() == Some(&What::Start) && self.st.arranging => return self.act(Act::BlocksUndo, self.keyboard()),
             VK_F if ctrl && !menu && matches!(self.panel(), Some(What::Settings(_))) => {
                 self.show_focus(None);
                 return self.set_field(Some(Field::Find));

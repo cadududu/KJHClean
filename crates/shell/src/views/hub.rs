@@ -22,6 +22,7 @@ const FILE: f32 = 38.0;
 const PLAYER: f32 = 48.0;
 const NOTE: f32 = 62.0;
 const PLACE: f32 = 76.0;
+const CHIP: f32 = 42.0;
 
 pub fn name(b: Block) -> &'static str {
     match b {
@@ -73,11 +74,38 @@ fn across(w: f32) -> (usize, f32) {
     let n = ((w / 90.0) as usize).max(1);
     (n, w / n as f32)
 }
+/// What a block, or its corner, is called while it is dragged.
+const MOVE: &str = "block:";
+const SIZE: &str = "size:";
+fn held(st: &State) -> Option<(Block, bool, f32, f32)> {
+    let (id, x, y) = st.carry.as_ref().filter(|_| st.arranging)?;
+    let (n, size) = id.strip_prefix(MOVE).map(|n| (n, false)).or(id.strip_prefix(SIZE).map(|n| (n, true)))?;
+    Some((*Block::ALL.get(n.parse::<usize>().ok()?)?, size, *x, *y))
+}
+/// The blocks as they will be when what is dragged is let go.
+pub fn arranged(st: &State, room: f32) -> Vec<Tile> {
+    let all = &st.cfg.hub.tiles;
+    let Some((b, size, x, y)) = held(st) else { return all.clone() };
+    // From where they were, so that nothing runs away from the pointer.
+    let was = laid(st, room, all).0;
+    if size {
+        let Some((_, r)) = was.iter().find(|p| p.0 == b) else { return all.clone() };
+        let cells = |long: f32, one: f32| ((long + GAP) / (one + GAP)).round().max(1.0) as usize;
+        return hub::sized(all, b, cells(x - r.x, CELL.0).min(cols(room)), cells(y - r.y, CELL.1));
+    }
+    match was.iter().find(|p| p.1.inset(-GAP / 2.0, -GAP / 2.0).contains(x, y)) {
+        Some((onto, _)) => hub::moved(all, b, *onto),
+        None => all.clone(),
+    }
+}
 /// Every block on show with its place, and how tall they are together.
 pub fn places(st: &State, room: f32) -> (Vec<(Block, Rect)>, f32) {
+    laid(st, room, &arranged(st, room))
+}
+fn laid(st: &State, room: f32, all: &[Tile]) -> (Vec<(Block, Rect)>, f32) {
     let cols = cols(room);
     let long = |n: usize, one: f32| n as f32 * (one + GAP) - GAP;
-    let tiles: Vec<_> = st.cfg.hub.tiles.iter().filter(|t| t.block != Block::Recent || st.cfg.search.recent).collect();
+    let tiles: Vec<_> = all.iter().filter(|t| t.block != Block::Recent || st.cfg.search.recent).collect();
     let sizes: Vec<_> = tiles
         .iter()
         .map(|t| {
@@ -129,6 +157,59 @@ pub fn draw(ui: &mut Ui, room: f32) {
             Block::Notes => notes(ui, a, head),
             _ => recent(ui, a),
         }
+    }
+}
+
+/// The blocks that are not on show.
+fn missing(st: &State) -> Vec<Block> {
+    let there = |b: Block| st.cfg.hub.tiles.iter().any(|t| t.block == b) && (b != Block::Recent || st.cfg.search.recent);
+    Block::ALL.iter().copied().filter(|b| !there(*b)).collect()
+}
+/// How tall the list of them is.
+pub fn spare(st: &State, room: f32) -> f32 {
+    match missing(st).len() {
+        0 => 0.0,
+        n => NAME + n.div_ceil(cols(room)) as f32 * CHIP,
+    }
+}
+/// What moves the blocks, changes their size, takes them away and adds others. It covers what they do otherwise.
+pub fn arrange(ui: &mut Ui, room: f32) {
+    let (st, c) = (ui.st, ui.c);
+    ui.out.spots.clear();
+    let (all, high) = places(st, room);
+    let held = held(st);
+    let number = |b: Block| Block::ALL.iter().position(|x| *x == b).unwrap_or(0);
+    for (b, r) in all {
+        let on = held.is_some_and(|h| h.0 == b);
+        ui.p.fill(r, 16.0, c.solid.alpha(0.45));
+        ui.p.stroke(r.inset(1.0, 1.0), 15.0, if on { 2.0 } else { 1.2 }, if on { c.accent } else { c.faint });
+        ui.spot(r, name(b), 16.0, Act::None).drag = Some(format!("{MOVE}{}", number(b)));
+        let x = rect(r.right() - 34.0, r.y + 6.0, 28.0, 28.0);
+        ui.p.circle(x.cx(), x.cy(), 14.0, c.solid);
+        ui.icon_button(x, g::CLOSE, tr("Remove"), Act::Block(b)).detail = name(b).into();
+        let q = rect(r.right() - 32.0, r.bottom() - 32.0, 30.0, 30.0);
+        for (x, y) in [(0.0, 0.0), (6.0, 0.0), (0.0, 6.0), (-6.0, 6.0), (6.0, -6.0), (6.0, 6.0)] {
+            ui.p.circle(q.cx() + x, q.cy() + y, 1.7, if on { c.accent } else { c.text });
+        }
+        let s = ui.spot(q, tr("Resize"), 9.0, Act::None);
+        s.drag = Some(format!("{SIZE}{}", number(b)));
+        s.detail = name(b).into();
+    }
+    let more = missing(st);
+    if !more.is_empty() {
+        let mut a = ui.p.area();
+        a.cut_top(high);
+        ui.text(tr("Add a block"), a.cut_top(NAME).inset(6.0, 0.0), 12.5, 600, c.dim);
+        for row in more.chunks(cols(room)) {
+            for (b, r) in row.iter().zip(a.cut_top(CHIP).columns(cols(room), GAP)) {
+                ui.button(r.inset(0.0, 3.0), Some(glyph(*b)), name(*b), Kind::Normal, Act::Block(*b));
+            }
+        }
+    }
+    if let Some((b, false, x, y)) = held {
+        let r = rect(x - 24.0, y - 24.0, 48.0, 48.0);
+        ui.p.fill(r, 16.0, c.accent);
+        ui.p.icon(glyph(b), r, 18.0, c.on_accent);
     }
 }
 

@@ -128,7 +128,12 @@ pub fn size(st: &State, ctx: Ctx) -> (f32, f32) {
         false if st.all_apps => 34.0 + 2.4 * TILE,
         false => 34.0,
     };
-    let list = if st.cfg.hub.on { hub::places(st, crate::layout::free(st, ctx).0).1 + apps } else { HEAD + pins * TILE + if recent > 0.0 { 34.0 + recent * 48.0 } else { 0.0 } + apps };
+    let list = if st.cfg.hub.on {
+        let room = crate::layout::free(st, ctx).0;
+        hub::places(st, room).1 + if st.arranging { hub::spare(st, room) } else { apps }
+    } else {
+        HEAD + pins * TILE + if recent > 0.0 { 34.0 + recent * 48.0 } else { 0.0 } + apps
+    };
     // It leaves the bar free.
     let high = crate::layout::free(st, ctx).1;
     (width(st, ctx), (PAD + 48.0 + 12.0 + list + 10.0 + 40.0 + PAD).min(high))
@@ -155,12 +160,14 @@ pub fn draw(ui: &mut Ui) {
         return foot_line(ui, foot);
     }
     let above = if st.cfg.hub.on {
-        hub::places(st, crate::layout::free(st, ui.ctx).0).1
+        let room = crate::layout::free(st, ui.ctx).0;
+        hub::places(st, room).1 + if st.arranging { hub::spare(st, room) } else { 0.0 }
     } else {
         HEAD + count(st).div_ceil(COLS).max(1) as f32 * TILE + if recent(st) > 0 { 34.0 + recent(st).div_ceil(2) as f32 * 48.0 } else { 0.0 }
     };
     let list = above
         + match listed(st).len() {
+            _ if st.arranging => 0.0,
             0 => 0.0,
             n if st.all_apps => 34.0 + n.div_ceil(across(st, ui.ctx)) as f32 * TILE,
             _ => 34.0,
@@ -172,6 +179,15 @@ pub fn draw(ui: &mut Ui) {
 /// Who is signed in, and the way out.
 fn foot_line(ui: &mut Ui, mut foot: Rect) {
     let (st, c) = (ui.st, ui.c);
+    if st.arranging {
+        ui.button(foot.cut_right(ui.p.measure(tr("Done"), 13.0, 600) + 44.0).inset(0.0, 3.0), None, tr("Done"), Kind::Primary, Act::ArrangeBlocks);
+        foot.cut_right(8.0);
+        if !st.blocks.is_empty() {
+            ui.button(foot.cut_right(ui.p.measure(tr("Undo"), 13.0, 600) + 56.0).inset(0.0, 3.0), Some(g::UNDO), tr("Undo"), Kind::Normal, Act::BlocksUndo);
+            foot.cut_right(8.0);
+        }
+        return ui.text(tr("Drag a block to move it, or its corner to resize it"), foot.inset(6.0, 0.0), 12.5, 400, c.dim);
+    }
     let me = foot.cut_left(260.0);
     let pic = rect(me.x, me.cy() - 15.0, 30.0, 30.0);
     ui.p.fill(pic, 15.0, c.accent);
@@ -190,6 +206,10 @@ fn foot_line(ui: &mut Ui, mut foot: Rect) {
     ] {
         let b = foot.cut_right(40.0);
         ui.icon_button(b.center(36.0, 36.0), gl, l, act).tip = Some(l.into());
+    }
+    if st.cfg.hub.on && opened(st).is_none() {
+        let l = tr("Arrange the blocks");
+        ui.icon_button(foot.cut_right(40.0).center(36.0, 36.0), g::EDIT, l, Act::ArrangeBlocks).tip = Some(l.into());
     }
 }
 fn recent(st: &State) -> usize {
@@ -240,6 +260,9 @@ pub fn body(ui: &mut Ui) {
             pin(ui, g.cell(i), p);
             carried(ui, p.id());
         }
+    }
+    if st.cfg.hub.on && st.arranging {
+        return hub::arrange(ui, crate::layout::free(st, ui.ctx).0);
     }
     if recent(st) > 0 && !st.cfg.hub.on {
         ui.text(tr("Recent"), a.cut_top(34.0).inset(6.0, 0.0), 13.0, 600, c.dim);

@@ -2041,19 +2041,27 @@ impl App {
         self.soft = true;
         self.dirty |= topic::VIEW;
     }
-    /// Have ready what a panel is going to show.
-    fn prepare(&mut self, w: &What) {
-        let block = |b| *w == What::Start && self.st.cfg.hub.on && self.st.cfg.hub.tiles.iter().any(|t| t.block == b);
-        let watch = matches!(w, What::Quick(Quick::Sound) | What::Music) || block(smooth_core::config::Block::Mixer);
-        if block(smooth_core::config::Block::Places) {
+    /// Have ready what the blocks of Start need, and nothing for those that are not there.
+    pub fn fill_blocks(&mut self) {
+        let hub = &self.st.cfg.hub;
+        let has = |b| hub.on && hub.tiles.iter().any(|t| t.block == b);
+        let _ = self.to.audio.send(audio::Cmd::Watch(has(smooth_core::config::Block::Mixer)));
+        if has(smooth_core::config::Block::Places) {
             self.st.places = util::known_places();
         }
+    }
+    /// Have ready what a panel is going to show.
+    fn prepare(&mut self, w: &What) {
+        let watch = matches!(w, What::Quick(Quick::Sound) | What::Music);
         let _ = self.to.audio.send(audio::Cmd::Watch(watch));
         match w {
             What::Start => {
                 self.st.drafts.insert(Field::Search, TextBox::default());
                 self.st.all_apps = false;
                 self.st.start_folder = None;
+                self.st.arranging = false;
+                self.st.blocks.clear();
+                self.fill_blocks();
                 // Its calendar begins with today.
                 self.st.day = self.st.today();
                 (self.st.results, self.st.selected) = (vec![], 0);
