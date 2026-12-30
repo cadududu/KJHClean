@@ -1,5 +1,21 @@
 # Mudanças
 
+## KJH Clean 0.5.46
+
+### Corrigido
+
+- **A chamada aparece na barra.** A ilha *Chamada* dependia de uma lista do Windows que, em alguns PCs, para de ser atualizada, e por isso nunca aparecia.
+  Agora ela olha direto quem está com o microfone aberto no misturador de som. O tempo conta a partir de quando a chamada é percebida.
+- **O mouse aparece por cima dos jogos.** Com um jogo aberto, a tecla Windows abria o menu, mas o mouse continuava escondido até um clique na barra. Agora
+  ele aparece na hora, e um clique fora do menu volta ao jogo.
+- **O aviso de microfone ou câmera em uso** não fica mais aceso por causa de registros antigos que o Windows esqueceu de fechar.
+
+### Melhorado
+
+- **Bateria por marca, sem lista de modelos.** A bateria dos aparelhos agora lê também os fones HyperX sem fio que conversam como o Cloud III Wireless e os
+  mouses com receptor CompX, usado por Pulsar, ATK, VXE, Kysona e outras. Os mouses Logitech que só informavam a voltagem agora mostram a porcentagem.
+- Ainda não testado com aparelhos de verdade. Se algum faltar, conte o modelo.
+
 ## KJH Clean 0.5.45
 
 ### Novo

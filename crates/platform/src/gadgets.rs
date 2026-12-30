@@ -12,7 +12,7 @@ pub fn read() -> Vec<Gadget> {
     if !all.iter().any(|g| g.kind == Kind::Pad) {
         all.extend(pads());
     }
-    for g in crate::logitech::batteries().into_iter().chain(crate::hid::batteries()) {
+    for g in crate::logitech::batteries().into_iter().chain(crate::dongles::batteries()).chain(crate::hid::batteries()) {
         if !all.iter().any(|o| o.name == g.name) {
             all.push(g);
         }

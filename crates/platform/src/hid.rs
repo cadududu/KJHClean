@@ -2,11 +2,14 @@
 //! values it describes is how full it is. Nothing is sent to it, no driver is needed, and keyboards are passed over.
 use smooth_core::gadgets::{Charge, Gadget, Kind};
 use std::mem::size_of_val;
+use std::time::Instant;
 use windows::core::*;
 use windows::Win32::Devices::DeviceAndDriverInstallation::*;
 use windows::Win32::Devices::HumanInterfaceDevice::*;
 use windows::Win32::Foundation::*;
 use windows::Win32::Storage::FileSystem::*;
+use windows::Win32::System::Threading::*;
+use windows::Win32::System::IO::*;
 
 /// Usage pages and usages of the HID tables.
 const DESKTOP: u16 = 0x01;
@@ -29,25 +32,92 @@ pub fn batteries() -> Vec<Gadget> {
     all
 }
 
-/// Where devices of one maker answer questions in the language of Logitech. Never a keyboard or a mouse itself.
-pub fn channels(maker: u16) -> Vec<String> {
-    let mut all = paths().unwrap_or_default();
-    all.retain(|p| unsafe {
-        let Ok(h) = CreateFileW(&HSTRING::from(p.as_str()), 0, FILE_SHARE_READ | FILE_SHARE_WRITE, None, OPEN_EXISTING, Default::default(), None) else { return false };
-        let h = Owned::new(h);
+/// A place to ask things, as the device describes it.
+pub struct Port {
+    pub path: String,
+    pub maker: u16,
+    pub page: u16,
+    pub usage: u16,
+    /// Length of a message to the device and of one from it, with the number of its kind in front.
+    pub long: (usize, usize),
+    /// The numbers of the kinds of message it takes.
+    pub takes: Vec<u8>,
+    pub name: String,
+}
+
+/// Every place of these makers that is theirs alone to define. Never a keyboard or a mouse itself.
+pub fn ports(makers: &[u16]) -> Vec<Port> {
+    paths().unwrap_or_default().into_iter().filter_map(|p| port(p, makers)).collect()
+}
+fn port(path: String, makers: &[u16]) -> Option<Port> {
+    unsafe {
+        let h = Owned::new(CreateFileW(&HSTRING::from(path.as_str()), 0, FILE_SHARE_READ | FILE_SHARE_WRITE, None, OPEN_EXISTING, Default::default(), None).ok()?);
         let mut id = HIDD_ATTRIBUTES { Size: size_of::<HIDD_ATTRIBUTES>() as u32, ..Default::default() };
         let mut data = PHIDP_PREPARSED_DATA::default();
-        if !HidD_GetAttributes(*h, &mut id) || id.VendorID != maker || !HidD_GetPreparsedData(*h, &mut data) {
-            return false;
+        if !HidD_GetAttributes(*h, &mut id) || !makers.contains(&id.VendorID) || !HidD_GetPreparsedData(*h, &mut data) {
+            return None;
         }
         let told = Told(data);
         let mut caps = HIDP_CAPS::default();
-        HidP_GetCaps(told.0, &mut caps) == HIDP_STATUS_SUCCESS
-            && matches!((caps.UsagePage, caps.Usage), (0xff00, 2) | (0xff43, 0x0202))
-            && caps.OutputReportByteLength == 20
-            && caps.InputReportByteLength == 20
-    });
-    all
+        if HidP_GetCaps(told.0, &mut caps) != HIDP_STATUS_SUCCESS || caps.UsagePage < 0xff00 {
+            return None;
+        }
+        let mut n = caps.NumberOutputValueCaps;
+        let mut all = vec![HIDP_VALUE_CAPS::default(); n as usize];
+        if n > 0 && HidP_GetValueCaps(HidP_Output, all.as_mut_ptr(), &mut n, told.0) != HIDP_STATUS_SUCCESS {
+            n = 0;
+        }
+        let takes = all.iter().take(n as usize).map(|v| v.ReportID).collect();
+        let long = (caps.OutputReportByteLength as usize, caps.InputReportByteLength as usize);
+        Some(Port { path, maker: id.VendorID, page: caps.UsagePage, usage: caps.Usage, long, takes, name: product(*h).unwrap_or_default() })
+    }
+}
+
+/// The name the maker gave it.
+unsafe fn product(h: HANDLE) -> Option<String> {
+    let mut name = [0u16; 127];
+    let named = unsafe { HidD_GetProductString(h, name.as_mut_ptr() as _, size_of_val(&name) as u32) };
+    let name = crate::util::text(&name).trim().to_string();
+    (named && !name.is_empty()).then_some(name)
+}
+
+/// Where a device answers questions. What is typed or clicked goes through another one, which is never opened.
+pub struct Channel {
+    file: Owned<HANDLE>,
+    done: Owned<HANDLE>,
+}
+impl Channel {
+    pub fn open(path: &str) -> Option<Channel> {
+        unsafe {
+            let file = CreateFileW(&HSTRING::from(path), GENERIC_READ.0 | GENERIC_WRITE.0, FILE_SHARE_READ | FILE_SHARE_WRITE, None, OPEN_EXISTING, FILE_FLAG_OVERLAPPED, None).ok()?;
+            let file = Owned::new(file);
+            Some(Channel { file, done: Owned::new(CreateEventW(None, true, false, None).ok()?) })
+        }
+    }
+    /// Write or read one message, and give up at `until`.
+    pub fn pass(&self, m: &mut [u8], write: bool, until: Instant) -> Option<usize> {
+        unsafe {
+            let mut o = OVERLAPPED { hEvent: *self.done, ..Default::default() };
+            ResetEvent(*self.done).ok()?;
+            let r = if write { WriteFile(*self.file, Some(&*m), None, Some(&mut o)) } else { ReadFile(*self.file, Some(&mut *m), None, Some(&mut o)) };
+            if r.is_err_and(|e| e.code() != ERROR_IO_PENDING.to_hresult()) {
+                return None;
+            }
+            let left = until.saturating_duration_since(Instant::now()).as_millis() as u32;
+            let late = WaitForSingleObject(*self.done, left) != WAIT_OBJECT_0;
+            if late {
+                let _ = CancelIoEx(*self.file, Some(&o));
+            }
+            // Windows writes to `m` and `o` until this says that it is over, cancelled or not.
+            let mut n = 0u32;
+            GetOverlappedResult(*self.file, &o, &mut n, true).ok()?;
+            Some(n as usize)
+        }
+    }
+    /// Send a question the way Windows sends a setting, which is all that some devices listen to.
+    pub fn send(&self, m: &[u8]) -> bool {
+        unsafe { HidD_SetOutputReport(*self.file, m.as_ptr() as _, m.len() as u32) }
+    }
 }
 
 fn paths() -> Option<Vec<String>> {
@@ -95,15 +165,13 @@ fn battery(path: &str) -> Option<Gadget> {
         }
         let kinds = [(HidP_Feature, caps.NumberFeatureValueCaps, caps.FeatureReportByteLength), (HidP_Input, caps.NumberInputValueCaps, caps.InputReportByteLength)];
         let level = kinds.into_iter().find_map(|(kind, n, long)| level(*h, &told, kind, n, long))?;
-        let mut name = [0u16; 127];
-        let named = HidD_GetProductString(*h, name.as_mut_ptr() as _, size_of_val(&name) as u32);
-        let name = crate::util::text(&name).trim().to_string();
+        let name = product(*h)?;
         let kind = match (caps.UsagePage, caps.Usage) {
             (DESKTOP, 2) => Kind::Mouse,
             (DESKTOP, 4 | 5) => Kind::Pad,
             _ => Kind::Other,
         };
-        (named && !name.is_empty()).then_some(Gadget { name, kind, charge: Charge::Percent(level), plugged: false })
+        Some(Gadget { name, kind, charge: Charge::Percent(level), plugged: false })
     }
 }
 

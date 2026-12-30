@@ -3,7 +3,7 @@
 //! This is the volume mixer of Windows and nothing else: no sound is read, and nothing is sent to the program or
 //! anywhere. The program does not know either, so it does not show itself as muted.
 use crate::audio::{controls, enumerator};
-use crate::{privacy, util, Post};
+use crate::{util, Post};
 use smooth_core::voice::talks;
 use std::path::{Path, PathBuf};
 use std::sync::mpsc::{channel, RecvTimeoutError, Sender};
@@ -22,8 +22,6 @@ pub struct Call {
 pub enum Cmd {
     /// Whether anybody wants to know.
     On(bool),
-    /// What uses the microphone now.
-    Using(Vec<String>),
     /// Silence the microphone of the call, or stop that.
     Mic(bool),
     Sound(bool),
@@ -43,9 +41,9 @@ impl Line {
     }
 }
 /// What programs for talking play and record, on every device: a headset is often not the one Windows prefers.
-fn lines(e: &IMMDeviceEnumerator) -> Vec<Line> {
+fn lines(e: &IMMDeviceEnumerator, flow: EDataFlow) -> Vec<Line> {
     let mut out = vec![];
-    let mut of = |flow: EDataFlow| -> Result<()> {
+    let mut of = || -> Result<()> {
         unsafe {
             let c = e.EnumAudioEndpoints(flow, DEVICE_STATE_ACTIVE)?;
             for i in 0..c.GetCount()? {
@@ -56,9 +54,7 @@ fn lines(e: &IMMDeviceEnumerator) -> Vec<Line> {
             Ok(())
         }
     };
-    for flow in [eCapture, eRender] {
-        let _ = of(flow);
-    }
+    let _ = of();
     out
 }
 fn of<'a>(all: &'a [Line], exe: &'a str, mic: bool) -> impl Iterator<Item = &'a Line> {
@@ -114,8 +110,11 @@ impl Owed {
     }
 }
 
-/// How often to look during a call. Without one nothing happens at all.
+/// How often to look during a call.
 const LOOK: Duration = Duration::from_secs(2);
+/// And while waiting for one, which is only done when the island is on the bar. The list Windows keeps of who uses
+/// the microphone would tell without asking, but on some computers it stands still for months.
+const WAIT: Duration = Duration::from_secs(3);
 
 /// Runs until the sender is dropped. `file`: where it is noted what has to be undone.
 pub fn start(file: PathBuf, post: Post<Option<Call>>) -> Sender<Cmd> {
@@ -124,15 +123,14 @@ pub fn start(file: PathBuf, post: Post<Option<Call>>) -> Sender<Cmd> {
         let Ok(e) = enumerator() else { return };
         let mut owed = Owed::load(&file);
         if !owed.list.is_empty() {
-            owed.settle(&lines(&e), |_| true);
+            owed.settle(&lines(&e, eRender), |_| true);
         }
-        let (mut on, mut using) = (false, Vec::<String>::new());
+        let mut on = false;
         let mut call: Option<Call> = None;
         // The microphone was switched off here.
         let mut held = false;
         loop {
-            let busy = on && (call.is_some() || !using.is_empty());
-            let cmd = match if busy { rx.recv_timeout(LOOK) } else { rx.recv().map_err(|_| RecvTimeoutError::Disconnected) } {
+            let cmd = match if on { rx.recv_timeout(if call.is_some() { LOOK } else { WAIT }) } else { rx.recv().map_err(|_| RecvTimeoutError::Disconnected) } {
                 Ok(c) => Some(c),
                 Err(RecvTimeoutError::Timeout) => None,
                 Err(_) => break,
@@ -141,7 +139,6 @@ pub fn start(file: PathBuf, post: Post<Option<Call>>) -> Sender<Cmd> {
             let mut want = None;
             match cmd {
                 Some(Cmd::On(x)) => on = x,
-                Some(Cmd::Using(v)) => using = v.into_iter().filter(|p| talks(p)).collect(),
                 Some(Cmd::Mic(off)) => want = Some((true, off)),
                 Some(Cmd::Sound(off)) => want = Some((false, off)),
                 Some(Cmd::End(tell)) => (on, done) = (false, Some(tell)),
@@ -153,11 +150,15 @@ pub fn start(file: PathBuf, post: Post<Option<Call>>) -> Sender<Cmd> {
                 }
                 continue;
             }
-            let all = lines(&e);
+            let mut all = lines(&e, eCapture);
+            if call.is_none() && !all.iter().any(|l| l.active) {
+                continue;
+            }
+            all.extend(lines(&e, eRender));
             let records = |exe: &str| of(&all, exe, true).any(|l| l.active);
             // Some let go of the microphone while they are muted. As long as one plays on, the call is not over.
             let same = call.as_ref().filter(|c| records(&c.exe) || of(&all, &c.exe, false).any(|l| l.active)).map(|c| (c.exe.clone(), c.since));
-            let next = if !on { None } else { same.or_else(|| using.iter().rev().find(|u| records(u)).map(|u| (u.clone(), privacy::since(u).unwrap_or_else(util::now)))) };
+            let next = if !on { None } else { same.or_else(|| all.iter().find(|l| l.mic && l.active).map(|l| (l.exe.clone(), util::now()))) };
             if let Some(was) = call.as_ref().filter(|c| next.as_ref().is_none_or(|n| n.0 != c.exe)) {
                 if std::mem::take(&mut held) {
                     silence(&all, &was.exe, true, false);

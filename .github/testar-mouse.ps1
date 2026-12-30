@@ -49,6 +49,10 @@ public static class Mouse {
   [DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();
   static string Classe(IntPtr h) { var s = new StringBuilder(64); GetClassNameW(h, s, 64); return s.ToString(); }
   public static string Em(int x, int y) { P p; p.x = x; p.y = y; return Classe(GetAncestor(WindowFromPoint(p), 2)); }
+  [StructLayout(LayoutKind.Sequential)] struct CI { public int n, f; public IntPtr c; public P p; }
+  [DllImport("user32.dll")] static extern bool GetCursorInfo(ref CI c);
+  // 1 é visível; 0, escondido por algum programa.
+  public static int Ponteiro() { var c = new CI(); c.n = Marshal.SizeOf(typeof(CI)); GetCursorInfo(ref c); return c.c == IntPtr.Zero ? 0 : c.f; }
   public static string NaFrente() { return Classe(GetForegroundWindow()); }
   // A janela que desenha a barra não tem título. A outra, a de Barra(), é transparente e só recebe os cliques.
   public static bool BarraVisivel() {
@@ -273,16 +277,31 @@ if ($texto -notmatch 'exes = \["powershell') { $texto += "`n[games]`nexes = [`"p
 $p = Start-Process $Programa -PassThru
 Conferir 'a barra abre de novo' { [Mouse]::BarraVisivel() }
 Start-Sleep 5
-$cheia = Start-Process powershell -PassThru -NoNewWindow -ArgumentList '-NoProfile', '-Command', "`"Add-Type -AssemblyName System.Windows.Forms; `$f = New-Object Windows.Forms.Form; `$f.Text = 'Jogo de Teste'; `$f.FormBorderStyle = 'None'; `$f.StartPosition = 'Manual'; `$f.Bounds = [Windows.Forms.Screen]::PrimaryScreen.Bounds; `$f.BackColor = 'Black'; `$f.Add_Shown({ `$f.Activate() }); [Windows.Forms.Application]::Run(`$f)`""
+# Sem um mouse ligado, o Windows esconde o ponteiro sempre, e só dá para ver de quem é a janela embaixo dele.
+[Mouse]::Ir([int]($tela.Width / 2), 40)
+Start-Sleep 1
+$ve = [Mouse]::Ponteiro() -eq 1
+Write-Host "O Windows desta máquina mostra o ponteiro: $ve"
+function Nosso { [Mouse]::Em([int]($tela.Width / 2), 40) -eq 'KjhClean' }
+$cheia = Start-Process powershell -PassThru -NoNewWindow -ArgumentList '-NoProfile', '-Command', "`"Add-Type -AssemblyName System.Windows.Forms; `$f = New-Object Windows.Forms.Form; `$f.Text = 'Jogo de Teste'; `$f.FormBorderStyle = 'None'; `$f.StartPosition = 'Manual'; `$f.Bounds = [Windows.Forms.Screen]::PrimaryScreen.Bounds; `$f.BackColor = 'Black'; `$f.Add_Shown({ [Windows.Forms.Cursor]::Hide(); `$f.Activate() }); [Windows.Forms.Application]::Run(`$f)`""
 Conferir 'a barra some no jogo' { [Mouse]::Cheia('Jogo de Teste', $tela.Width, $tela.Height) -and -not [Mouse]::BarraVisivel() } { [Mouse]::Conta('Jogo de Teste') }
 Start-Sleep 3
 $antes = (Partes).Count
+[Mouse]::Ir([int]($tela.Width / 2), 40)
+Conferir 'o jogo esconde o mouse' { [Mouse]::Ponteiro() -eq 0 -and -not (Nosso) } { "$([Mouse]::Ponteiro()), $(Nosso)" }
 [Mouse]::Tecla(0x5B)
 Conferir 'a tecla Windows abre o nosso Iniciar por cima do jogo' { [Mouse]::BarraVisivel() -and (Partes).Count -gt $antes -and [Mouse]::NaFrente() -ne 'Windows.UI.Core.CoreWindow' } { "$([Mouse]::Conta('Jogo de Teste')); $((Partes).Nome -join '; ')" }
+Conferir 'e o mouse aparece sem clicar em nada' { (Nosso) -and (-not $ve -or [Mouse]::Ponteiro() -eq 1) } { "$([Mouse]::Ponteiro()), $(Nosso)" }
 Start-Sleep 3
 Conferir 'e ele fica aberto' { [Mouse]::BarraVisivel() -and (Partes).Count -gt $antes } { [Mouse]::Conta('Jogo de Teste') }
 [Mouse]::Tecla(0x5B)
 Conferir 'apertar de novo volta ao jogo' { -not [Mouse]::BarraVisivel() } { [Mouse]::Conta('Jogo de Teste') }
+Conferir 'e o jogo esconde o mouse de novo' { [Mouse]::Ponteiro() -eq 0 -and -not (Nosso) } { "$([Mouse]::Ponteiro()), $(Nosso)" }
+[Mouse]::Tecla(0x5B)
+Conferir 'o Iniciar abre outra vez' { [Mouse]::BarraVisivel() }
+Start-Sleep 1
+[Mouse]::Apertar($true); [Mouse]::Apertar($false)
+Conferir 'um clique fora do Iniciar volta ao jogo' { -not [Mouse]::BarraVisivel() } { [Mouse]::Conta('Jogo de Teste') }
 $cheia | Stop-Process -Force
 Start-Process $Programa '--quit' -Wait
 $texto = Get-Content $config -Raw
