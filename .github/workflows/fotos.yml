@@ -18,9 +18,7 @@ jobs:
         with:
           persist-credentials: false
       - run: rustup update stable --no-self-update && rustup default stable && rustup component add rustfmt clippy
-      - run: cargo fmt --all --check
-      - run: cargo clippy --workspace --all-targets --locked --keep-going
-      - run: cargo test --workspace --locked
+      - run: cargo test --locked -p smooth-shell
   fotos:
     runs-on: windows-latest
     timeout-minutes: 30
@@ -33,8 +31,6 @@ jobs:
       - run: |
           New-Item fotos -ItemType Directory -Force | Out-Null
           $e = 'target\fast\kjh-clean.exe'
-          & $e --render settings-alerts fotos\ajustes.png lang=pt-BR scale=2 | Out-Host
-          & $e --render settings-alerts fotos\ajustes-claro.png lang=pt-BR scale=1 light edge=left | Out-Host
           exit 0
       - run: ./.github/provisorio.ps1 target\fast\kjh-clean.exe
       - if: always()

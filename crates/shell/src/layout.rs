@@ -854,7 +854,7 @@ mod tests {
                     // A small thing in its place is passed, and a panel as high as the screen sends it elsewhere.
                     let past = place(&[rect(r.x + 5.0, r.y + 5.0, 80.0, 40.0)]);
                     assert!(past.x == r.x && past.y != r.y, "{perch:?} {r:?} {past:?}");
-                    place(&[rect(r.x, MARGIN, r.w.min(w / 3.0), h - 2.0 * MARGIN)]);
+                    place(&[rect(r.x, MARGIN, w / 4.0, h - 2.0 * MARGIN)]);
                     // With no room at all it is where it would be anyway.
                     let (full, _) = note(&st, &sh, ctx, clock, &[rect(0.0, 0.0, w, h)]).unwrap();
                     assert_eq!((full.x, full.y), (r.x, r.y));
