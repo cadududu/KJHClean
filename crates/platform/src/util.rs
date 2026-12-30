@@ -41,6 +41,32 @@ pub fn known_dir(id: &GUID) -> Option<PathBuf> {
     unsafe { SHGetKnownFolderPath(id, KF_FLAG_DEFAULT, None).ok().map(take).filter(|p| !p.is_empty()).map(PathBuf::from) }
 }
 
+/// The folders everybody has.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Known {
+    Desktop,
+    Downloads,
+    Documents,
+    Pictures,
+    Music,
+    Videos,
+}
+/// Where they are. Nobody looks whether they are there: one may be on a network that is asleep.
+pub fn known_places() -> Vec<(Known, String)> {
+    use windows::Win32::UI::Shell::{FOLDERID_Desktop, FOLDERID_Documents, FOLDERID_Downloads, FOLDERID_Music, FOLDERID_Pictures, FOLDERID_Videos};
+    [
+        (Known::Desktop, FOLDERID_Desktop),
+        (Known::Downloads, FOLDERID_Downloads),
+        (Known::Documents, FOLDERID_Documents),
+        (Known::Pictures, FOLDERID_Pictures),
+        (Known::Music, FOLDERID_Music),
+        (Known::Videos, FOLDERID_Videos),
+    ]
+    .into_iter()
+    .filter_map(|(k, id)| Some((k, unsafe { SHGetKnownFolderPath(&id, KF_FLAG_DONT_VERIFY, None).ok().map(take) }.filter(|p| !p.is_empty())?)))
+    .collect()
+}
+
 static ELSEWHERE: std::sync::OnceLock<PathBuf> = std::sync::OnceLock::new();
 /// Keep the data of this process there and not in the profile.
 pub fn redirect(to: PathBuf) {

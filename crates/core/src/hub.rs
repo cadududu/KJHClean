@@ -14,11 +14,14 @@ impl Block {
             Block::Music => ((2, 1), (COLS, 1)),
             Block::Todo => ((1, 2), (COLS, ROWS)),
             Block::Recent => ((1, 1), (COLS, 3)),
+            Block::Mixer => ((1, 2), (COLS, 4)),
+            Block::Notes => ((2, 1), (COLS, ROWS)),
+            Block::Places => ((1, 1), (COLS, 3)),
         }
     }
     pub fn usual(self) -> Tile {
         let (w, h) = match self {
-            Block::Music | Block::Recent => (2, 1),
+            Block::Music | Block::Recent | Block::Places => (2, 1),
             _ => (2, 2),
         };
         Tile { block: self, w, h }

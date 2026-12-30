@@ -119,8 +119,8 @@ pub fn topics(w: &What) -> u32 {
         What::Widget(_) => VIEW,
         What::Home => SECONDS | MEDIA | TIMER | NOTES | ICONS | AGENDA | CLOCK | LISTS | EDIT | VIEW,
         What::Music => SECONDS | MEDIA | SOUND | ICONS | VIEW,
-        // It may have the day, the song and the to-dos in it.
-        What::Start => SEARCH | ICONS | APPS | EDIT | VIEW | CLOCK | AGENDA | LISTS | MEDIA,
+        // It may have the day, the song, the to-dos and more in it.
+        What::Start => SEARCH | ICONS | APPS | EDIT | VIEW | CLOCK | AGENDA | LISTS | MEDIA | SOUND | NOTES,
         What::Code => PILL | VIEW,
         What::Clips => LISTS | ICONS | EDIT | VIEW | CLOCK,
         What::Shot => PILL | LISTS | ICONS | VIEW,

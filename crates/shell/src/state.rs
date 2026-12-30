@@ -532,6 +532,7 @@ pub struct State {
     pub wallpaper: Option<Rc<Bitmap>>,
     pub wallpapers: Vec<String>,
     pub recent: Vec<os::apps::Recent>,
+    pub places: Vec<(os::util::Known, String)>,
     pub timer: Option<Timer>,
 
     // The interface itself.
@@ -648,6 +649,7 @@ impl State {
             wallpaper: None,
             wallpapers: vec![],
             recent: vec![],
+            places: vec![],
             timer: None,
             tab: Tab::Stash,
             day: Date::of(now),

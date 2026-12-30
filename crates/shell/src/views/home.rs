@@ -326,17 +326,7 @@ pub fn body(ui: &mut Ui) {
             let w = ui.p.measure(label, 13.0, 600) + 50.0;
             ui.button(a.cut_top(34.0).cut_right(w).inset(0.0, 3.0), Some(g::DELETE), label, Kind::Normal, Act::NotesClear);
             for n in &st.notes {
-                let mut r = a.cut_top(h);
-                let hit = rect(r.x, r.y + 1.0, r.w, h - 2.0);
-                ui.spot(hit, &format!("{}: {}. {}", n.app, n.title, n.body), 12.0, Act::NoteOpen(n.id));
-                r.cut_left(8.0);
-                ui.sender(n, r.cut_left(34.0).center(32.0, 32.0));
-                r.cut_left(10.0);
-                ui.icon_button(r.cut_right(30.0).center(28.0, 28.0), g::CLOSE, tr("Dismiss"), Act::NoteDismiss(n.id));
-                ui.right(&ago(st, n.at), rect(r.right() - 60.0, r.y + 8.0, 56.0, 16.0), 11.5, 400, c.faint);
-                ui.text(&n.title, rect(r.x, r.y + 6.0, r.w - 64.0, 20.0), 13.0, 600, c.text);
-                let body = if n.body.is_empty() { n.app.clone() } else { n.body.replace('\n', " ") };
-                ui.p.text(&body, rect(r.x, r.y + 25.0, r.w, 32.0), smooth_compose::TextStyle { size: 12.0, weight: 400, align: Align::Left, color: c.dim, wrap: true });
+                note(ui, a.cut_top(h), n);
             }
         }
     }
@@ -350,6 +340,20 @@ pub fn when(st: &State, (start, end, _, _, own): &(i64, i64, String, String, Opt
     } else {
         (clock(minutes(*start), st.h24()), *end.max(start) < st.now)
     }
+}
+/// A notification in the list.
+pub fn note(ui: &mut Ui, mut r: Rect, n: &smooth_platform::notify::Note) {
+    let (st, c) = (ui.st, ui.c);
+    let hit = rect(r.x, r.y + 1.0, r.w, r.h - 2.0);
+    ui.spot(hit, &format!("{}: {}. {}", n.app, n.title, n.body), 12.0, Act::NoteOpen(n.id));
+    r.cut_left(8.0);
+    ui.sender(n, r.cut_left(34.0).center(32.0, 32.0));
+    r.cut_left(10.0);
+    ui.icon_button(r.cut_right(30.0).center(28.0, 28.0), g::CLOSE, tr("Dismiss"), Act::NoteDismiss(n.id));
+    ui.right(&ago(st, n.at), rect(r.right() - 60.0, r.y + 8.0, 56.0, 16.0), 11.5, 400, c.faint);
+    ui.text(&n.title, rect(r.x, r.y + 6.0, r.w - 64.0, 20.0), 13.0, 600, c.text);
+    let body = if n.body.is_empty() { n.app.clone() } else { n.body.replace('\n', " ") };
+    ui.p.text(&body, rect(r.x, r.y + 25.0, r.w, 32.0), smooth_compose::TextStyle { size: 12.0, weight: 400, align: Align::Left, color: c.dim, wrap: true });
 }
 /// One thing to do, with its number in the list.
 pub fn todo(ui: &mut Ui, mut r: Rect, i: usize) {

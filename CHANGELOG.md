@@ -1,5 +1,15 @@
 # Mudanças
 
+## KJH Clean 0.5.52
+
+### Novo
+
+- **Três blocos novos para o Iniciar em blocos**, em *Configurações → Iniciar e pesquisa → Blocos*. Todos vêm desligados:
+  - **Volume**: o volume do PC e o de cada aplicativo que está tocando, cada um com seu botão de mudo.
+  - **Notificações**: as últimas que chegaram. Clique para abrir, dispense uma por uma ou limpe todas.
+  - **Pastas do Windows**: Área de Trabalho, Downloads, Documentos, Imagens, Música e Vídeos a um clique, onde quer que você as tenha colocado.
+- Quando algo não cabe em um bloco, um número no canto diz quanto falta e abre a lista inteira.
+
 ## KJH Clean 0.5.51
 
 ### Novo
