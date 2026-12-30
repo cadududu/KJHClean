@@ -709,6 +709,34 @@ Abrir "[hub]`non = true`ntiles = [{ block = 'mixer', w = 2, h = 2 }, { block = '
 ClicarEm '^(Start|Iniciar)$'; Start-Sleep 1
 Ver 'blocos: volume, notificações e pastas do Windows' { (Achar '^Volume$') -and (Achar '^(Documents|Documentos)$') -and (Achar '^Downloads$') } { (Partes).Nome -join '; ' }
 Start-Process $Programa '--quit' -Wait
+# Arrumar: um bloco é arrastado para o lugar de outro, puxado pelo canto, tirado, e tudo volta com desfazer.
+Abrir "[hub]`non = true`ntiles = [{ block = 'todo', w = 2, h = 2 }, { block = 'calendar', w = 2, h = 2 }]`n"
+function Blocos { [regex]::Matches(((Get-Content "$env:KJH_HOME\config.toml" -Raw) -replace '\s+', ' '), 'block = "(\w+)" w = (\d) h = (\d)') | ForEach-Object { "$($_.Groups[1].Value)$($_.Groups[2].Value)x$($_.Groups[3].Value)" } | Join-String -Separator ' ' }
+function Levar($de, $ate) {
+    [Mouse]::Ir($de[0], $de[1]); Start-Sleep -Milliseconds 300; [Mouse]::Apertar($true)
+    [Mouse]::Ir($ate[0], $ate[1]); Start-Sleep -Milliseconds 400; [Mouse]::Apertar($false); Start-Sleep 1
+}
+ClicarEm '^(Start|Iniciar)$'; Start-Sleep 1
+ClicarEm '^(Arrange the blocks|Arrumar os blocos)$'; Start-Sleep 1
+$t = (Achar '^(To do|Tarefas)$').R; $k = (Achar '^(Calendar|Calendário)$').R
+Ver 'arrumar: os blocos podem ser pegos' { $t.Width -gt 200 -and $k.Width -gt 200 } { (Partes).Nome -join '; ' }
+if ($t.Width -gt 200 -and $k.Width -gt 200) {
+    $meio = { param($r) @([int]($r.X + $r.Width / 2), [int]($r.Y + $r.Height / 2)) }
+    Levar (& $meio $t) (& $meio $k)
+    Ver 'arrumar: arrastar troca os blocos de lugar' { (Blocos) -eq 'calendar2x2 todo2x2' } { Blocos }
+    $t = (Achar '^(To do|Tarefas)$').R
+    Levar @([int]($t.Right - $t.Height * 0.07), [int]($t.Bottom - $t.Height * 0.07)) @([int]($t.X + $t.Width * 0.5), [int]($t.Bottom - $t.Height * 0.07))
+    Ver 'arrumar: puxar o canto muda o tamanho' { (Blocos) -eq 'calendar2x2 todo1x2' } { Blocos }
+    ClicarEm '^(Undo|Desfazer)$'; Start-Sleep 1
+    Ver 'arrumar: desfazer volta um passo' { (Blocos) -eq 'calendar2x2 todo2x2' } { Blocos }
+    ClicarEm '^(Remove|Remover), (Calendar|Calendário)$'; Start-Sleep 1
+    Ver 'arrumar: o x tira o bloco' { (Blocos) -eq 'todo2x2' } { Blocos }
+    ClicarEm '^Volume$'; Start-Sleep 1
+    Ver 'arrumar: um botão adiciona o que falta' { (Blocos) -eq 'todo2x2 mixer2x2' } { Blocos }
+    [Mouse]::TeclaNaBarra(0x1B); Start-Sleep 1
+    Ver 'arrumar: Esc termina e o Iniciar continua aberto' { (Achar '^(Arrange the blocks|Arrumar os blocos)$') -and -not (Achar '^(Done|Pronto)$') } { (Partes).Nome -join '; ' }
+}
+Start-Process $Programa '--quit' -Wait
 # Com os widgets livres, o da memória fica onde é solto, cresce pela lateral e volta para a barra.
 Abrir "free = true`n"
 $m = (Achar '^Mem').R; $de = @([int]($m.X + $m.Width / 2), [int]($m.Y + $m.Height / 2)); $alvo = @([int]($tela.Width * 0.3), [int]($tela.Height * 0.3))

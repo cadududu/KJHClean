@@ -220,6 +220,17 @@ fn pick(st: &mut State, name: &str) -> Option<Vec<What>> {
             What::Home
         }
         "start" => What::Start,
+        // One block on its way to the place of another, one being pulled larger, and some that are not there.
+        "hub-arrange" | "hub-move" | "hub-size" => {
+            st.cfg.hub.on = true;
+            (st.arranging, st.blocks) = (true, vec![vec![]]);
+            st.carry = match name {
+                "hub-move" => Some(("block:0".into(), 600.0, 300.0)),
+                "hub-size" => Some(("size:3".into(), 840.0, 600.0)),
+                _ => None,
+            };
+            What::Start
+        }
         "hub-work" | "hub-music" | "hub-everything" | "settings-blocks" => {
             use smooth_core::hub::Model;
             st.cfg.hub.on = true;

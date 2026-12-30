@@ -362,6 +362,31 @@ impl App {
                 self.st.all_apps ^= true;
                 self.dirty |= topic::SEARCH;
             }
+            Act::ArrangeBlocks => {
+                self.st.arranging ^= true;
+                self.st.all_apps = false;
+                self.dirty |= topic::SEARCH;
+            }
+            Act::Block(b) => {
+                use smooth_core::config::Block;
+                let mut tiles = self.st.cfg.hub.tiles.clone();
+                // Its block may be there but have nothing to show.
+                let asleep = b == Block::Recent && !self.st.cfg.search.recent;
+                if asleep {
+                    tiles.retain(|t| t.block != b);
+                    self.set(|c| c.search.recent = true);
+                    crate::jobs::recent(&self.link);
+                }
+                smooth_core::hub::switch(&mut tiles, b);
+                self.set_blocks(tiles);
+                self.fill_blocks();
+            }
+            Act::BlocksUndo => {
+                if let Some(v) = self.st.blocks.pop() {
+                    self.set(|c| c.hub.tiles = v);
+                    self.fill_blocks();
+                }
+            }
             Act::StartFolder(id) => self.start_folder(id),
             Act::RenameStartFolder(id) => {
                 self.start_folder(Some(id));
@@ -802,6 +827,17 @@ impl App {
             Field::Folder if self.panel() == Some(&What::Start) => self.set_field(Some(Field::Search)),
             Field::Name | Field::Folder | Field::Font | Field::Github => self.set_field(None),
         }
+    }
+    /// The blocks of Start from now on. One can go back.
+    pub fn set_blocks(&mut self, tiles: Vec<smooth_core::config::Tile>) {
+        if tiles == self.st.cfg.hub.tiles {
+            return;
+        }
+        self.st.blocks.push(self.st.cfg.hub.tiles.clone());
+        if self.st.blocks.len() > 50 {
+            self.st.blocks.remove(0);
+        }
+        self.set(|c| c.hub.tiles = tiles);
     }
     /// Show what is in a folder of Start, or all pins again.
     pub fn start_folder(&mut self, id: Option<String>) {

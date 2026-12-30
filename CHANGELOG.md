@@ -1,5 +1,16 @@
 # Mudanças
 
+## KJH Clean 0.5.54
+
+### Novo
+
+- **Arrume o Iniciar em blocos com o mouse.** O lápis no rodapé do Iniciar abre o modo de arrumar:
+  - **Mudar de lugar**: arraste um bloco até outro. Os demais se ajeitam enquanto você arrasta, e só vale quando você solta.
+  - **Mudar o tamanho**: puxe o canto de baixo do bloco. Cada um tem um tamanho mínimo, para nada ficar cortado.
+  - **Tirar e adicionar**: o *x* tira um bloco, e os que faltam ficam em botões logo abaixo.
+  - **Desfazer**: o botão ou <kbd>Ctrl</kbd> + <kbd>Z</kbd> voltam um passo de cada vez, até você fechar o Iniciar.
+- *Pronto* ou <kbd>Esc</kbd> terminam. Enquanto você arruma, um clique não abre nada por engano.
+
 ## KJH Clean 0.5.53
 
 ### Novo
