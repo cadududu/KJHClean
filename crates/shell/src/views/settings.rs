@@ -617,6 +617,49 @@ impl List<'_, '_, '_> {
             self.ui.spot(r, name, 14.0, Act::Set(set(d))).role = Role::Radio(on);
         }
     }
+    /// Where notifications come up, each place on a small screen.
+    fn perches(&mut self) {
+        let title = tr("Where notifications appear");
+        let (now, edge) = (self.ui.st.cfg.alerts.perch, self.ui.st.cfg.bar.edge);
+        if self.find.is_some() {
+            if self.wanted(title, perch_name(now), &Perch::ALL.iter().map(|p| perch_name(*p)).collect::<Vec<_>>()) {
+                self.link(title, perch_name(now));
+            }
+            return;
+        }
+        self.note(&format!("{title}: {}", perch_name(now)));
+        let line = self.a.cut_top(68.0).inset(0.0, 4.0);
+        if self.dry {
+            return;
+        }
+        let c = self.ui.c;
+        for (p, r) in Perch::ALL.iter().copied().zip(line.columns(Perch::ALL.len(), 8.0)) {
+            let on = p == now;
+            self.ui.p.fill(r, 12.0, c.card);
+            let q = r.inset(6.0, 6.0);
+            self.ui.p.fill(q, 8.0, c.solid);
+            let bar = match edge {
+                Edge::Bottom => rect(q.x + 10.0, q.bottom() - 6.0, q.w - 20.0, 3.0),
+                Edge::Top => rect(q.x + 10.0, q.y + 3.0, q.w - 20.0, 3.0),
+                Edge::Left => rect(q.x + 3.0, q.y + 8.0, 3.0, q.h - 16.0),
+                Edge::Right => rect(q.right() - 6.0, q.y + 8.0, 3.0, q.h - 16.0),
+            };
+            self.ui.p.fill(bar, 1.5, c.track);
+            match p.cell() {
+                None => self.ui.p.icon(g::CLOCK, q, 16.0, c.accent),
+                Some((column, upper)) => {
+                    let (w, h) = (q.w * 0.3, 9.0);
+                    let x = q.x + 10.0 + (q.w - 20.0 - w) * column as f32 / 2.0;
+                    self.ui.p.fill(rect(x, if upper { q.y + 9.0 } else { q.bottom() - 9.0 - h }, w, h), 3.0, c.accent);
+                }
+            }
+            if on {
+                self.ui.p.stroke(r.inset(1.0, 1.0), 11.0, 2.0, c.accent);
+            }
+            let s = self.ui.spot(r, perch_name(p), 12.0, Act::Set(Rc::new(move |c| c.alerts.perch = p)));
+            (s.role, s.detail, s.tip) = (Role::Radio(on), title.into(), Some(perch_name(p).into()));
+        }
+    }
     fn pick(&mut self, title: &str, sub: &str, items: &[Pick]) {
         if !self.wanted(title, sub, &items.iter().map(|i| i.0).collect::<Vec<_>>()) {
             return;
@@ -834,6 +877,17 @@ fn ready_name(n: usize) -> &'static str {
         tr("Pink"),
     ];
     all.get(n).copied().unwrap_or_default()
+}
+fn perch_name(p: Perch) -> &'static str {
+    match p {
+        Perch::Clock => tr("Near the clock"),
+        Perch::TopLeft => tr("Top left"),
+        Perch::Top => tr("Top centre"),
+        Perch::TopRight => tr("Top right"),
+        Perch::BottomLeft => tr("Bottom left"),
+        Perch::Bottom => tr("Bottom centre"),
+        Perch::BottomRight => tr("Bottom right"),
+    }
 }
 fn dance_name(d: Dance) -> &'static str {
     match d {
@@ -1234,6 +1288,8 @@ fn rows(l: &mut List, p: Page, part: Facet) {
         Page::Alerts => {
             l.toggle(tr("Do not disturb"), tr("New ones wait quietly in the home panel"), cfg.alerts.do_not_disturb, |c| c.alerts.do_not_disturb ^= true);
             l.pick(tr("For how long"), "", picks!(cfg.alerts.seconds, alerts.seconds; "4 s" => 4, "6 s" => 6, "10 s" => 10, "20 s" => 20));
+            l.perches();
+            l.toggle(tr("Soft glow"), tr("Light behind a notification when it comes"), cfg.alerts.glow, |c| c.alerts.glow ^= true);
             l.toggle(tr("Offer login codes"), tr("A code from a message is one click from the clipboard"), cfg.alerts.codes, |c| c.alerts.codes ^= true);
             l.toggle(tr("Screenshots"), tr("They wait in the pill for a moment, to be dragged where you need them"), cfg.alerts.shots, |c| c.alerts.shots ^= true);
             l.section(tr("From other programs"));

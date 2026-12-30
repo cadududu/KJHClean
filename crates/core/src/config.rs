@@ -41,6 +41,24 @@ choice!(
     Hide { Never, Covered, Always }
 );
 choice!(
+    /// Where a notification comes up: by the clock, wherever that is, or always in the same part of the screen.
+    Perch { Clock, TopLeft, Top, TopRight, BottomLeft, Bottom, BottomRight }
+);
+impl Perch {
+    /// Its column, from 0 to 2, and whether it is in the upper row.
+    pub fn cell(self) -> Option<(u8, bool)> {
+        Some(match self {
+            Perch::Clock => return None,
+            Perch::TopLeft => (0, true),
+            Perch::Top => (1, true),
+            Perch::TopRight => (2, true),
+            Perch::BottomLeft => (0, false),
+            Perch::Bottom => (1, false),
+            Perch::BottomRight => (2, false),
+        })
+    }
+}
+choice!(
     /// Which limit of an account stands for all of them.
     Number { Fullest, Session, Week }
 );
@@ -558,6 +576,9 @@ pub struct Alerts {
     pub presenting: bool,
     pub codes: bool,
     pub seconds: u32,
+    pub perch: Perch,
+    /// Light behind one that has just come.
+    pub glow: bool,
     pub agents: Agents,
     /// Screenshots wait in the pill for a moment, to be dragged somewhere.
     pub shots: bool,
@@ -734,7 +755,7 @@ impl Default for SearchCfg {
 }
 impl Default for Alerts {
     fn default() -> Self {
-        Self { do_not_disturb: false, presenting: false, codes: true, seconds: 6, agents: Agents::Off, shots: true, mail: false, muted: vec![] }
+        Self { do_not_disturb: false, presenting: false, codes: true, seconds: 6, perch: Perch::Clock, glow: false, agents: Agents::Off, shots: true, mail: false, muted: vec![] }
     }
 }
 impl Default for Games {

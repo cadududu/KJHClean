@@ -101,8 +101,12 @@ pub fn dip(v: &Visual, down: f32, on: Option<Spring>) -> Result<()> {
 
 /// Round light, fading towards its rim.
 fn light(c: &Compositor, col: Color) -> Result<CompositionRadialGradientBrush> {
+    fading(c, col, &[(0.0, 1.0), (0.35, 0.62), (0.7, 0.18), (1.0, 0.0)])
+}
+/// How bright it is, from the middle to the edge.
+fn fading(c: &Compositor, col: Color, stops: &[(f32, f32)]) -> Result<CompositionRadialGradientBrush> {
     let b = c.CreateRadialGradientBrush()?;
-    for (at, k) in [(0.0, 1.0), (0.35, 0.62), (0.7, 0.18), (1.0, 0.0)] {
+    for (at, k) in stops.iter().copied() {
         b.ColorStops()?.Append(&c.CreateColorGradientStopWithOffsetAndColor(at, ui_color(col.alpha(col.a * k)))?)?;
     }
     Ok(b)
@@ -286,6 +290,13 @@ impl Touch {
         visual.SetOpacity(0.0)?;
         Ok(Touch { visual, size })
     }
+    /// Light that comes out from behind something of size `size`, so far on each side.
+    pub fn behind(gfx: &Gfx, size: (f32, f32), far: f32, col: Color) -> Result<Touch> {
+        let t = Touch::new(gfx, (size.0 + 2.0 * far, size.1 + 2.0 * far), col)?;
+        // Its middle is out of sight, so it stays bright up to where it can be seen.
+        t.visual.SetBrush(&fading(&gfx.compositor, col, &[(0.0, 1.0), (0.45, 1.0), (0.72, 0.6), (0.88, 0.18), (1.0, 0.0)])?)?;
+        Ok(t)
+    }
     /// Light up around a point and go out again.
     pub fn at(&self, x: f32, y: f32, time: Duration) -> Result<()> {
         if time.is_zero() {
@@ -294,5 +305,10 @@ impl Touch {
         self.visual.SetOffset(Vector3 { X: x - self.size.0 / 2.0, Y: y - self.size.1 / 2.0, Z: 0.0 })?;
         shine(&self.visual, &[(0.0, 0.0), (0.16, 1.0), (1.0, 0.0)], time)?;
         crate::glass::zoom(&self.visual, Some(0.35), 1.0, time)
+    }
+    /// Come up around a point twice, softly, and go out.
+    pub fn beat(&self, x: f32, y: f32, time: Duration) -> Result<()> {
+        self.visual.SetOffset(Vector3 { X: x - self.size.0 / 2.0, Y: y - self.size.1 / 2.0, Z: 0.0 })?;
+        shine(&self.visual, &[(0.0, 0.0), (0.2, 1.0), (0.48, 0.3), (0.7, 0.85), (1.0, 0.0)], time)
     }
 }

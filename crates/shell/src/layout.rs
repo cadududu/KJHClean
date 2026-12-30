@@ -333,11 +333,50 @@ fn beside(st: &State, ctx: Ctx, from: Rect, s: (f32, f32), gap: f32) -> Rect {
     let y = if st.cfg.bar.edge == Edge::Bottom { from.y.min(bottom + 3.0) - gap - s.1 } else { from.bottom().max(bar - 3.0) + gap };
     rect(x, y.clamp(MARGIN, (ctx.h - s.1 - MARGIN).max(MARGIN)), s.0, s.1)
 }
-/// The places of a notification next to `from`, and of the number beside it. Both move together.
-pub fn note(st: &State, sh: &Shared, ctx: Ctx, from: Rect) -> Option<(Rect, Option<Rect>)> {
+/// Where something of size `s` goes in a part of the screen, clear of the bar and, if there is room, of what is in `taken`.
+fn perched(st: &State, ctx: Ctx, (column, upper): (u8, bool), s: (f32, f32), taken: &[Rect]) -> Rect {
+    let deep = |e: Edge| if st.cfg.bar.edge == e { depth(st, e) } else { MARGIN };
+    let (left, right) = (deep(Edge::Left), (ctx.w - deep(Edge::Right) - s.0).max(MARGIN));
+    let (high, low) = (deep(Edge::Top), (ctx.h - deep(Edge::Bottom) - s.1).max(MARGIN));
+    let try_at = |column: u8, upper: bool| {
+        let x = match column {
+            0 => left,
+            1 => ((ctx.w - s.0) / 2.0).round().clamp(MARGIN, right.max(MARGIN)),
+            _ => right,
+        };
+        let mut r = rect(x, if upper { high } else { low }, s.0, s.1);
+        // Past whatever is in the way, towards the middle of the screen. Each of them can only be passed once.
+        for _ in 0..=taken.len() {
+            let Some(t) = taken.iter().find(|t| t.x < r.right() && t.right() > r.x && t.y < r.bottom() && t.bottom() > r.y) else { return Some(r) };
+            r.y = if upper { t.bottom() + 10.0 } else { t.y - 10.0 - s.1 };
+            if r.y < high || r.y > low {
+                return None;
+            }
+        }
+        None
+    };
+    // Somewhere else at the same height, or at the other end, rather than on top of an open panel.
+    let across: [u8; 3] = if column == 0 {
+        [0, 1, 2]
+    } else if column == 1 {
+        [1, 2, 0]
+    } else {
+        [2, 1, 0]
+    };
+    let all = across.iter().flat_map(|c| [(*c, upper), (*c, !upper)]);
+    all.into_iter().find_map(|(c, u)| try_at(c, u)).unwrap_or(rect([left, ((ctx.w - s.0) / 2.0).round(), right][column as usize], if upper { high } else { low }, s.0, s.1))
+}
+/// The places of a notification, and of the number beside it. Both move together.
+/// `from`: the clock. `taken`: open panels and islands far from the bar.
+pub fn note(st: &State, sh: &Shared, ctx: Ctx, from: Rect, taken: &[Rect]) -> Option<(Rect, Option<Rect>)> {
     st.card()?;
     let (s, n) = (note::size(st, sh), note::count_size(st, sh));
     let beside = if st.stacked() == 0 { 0.0 } else { n.0 + note::COUNT_GAP };
+    if let Some(cell) = st.cfg.alerts.perch.cell() {
+        let all = perched(st, ctx, cell, (s.0 + beside, s.1), taken);
+        let y = if cell.1 { all.y } else { all.bottom() - n.1 };
+        return Some((rect(all.x, all.y, s.0, s.1), (beside > 0.0).then(|| rect(all.right() - n.0, y, n.0, n.1))));
+    }
     let mut all = above(st, ctx, from, (s.0 + beside, s.1), 10.0);
     // A tall panel leaves no room above it, but there is some next to it.
     if !st.cfg.bar.edge.upright() && all.y < from.bottom() && from.y < all.bottom() && from.x - 10.0 - all.w >= MARGIN {
@@ -754,7 +793,7 @@ mod tests {
                     st.toast = Some(Toast { note: one(2), until: std::time::Instant::now() + std::time::Duration::from_secs(60), to: To::Sender });
                     assert_eq!(islands(&st, &sh, &mut ctx, None), rest, "the bar stays as it is");
                     let clock = rest.iter().find(|i| i.0 == Island::Status).unwrap().1;
-                    let (r, n) = note(&st, &sh, ctx, clock).unwrap();
+                    let (r, n) = note(&st, &sh, ctx, clock, &[]).unwrap();
                     let n = n.unwrap();
                     let here = format!("{edge:?} on {w}x{h}: {r:?} {n:?}");
                     assert!(n.x > r.right() && n.y >= r.y && n.bottom() <= r.bottom(), "{here}");
@@ -762,6 +801,63 @@ mod tests {
                         assert!(r.x >= MARGIN && r.right() <= w - MARGIN && r.y >= MARGIN && r.bottom() <= h - MARGIN, "{here}");
                         assert!(rest.iter().all(|(_, i)| i.right() <= r.x || i.x >= r.right() || i.bottom() <= r.y || i.y >= r.bottom()), "{here} covers {rest:?}");
                     }
+                }
+            }
+        }
+    }
+    #[test]
+    fn a_notification_comes_up_where_it_is_wanted() {
+        use crate::state::{To, Toast};
+        use smooth_core::config::Perch;
+        let sh = shared();
+        let apart = |a: &Rect, b: &Rect| a.right() <= b.x || b.right() <= a.x || a.bottom() <= b.y || b.bottom() <= a.y;
+        for (w, h) in [(1920.0, 1080.0), (1366.0, 768.0), (1080.0, 1920.0)] {
+            for edge in [Edge::Bottom, Edge::Top, Edge::Left, Edge::Right] {
+                for perch in &Perch::ALL[1..] {
+                    let (mut ctx, mut st) = screen(w, h);
+                    (st.cfg.bar.edge, st.cfg.alerts.perch) = (edge, *perch);
+                    let one = |id| smooth_platform::notify::Note {
+                        id,
+                        app: "Chat".into(),
+                        aumid: "chat".into(),
+                        title: "Maya".into(),
+                        body: "See you at seven".into(),
+                        at: 0,
+                        face: None,
+                        offers: Default::default(),
+                        told: None,
+                    };
+                    st.notes = vec![one(1), one(2)];
+                    st.toast = Some(Toast { note: one(2), until: std::time::Instant::now() + std::time::Duration::from_secs(60), to: To::Sender });
+                    let bar = islands(&st, &sh, &mut ctx, None);
+                    let clock = bar.iter().find(|i| i.0 == Island::Status).unwrap().1;
+                    let place = |taken: &[Rect]| {
+                        let (r, n) = note(&st, &sh, ctx, clock, taken).unwrap();
+                        let n = n.unwrap();
+                        let here = format!("{perch:?}, {edge:?} on {w}x{h}: {r:?} {n:?}");
+                        assert!(n.x > r.right() && n.y >= r.y && n.bottom() <= r.bottom(), "{here}");
+                        for r in [r, n] {
+                            assert!(r.x >= MARGIN && r.right() <= w - MARGIN && r.y >= MARGIN && r.bottom() <= h - MARGIN, "{here}");
+                            assert!(bar.iter().all(|b| apart(&b.1, &r)), "{here} covers {bar:?}");
+                            assert!(taken.iter().all(|t| apart(t, &r)), "{here} covers {taken:?}");
+                        }
+                        rect(r.x, r.y, n.right() - r.x, r.h)
+                    };
+                    let r = place(&[]);
+                    let (column, upper) = perch.cell().unwrap();
+                    assert_eq!(r.cy() < h / 2.0, upper, "{perch:?}");
+                    match column {
+                        0 => assert!(r.x < 100.0),
+                        1 => assert!((r.cx() - w / 2.0).abs() <= 1.0),
+                        _ => assert!(r.right() > w - 100.0),
+                    }
+                    // A small thing in its place is passed, and a panel as high as the screen sends it elsewhere.
+                    let past = place(&[rect(r.x + 5.0, r.y + 5.0, 80.0, 40.0)]);
+                    assert!(past.x == r.x && past.y != r.y, "{perch:?} {r:?} {past:?}");
+                    place(&[rect(r.x, MARGIN, w / 4.0, h - 2.0 * MARGIN)]);
+                    // With no room at all it is where it would be anyway.
+                    let (full, _) = note(&st, &sh, ctx, clock, &[rect(0.0, 0.0, w, h)]).unwrap();
+                    assert_eq!((full.x, full.y), (r.x, r.y));
                 }
             }
         }

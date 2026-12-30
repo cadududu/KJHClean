@@ -10,6 +10,7 @@ use smooth_compose::line::{Along, Line};
 use smooth_compose::parts::{Frame, Lens};
 use smooth_compose::play::{Away, Carrier, Held, Touch};
 use smooth_compose::{Backdrop, Bend, Bitmap, Finish, Gfx, Glass, GlassStyle, Layer, Shape, Thumbs};
+use smooth_core::color::{rgb, Color};
 use smooth_core::config::{Edge, Glass as Look, Island, Shadow, Style};
 use smooth_core::{rect, Rect};
 use smooth_motion::{Motion, Spring};
@@ -164,6 +165,8 @@ pub struct Overlay {
     tip: Option<Surface>,
     note: Option<Surface>,
     count: Option<Surface>,
+    /// The light behind a notification, and what that one says.
+    beat: Option<(Touch, String)>,
     /// The picture under the pointer, and the outline and the shade of the place the window goes to.
     cargo: Option<Surface>,
     target: Option<[Frame; 2]>,
@@ -236,6 +239,7 @@ impl Overlay {
             tip: None,
             note: None,
             count: None,
+            beat: None,
             cargo: None,
             target: None,
             toward: None,
@@ -507,7 +511,9 @@ impl Overlay {
             }
         }
         let clock = places.iter().find(|p| p.0 == Island::Status).map(|p| p.1).filter(|_| self.side != Side::Gone);
-        let (note, count) = clock.and_then(|c| layout::note(st, &sh, self.ctx, c)).unzip();
+        // An island that has turned into a panel, or that is far from the bar, is in the way like any other panel.
+        let taken: Vec<Rect> = if clock.is_some() && st.toast.is_some() { places.iter().map(|p| p.1).chain([&self.pop, &self.sheet].into_iter().flatten().map(|s| s.rect)).collect() } else { vec![] };
+        let (note, count) = clock.and_then(|c| layout::note(st, &sh, self.ctx, c, &taken)).unzip();
         for (slot, what, want) in [(&mut self.note, What::Note, note), (&mut self.count, What::Count, count.flatten())] {
             match (slot.as_mut(), want) {
                 (Some(s), Some(r)) => s.update(&cx, &what, r, dirty, motion.follow())?,
@@ -525,6 +531,7 @@ impl Overlay {
                 (None, None) => {}
             }
         }
+        self.beat(st, motion, note)?;
         self.haul(st, motion, shown.cargo.as_ref(), dirty)?;
         if self.cargo.is_none() {
             self.pictures(motion);
@@ -533,6 +540,27 @@ impl Overlay {
         Ok(())
     }
 
+    /// Light behind a notification that has just come up at `at`, if that is wanted.
+    fn beat(&mut self, st: &State, motion: Motion, at: Option<Rect>) -> Result<()> {
+        let news = st.toast.as_ref().zip(at).filter(|_| st.cfg.alerts.glow && !motion.popover().is_zero());
+        let news = news.map(|(t, r)| (format!("{} {} {} {}", t.note.id, t.note.at, t.note.title, t.note.body), r));
+        if self.beat.as_ref().map(|b| &b.1) == news.as_ref().map(|n| &n.0) {
+            return Ok(());
+        }
+        if let Some((old, _)) = self.beat.take() {
+            self.panels.Children()?.Remove(&old.visual)?;
+        }
+        if let Some((says, r)) = news {
+            let r = px(r, self.scale);
+            let col = lit(st.pal.accent);
+            let light = Touch::behind(&self.gfx, (r.w, r.h), 64.0 * self.scale, col.alpha(0.75))?;
+            // Under all panels.
+            self.panels.Children()?.InsertAtBottom(&light.visual)?;
+            light.beat(r.cx(), r.cy(), Duration::from_millis(2600))?;
+            self.beat = Some((light, says));
+        }
+        Ok(())
+    }
     /// Put the glass that lies under all islands where it belongs, or take it away.
     fn lay(&mut self, st: &State, motion: Motion, at: Vec<Rect>, anchor: (f32, f32), spring: Option<Spring>) -> Result<()> {
         // Each piece goes on as the one it covers most of, so that glass splits and joins where it lies.
@@ -1213,9 +1241,26 @@ impl Drop for Overlay {
     }
 }
 
+/// The same colour as light. What is black, grey or nearly so would look like a shadow, and turns blue.
+fn lit(c: Color) -> Color {
+    if c.r.max(c.g).max(c.b) - c.r.min(c.g).min(c.b) < 0.12 {
+        return rgb(0x5b9bff);
+    }
+    let (h, s, l) = c.hsl();
+    Color::from_hsl(h, s, l.clamp(0.55, 0.75))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn light_is_never_dark() {
+        for (from, blue) in [(0x000000, true), (0x181b20, true), (0xd0d0d4, true), (0x7a0010, false), (0x00ff80, false)] {
+            let c = lit(rgb(from));
+            assert!(c.r.max(c.g).max(c.b) > 0.6, "{from:06x} gives {}", c.hex());
+            assert_eq!(c == rgb(0x5b9bff), blue, "{from:06x}");
+        }
+    }
     #[test]
     fn the_bar_leaves_only_when_nobody_needs_it() {
         let away = Scene { away: true, ..Default::default() };
