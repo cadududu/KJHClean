@@ -155,18 +155,29 @@ pub fn start(file: PathBuf, post: Post<Option<Call>>) -> Sender<Cmd> {
                 None => {}
             }
             if !on && call.is_none() {
+                link = None;
                 if let Some(tell) = done {
                     let _ = tell.send(());
                 }
                 continue;
             }
             let mut all = lines(&e, eCapture);
-            if call.is_none() && !all.iter().any(|l| l.active) {
+            if call.is_none() && !inside && !all.iter().any(|l| l.active) {
+                link = None;
                 continue;
             }
             all.extend(lines(&e, eRender));
+            // As soon as TeamSpeak is there, not only in a call: it has to be able to ask for its permission.
+            let there = all.iter().find(|l| teamspeak::is(&l.exe)).filter(|_| on && inside).map(|l| l.exe.as_str());
+            if there.is_none() {
+                (link, blind) = (None, false);
+            } else if link.is_none() {
+                link = Some(Link::new(&key, teamspeak::PORT));
+            }
+            // It lets go of the microphone while it is muted. Whoever is on a server, muted or not, is in a call.
+            let there = there.filter(|_| link.as_ref().is_some_and(|l| l.muted().is_some()));
             let names = |mic: bool| if on { all.iter().filter(|l| l.mic == mic && l.active).map(|l| l.exe.as_str()).collect() } else { vec![] };
-            let (over, new) = calls.look(&names(true), &names(false), util::now());
+            let (over, new) = calls.look(&names(true).into_iter().chain(there).collect::<Vec<_>>(), &names(false), util::now());
             for exe in &over {
                 if held.iter().any(|h| h.eq_ignore_ascii_case(exe)) {
                     held.retain(|h| !h.eq_ignore_ascii_case(exe));
@@ -176,11 +187,6 @@ pub fn start(file: PathBuf, post: Post<Option<Call>>) -> Sender<Cmd> {
             if !over.is_empty() || !new.is_empty() {
                 // What is new may have something left over from before.
                 owed.settle(&all, |o| over.iter().chain(&new).any(|e| o.eq_ignore_ascii_case(e)));
-            }
-            if !(inside && calls.any(teamspeak::is)) {
-                (link, blind) = (None, false);
-            } else if link.is_none() {
-                link = Some(Link::new(&key, teamspeak::PORT));
             }
             let now = calls.now().cloned().map(|(exe, since)| {
                 let link = link.as_ref().filter(|_| teamspeak::is(&exe));

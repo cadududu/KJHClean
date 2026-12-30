@@ -1062,11 +1062,7 @@ fn rows(l: &mut List, p: Page, part: Facet) {
             );
             let docked = cfg.bar.along == Along::Dock;
             let (start, end) = if cfg.bar.edge.upright() { (tr("Top"), tr("Bottom")) } else { (tr("Left"), tr("Right")) };
-            l.pick(
-                tr("Alignment"),
-                tr("At both ends, the pill stays in the middle"),
-                picks!(if docked { Along::Middle } else { cfg.bar.along }, bar.along; start => Along::Left, tr("Centre") => Along::Middle, end => Along::Right, tr("Both ends") => Along::Ends),
-            );
+            l.pick(tr("Alignment"), "", picks!(if docked { Along::Middle } else { cfg.bar.along }, bar.along; start => Along::Left, tr("Centre") => Along::Middle, end => Along::Right));
             l.toggle(tr("Keep the dock in the middle"), tr("The other islands no longer push the apps aside"), docked, |c| {
                 c.bar.along = if c.bar.along == Along::Dock { Along::Middle } else { Along::Dock }
             });
@@ -1120,7 +1116,7 @@ fn rows(l: &mut List, p: Page, part: Facet) {
             if cfg.bar.has(Island::Call) || l.find.is_some() {
                 l.toggle(tr("Mute inside TeamSpeak"), tr("The microphone of the Call island also shows as muted there. TeamSpeak 5 or newer"), cfg.bar.teamspeak, |c| c.bar.teamspeak ^= true);
                 if cfg.bar.teamspeak {
-                    l.note(tr("Once only: 1. In TeamSpeak, under Settings, Remote Apps, switch them on and allow KJH Clean. 2. Under Key bindings, add the action that mutes the microphone. 3. While it waits for a key, click the microphone of the Call island."));
+                    l.note(tr("Once only: 1. In TeamSpeak, under Settings, Remote Apps, switch them on. The request of KJH Clean comes within a few seconds; allow it. 2. Join a server. Under Key bindings, add the action that mutes the microphone. 3. While it waits for a key, click the microphone of the Call island."));
                 }
             }
             // Only while nothing else has changed them since.

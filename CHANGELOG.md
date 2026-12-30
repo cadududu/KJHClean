@@ -1,5 +1,17 @@
 # Mudanças
 
+## KJH Clean 0.5.55
+
+### Corrigido
+
+- **O pedido do KJH Clean chega ao TeamSpeak.** Com *Mudo dentro do TeamSpeak* ligado, ele só pedia a permissão durante uma chamada com o microfone aberto, e em alguns PCs
+  o pedido nunca aparecia. Agora ele chega alguns segundos depois de abrir o TeamSpeak. Os passos nas *Configurações → Ilhas* também ficaram mais claros.
+- **A ilha *Chamada* continua na barra com o microfone mudo no TeamSpeak**, depois de você aceitar o pedido.
+
+### Mudou
+
+- **Saiu a opção *Pontas* do alinhamento da barra.** Quem usava passa para o centro, e o resto das configurações continua igual.
+
 ## KJH Clean 0.5.54
 
 ### Novo

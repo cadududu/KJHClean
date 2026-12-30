@@ -8,7 +8,7 @@ use smooth_compose::parts::Wave;
 use smooth_compose::{Bitmap, Finish, Gfx, Painter};
 use smooth_core::agents::{Agent, Phase};
 use smooth_core::color::{rgb, Color, Palette};
-use smooth_core::config::{Agents, Along, Config, Corners, Dance, Detailed, Edge, Folder, Glass, Island, QuickLook, Style};
+use smooth_core::config::{Agents, Config, Corners, Dance, Detailed, Edge, Folder, Glass, Island, QuickLook, Style};
 use smooth_core::date::Date;
 use smooth_core::downloads::Download;
 use smooth_core::edit::TextBox;
@@ -68,9 +68,6 @@ pub fn run(args: &[String]) -> Result<()> {
             Some("liquid") => Glass::Liquid,
             _ => Glass::Live,
         };
-        if val("along") == Some("ends") {
-            st.cfg.bar.along = Along::Ends;
-        }
         st.cfg.bar.reflect = has("reflect");
         st.cfg.look.corners = match val("corners") {
             Some("soft") => Corners::Soft,

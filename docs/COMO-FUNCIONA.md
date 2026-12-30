@@ -109,7 +109,7 @@ e devolve no fim da chamada, ao fechar ou, se travou, na próxima vez que abrir.
 
 Com dois programas ao mesmo tempo, vale o que abriu o microfone por último (`core/voice.rs`, `Calls`).
 
-*Mudo dentro do TeamSpeak* vem desligado. Ligado, e só com o TeamSpeak em chamada, `platform/teamspeak.rs` fala com os *Remote Apps* dele em
+*Mudo dentro do TeamSpeak* vem desligado. Ligado, com a ilha na barra e o TeamSpeak aberto, `platform/teamspeak.rs` fala com os *Remote Apps* dele em
 `127.0.0.1:5899`, sem sair do PC. Só são enviados o nome do programa e o aperto de um botão, que você liga ao mudo no TeamSpeak. Da resposta fica
 apenas se você está mudo. A permissão fica em `teamspeak.key`, lacrada pelo Windows. O microfone é desligado primeiro no Windows; quando o TeamSpeak confirma, o
 Windows devolve.

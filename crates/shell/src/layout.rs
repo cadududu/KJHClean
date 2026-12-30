@@ -5,7 +5,7 @@ use crate::views::{bar, note};
 use smooth_compose::painter::Shared;
 use smooth_compose::Finish;
 use smooth_core::config::{Afloat, Along, Edge, Glass, Island, Style};
-use smooth_core::layout::{balance, fit_apps, grow, row, spread, Item, Placed};
+use smooth_core::layout::{balance, fit_apps, grow, row, Item, Placed};
 use smooth_core::{rect, Rect};
 use std::cmp::Ordering;
 
@@ -212,11 +212,6 @@ pub fn islands(st: &State, sh: &Shared, ctx: &mut Ctx, grown: Option<(Island, (f
     };
     ctx.apps = fit(&mut items);
     widen(&mut items, *ctx);
-    let apart = |items: &[Item<Island>]| {
-        let at = |k: Island| items.iter().position(|i| i.kind == k);
-        let mid = at(Island::Pill).or_else(|| at(Island::Apps)).filter(|_| st.cfg.bar.along == Along::Ends)?;
-        spread(items, mid, len, gap, MARGIN)
-    };
     // The apps in the middle; without them it is the pill.
     let heart = if apps { Island::Apps } else { Island::Pill };
     let docked = st.cfg.bar.along == Along::Dock;
@@ -227,7 +222,7 @@ pub fn islands(st: &State, sh: &Shared, ctx: &mut Ctx, grown: Option<(Island, (f
     if docked {
         balance(&mut items, heart, len, gap, MARGIN);
     }
-    let mut placed = around(&items).or_else(|| apart(&items)).unwrap_or_else(|| row(&items, len, gap, st.cfg.bar.along.share(), MARGIN));
+    let mut placed = around(&items).unwrap_or_else(|| row(&items, len, gap, st.cfg.bar.along.share(), MARGIN));
     if let Some((was, s)) = grown.and_then(|(i, s)| Some((*placed.iter().find(|p| p.kind == i)?, s))) {
         // Next to a panel there is less room, so some of the apps go behind the button for more of them.
         for i in items.iter_mut().filter(|i| i.kind == was.kind) {
@@ -247,7 +242,7 @@ pub fn islands(st: &State, sh: &Shared, ctx: &mut Ctx, grown: Option<(Island, (f
             let at = |v: &[Placed<Island>]| v.iter().find(|i| i.kind == heart).map(|i| i.x + i.w / 2.0);
             p.len() == items.len() && at(p).is_some_and(|x| (x - len / 2.0).abs() <= 1.0)
         });
-        placed = still.or_else(|| apart(&items)).unwrap_or_else(|| grow(&items, was, hold, len, gap, MARGIN));
+        placed = still.unwrap_or_else(|| grow(&items, was, hold, len, gap, MARGIN));
     }
     let (thick, air) = (bar::thick(st), air(st));
     let c = *ctx;
@@ -685,35 +680,6 @@ mod tests {
             }
             st.cfg.bar.joins = vec![(Island::Memory, Island::Disk), (Island::Memory, Island::Status), (Island::Pill, Island::Apps)];
             assert_eq!(plates(&st, ctx, &v).len(), 2, "{edge:?}");
-        }
-    }
-    #[test]
-    fn the_bar_parts_to_both_ends() {
-        let sh = shared();
-        for (w, h) in [(1920.0, 1080.0), (1366.0, 768.0)] {
-            for edge in [Edge::Bottom, Edge::Top, Edge::Left, Edge::Right] {
-                for style in [Style::Islands, Style::Strip] {
-                    for grown in [None, Some((Island::Pill, (456.0, 600.0))), Some((Island::Status, (384.0, 500.0)))] {
-                        let (mut ctx, mut st) = screen(w, h);
-                        (st.cfg.bar.style, st.cfg.bar.edge, st.cfg.bar.along) = (style, edge, Along::Ends);
-                        st.cfg.bar.order = vec![Island::Status, Island::Pill, Island::Apps];
-                        let v = islands(&st, &sh, &mut ctx, grown);
-                        let here = format!("{style:?} {edge:?} {grown:?} on {w}x{h}: {v:?}");
-                        let (from, to) = (|r: Rect| edge.along(r.x, r.y), |r: Rect| edge.along(r.right(), r.bottom()));
-                        for (i, r) in &v {
-                            assert!(r.x >= 0.0 && r.right() <= w && r.y >= 0.0 && r.bottom() <= h, "{i:?} {here}");
-                        }
-                        assert!(v.windows(2).all(|p| to(p[0].1) < from(p[1].1)), "{here}");
-                        if grown.is_none() {
-                            let long = edge.along(w, h);
-                            let pill = v[1].1;
-                            assert_eq!((v.len(), v[1].0, from(v[0].1)), (3, Island::Pill, MARGIN), "{here}");
-                            assert!((to(v[2].1) - (long - MARGIN)).abs() < 1.0 && ((from(pill) + to(pill)) / 2.0 - long / 2.0).abs() <= 1.0, "{here}");
-                            assert_eq!(plates(&st, ctx, &v).len(), if style == Style::Strip { 3 } else { 0 }, "{here}");
-                        }
-                    }
-                }
-            }
         }
     }
     #[test]

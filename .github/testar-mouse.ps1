@@ -557,19 +557,6 @@ foreach ($junto in $true, $false) {
     Ver "menu junto ${junto}: a linha do tempo" { [bool](Achar '5 min$') -ne $junto } { (Partes).Nome -join '; ' }
     [Mouse]::TeclaNaBarra(0x1B); Start-Process $Programa '--quit' -Wait
 }
-# Separada nas pontas: um grupo em cada lado, a pílula no meio e nada entre eles.
-foreach ($e in 'islands', 'strip') {
-    Abrir "style = `"$e`"`nalong = `"ends`"`n"
-    Ver "pontas, $($e): o primeiro grupo fica na esquerda" { $a = Achar '^Mem'; $a -and $a.R.X -lt 30 } { (Partes).Nome -join '; ' }
-    $m = (Achar '^Mem').R; $y = [int]($m.Y + $m.Height / 2); $p = Pilula
-    Ver "pontas, $($e): a pílula fica no meio" { [math]::Abs($p.X + $p.Width / 2 - $meio) -lt 12 } { "$($p.X) e $($p.Width) em $($tela.Width)" }
-    $vao = Quadro ([int]$m.Right + 6) ($y - 5) 5 11; $livre = Quadro ([int]$p.X - 40) ($y - 5) 10 11; $ponta = Quadro ($tela.Width - 14) ($y - 5) 3 11
-    Ver "pontas, $($e): entre as ilhas do grupo" { ((Brilho $vao) -lt 180) -eq ($e -eq 'strip') } { "brilho $(Brilho $vao)" }
-    Ver "pontas, $($e): nada antes da pílula" { (Brilho $livre) -gt 200 } { "brilho $(Brilho $livre)" }
-    Ver "pontas, $($e): o último grupo fica na direita" { (Brilho $ponta) -lt 180 } { "brilho $(Brilho $ponta)" }
-    Start-Process $Programa '--quit' -Wait
-}
-
 # Juntar: uma ilha solta em cima do meio da outra fica no mesmo vidro, e puxada para o lado volta a ficar sozinha.
 Abrir "style = `"islands`"`n"
 $m = (Achar '^Mem').R; $p = Pilula; $y = [int]($m.Y + $m.Height / 2); $status = [int](($m.Right + $p.X) / 2)

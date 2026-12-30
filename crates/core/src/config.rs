@@ -93,10 +93,9 @@ choice!(
     Corners { Round, Soft, Sharp }
 );
 choice!(
-    /// Where along the edge of the screen the islands gather. `Ends`: the pill stays in the middle, what comes
-    /// before it goes to one end and what comes after it to the other. `Dock`: the apps stay in the middle, however much
-    /// there is on either side of them.
-    Along { Middle, Left, Right, Ends, Dock }
+    /// Where along the edge of the screen the islands gather. `Dock`: the apps stay in the middle, however much there is
+    /// on either side of them.
+    Along { Middle, Left, Right, Dock }
 );
 choice!(Theme { Dark, Light, Auto });
 choice!(MotionStyle { Springy, Calm });
@@ -188,7 +187,7 @@ impl Along {
     pub fn share(self) -> f32 {
         match self {
             Along::Left => 0.0,
-            Along::Middle | Along::Ends | Along::Dock => 0.5,
+            Along::Middle | Along::Dock => 0.5,
             Along::Right => 1.0,
         }
     }
@@ -995,6 +994,9 @@ mod tests {
         assert!(c.look.tint == 0.4 && !c.home.stash && c.home.todo && !c.search.recent && c.alerts.seconds == 10);
         // Nobody who wanted quiet is disturbed from now on.
         assert!(c.alerts.do_not_disturb && !Config::parse("[alerts]\nin_pill = true\ncards = false\n").alerts.do_not_disturb);
+        // Until 0.5.54 the islands could go to both ends of the screen.
+        let ends = Config::parse("[bar]\nalong = \"ends\"\nmagnify = false\norder = [\"status\", \"pill\", \"memory\", \"apps\"]\n").bar;
+        assert!(ends.along == Along::Middle && !ends.magnify && ends.order == [Island::Status, Island::Pill, Island::Memory, Island::Apps]);
         let text = toml::to_string_pretty(&c).unwrap();
         assert!(!["marquee", "joined =", "player", "all_apps", "cards", "in_pill"].iter().any(|k| text.contains(k)), "{text}");
         assert_eq!(Config::parse(&text), c);
