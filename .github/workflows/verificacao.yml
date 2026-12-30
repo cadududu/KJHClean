@@ -1,7 +1,7 @@
 name: verificação
 on:
   push:
-    branches: [main]
+    branches: [main, 'claude/aneis-temperatura-1798655799']
   pull_request:
   # Uma falha pode ser descoberta depois, em algo que já usamos.
   schedule:
