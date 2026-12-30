@@ -1,0 +1,38 @@
+name: fotos provisórias
+on:
+  push:
+    branches: [claude/project-thread-4858mz]
+permissions:
+  contents: read
+jobs:
+  fotos:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+        with:
+          persist-credentials: false
+      - run: rustup update stable --no-self-update && rustup default stable
+      - run: cargo build --profile fast --locked -p smooth-shell; cargo build --profile fast --locked -p smooth-compose --example ondas
+      - run: |
+          New-Item fotos -ItemType Directory -Force | Out-Null
+          $e = 'target\fast\kjh-clean.exe'
+          $o = 'lang=pt-BR', 'scale=1.5', 'accent=#3b82f6'
+          & $e --render settings-home fotos\pagina.png @o | Out-Host
+          & $e --render bar-more fotos\barra.png @o | Out-Host
+          & $e --render widget-rings fotos\painel.png @o | Out-Host
+          & $e --render widget-rings fotos\painel-claro.png light @o | Out-Host
+          & $e --render bar-more fotos\lateral.png edge=left @o | Out-Host
+          & $e --render bar-more fotos\pequena.png small=1 @o | Out-Host
+          foreach ($d in 'bars', 'thin', 'curve', 'dots') { & $e --render bar "fotos\som-$d.png" "dance=$d" @o | Out-Host }
+          $p = Start-Process target\fast\examples\ondas.exe -PassThru -RedirectStandardOutput fotos\ondas.txt -RedirectStandardError fotos\ondas-erro.txt
+          Start-Sleep 4
+          Add-Type -AssemblyName System.Drawing, System.Windows.Forms
+          $b = New-Object Drawing.Bitmap 900, 400
+          [Drawing.Graphics]::FromImage($b).CopyFromScreen(0, 0, 0, 0, $b.Size)
+          $b.Save("$PWD\fotos\ondas.png")
+          exit 0
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: fotos
+          path: fotos
