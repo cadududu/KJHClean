@@ -433,7 +433,18 @@ impl App {
                 }
             }
 
+            Act::MailOpen(address, id) => {
+                let found = self.st.letters.iter().find(|l| l.0 == address).and_then(|l| l.1.iter().find(|l| l.id == id)).cloned();
+                if let Some(letter) = found {
+                    self.to.mail.leave();
+                    self.to.mail.read(&address, &letter);
+                    self.st.reading = Some(crate::state::OpenMail { address, letter, page: None });
+                    self.dirty |= topic::MAIL;
+                }
+            }
+            Act::MailBack => self.stop_reading(),
             Act::MailRemove(address) => {
+                self.stop_reading();
                 self.to.mail.remove(&address);
                 self.st.mail.retain(|m| m.0 != address);
                 self.st.letters.retain(|m| m.0 != address);

@@ -598,6 +598,9 @@ impl App {
         if !mail {
             self.st.letters.clear();
         }
+        if widget != Some(Island::Mail) {
+            self.stop_reading();
+        }
         for (i, t) in [(Island::Temperature, Tick::Heat), (Island::Devices, Tick::Gadgets)] {
             if widget != Some(i) && !(bar && self.st.cfg.bar.has(i)) {
                 self.cancel(t);
@@ -2254,6 +2257,13 @@ impl App {
             self.dirty |= topic::PILL;
         }
     }
+    /// Let go of the message that was open.
+    pub fn stop_reading(&mut self) {
+        if self.st.reading.take().is_some() {
+            self.to.mail.leave();
+            self.dirty |= topic::MAIL;
+        }
+    }
     fn mail(&mut self, e: mail::Event) {
         match e {
             // Sent just before the account was taken away.
@@ -2269,6 +2279,13 @@ impl App {
                         Some(l) => l.1 = all,
                         None => self.st.letters.push((who, all)),
                     }
+                }
+                return;
+            }
+            mail::Event::Page(who, id, page) => {
+                if let Some(r) = self.st.reading.as_mut().filter(|r| r.address == who && r.letter.id == id) {
+                    r.page = Some(page);
+                    self.dirty |= topic::MAIL;
                 }
                 return;
             }

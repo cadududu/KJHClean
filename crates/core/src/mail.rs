@@ -1,8 +1,12 @@
-//! Finds the login code in an e-mail. Whatever else the message says is let go of right away.
+//! Takes e-mails apart: for the login code in one, for a line in the list of the inbox, or to be read.
 use crate::codes;
 
 /// More of a message than this is not asked for. Codes stand near the top.
 pub const MOST: usize = 128 << 10;
+/// Of a message that somebody wants to read there may be more: pages are long, and written for other programs.
+pub const WHOLE: usize = 512 << 10;
+/// As many characters are shown. Nobody reads more in a small panel.
+const SHOWN: usize = 20_000;
 /// Parts inside of parts: nobody honest nests them deeper.
 const DEPTH: usize = 5;
 
@@ -12,6 +16,73 @@ pub struct Mail {
     pub subject: String,
     /// The words, one line for each line that can be seen.
     pub text: String,
+}
+
+/// A message to be read. Only words: no pictures, nothing that is loaded from somewhere, nothing that runs.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Page {
+    /// The address itself. Anybody can choose any name.
+    pub address: String,
+    /// Paragraphs. An empty one is a gap.
+    pub text: Vec<String>,
+    /// What the attached files are called.
+    pub files: Vec<String>,
+    /// There is more than this.
+    pub cut: bool,
+}
+impl Page {
+    /// From the message as it came from the server, at most `WHOLE` of it.
+    pub fn new(raw: &[u8]) -> Page {
+        let raw = &raw[..raw.len().min(WHOLE)];
+        let (head, _) = halves(raw);
+        let mut p = Parts::default();
+        walk(raw, 0, &mut p);
+        let html = visible(&p.html);
+        // Some only say in plain words that they have none.
+        let (short, long) = (p.plain.trim().len(), html.trim().len());
+        let (text, cut) = tidy(if short == 0 || short < 200 && long > 4 * short { &html } else { &p.plain });
+        let from = words(&header(head, "from").unwrap_or_default());
+        let address = from.rsplit_once('<').map_or(from.as_str(), |x| x.1.trim_end_matches('>'));
+        Page { address: address.trim().chars().filter(|c| seen(*c)).take(120).collect(), text, files: p.files, cut: cut || raw.len() == WHOLE }
+    }
+}
+/// Not the marks without a width, nor those that turn the direction of writing around to look like something else.
+fn seen(c: char) -> bool {
+    !c.is_control() && !matches!(c, '\u{200b}' | '\u{200c}' | '\u{200e}' | '\u{200f}' | '\u{202a}'..='\u{202e}' | '\u{2060}'..='\u{2069}' | '\u{feff}' | '\u{ad}' | '\u{34f}')
+}
+/// Paragraphs without what only fills the page, and whether some are missing.
+fn tidy(s: &str) -> (Vec<String>, bool) {
+    let (mut out, mut left): (Vec<String>, usize) = (vec![], SHOWN);
+    for l in s.lines() {
+        let l: String = l.chars().map(|c| if c == '\t' { ' ' } else { c }).filter(|c| seen(*c)).collect();
+        let l = l.split_whitespace().map(brief).collect::<Vec<_>>().join(" ");
+        if l.is_empty() && out.last().is_none_or(|o| o.is_empty()) {
+            continue;
+        }
+        let n = l.chars().count() + 1;
+        if n > left {
+            out.push(l.chars().take(left).collect());
+            return (out, true);
+        }
+        left -= n;
+        out.push(l);
+    }
+    if out.last().is_some_and(|l| l.is_empty()) {
+        out.pop();
+    }
+    (out, false)
+}
+/// Long links are full of numbers that only count who clicks. Where they go is what matters.
+fn brief(w: &str) -> String {
+    let whole = || w.to_string();
+    let Some(i) = w.find("https://").or_else(|| w.find("http://")).filter(|_| w.len() > 60) else { return whole() };
+    let Some(from) = w[i..].find("//").map(|n| i + n + 2) else { return whole() };
+    let end = w[from..].find(['/', '?', '#']).map_or(w.len(), |n| from + n);
+    if end == w.len() {
+        return whole();
+    }
+    let close = w.chars().last().filter(|c| matches!(c, '>' | ')' | ']'));
+    format!("{}/…{}", &w[..end], close.map_or(String::new(), String::from))
 }
 
 /// One line of the inbox: enough to know whether to open it.
@@ -85,9 +156,9 @@ pub fn app_password(s: &str) -> Option<String> {
 pub fn read(raw: &[u8]) -> Mail {
     let raw = &raw[..raw.len().min(MOST)];
     let (head, _) = halves(raw);
-    let (mut plain, mut html) = (String::new(), String::new());
-    walk(raw, 0, &mut plain, &mut html);
-    let text = if plain.trim().is_empty() { visible(&html) } else { plain };
+    let mut p = Parts::default();
+    walk(raw, 0, &mut p);
+    let text = if p.plain.trim().is_empty() { visible(&p.html) } else { p.plain };
     Mail { from: sender(&words(&header(head, "from").unwrap_or_default())), subject: words(&header(head, "subject").unwrap_or_default()), text }
 }
 
@@ -130,25 +201,62 @@ fn param(value: &str, name: &str) -> Option<String> {
         n.trim().eq_ignore_ascii_case(name).then(|| v.trim().trim_matches('"').to_string())
     })
 }
-fn walk(raw: &[u8], depth: usize, plain: &mut String, html: &mut String) {
+#[derive(Default)]
+struct Parts {
+    plain: String,
+    html: String,
+    files: Vec<String>,
+}
+/// What the file in a part is called: `filename="a.pdf"`, or `filename*=UTF-8''%C3%A1.pdf`, or in pieces numbered from 0.
+fn file(value: &str) -> Option<String> {
+    let open = |v: &str, first: bool| {
+        let v = if first { v.splitn(3, '\'').last().unwrap_or(v) } else { v };
+        quoted(v.replace('=', "=3D").replace('%', "=").as_bytes(), false)
+    };
+    let mut all: Vec<u8> = vec![];
+    if let Some(v) = param(value, "filename*").or_else(|| param(value, "name*")) {
+        all = open(&v, true);
+    } else {
+        for n in 0..20 {
+            if let Some(v) = param(value, &format!("filename*{n}*")) {
+                all.extend(open(&v, n == 0));
+            } else if let Some(v) = param(value, &format!("filename*{n}")) {
+                all.extend(v.bytes());
+            } else {
+                break;
+            }
+        }
+    }
+    let name = if all.is_empty() { words(&param(value, "filename").or_else(|| param(value, "name"))?) } else { String::from_utf8_lossy(&all).into_owned() };
+    let name: String = name.chars().filter(|c| seen(*c)).take(120).collect();
+    (!name.trim().is_empty()).then_some(name)
+}
+fn walk(raw: &[u8], depth: usize, parts: &mut Parts) {
     let (head, body) = halves(raw);
     let kind = header(head, "content-type").unwrap_or_else(|| "text/plain".into());
     let what = kind.split(';').next().unwrap_or("").trim().to_ascii_lowercase();
     if what.starts_with("multipart/") {
         let Some(edge) = param(&kind, "boundary").filter(|b| !b.is_empty() && depth < DEPTH) else { return };
         for p in pieces(body, &edge) {
-            walk(p, depth + 1, plain, html);
+            walk(p, depth + 1, parts);
+        }
+        return;
+    }
+    let place = header(head, "content-disposition").unwrap_or_default();
+    let is = |s: &str| place.trim_start().to_ascii_lowercase().starts_with(s);
+    let read = matches!(what.as_str(), "text/plain" | "text/html");
+    // Pictures that belong into the page are no files.
+    if is("attachment") || !read && !is("inline") && header(head, "content-id").is_none() {
+        if parts.files.len() < 20 {
+            parts.files.extend(file(&place).or_else(|| file(&kind)).or_else(|| is("attachment").then_some(what)));
         }
         return;
     }
     let to = match what.as_str() {
-        "text/plain" => plain,
-        "text/html" => html,
+        "text/plain" => &mut parts.plain,
+        "text/html" => &mut parts.html,
         _ => return,
     };
-    if header(head, "content-disposition").is_some_and(|d| d.trim_start().to_ascii_lowercase().starts_with("attachment")) {
-        return;
-    }
     let bytes = match header(head, "content-transfer-encoding").unwrap_or_default().trim().to_ascii_lowercase().as_str() {
         "base64" => base64(body),
         "quoted-printable" => quoted(body, false),
@@ -179,12 +287,14 @@ fn pieces<'a>(body: &'a [u8], edge: &str) -> Vec<&'a [u8]> {
     out
 }
 
+/// Where Windows has quotes and dashes in its old Western letters, and others have nothing.
+const WINDOWS: [char; 32] = ['€', ' ', '‚', 'ƒ', '„', '…', '†', '‡', 'ˆ', '‰', 'Š', '‹', 'Œ', ' ', 'Ž', ' ', ' ', '‘', '’', '“', '”', '•', '–', '—', '˜', '™', 'š', '›', 'œ', ' ', 'ž', 'Ÿ'];
 fn letters(b: &[u8], charset: &str) -> String {
     match std::str::from_utf8(b) {
         Ok(s) => s.to_string(),
         Err(_) if charset.is_empty() || charset.eq_ignore_ascii_case("utf-8") => String::from_utf8_lossy(b).into_owned(),
         // Digits and Latin letters are the same in nearly every other one, and that is all a code needs.
-        Err(_) => b.iter().map(|b| *b as char).collect(),
+        Err(_) => b.iter().map(|b| if let 0x80..=0x9f = b { WINDOWS[*b as usize - 0x80] } else { *b as char }).collect(),
     }
 }
 fn base64(b: &[u8]) -> Vec<u8> {
@@ -312,6 +422,34 @@ fn visible(html: &str) -> String {
     out.push_str(&html[i..].replace(['\r', '\n'], " "));
     entities(&out)
 }
+/// `&ccedil;`: the letters of Western Europe, in their order from 192 on, and the marks that texts are full of.
+fn named(n: &str) -> Option<char> {
+    const LETTERS: &str = "Agrave Aacute Acirc Atilde Auml Aring AElig Ccedil Egrave Eacute Ecirc Euml Igrave Iacute Icirc Iuml ETH Ntilde Ograve Oacute Ocirc Otilde Ouml times Oslash Ugrave Uacute Ucirc Uuml Yacute THORN szlig agrave aacute acirc atilde auml aring aelig ccedil egrave eacute ecirc euml igrave iacute icirc iuml eth ntilde ograve oacute ocirc otilde ouml divide oslash ugrave uacute ucirc uuml yacute thorn yuml";
+    const MARKS: [(&str, char); 21] = [
+        ("ndash", '–'),
+        ("mdash", '—'),
+        ("lsquo", '‘'),
+        ("rsquo", '’'),
+        ("ldquo", '“'),
+        ("rdquo", '”'),
+        ("hellip", '…'),
+        ("bull", '•'),
+        ("middot", '·'),
+        ("copy", '©'),
+        ("reg", '®'),
+        ("trade", '™'),
+        ("euro", '€'),
+        ("pound", '£'),
+        ("deg", '°'),
+        ("ordf", 'ª'),
+        ("ordm", 'º'),
+        ("laquo", '«'),
+        ("raquo", '»'),
+        ("rarr", '→'),
+        ("shy", '\u{ad}'),
+    ];
+    MARKS.iter().find(|m| m.0 == n).map(|m| m.1).or_else(|| char::from_u32(192 + LETTERS.split(' ').position(|l| l == n)? as u32))
+}
 fn entities(s: &str) -> String {
     let (mut out, mut rest) = (String::with_capacity(s.len()), s);
     while let Some(i) = rest.find('&') {
@@ -325,6 +463,9 @@ fn entities(s: &str) -> String {
             "lt" => Some('<'),
             "gt" => Some('>'),
             "quot" => Some('"'),
+            "apos" => Some('\''),
+            "zwnj" => Some('\u{200c}'),
+            n if !n.is_empty() && !n.starts_with('#') => named(n),
             n => n.strip_prefix('#').and_then(|n| n.strip_prefix(['x', 'X']).map_or_else(|| n.parse().ok(), |h| u32::from_str_radix(h, 16).ok())).and_then(char::from_u32),
         };
         out.push(c.unwrap_or('&'));
@@ -401,6 +542,31 @@ mod tests {
         for bad in ["* 12 FETCH (FLAGS (\\Seen))", "* 1 FETCH (UID x FLAGS () INTERNALDATE \"17-Jul-2026 02:44:25 -0730\")", "* 1 FETCH (UID 1 FLAGS () INTERNALDATE \"17-Foo-2026 02:44 é\")", ""] {
             assert_eq!(Letter::new(bad, head), None, "{bad}");
         }
+    }
+    #[test]
+    fn a_page_to_read() {
+        let page = |raw: &str| Page::new(raw.replace('\n', "\r\n").as_bytes());
+        let p = page(concat!(
+            "From: \"Banco\" <x@evil.example>\nContent-Type: multipart/mixed; boundary=m\n\n--m\nContent-Type: text/html\n\n",
+            "<style>p{}</style><p>Ol&aacute;,&nbsp; voc&ecirc; &ndash; tudo&zwnj; bem?</p><br><br><br><img src=\"https://spy.example/1.gif\"><p>Tchau</p>\n",
+            "--m\nContent-Type: image/png; name=logo.png\nContent-ID: <1>\n\nx\n",
+            "--m\nContent-Type: application/pdf\nContent-Disposition: attachment;\n filename*=UTF-8''or%C3%A7amento.pdf\n\nx\n",
+            "--m\nContent-Type: text/plain\nContent-Disposition: attachment; filename*0=\"no\"; filename*1=\"tas.txt\"\n\nsecret\n",
+            "--m\nContent-Type: application/zip; name=\"=?UTF-8?Q?=C3=A1.zip?=\"\n\nx\n--m--\n"
+        ));
+        assert_eq!(p.address, "x@evil.example");
+        assert_eq!(p.text, ["Olá, você – tudo bem?", "", "Tchau"]);
+        assert_eq!(p.files, ["orçamento.pdf", "notas.txt", "á.zip"]);
+        assert!(!p.cut);
+        let link = format!("Veja <https://loja.example/{}> e https://a.b/c", "x".repeat(80));
+        assert_eq!(page(&format!("Subject: a\n\n{link}\n")).text, ["Veja <https://loja.example/…> e https://a.b/c"]);
+        let long = page(&format!("Subject: a\n\n{}", "é ".repeat(SHOWN)));
+        assert!(long.cut && long.text[0].chars().count() == SHOWN);
+        // A stub, and the real thing next to it.
+        let both = format!("Content-Type: multipart/alternative; boundary=b\n\n--b\n\nNo HTML\n--b\nContent-Type: text/html\n\n<p>{}</p>\n--b--", "word ".repeat(20));
+        assert!(page(&both).text[0].starts_with("word word"));
+        assert_eq!(Page::new(b"Content-Type: text/plain; charset=windows-1252\r\n\r\n\x93a\xe7\xe3o\x94").text, ["“ação”"]);
+        assert_eq!(page(""), Page::default());
     }
     fn found(raw: &str) -> Option<String> {
         code(&read(raw.replace('\n', "\r\n").as_bytes()))

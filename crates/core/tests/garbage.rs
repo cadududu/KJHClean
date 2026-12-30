@@ -113,7 +113,7 @@ fn typed_text() {
         let _ = (quickadd::parse(t, today), quickadd::duration(t));
     });
     feed(&["2*(3+4)^2/sqrt(2)", "15% of 80", "15% de 1.250,50", "-2^-3^2"], |t| drop(calc::eval(t).map(calc::show)));
-    feed(&["From: =?UTF-8?Q?a=C3=A9?= <a@b>\nSubject: =?UTF-8?B?U2V1?= code\nContent-Type: multipart/mixed; boundary=b\n\n--b\nContent-Type: text/html\nContent-Transfer-Encoding: quoted-printable\n\n<p>code &#52;8=\n2913<!-- x --></p>\n--b--"], |t| drop(mail::code(&mail::read(t.as_bytes()))));
+    feed(&["From: =?UTF-8?Q?a=C3=A9?= <a@b>\nSubject: =?UTF-8?B?U2V1?= code\nContent-Type: multipart/mixed; boundary=b\n\n--b\nContent-Type: text/html\nContent-Transfer-Encoding: quoted-printable\n\n<p>code &#52;8=\n2913<!-- x --></p>\n--b--"], |t| drop((mail::code(&mail::read(t.as_bytes())), mail::Page::new(t.as_bytes()))));
     feed(&["* 1 FETCH (X-GM-THRID 12 UID 4 FLAGS (\\Seen) INTERNALDATE \"17-Jul-2026 02:44:25 -0700\" BODY[] {3})"], |t| drop(mail::Letter::new(t, b"Subject: a")));
     feed(&["Your code is 482 913", "Seu código é 4829-13, válido por 5 minutos", "G-482913 is your verification code"], |t| drop(codes::find(t)));
     feed(&["yt lo fi", "github.com/x?a=b", "wiki São Paulo"], |t| {

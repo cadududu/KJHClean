@@ -1,5 +1,18 @@
 # Mudanças
 
+## KJH Clean 0.5.58
+
+### Novo
+
+- **Leia o e-mail sem sair da barra.** Clicar em uma mensagem da ilha *E-mail* abre o texto dela ali mesmo, com o endereço de quem enviou e os nomes dos arquivos anexados.
+  *Voltar* ou <kbd>Esc</kbd> leva de volta à lista, e *Abrir no Gmail* abre a conversa no navegador.
+- As imagens nunca são carregadas, então quem enviou não fica sabendo que você leu.
+
+### Mudou
+
+- **A mensagem que você abre no painel é marcada como lida**, como em qualquer programa de e-mail. É a única coisa que o programa muda na sua caixa: ele continua sem apagar
+  nem enviar nada, e procurar códigos ou mostrar a lista não marca nada.
+
 ## KJH Clean 0.5.57
 
 ### Novo

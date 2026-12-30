@@ -1,5 +1,6 @@
-//! Just enough IMAP (RFC 3501) to hear of new messages. The box is opened with EXAMINE, for looking only, and messages
-//! are fetched with PEEK: nothing is ever changed, moved, sent, or marked as read.
+//! Just enough IMAP (RFC 3501) to hear of new messages and to read one. The box is opened with EXAMINE, for looking
+//! only, and messages are fetched with PEEK. The one thing that is ever changed is the mark `\\Seen`, on a message that
+//! the user has opened. Nothing is moved, deleted or sent.
 use crate::mail::Letter;
 use std::time::Duration;
 
@@ -23,7 +24,7 @@ use Trouble::*;
 const SOON: Duration = Duration::from_secs(30);
 /// A line or a message longer than this is no answer to what we ask.
 const LINE: usize = 64 << 10;
-const PIECE: usize = 2 * crate::mail::MOST;
+const PIECE: usize = 2 * crate::mail::WHOLE;
 /// Google says so when it is only busy, or when the phone and other programs hold all the connections there may be.
 const BUSY: [&str; 5] = ["[UNAVAILABLE]", "[INUSE]", "[LIMIT]", "simultaneous connections", "bandwidth limits"];
 /// Messages looked at in one go, the newest ones.
@@ -129,6 +130,33 @@ impl<W: Wire> Session<W> {
         out.sort_by_key(|l| std::cmp::Reverse((l.at, l.id)));
         out.truncate(SHOWN as usize);
         Ok(out)
+    }
+    /// One message, to be read by the user, and whether it was read before. `None`: it is gone, or the number now means
+    /// another one.
+    pub fn open_one(&mut self, id: u32, thread: u64) -> Result<Option<(Vec<u8>, bool)>, Trouble> {
+        let mut out = None;
+        self.ask(&format!("UID FETCH {id} (UID X-GM-THRID FLAGS BODY.PEEK[]<0.{}>)", crate::mail::WHOLE), Lost, |r| {
+            let has = |name: &str, n: u64| r.line.split_once(name).is_some_and(|x| x.1.split([' ', ')']).next() == Some(&n.to_string()));
+            if r.line.contains(" FETCH ") && has("UID ", id.into()) && has("X-GM-THRID ", thread) {
+                let seen = r.line.split_once("FLAGS (").and_then(|x| x.1.split(')').next()).is_some_and(|f| f.contains("\\Seen"));
+                out = r.pieces.pop().map(|p| (p, seen));
+            }
+        })?;
+        Ok(out)
+    }
+    /// Mark one message as read. The box is open for changes only for this long.
+    pub fn mark_read(&mut self, id: u32, place: &Place) -> Result<(), Trouble> {
+        let same = format!("[UIDVALIDITY {}]", place.validity);
+        let mut fits = false;
+        self.ask("SELECT INBOX", Lost, |r| fits |= r.line.contains(&same))?;
+        if fits {
+            match self.ask(&format!("UID STORE {id} +FLAGS.SILENT (\\Seen)"), Refused, |_| ()) {
+                // It was read all the same.
+                Err(Refused) | Ok(()) => {}
+                e => return e,
+            }
+        }
+        self.look().map(|_| ())
     }
     /// Until something happens in the box, or that long. Servers that cannot tell are asked again after `else_after`.
     /// With `all`, messages that are read or deleted elsewhere count as well.
@@ -314,6 +342,34 @@ mod tests {
         let l = s.list().unwrap();
         assert_eq!(l.iter().map(|l| (l.id, l.seen, l.subject.as_str())).collect::<Vec<_>>(), [(179, false, "b"), (178, true, "b")]);
         assert!(said.borrow().contains("k3 FETCH 30:* (UID FLAGS "));
+    }
+    #[test]
+    fn opens_one_and_marks_only_that() {
+        let mark = "* OK [UIDVALIDITY 7] x\n* OK [UIDNEXT 50] x\n";
+        let (w, said) = fake(&[
+            HI,
+            &format!("{mark}k1 OK\n"),
+            "* 2 FETCH (FLAGS (\\Seen))\n* 3 FETCH (X-GM-THRID 9 UID 42 FLAGS (\\Flagged) BODY[]<0> {6}\na\n\nb)\nk2 OK\n",
+            &format!("{mark}k3 OK\n"),
+            "k4 NO not now\n",
+            &format!("{mark}k5 OK\n"),
+            // The number belongs to another conversation.
+            "* 3 FETCH (X-GM-THRID 91 UID 42 FLAGS () BODY[]<0> {1}\na)\nk6 OK\n",
+            "k7 OK\n",
+            "* OK [UIDVALIDITY 8] x\nk8 OK\n",
+            &format!("{mark}k9 OK\n"),
+        ]);
+        let mut s = Session::open(w).ok().unwrap();
+        let p = s.look().unwrap();
+        assert_eq!(s.open_one(42, 9).unwrap(), Some((b"a\r\n\r\nb".to_vec(), false)));
+        s.mark_read(42, &p).unwrap();
+        assert_eq!(s.open_one(42, 9), Ok(None));
+        assert_eq!(s.open_one(42, 9), Ok(None));
+        // Another box by now: nothing is marked in it.
+        s.mark_read(42, &p).unwrap();
+        let said = said.borrow();
+        assert_eq!(said.matches("STORE").count(), 1);
+        assert!(said.contains("k3 SELECT INBOX\r\nk4 UID STORE 42 +FLAGS.SILENT (\\Seen)\r\nk5 EXAMINE INBOX\r\n") && said.ends_with("k9 EXAMINE INBOX\r\n"));
     }
     #[test]
     fn a_refusal_is_not_a_lost_connection() {

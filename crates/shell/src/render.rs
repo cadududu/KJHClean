@@ -130,6 +130,10 @@ pub fn run(args: &[String]) -> Result<()> {
         if has("mail") {
             st.mail = vec![("ana@gmail.com".into(), os::mail::State::Connected)];
             st.letters = vec![("ana@gmail.com".into(), letters())];
+            if has("read") {
+                let letter = st.letters[0].1[0].clone();
+                st.reading = Some(crate::state::OpenMail { address: "ana@gmail.com".into(), letter, page: (!has("opening")).then(|| Some(page())) });
+            }
         }
         st.cfg.alerts.presenting = has("present");
         st.cfg.home.dance = match val("dance") {
@@ -158,6 +162,11 @@ pub fn run(args: &[String]) -> Result<()> {
     }
 }
 
+/// The first message in it.
+fn page() -> smooth_core::mail::Page {
+    let raw = "From: <leo@example.com>\nContent-Type: multipart/mixed; boundary=b\n\n--b\n\nOi, Ana!\n\nSeparei as fotos da viagem de domingo. Ficaram ótimas, principalmente as da trilha e as do pôr do sol na praia. As que têm todo mundo junto estão no arquivo que vai com esta mensagem.\n\nSe quiser as originais, elas estão aqui:\nhttps://fotos.example/viagem/domingo/abc123def456ghi789jkl012mno345pqr678\n\nNo próximo fim de semana a gente combina o almoço. A Marina disse que consegue levar a sobremesa, e o Pedro fica com as bebidas. Falta só escolher o lugar: pode ser aqui em casa, se não chover, ou no parque.\n\nUm abraço,\nLéo\n--b\nContent-Type: application/zip; name=\"fotos-da-trilha.zip\"\n\n--b\nContent-Type: application/pdf; name=\"roteiro do próximo passeio.pdf\"\n\n--b--";
+    smooth_core::mail::Page::new(raw.as_bytes())
+}
 /// An inbox that nobody has.
 fn letters() -> Vec<Letter> {
     let all = [

@@ -191,6 +191,8 @@ pub fn key(st: &State, w: &What) -> Key {
         What::Settings(_) if settings::finding(st) => ("settings".into(), "find".into()),
         What::Settings(Page::Look) => ("settings".into(), format!("look{:?}", st.facet)),
         What::Settings(p) => ("settings".into(), format!("{p:?}")),
+        // A message to read is another page than the list.
+        What::Widget(I::Mail) => (format!("mail{:?}", st.reading.as_ref().map(|r| (&r.address, r.letter.id))), String::new()),
         w => (format!("{w:?}"), String::new()),
     };
     Key { shell, content }

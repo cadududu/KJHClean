@@ -129,7 +129,10 @@ Arrastar um item para fora usa uma thread própria (`shell/take.rs`). Só a cóp
 Só existe quando há uma conta conectada: sem ela, não há thread nem conexão. `core/imap.rs` conversa com o servidor e `core/mail.rs` acha o código; os
 dois são testados sem rede. `platform/mail.rs` abre a conexão pelo `StreamSocket` do Windows, que exige TLS 1.2 ou mais novo e confere o certificado.
 
-- A caixa é aberta com `EXAMINE` e as mensagens vêm com `BODY.PEEK`: nada pode ser alterado nem marcado como lido.
+- A caixa é aberta com `EXAMINE` e as mensagens vêm com `BODY.PEEK`: procurar códigos e mostrar a lista não altera nem marca nada como lido.
+- Quando você abre uma mensagem no painel, `Session::open_one` busca só ela (até 512 KB) e `Session::mark_read` a marca como lida: a caixa abre com `SELECT` só para esse
+  comando e volta para `EXAMINE`. É a única mudança que o programa sabe fazer na caixa.
+- `mail::Page` tira do HTML só o texto. Imagens, links e programas da página nunca são carregados, e dos anexos aparece só o nome.
 - Entre uma mensagem e outra a conexão dorme em `IDLE`. Ela é refeita a cada nove minutos, para notar uma conexão que morreu com o PC suspenso.
 - Da mensagem só saem o remetente e o código. O resto nunca deixa a thread.
 - Se o servidor recusa a senha, o programa para de tentar. Insistir bloquearia a conta.

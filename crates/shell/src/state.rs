@@ -11,7 +11,7 @@ use smooth_core::gadgets::{Charge, Gadget, Kind};
 use smooth_core::i18n::tr;
 use smooth_core::ics::Event;
 use smooth_core::lyrics::Lyrics;
-use smooth_core::mail::Letter;
+use smooth_core::mail::{Letter, Page as MailPage};
 use smooth_core::stash::{Sort, Stash};
 use smooth_core::store::{OwnEvent, ScreenTime, Todo};
 use smooth_core::tasks::Task;
@@ -310,6 +310,9 @@ pub enum Act {
     Wifi(bool),
     Bluetooth(bool),
     Connect(String, bool),
+    /// Read a message of this account, or go back to the list.
+    MailOpen(String, u32),
+    MailBack,
     /// Forget an e-mail account and its password.
     MailRemove(String),
     Disconnect,
@@ -442,6 +445,14 @@ pub enum Pill {
     Idle,
 }
 
+/// An e-mail in its panel.
+pub struct OpenMail {
+    pub address: String,
+    pub letter: Letter,
+    /// `None` while it is on its way, and `Some(None)` when there is no such message any more.
+    pub page: Option<Option<MailPage>>,
+}
+
 pub struct State {
     pub cfg: Config,
     pub look: os::util::SystemLook,
@@ -518,6 +529,8 @@ pub struct State {
     pub mail: Vec<(String, os::mail::State)>,
     /// The newest messages in the inbox of each, while the bar or a panel shows them.
     pub letters: Vec<(String, Vec<Letter>)>,
+    /// The message that is being read. It is let go of with the panel.
+    pub reading: Option<OpenMail>,
     pub shot: Option<Shot>,
     pub volume_until: Option<Instant>,
     /// The app whose volume the pill shows; `None`: that of everything.
@@ -644,6 +657,7 @@ impl State {
             code: None,
             mail: vec![],
             letters: vec![],
+            reading: None,
             shot: None,
             volume_until: None,
             volume_app: None,

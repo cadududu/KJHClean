@@ -74,7 +74,7 @@ Tudo nesta lista foi feito aqui e não existia na versão do Smooth de onde part
 - **Quatro estilos de painel rápido**, com miniatura para escolher: *Linhas*, *Blocos*, *Formas* e o *Antigo*.
 - **Sete idiomas novos**, além do inglês: português do Brasil, espanhol, francês, japonês, chinês simplificado, chinês tradicional e russo.
   No automático, segue o Windows. As traduções foram feitas com ajuda de IA: se algo soar estranho, avise.
-- **Seu e-mail na barra**: quantas mensagens faltam ler e a lista das mais novas do Gmail, a um clique. Vem desligado; conecte a conta em
+- **Seu e-mail na barra**: quantas mensagens faltam ler e a lista das mais novas do Gmail, a um clique. Dá para ler ali mesmo. Vem desligado; conecte a conta em
   *Configurações → Contas e serviços → E-mail*.
 - **Códigos de login do seu e-mail**: conecte o Gmail e o código aparece na barra, pronto para copiar. Vem desligado; ligue em
   *Configurações → Contas e serviços → E-mail*.
@@ -179,7 +179,7 @@ Não há telemetria nem conta. O programa só usa a internet para isto:
 | Atualizações | pergunta ao GitHub, a cada seis horas, qual é a versão mais nova (dá para desligar) |
 | Clima | a cidade que você digitou e as coordenadas dela, para o [Open-Meteo](https://open-meteo.com) |
 | Letras de música | título, artista e duração, para o [LRCLIB](https://lrclib.net) |
-| E-mail | só se você conectar uma conta: o endereço e a senha de app, direto para o Gmail (`imap.gmail.com`), para procurar códigos nas mensagens novas e, com a ilha *E-mail* na barra, listar as 50 mais recentes |
+| E-mail | só se você conectar uma conta: o endereço e a senha de app, direto para o Gmail (`imap.gmail.com`), para procurar códigos nas mensagens novas e, com a ilha *E-mail* na barra, listar as 50 mais recentes e abrir a que você escolher |
 | GitHub | a página pública de contribuições do usuário que você informar |
 | Calendários, limites de IA e widgets próprios | os endereços `https://` que você adicionar |
 
@@ -187,6 +187,7 @@ Tarefas, compromissos, textos copiados e tempo de tela ficam em `%LOCALAPPDATA%\
 Windows. Códigos de login nunca são gravados, e o que você copiou é esquecido depois de 7 dias (dá para mudar).
 
 A senha de app do e-mail fica no Gerenciador de Credenciais do Windows, só neste PC. As mensagens são lidas na memória e esquecidas.
+O programa não apaga nem envia e-mails. Só marca como lida a mensagem que você abre no painel, e nunca carrega as imagens dela.
 
 O que essa proteção **não** cobre:
 
