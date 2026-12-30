@@ -21,6 +21,10 @@ pub fn file() -> Option<String> {
 pub fn theme(save: Option<&str>) -> Option<String> {
     ask(if save.is_some() { &FileSaveDialog } else { &FileOpenDialog }, tr("KJH Clean theme"), &format!("*.{ENDING}"), save)
 }
+/// A copy of the safe to bring back, or the place for one. Blocks as well.
+pub fn safe(save: Option<&str>) -> Option<String> {
+    ask(if save.is_some() { &FileSaveDialog } else { &FileOpenDialog }, tr("Passwords"), "*.kjh", save)
+}
 fn ask(dialog: &GUID, kind: &str, files: &str, name: Option<&str>) -> Option<String> {
     unsafe {
         let d = prepare(dialog, kind, files, name).ok()?;
@@ -34,10 +38,11 @@ fn prepare(dialog: &GUID, kind: &str, files: &str, name: Option<&str>) -> Result
         CoUninitialize();
         let _ = CoInitializeEx(None, COINIT_APARTMENTTHREADED);
         let d: IFileDialog = CoCreateInstance(dialog, None, CLSCTX_ALL)?;
+        let ending = HSTRING::from(files.trim_start_matches("*."));
         let (kind, files) = (HSTRING::from(kind), HSTRING::from(files));
         d.SetFileTypes(&[COMDLG_FILTERSPEC { pszName: PCWSTR(kind.as_ptr()), pszSpec: PCWSTR(files.as_ptr()) }])?;
         if let Some(n) = name {
-            d.SetDefaultExtension(&HSTRING::from(ENDING))?;
+            d.SetDefaultExtension(&ending)?;
             d.SetFileName(&HSTRING::from(n))?;
         }
         Ok(d)

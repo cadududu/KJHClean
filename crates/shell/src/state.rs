@@ -153,6 +153,8 @@ pub enum Field {
     Reply,
     /// The master password of the safe, and once more for a new one.
     SafeKey,
+    /// The one until now, when it is changed.
+    SafeOld,
     SafeAgain,
     /// What is being put into the safe.
     SafeName,
@@ -182,7 +184,7 @@ impl Field {
     /// Shown as dots, never copied out, never read aloud, and gone when the panel closes. Only what is being put into
     /// the safe stays until that is locked.
     pub fn secret(self) -> bool {
-        matches!(self, Field::WifiPassword | Field::MailPassword | Field::SafeKey | Field::SafeAgain | Field::SafePassword)
+        matches!(self, Field::WifiPassword | Field::MailPassword | Field::SafeKey | Field::SafeOld | Field::SafeAgain | Field::SafePassword)
     }
 }
 
@@ -479,6 +481,11 @@ pub enum SafeAct {
     Edit(u64),
     /// Think of a strong password for the form.
     Suggest,
+    /// The page for the master password and copies.
+    Care,
+    /// Write a copy to a place of one's choice, or make one the safe of this PC.
+    Copy,
+    Bring,
     /// Is it really to go?
     Ask(u64),
     Remove(u64),
@@ -488,6 +495,7 @@ pub enum SafePage {
     #[default]
     List,
     New,
+    Care,
     One(u64),
     Edit(u64),
     /// The same, asking whether to delete it.

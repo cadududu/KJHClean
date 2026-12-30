@@ -131,6 +131,31 @@ if ((Get-FileHash $cofre).Hash -ne $antes) { throw 'Excluiu sem perguntar' }
 Apertar 'Delete for good'
 Achar 'Add a password' | Out-Null
 Ver 'excluir pergunta antes e tira da lista' { -not (Nomes).Contains('Banco do Teste') }
+
+# Trocar a senha mestra: a antiga deixa de abrir, e a nova abre o que já havia.
+$nova = 'outra frase mestra'
+Apertar 'Master password and copies'
+Escrever 'Current master password' 'nao era essa'
+Escrever 'New master password' $nova
+Escrever 'Repeat the master password' $nova
+$antes = (Get-FileHash $cofre).Hash
+Apertar 'Change the master password'
+Start-Sleep 4
+if ((Get-FileHash $cofre).Hash -ne $antes) { throw 'Trocou a senha mestra sem a senha atual' }
+Escrever 'Current master password' $mestra
+Escrever 'New master password' $nova
+Escrever 'Repeat the master password' $nova
+Apertar 'Change the master password'
+Achar 'Add a password' | Out-Null
+Apertar 'Lock the safe'
+Escrever 'Master password' $mestra
+Apertar 'Open the safe'
+Start-Sleep 4
+Ver 'a senha mestra antiga não abre mais' { (Nomes).Contains('Open the safe') }
+Escrever 'Master password' $nova
+Apertar 'Open the safe'
+Achar 'Jornal' | Out-Null
+Write-Host 'certo: a senha mestra nova abre o que já estava guardado'
 Get-Process kjh-clean -ErrorAction SilentlyContinue | Stop-Process -Force
 & $Programa --restore | Out-Null
 exit 0

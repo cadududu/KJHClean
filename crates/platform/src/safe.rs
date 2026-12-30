@@ -116,6 +116,28 @@ pub fn open(path: &Path, password: &Secret) -> Result<(Key, Safe), Trouble> {
     let s = k.unseal(&p).ok_or(Trouble::Wrong)?;
     Ok((k, s))
 }
+/// The key for a new master password, if the old one is right. The file stays as it is until something is saved with it.
+pub fn rekey(path: &Path, old: &Secret, new: &Secret) -> Result<Key, Trouble> {
+    change(path, old, new, safe::ROUNDS)
+}
+fn change(path: &Path, old: &Secret, new: &Secret, rounds: u32) -> Result<Key, Trouble> {
+    open(path, old)?;
+    let salt = random().ok_or(Trouble::Unsaved)?;
+    Key::new(new, rounds, safe::head(rounds, &salt)).ok_or(Trouble::Unsaved)
+}
+/// Copy a safe, sealed as it is, if it looks like one.
+pub fn copy(from: &Path, to: &Path) -> Result<(), Trouble> {
+    let b = store::read_limited(from, store::LARGEST).map_err(|_| Trouble::Unreadable)?;
+    safe::parts(&b).ok_or(Trouble::Unreadable)?;
+    store::write_atomic(to, &b).map_err(|_| Trouble::Unsaved)
+}
+/// Make a copy the safe of this PC. It never replaces another.
+pub fn bring(from: &Path, path: &Path) -> Result<(), Trouble> {
+    if exists(path) {
+        return Err(Trouble::Unsaved);
+    }
+    copy(from, path)
+}
 
 #[cfg(test)]
 mod tests {
@@ -166,7 +188,23 @@ mod tests {
             assert_eq!(same, None, "{i}");
         }
         assert_eq!(k.unseal(&safe::parts(&one).unwrap()), Some(s));
+        // Another master password: the old one opens only what was copied before.
+        let old = d.join("copia.kjh");
+        copy(&p, &old).unwrap();
+        let (first, new) = (secret("frase bem longa"), secret("outra frase longa"));
+        assert_eq!(change(&p, &new, &new, 100_000).err(), Some(Trouble::Wrong));
+        let s = open(&p, &first).unwrap().1;
+        change(&p, &first, &new, 100_000).unwrap().save(&p, &s).unwrap();
+        assert_eq!(open(&p, &first).err(), Some(Trouble::Wrong));
+        assert!(open(&p, &new).is_ok_and(|x| x.1 == s) && open(&old, &first).is_ok_and(|x| x.1 == s));
+        // A copy comes back only where there is nothing.
+        assert_eq!(bring(&old, &p), Err(Trouble::Unsaved));
+        std::fs::remove_file(&p).unwrap();
+        bring(&old, &p).unwrap();
+        assert!(open(&p, &first).is_ok());
         std::fs::write(&p, b"lixo").unwrap();
+        assert_eq!(copy(&p, &old), Err(Trouble::Unreadable));
+        assert!(open(&old, &first).is_ok());
         assert_eq!(open(&p, &secret("a")).err(), Some(Trouble::Unreadable));
         std::fs::remove_dir_all(&d).unwrap();
     }
