@@ -179,7 +179,7 @@ Não há telemetria nem conta. O programa só usa a internet para isto:
 | | |
 |---|---|
 | Atualizações | pergunta ao GitHub, a cada seis horas, qual é a versão mais nova (dá para desligar) |
-| Clima | a cidade que você digitou e as coordenadas dela, para o [Open-Meteo](https://open-meteo.com) |
+| Clima | a cidade que você digitou e as coordenadas dela, para o [Open-Meteo](https://open-meteo.com); e a região aproximada, um quadrado de uns 90 km, para o [aviationweather.gov](https://aviationweather.gov), que devolve o que os aeroportos dali estão vendo no céu |
 | Letras de música | título, artista e duração, para o [LRCLIB](https://lrclib.net) |
 | E-mail | só se você conectar uma conta: o endereço e a senha de app, direto para o Gmail (`imap.gmail.com` e, para enviar uma resposta sua, `smtp.gmail.com`), para procurar códigos nas mensagens novas e, com a ilha *E-mail* na barra, listar as 50 mais recentes e abrir a que você escolher |
 | GitHub | a página pública de contribuições do usuário que você informar |
@@ -222,6 +222,6 @@ O programa fica em `target\release\kjh-clean.exe`. O funcionamento interno está
 
 Software livre sob a [GNU GPL, versão 3](LICENSE), como o Smooth. Baseado no [Smooth](https://github.com/fursonek/smooth),
 © seus colaboradores, modificado desde dezembro de 2026. As partes `motion`, `shapes` e `compose` também podem ser usadas sob MIT ou Apache 2.0.
-Dados de clima do [Open-Meteo](https://open-meteo.com), CC BY 4.0.
+Dados de clima do [Open-Meteo](https://open-meteo.com), CC BY 4.0, e observações dos aeroportos do [aviationweather.gov](https://aviationweather.gov).
 
 Projeto independente, sem ligação com a Microsoft. Windows é uma marca da Microsoft.

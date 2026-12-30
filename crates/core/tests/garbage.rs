@@ -69,6 +69,7 @@ fn network_answers() {
         ],
         |t| drop(feeds::weather(t)),
     );
+    feed(&[r#"[{"lat":-23.5,"lon":-46.6,"obsTime":1000,"wxString":"-RA BR","cover":"BKN"}]"#], |t| assert!(feeds::observed(t, 0.0, 0.0, 1000).is_none_or(|_| t.contains("lat"))));
     feed(&[r#"<td data-date="2026-12-24" id="c-1" data-level="2"></td><tool-tip for="c-1">13 contributions on December 24th.</tool-tip>"#], |t| drop(feeds::contributions(t)));
     feed(&["\"libraryfolders\"\n{\n \"0\"\n {\n  \"path\"\t\t\"C:\\\\Games\"\n }\n}"], |t| assert!(feeds::vdf(t, "path").len() < 100));
 }

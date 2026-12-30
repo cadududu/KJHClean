@@ -1,5 +1,15 @@
 # Mudanças
 
+## KJH Clean 0.5.66
+
+### Corrigido
+
+- **O clima não diz mais "Chuva" com sol lá fora.** O painel mostrava a pior previsão para o momento, mesmo com quase nenhuma chance de chuva. Agora o céu de agora vem do que o
+  aeroporto mais próximo está vendo, até 30 km da sua cidade. Sem aeroporto por perto, vale a previsão da hora.
+- **O ícone de cada dia combina com a chance de chuva.** Com menos de 10% de chance, ele mostra como a maior parte do dia deve ficar.
+- **O que é enviado:** além do Open-Meteo, o clima agora consulta o aviationweather.gov, do governo dos Estados Unidos, sem conta e sem chave. Ele recebe só a região aproximada da
+  cidade que você escolheu, um quadrado de uns 90 km. Sem cidade escolhida, nada é enviado.
+
 ## KJH Clean 0.5.63
 
 ### Novo

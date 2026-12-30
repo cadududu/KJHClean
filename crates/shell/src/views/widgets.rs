@@ -623,7 +623,7 @@ fn weather(ui: &mut Ui, mut a: Rect) {
 }
 /// A chance of rain that is worth telling.
 fn chance(rain: f32) -> String {
-    if rain >= 10.0 {
+    if rain >= smooth_core::feeds::CHANCE {
         format!("{rain:.0}%")
     } else {
         String::new()
