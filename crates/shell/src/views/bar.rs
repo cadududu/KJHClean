@@ -49,8 +49,10 @@ fn lines(r: Rect) -> (Rect, Rect) {
     let y = r.cy() - 23.0;
     (rect(r.x, y + 6.0, r.w, 18.0), rect(r.x, y + 23.0, r.w, 16.0))
 }
-/// How wide the words of a song are at least and at most, while the pill has nothing else.
-const WORDS: (f32, f32) = (180.0, 300.0);
+/// The room for the words of a song, while the pill has nothing else.
+const WORDS: f32 = 270.0;
+/// And for its name.
+const NAME: f32 = 190.0;
 /// The line being sung, over the next one. One that is too long takes the place of both.
 fn sung(ui: &mut Ui, r: Rect, now: &str, then: Option<&str>) {
     let col = music_color(ui.st);
@@ -1334,15 +1336,10 @@ fn pill(f: &mut Flow, st: &State) {
                 }
             });
             f.gap(10.0);
-            let second = st.lyric().unwrap_or(&t.artist);
-            let (w, most) = match st.words() {
-                // There is more to read, and it should not jump about with every line.
-                Some((now, then)) => (f.sh.measure(now, 13.0, 600, None).0.max(then.map_or(0.0, |t| f.sh.measure(t, 11.5, 400, None).0)).max(WORDS.0), WORDS.1),
-                None => (f.sh.measure(&t.title, 13.0, 600, None).0.max(f.sh.measure(second, 11.5, 400, None).0), 210.0),
-            };
-            let w = w.ceil() + 2.0;
+            // Always the same, whatever is sung or played, so that the bar does not jump about.
+            let own = if st.cfg.home.words && st.cfg.home.lyrics && st.lyrics.is_some() { WORDS } else { NAME };
             // The cover, the wave and what is around them take the rest.
-            let shown = if st.cfg.bar.pill_width > 0.0 { st.cfg.bar.pill_width - 104.0 } else { w.clamp(60.0, most) };
+            let shown = if st.cfg.bar.pill_width > 0.0 { st.cfg.bar.pill_width - 104.0 } else { own };
             // The buttons take their room from the words, so that the pill stays as it is under the pointer.
             let shown = if st.controls { (shown - music_keys(t).len() as f32 * MUSIC_KEY + 34.0).max(60.0) } else { shown };
             f.add(shown, |ui, r| {

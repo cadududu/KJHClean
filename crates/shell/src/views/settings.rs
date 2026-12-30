@@ -1175,6 +1175,8 @@ fn rows(l: &mut List, p: Page, part: Facet) {
                 tr("Music leaves out videos"),
                 picks!(cfg.home.playing, home.playing; tr("Music") => Players::Music, "Spotify" => Players::Spotify, tr("All") => Players::All),
             );
+            // None of them is chosen once its edge has been pulled.
+            l.pick(tr("Width of the pill"), tr("Pull its edge on the bar to change it"), picks!(cfg.bar.pill_width, bar.pill_width; tr("Small") => 240.0, tr("Normal") => 0.0, tr("Large") => 420.0));
             l.dances();
             l.toggle(tr("Cover as the background"), tr("It fills the whole card, behind the buttons"), cfg.home.backdrop, |c| c.home.backdrop ^= true);
             if cfg.home.backdrop {
@@ -1187,9 +1189,6 @@ fn rows(l: &mut List, p: Page, part: Facet) {
             l.more(|l| {
                 l.toggle(tr("Colour from the album cover"), "", cfg.look.album_colour, |c| c.look.album_colour ^= true);
                 l.pick(tr("Music buttons"), tr("Rest the pointer on the song"), picks!(cfg.bar.music_keys, bar.music_keys; tr("Off") => 0, "1 s" => 1, "2 s" => 2, "3 s" => 3));
-                if cfg.bar.pill_width > 0.0 {
-                    l.button(tr("Width of the pill"), tr("Pull its edge on the bar to change it"), tr("Automatic"), Act::Set(Rc::new(|c| c.bar.pill_width = 0.0)));
-                }
                 l.pick(tr("Length of a focus"), "", picks!(cfg.home.focus_minutes, home.focus_minutes; "15" => 15, "25" => 25, "45" => 45, "60" => 60, "90" => 90));
             });
         }

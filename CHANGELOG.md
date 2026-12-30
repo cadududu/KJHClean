@@ -1,5 +1,17 @@
 # Mudanças
 
+## KJH Clean 0.5.70
+
+### Corrigido
+
+- **Ampliar ícones funciona em qualquer PC.** Com as animações do Windows desligadas, ou no modo leve, a opção aparecia ligada, mas os ícones não cresciam. Agora vale só o que está
+  em *Configurações → Barra → Ampliar ícones*.
+- **A pílula da música não muda mais de tamanho** quando a letra ou a música muda. O que não cabe rola ou é cortado, como antes.
+
+### Melhorado
+
+- **Largura da pílula à escolha**, em *Configurações → Pílula e painel → Música*: *Pequeno*, *Normal* ou *Grande*. Ainda dá para puxar a borda dela na barra.
+
 ## KJH Clean 0.5.69
 
 ### Corrigido

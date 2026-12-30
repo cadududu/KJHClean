@@ -463,7 +463,7 @@ fn pick(st: &mut State, name: &str) -> Option<Vec<What>> {
                 Field::Find,
                 TextBox::new(match name {
                     "settings-find-none" => "zzz",
-                    "settings-find-music" => "tocando",
+                    "settings-find-music" => "música",
                     _ => "barra",
                 }),
             );

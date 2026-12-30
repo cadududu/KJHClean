@@ -563,7 +563,8 @@ impl Page {
                     if fresh && s.magnify {
                         let (x, y) = self.ground(cx, r);
                         holder.SetCenterPoint(Vector3 { X: x, Y: y, Z: 0.0 })?;
-                        if cx.st.cfg.bar.magnify && !cx.motion.reduced {
+                        // It answers the pointer and has a switch of its own, so it also works without animations.
+                        if cx.st.cfg.bar.magnify {
                             cx.lens.attach(&holder.cast()?, 92.0 * k, GROWTH, cx.st.cfg.bar.edge.upright())?;
                         }
                     }
@@ -662,7 +663,7 @@ impl Page {
     /// Hover and press share the same fill. Magnified icons move instead, including Start.
     fn pointer_glow(&self, cx: &Cx, p: Place) -> Option<(Place, Rect, f32)> {
         let s = self.spot(p)?;
-        if s.pic.is_some() && cx.st.cfg.bar.magnify && !cx.motion.reduced {
+        if s.pic.is_some() && cx.st.cfg.bar.magnify {
             return None;
         }
         Some((p, s.r, s.glow?))

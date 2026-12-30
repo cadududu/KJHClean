@@ -544,7 +544,14 @@ mod tests {
         let most = wide(&st);
         st.lyrics = Some(smooth_core::lyrics::Lyrics { lines: vec![(10.0, "short".into())] });
         assert_eq!(st.words(), Some(("short", None)));
-        assert!(wide(&st) > name && most > wide(&st) && most < 440.0, "{name}, {}, {most}", wide(&st));
+        // Between two lines as well.
+        assert!(wide(&st) > name && most == wide(&st) && most < 440.0, "{name}, {}, {most}", wide(&st));
+        st.lyrics = Some(smooth_core::lyrics::Lyrics { lines: vec![(90.0, "later".into())] });
+        assert!(st.words().is_none() && wide(&st) == most);
+        // The name of another song changes nothing either.
+        (st.cfg.home.words, st.track.as_mut().unwrap().title) = (false, long.into());
+        assert_eq!(wide(&st), name);
+        st.cfg.home.words = true;
         // Whoever chose a width keeps it.
         st.cfg.bar.pill_width = 320.0;
         let own = wide(&st);
