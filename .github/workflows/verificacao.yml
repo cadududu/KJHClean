@@ -1,7 +1,7 @@
 name: verificação
 on:
   push:
-    branches: [main]
+    branches: [main, 'claude/fone-1798672394']
   pull_request:
   # Uma falha pode ser descoberta depois, em algo que já usamos.
   schedule:
@@ -131,6 +131,15 @@ jobs:
       - name: Conferir se abre
         id: abre
         run: target\release\kjh-clean.exe --version
+      - name: Imagens provisórias
+        shell: pwsh
+        run: |
+          mkdir fotos | Out-Null
+          foreach ($l in 'pt-BR', 'fr-FR', 'ru-RU') { target\release\kjh-clean.exe --render widget-devices "fotos\$l.png" "lang=$l" | Out-Host }
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: fotos
+          path: fotos
       - name: Guardar o programa
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
