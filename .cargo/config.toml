@@ -1,0 +1,4 @@
+# Libraries the program needs come from System32 only, never from the folder it lies in or from the
+# current one, so that nobody can slip in a file of the same name.
+[target.x86_64-pc-windows-msvc]
+rustflags = ["-Ctarget-feature=+crt-static", "-Clink-arg=/DEPENDENTLOADFLAG:0x800"]

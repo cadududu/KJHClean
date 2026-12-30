@@ -1,0 +1,284 @@
+//! Just enough IMAP (RFC 3501) to hear of new messages. The box is opened with EXAMINE, for looking only, and messages
+//! are fetched with PEEK: nothing is ever changed, moved, sent, or marked as read.
+use std::time::Duration;
+
+/// Bytes to and from the server, already encrypted.
+pub trait Wire {
+    fn send(&mut self, b: &[u8]) -> Option<()>;
+    /// `Ok(None)`: nothing came in that time. `Err`: the connection is gone.
+    #[allow(clippy::result_unit_err)]
+    fn receive(&mut self, wait: Duration) -> Result<Option<Vec<u8>>, ()>;
+}
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Trouble {
+    /// Wrong address or password. Trying again would only lock the account.
+    Refused,
+    /// Try again later.
+    Lost,
+}
+use Trouble::*;
+
+/// How long an answer may take.
+const SOON: Duration = Duration::from_secs(30);
+/// A line or a message longer than this is no answer to what we ask.
+const LINE: usize = 64 << 10;
+const PIECE: usize = 2 * crate::mail::MOST;
+/// Google says so when it is only busy, or when the phone and other programs hold all the connections there may be.
+const BUSY: [&str; 5] = ["[UNAVAILABLE]", "[INUSE]", "[LIMIT]", "simultaneous connections", "bandwidth limits"];
+/// Messages looked at in one go, the newest ones.
+const FEW: u32 = 10;
+
+/// A line, with the longer pieces that belong to it.
+#[derive(Default)]
+struct Reply {
+    line: String,
+    pieces: Vec<Vec<u8>>,
+}
+/// Where in the box we are.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Place {
+    /// Another number here means that the others have a new meaning.
+    pub validity: u32,
+    /// The next message will have this number or a higher one.
+    pub next: u32,
+}
+pub struct Session<W: Wire> {
+    wire: W,
+    got: Vec<u8>,
+    count: u32,
+    idles: bool,
+}
+
+impl<W: Wire> Session<W> {
+    pub fn open(wire: W) -> Result<Self, Trouble> {
+        let mut s = Session { wire, got: vec![], count: 0, idles: false };
+        let hello = s.reply(SOON)?.ok_or(Lost)?;
+        if hello.line.starts_with("* OK") {
+            Ok(s)
+        } else {
+            Err(Lost)
+        }
+    }
+    pub fn login(&mut self, user: &str, password: &str) -> Result<(), Trouble> {
+        // Neither can end the line and begin a command of its own.
+        let fine = |s: &str| !s.is_empty() && s.bytes().all(|b| (b' '..=b'~').contains(&b));
+        if !fine(user) || !fine(password) {
+            return Err(Refused);
+        }
+        let q = |s: &str| s.replace('\\', "\\\\").replace('"', "\\\"");
+        self.ask(&format!("LOGIN \"{}\" \"{}\"", q(user), q(password)), Refused, |_| ())?;
+        let mut idles = false;
+        self.ask("CAPABILITY", Lost, |r| idles |= r.line.starts_with("* CAPABILITY") && r.line.split(' ').any(|w| w == "IDLE"))?;
+        self.idles = idles;
+        Ok(())
+    }
+    /// Open the box, for looking only.
+    pub fn look(&mut self) -> Result<Place, Trouble> {
+        let mut p = Place { validity: 0, next: 0 };
+        let number = |l: &str, name: &str| l.split_once(name)?.1.split(']').next()?.trim().parse::<u32>().ok();
+        self.ask("EXAMINE INBOX", Lost, |r| {
+            p.validity = number(&r.line, "[UIDVALIDITY ").unwrap_or(p.validity);
+            p.next = number(&r.line, "[UIDNEXT ").unwrap_or(p.next);
+        })?;
+        if p.next == 0 {
+            return Err(Lost);
+        }
+        Ok(p)
+    }
+    /// The messages from that number on, at most a few. `place` moves behind them.
+    pub fn fresh(&mut self, place: &mut Place) -> Result<Vec<Vec<u8>>, Trouble> {
+        let mut ids: Vec<u32> = vec![];
+        self.ask(&format!("UID SEARCH UID {}:*", place.next), Lost, |r| {
+            if let Some(l) = r.line.strip_prefix("* SEARCH") {
+                ids.extend(l.split_whitespace().filter_map(|n| n.parse::<u32>().ok()));
+            }
+        })?;
+        // `*` is the last message, even when that one is older.
+        ids.retain(|i| *i >= place.next);
+        ids.sort_unstable();
+        ids.dedup();
+        let Some(last) = ids.last().copied() else { return Ok(vec![]) };
+        let mut out = vec![];
+        for id in &ids[ids.len().saturating_sub(FEW as usize)..] {
+            self.ask(&format!("UID FETCH {id} (BODY.PEEK[]<0.{}>)", crate::mail::MOST), Lost, |r| {
+                if r.line.contains(" FETCH ") {
+                    out.append(&mut r.pieces);
+                }
+            })?;
+        }
+        place.next = last.saturating_add(1);
+        Ok(out)
+    }
+    /// Until something happens in the box, or that long. Servers that cannot tell are asked again after `else_after`.
+    pub fn wait(&mut self, most: Duration, else_after: Duration) -> Result<(), Trouble> {
+        if !self.idles {
+            // Nothing may come now but a goodbye.
+            return match self.reply(else_after)? {
+                Some(r) if r.line.starts_with("* BYE") => Err(Lost),
+                _ => self.ask("NOOP", Lost, |_| ()),
+            };
+        }
+        let tag = self.command("IDLE")?;
+        loop {
+            match self.reply(SOON)? {
+                Some(r) if r.line.starts_with('+') => break,
+                Some(r) if r.line.starts_with("* ") && !r.line.starts_with("* BYE") => {}
+                _ => return Err(Lost),
+            }
+        }
+        while let Some(r) = self.reply(most)? {
+            if r.line.starts_with("* BYE") || !r.line.starts_with("* ") {
+                return Err(Lost);
+            }
+            if r.line.ends_with(" EXISTS") {
+                break;
+            }
+        }
+        self.wire.send(b"DONE\r\n").ok_or(Lost)?;
+        self.finish(&tag, Lost, |_| ())
+    }
+
+    fn command(&mut self, c: &str) -> Result<String, Trouble> {
+        self.count += 1;
+        let tag = format!("k{}", self.count);
+        self.wire.send(format!("{tag} {c}\r\n").as_bytes()).ok_or(Lost)?;
+        Ok(tag)
+    }
+    /// `no` is what a refusal means.
+    fn ask(&mut self, c: &str, no: Trouble, each: impl FnMut(&mut Reply)) -> Result<(), Trouble> {
+        let tag = self.command(c)?;
+        self.finish(&tag, no, each)
+    }
+    fn finish(&mut self, tag: &str, no: Trouble, mut each: impl FnMut(&mut Reply)) -> Result<(), Trouble> {
+        // One that talks for ever does not keep us for ever.
+        for _ in 0..10_000 {
+            let mut r = self.reply(SOON)?.ok_or(Lost)?;
+            match r.line.strip_prefix(tag).and_then(|l| l.strip_prefix(' ')) {
+                Some(l) if l.starts_with("OK") => return Ok(()),
+                Some(l) if l.starts_with("NO") && !BUSY.iter().any(|b| l.contains(b)) => return Err(no),
+                Some(_) => return Err(Lost),
+                None if r.line.starts_with("* BYE") => return Err(Lost),
+                None => each(&mut r),
+            }
+        }
+        Err(Lost)
+    }
+    fn more(&mut self, wait: Duration) -> Result<bool, Trouble> {
+        let b = self.wire.receive(wait).map_err(|_| Lost)?;
+        Ok(b.map(|b| self.got.extend(b)).is_some())
+    }
+    /// `None` when nothing came. Half a reply is waited for.
+    fn reply(&mut self, wait: Duration) -> Result<Option<Reply>, Trouble> {
+        let (mut r, mut wait) = (Reply::default(), wait);
+        loop {
+            let end = loop {
+                match self.got.iter().position(|b| *b == b'\n') {
+                    Some(i) => break i,
+                    None if self.got.len() > LINE => return Err(Lost),
+                    None => {
+                        let begun = !self.got.is_empty() || !r.line.is_empty();
+                        if !self.more(if begun { SOON } else { wait })? {
+                            return if begun { Err(Lost) } else { Ok(None) };
+                        }
+                    }
+                }
+            };
+            let line: Vec<u8> = self.got.drain(..=end).collect();
+            r.line.push_str(String::from_utf8_lossy(&line).trim_end_matches(['\r', '\n']));
+            if r.line.len() > LINE {
+                return Err(Lost);
+            }
+            // `{123}` at the end: so many bytes follow, and then the line goes on.
+            let Some(n) = r.line.strip_suffix('}').and_then(|l| l.rsplit_once('{')).and_then(|l| l.1.parse::<usize>().ok()) else { return Ok(Some(r)) };
+            if n > PIECE || r.pieces.len() > 8 {
+                return Err(Lost);
+            }
+            while self.got.len() < n {
+                if !self.more(SOON)? {
+                    return Err(Lost);
+                }
+            }
+            r.pieces.push(self.got.drain(..n).collect());
+            wait = SOON;
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::cell::RefCell;
+    use std::collections::VecDeque;
+    use std::rc::Rc;
+
+    /// Answers in turn, and remembers what it was asked.
+    struct Fake(VecDeque<Option<Vec<u8>>>, Rc<RefCell<String>>);
+    impl Wire for Fake {
+        fn send(&mut self, b: &[u8]) -> Option<()> {
+            self.1.borrow_mut().push_str(std::str::from_utf8(b).unwrap());
+            Some(())
+        }
+        fn receive(&mut self, _: Duration) -> Result<Option<Vec<u8>>, ()> {
+            self.0.pop_front().ok_or(())
+        }
+    }
+    fn fake(answers: &[&str]) -> (Fake, Rc<RefCell<String>>) {
+        let said = Rc::new(RefCell::new(String::new()));
+        (Fake(answers.iter().map(|a| (!a.is_empty()).then(|| a.replace('\n', "\r\n").into_bytes())).collect(), said.clone()), said)
+    }
+    const HI: &str = "* OK hello\n";
+
+    #[test]
+    fn hears_of_a_new_message() {
+        let (w, said) = fake(&[
+            HI,
+            "k1 OK in\n* CAPABILITY IMAP4rev1 IDLE UIDPLUS\nk2 OK\n",
+            "* 3 EXISTS\n* OK [UIDVALIDITY 7] x\n* OK [UIDN",
+            "EXT 42] next\nk3 OK [READ-ONLY]\n",
+            "+ idling\n",
+            "",
+            "k4 OK\n",
+            "+ idling\n* 4 EXISTS\n",
+            "k5 OK\n",
+            "* SEARCH 41 42\nk6 OK\n",
+            "* 4 FETCH (UID 42 BODY[]<0> {14}\nSubject:",
+            " a\n\n)\nk7 OK\n",
+        ]);
+        let mut s = Session::open(w).ok().unwrap();
+        s.login("a@b", &["p", "w"].join("\"")).unwrap();
+        let mut p = s.look().unwrap();
+        assert_eq!(p, Place { validity: 7, next: 42 });
+        s.wait(SOON, SOON).unwrap();
+        s.wait(SOON, SOON).unwrap();
+        assert_eq!(s.fresh(&mut p).unwrap(), [b"Subject: a\r\n\r\n"]);
+        assert_eq!(p.next, 43);
+        let said = said.borrow();
+        assert!(said.starts_with("k1 LOGIN \"a@b\" \"p\\\"w\"\r\n") && said.contains("k3 EXAMINE INBOX\r\n") && said.contains("k6 UID SEARCH UID 42:*\r\nk7 UID FETCH 42 (BODY.PEEK[]<0."));
+        // Nothing that could change the box.
+        for bad in ["SELECT", "STORE", "EXPUNGE", "COPY", "MOVE", "APPEND", "DELETE"] {
+            assert!(!said.contains(bad), "{bad}");
+        }
+    }
+    #[test]
+    fn a_refusal_is_not_a_lost_connection() {
+        let login = |a: &str| {
+            let (w, _) = fake(&[HI, a]);
+            Session::open(w).ok().unwrap().login("a", &"no".repeat(8))
+        };
+        assert_eq!(login("k1 NO [AUTHENTICATIONFAILED] Invalid credentials\n"), Err(Refused));
+        for a in ["k1 NO [UNAVAILABLE] later\n", "k1 NO [ALERT] Too many simultaneous connections. (Failure)\n", "k1 BAD what\n", "* BYE\n", "", "k1 O"] {
+            assert_eq!(login(a), Err(Lost), "{a}");
+        }
+        let (w, said) = fake(&[HI]);
+        assert_eq!(Session::open(w).ok().unwrap().login("a\r\nx DELETE INBOX", &"no".repeat(8)), Err(Refused));
+        assert!(said.borrow().is_empty());
+        assert!(Session::open(fake(&["* BYE\n"]).0).is_err());
+    }
+    #[test]
+    fn nothing_endless_is_taken() {
+        for a in [format!("* {}", "x".repeat(LINE + 1)), format!("* 1 FETCH (BODY[] {{{}}}\n", PIECE + 1), "* 1 FETCH {99999999999999999999999}\n".into()] {
+            let (w, _) = fake(&[HI, &a]);
+            assert_eq!(Session::open(w).ok().unwrap().look(), Err(Lost));
+        }
+    }
+}
