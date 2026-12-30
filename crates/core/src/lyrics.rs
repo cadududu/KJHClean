@@ -36,6 +36,14 @@ impl Lyrics {
         }
     }
 
+    /// The line after the one that `at` answers with.
+    pub fn after(&self, position: f64) -> Option<&str> {
+        // During the intro the first one is up already.
+        let sung = self.lines.partition_point(|(at, _)| *at <= position).max(1);
+        self.at(position)?;
+        self.lines.get(sung).map(|l| l.1.as_str())
+    }
+
     /// When `at` will answer something else than it does at `position`.
     pub fn next(&self, position: f64) -> Option<f64> {
         let first = self.lines.first()?.0 - INTRO;
@@ -119,6 +127,15 @@ mod tests {
         assert_eq!(l.at(6.0), Some("First line"));
         assert_eq!(l.at(16.0), Some("Middle"));
         assert_eq!(l.at(21.0), Some("Again"));
+    }
+
+    #[test]
+    fn knows_the_line_that_comes_after() {
+        let l = Lyrics { lines: vec![(20.0, "a".into()), (25.5, "b".into()), (30.0, "c".into())] };
+        for (at, now, then) in [(0.0, None, None), (13.0, Some("a"), Some("b")), (20.0, Some("a"), Some("b")), (26.0, Some("b"), Some("c")), (90.0, Some("c"), None)] {
+            assert_eq!((l.at(at), l.after(at)), (now, then), "at {at}");
+        }
+        assert_eq!(Lyrics::default().after(5.0), None);
     }
 
     #[test]

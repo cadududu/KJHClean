@@ -889,3 +889,5 @@ The copy was saved = 副本已儲存
 The file could not be written = 無法寫入檔案
 This is not a safe of KJH Clean = 這不是 KJH Clean 的保險箱
 Usage = 使用率
+Only the lyrics in the pill = 膠囊中只顯示歌詞
+The line being sung and the next one, instead of the name of the song = 顯示正在唱的一句和下一句，而不是歌名

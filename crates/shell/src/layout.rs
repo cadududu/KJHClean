@@ -512,6 +512,46 @@ mod tests {
         }
     }
     #[test]
+    fn the_words_of_a_song_have_more_room() {
+        let sh = shared();
+        let (ctx, mut st) = screen(1920.0, 1080.0);
+        st.track = Some(smooth_platform::media::Track {
+            app: String::new(),
+            title: "Song".into(),
+            artist: "Somebody".into(),
+            cover: None,
+            playing: true,
+            position: 20.0,
+            duration: 200.0,
+            at: std::time::Instant::now(),
+            can_next: true,
+            can_prev: true,
+            can_seek: false,
+            shuffle: None,
+            repeat: None,
+            sources: 1,
+        });
+        let wide = |st: &State| bar::size(st, &sh, ctx, Island::Pill).0;
+        let name = wide(&st);
+        // Without words the name stays, whatever was chosen.
+        st.cfg.home.words = true;
+        assert!(st.words().is_none() && wide(&st) == name);
+        st.cfg.home.lyrics = true;
+        assert!(st.words().is_none() && wide(&st) == name);
+        let long = "so many words that they would never fit on a single line of the pill, however hard one tries";
+        st.lyrics = Some(smooth_core::lyrics::Lyrics { lines: vec![(10.0, long.into()), (150.0, "short".into())] });
+        assert_eq!(st.words(), Some((long, Some("short"))));
+        let most = wide(&st);
+        st.lyrics = Some(smooth_core::lyrics::Lyrics { lines: vec![(10.0, "short".into())] });
+        assert_eq!(st.words(), Some(("short", None)));
+        assert!(wide(&st) > name && most > wide(&st) && most < 440.0, "{name}, {}, {most}", wide(&st));
+        // Whoever chose a width keeps it.
+        st.cfg.bar.pill_width = 320.0;
+        let own = wide(&st);
+        st.cfg.home.words = false;
+        assert_eq!(wide(&st), own);
+    }
+    #[test]
     fn the_bar_goes_where_an_island_is_pulled() {
         let (ctx, st) = screen(1920.0, 1080.0);
         for (now, x, y, to) in [

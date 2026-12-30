@@ -889,3 +889,5 @@ The copy was saved = La copia se ha guardado
 The file could not be written = No se pudo escribir el archivo
 This is not a safe of KJH Clean = Esto no es una caja fuerte de KJH Clean
 Usage = Uso
+Only the lyrics in the pill = Solo la letra en la píldora
+The line being sung and the next one, instead of the name of the song = El verso que suena y el siguiente, en lugar del nombre de la canción

@@ -1062,6 +1062,11 @@ impl State {
         }
         self.lyrics.as_ref()?.at(self.track.as_ref()?.now() + AHEAD)
     }
+    /// The line being sung and the one after it, where they stand in for the name of the song.
+    pub fn words(&self) -> Option<(&str, Option<&str>)> {
+        let now = self.lyric().filter(|_| self.cfg.home.words)?;
+        Some((now, self.lyrics.as_ref()?.after(self.track.as_ref()?.now() + AHEAD)))
+    }
     /// How long until another line is sung.
     pub fn next_lyric(&self) -> Option<Duration> {
         let t = self.track.as_ref().filter(|t| t.playing && self.cfg.home.lyrics)?;
