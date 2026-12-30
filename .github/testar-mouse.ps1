@@ -495,9 +495,11 @@ function Abrir($linhas, $visual = "theme = `"dark`"") {
     Write-Host "agora em $([Mouse]::Lugar('Fundo Branco') -join ',')"
 }
 Conferir 'o fundo branco aparece' { (Brilho (Quadro ($meio - 50) ($tela.Height - 95) 100 30)) -gt 240 } { "brilho $(Brilho (Quadro ($meio - 50) ($tela.Height - 95) 100 30)), lugar $([Mouse]::Lugar('Fundo Branco') -join ','), em cima $([Mouse]::Em($meio, $tela.Height - 80))" }
+# Sem nada para juntar ao painel rápido, a pílula abre um painel só dela.
+$sozinho = "stash = false`ntodo = false`nnotifications = false`ncalendar = false`n"
 $pesos = @()
 foreach ($e in @{ Nome = 'islands'; Vao = $false; Ilha = $true }, @{ Nome = 'strip'; Vao = $true; Ilha = $true }, @{ Nome = 'bare'; Vao = $false; Ilha = $false }, @{ Nome = 'classic'; Vao = $true; Ilha = $true }, @{ Nome = 'line'; Vao = $true; Ilha = $true }) {
-    Abrir "style = `"$($e.Nome)`"`n[home]`njoined = false`n"
+    Abrir "style = `"$($e.Nome)`"`n[home]`n$sozinho"
     Ver "a barra abre no estilo $($e.Nome)" { Achar '^Mem' }
     $m = (Achar '^Mem').R; $y = [int]($m.Y + $m.Height / 2)
     $vao = Quadro ([int]$m.Right + 6) ($y - 5) 5 11; $ilha = Quadro ([int]$m.X + 3) ($y - 3) 5 7; $ponta = Quadro 0 ($y - 5) 3 11
@@ -531,7 +533,7 @@ $papel = "$env:RUNNER_TEMP\papel.png"; $b = New-Object Drawing.Bitmap $tela.Widt
 Add-Type 'using System; using System.Runtime.InteropServices; public static class Papel { [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern bool SystemParametersInfoW(uint a, uint n, string v, uint f); }'
 Conferir 'o papel de parede azul' { [Papel]::SystemParametersInfoW(20, 0, $papel, 3) }
 foreach ($v in @{ Nome = 'flat'; Escuro = $true }, @{ Nome = 'clear'; Escuro = $false }, @{ Nome = 'liquid'; Escuro = $false }) {
-    Abrir "[home]`njoined = false`n" "theme = `"dark`"`nglass = `"$($v.Nome)`""
+    Abrir "[home]`n$sozinho" "theme = `"dark`"`nglass = `"$($v.Nome)`""
     Ver "a barra abre com o vidro $($v.Nome)" { Achar '^Mem' }
     $m = (Achar '^Mem').R; $y = [int]($m.Y + $m.Height / 2); $ilha = Quadro ([int]$m.X + 3) ($y - 3) 5 7
     if ($v.Nome -eq 'liquid') {
@@ -546,11 +548,11 @@ foreach ($v in @{ Nome = 'flat'; Escuro = $true }, @{ Nome = 'clear'; Escuro = $
     Ver "$($v.Nome): a barra volta a ser como era" { (Brilho $topo) -gt 180 -and ((Brilho $ilha) -lt 160) -eq $v.Escuro } { "brilho $(Brilho $topo) e $(Brilho $ilha)" }
     Start-Process $Programa '--quit' -Wait
 }
-# O menu da hora traz os dois lados juntos; com a opção desligada, a hora abre só o painel principal.
+# O menu da hora traz os dois lados juntos; sem nada para juntar, a pílula abre só o painel dela.
 foreach ($junto in $true, $false) {
-    Abrir "[home]`njoined = $("$junto".ToLower())`n"
+    Abrir $(if ($junto) { '' } else { "[home]`n$sozinho" })
     ClicarEm '^(Home|Painel principal)$'
-    Ver "menu junto ${junto}: tem as tarefas" { Achar '^(To do|Tarefas)' } { (Partes).Nome -join '; ' }
+    Ver "menu junto ${junto}: tem as tarefas" { [bool](Achar '^(To do|Tarefas)') -eq $junto } { (Partes).Nome -join '; ' }
     Ver "menu junto ${junto}: o Bluetooth" { [bool](Achar '^Bluetooth: ') -eq $junto } { (Partes).Nome -join '; ' }
     Ver "menu junto ${junto}: a linha do tempo" { [bool](Achar '5 min$') -ne $junto } { (Partes).Nome -join '; ' }
     [Mouse]::TeclaNaBarra(0x1B); Start-Process $Programa '--quit' -Wait
