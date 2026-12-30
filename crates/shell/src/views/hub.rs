@@ -38,7 +38,7 @@ pub fn width(room: f32) -> f32 {
 /// How many pins stand next to each other in a block, and how wide each is.
 fn across(w: f32) -> (usize, f32) {
     let w = w - 2.0 * EDGE;
-    let n = ((w / 78.0) as usize).max(1);
+    let n = ((w / 90.0) as usize).max(1);
     (n, w / n as f32)
 }
 /// Every block on show with its place, and how tall they are together.
