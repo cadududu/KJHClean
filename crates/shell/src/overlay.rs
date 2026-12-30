@@ -10,6 +10,7 @@ use smooth_compose::line::{Along, Line};
 use smooth_compose::parts::{Frame, Lens};
 use smooth_compose::play::{Away, Carrier, Held, Touch};
 use smooth_compose::{Backdrop, Bend, Bitmap, Finish, Gfx, Glass, GlassStyle, Layer, Shape, Thumbs};
+use smooth_core::color::rgb;
 use smooth_core::config::{Edge, Glass as Look, Island, Shadow, Style};
 use smooth_core::{rect, Rect};
 use smooth_motion::{Motion, Spring};
@@ -551,7 +552,9 @@ impl Overlay {
         }
         if let Some((says, r)) = news {
             let r = px(r, self.scale);
-            let light = Touch::new(&self.gfx, (r.w * 1.5, r.h * 2.6), st.pal.accent.alpha(0.6))?;
+            // Black or grey would look like a shadow.
+            let col = if st.pal.accent.hsl().1 < 0.15 { rgb(0x5b9bff) } else { st.pal.accent };
+            let light = Touch::behind(&self.gfx, (r.w, r.h), 64.0 * self.scale, col.alpha(0.75))?;
             // Under all panels.
             self.panels.Children()?.InsertAtBottom(&light.visual)?;
             light.beat(r.cx(), r.cy(), Duration::from_millis(2600))?;
