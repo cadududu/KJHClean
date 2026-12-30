@@ -41,6 +41,7 @@ Tudo nesta lista foi feito aqui e não existia na versão do Smooth de onde part
 - **Seis formatos**: ilhas soltas, faixa única, sem fundo, clássica, de ponta a ponta, ou uma linha brilhante que se enche com o timer.
   Os cantos, a espessura, as sombras, o espaçamento e o alinhamento também são seus.
 - **Ilhas do seu tamanho**: puxe a borda de uma ilha na própria barra, ou organize todas no editor visual.
+- **Juntar e separar ilhas**: solte uma ilha no meio de outra e as duas ficam no mesmo vidro. Puxe para separar, ou use o botão direito.
 - **Widgets onde você quiser**: arraste um para fora da barra, solte em qualquer lugar da tela e puxe a lateral para mudar o tamanho.
   Vem desligado; ligue em *Configurações → Barra*.
 - **Dock sempre no centro**: as outras ilhas não empurram os aplicativos. Também vem desligado, no mesmo lugar.

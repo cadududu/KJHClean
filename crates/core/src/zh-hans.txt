@@ -802,3 +802,5 @@ Medium = 中
 Full = 满
 Liquid = 液态
 Clear in the middle, and the edge bends the wallpaper like a lens. It uses a little more memory. Panels stay blurred. = 中间透明，边缘像透镜一样弯曲壁纸。会多占用一点内存。面板仍保持模糊。
+Join with {} = 与{}合并
+Separate from the others = 与其他分开

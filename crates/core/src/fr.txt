@@ -802,3 +802,5 @@ Medium = Moyen
 Full = Plein
 Liquid = Liquide
 Clear in the middle, and the edge bends the wallpaper like a lens. It uses a little more memory. Panels stay blurred. = Transparent au centre, et le bord courbe le fond d'écran comme une lentille. Utilise un peu plus de mémoire. Les panneaux restent flous.
+Join with {} = Joindre à {}
+Separate from the others = Séparer des autres

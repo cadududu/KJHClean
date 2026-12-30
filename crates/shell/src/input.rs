@@ -8,7 +8,7 @@ use crate::ui::{Role, Way};
 use crate::uia::Ask;
 use crate::views::topic;
 use crate::win::{self, Button, Ev};
-use smooth_core::config::{Afloat, Along, Island, Spacing, FOLDER, PILL, THICK, ZOOM};
+use smooth_core::config::{Afloat, Along, Island, Spacing, Style, FOLDER, PILL, THICK, ZOOM};
 use smooth_core::dress;
 use smooth_core::edit::{Move, TextBox};
 use smooth_core::i18n::tr;
@@ -22,7 +22,7 @@ use std::time::{Duration, Instant};
 use windows::Win32::UI::Input::KeyboardAndMouse::*;
 
 /// The islands of the main screen, those of the others, and which are away from the bar.
-type Order = (Vec<Island>, Option<Vec<Island>>, BTreeMap<Island, Afloat>);
+type Order = (Vec<Island>, Option<Vec<Island>>, BTreeMap<Island, Afloat>, Vec<(Island, Island)>);
 
 /// What the held mouse button is doing. Screens are given by their input window.
 pub enum Grab {
@@ -641,11 +641,17 @@ impl App {
                 self.st.looks.rest();
             }
             Grab::App(id, _) => self.drop_app(n, &id),
-            Grab::Island(..) => {
+            Grab::Island(i, was) => {
                 self.shown.held = None;
                 self.dirty |= topic::VIEW;
+                let onto = self.st.fuse;
+                self.beside(None);
                 if let Some(e) = self.screens[n].toward.take() {
-                    self.set(|c| c.bar.edge = e);
+                    // This was about the whole bar, so what was joined stays so.
+                    self.set(|c| (c.bar.edge, c.bar.joins) = (e, was.3));
+                } else if let Some(onto) = onto {
+                    let other = self.screens[n].ctx.other;
+                    self.set(|c| c.bar.join(i, onto, other));
                 }
             }
             Grab::Piece(i) => {
@@ -687,6 +693,7 @@ impl App {
                 self.shown.held = None;
                 self.screens.iter_mut().for_each(|s| s.toward = None);
                 self.dirty |= topic::VIEW;
+                self.beside(None);
                 self.put_back(was);
             }
             Grab::Piece(_) => {
@@ -909,12 +916,30 @@ impl App {
         self.hide_tip();
         self.give_way();
         let bar = &self.st.cfg.bar;
-        self.grab = Grab::Island(i, (bar.order.clone(), bar.others.clone(), bar.afloat.clone()));
+        self.grab = Grab::Island(i, (bar.order.clone(), bar.others.clone(), bar.afloat.clone(), bar.joins.clone()));
+        // Pulled off the others, it is on its own again.
+        if bar.joins.iter().any(|j| j.0 == i || j.1 == i) {
+            self.set(|c| c.bar.part(i));
+        }
         self.drag_island(n, i, at);
     }
     /// The islands stand as they did before one was picked up.
     fn put_back(&mut self, was: Order) {
-        self.set(|c| (c.bar.order, c.bar.others, c.bar.afloat) = was);
+        self.set(|c| (c.bar.order, c.bar.others, c.bar.afloat, c.bar.joins) = was);
+    }
+    /// A dragged island is over the middle of that one, or of none. It takes a moment until they would be joined.
+    fn beside(&mut self, i: Option<Island>) {
+        if i == self.beside {
+            return;
+        }
+        self.beside = i;
+        self.cancel(Tick::Merge);
+        if i.is_some() {
+            self.after(Tick::Merge, 180);
+        }
+        if self.st.fuse.take().is_some() {
+            self.dirty |= topic::ALL;
+        }
     }
     fn drag_island(&mut self, n: usize, i: Island, at: (f32, f32)) {
         let x = self.st.cfg.bar.edge.along(at.0, at.1);
@@ -926,9 +951,11 @@ impl App {
         let free = self.st.cfg.bar.free && !i.fixed();
         self.screens[n].toward = if free { None } else { crate::layout::toward(&self.st, ctx, edge, at.0, at.1) };
         if crate::layout::away(&self.st, ctx, edge, at.0, at.1) {
+            self.beside(None);
             // It is about the whole bar now. Whatever it passed on its way out keeps its place.
             if let Grab::Island(_, was) = &self.grab {
                 let mut was = was.clone();
+                was.3 = self.st.cfg.bar.joins.clone();
                 if free {
                     // This one alone: it stays where it is let go.
                     let a = was.2.entry(i).or_default();
@@ -941,15 +968,25 @@ impl App {
         if self.st.cfg.bar.afloat(i).is_some() {
             self.set(|c| _ = c.bar.afloat.remove(&i));
         }
+        let other = self.screens[n].ctx.other;
+        let now = self.st.cfg.bar.islands(other).to_vec();
+        let place = |k: Island| now.iter().position(|o| *o == k);
+        // Over the middle of another one it may be joined with it; only past that they change places.
+        let joins = self.st.cfg.bar.style == Style::Islands;
+        let reach = |r: Rect| if joins { (edge.along(r.w, r.h) * 0.25).min(36.0) } else { 0.0 };
+        let middle = |r: Rect| edge.along(r.cx(), r.cy());
+        let row = || self.screens[n].bar.iter().filter(|b| b.0 != i && self.st.cfg.bar.afloat(b.0).is_none()).map(|b| (b.0, b.1.rect));
+        let over = row().find(|b| (middle(b.1) - x).abs() < reach(b.1)).map(|b| b.0);
         // The first island past the pointer comes after it.
         let next = self.screens[n]
             .bar
             .iter()
-            .filter(|b| b.0 != i && self.st.cfg.bar.afloat(b.0).is_none() && edge.along(b.1.rect.cx(), b.1.rect.cy()) > x)
+            .filter(|b| b.0 != i && self.st.cfg.bar.afloat(b.0).is_none())
+            .filter(|b| middle(b.1.rect) + if place(b.0) > place(i) { reach(b.1.rect) } else { -reach(b.1.rect) } > x)
             .min_by(|a, b| edge.along(a.1.rect.x, a.1.rect.y).total_cmp(&edge.along(b.1.rect.x, b.1.rect.y)))
             .map(|b| b.0);
-        let other = self.screens[n].ctx.other;
-        let mut order = self.st.cfg.bar.islands(other).to_vec();
+        self.beside(over);
+        let mut order = now;
         order.retain(|o| *o != i);
         let at = next.and_then(|k| order.iter().position(|o| *o == k)).unwrap_or(order.len());
         order.insert(at, i);

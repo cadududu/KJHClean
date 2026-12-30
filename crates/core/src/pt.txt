@@ -802,3 +802,5 @@ Medium = Médio
 Full = Cheio
 Liquid = Líquido
 Clear in the middle, and the edge bends the wallpaper like a lens. It uses a little more memory. Panels stay blurred. = Transparente no meio, e a borda dobra o papel de parede como uma lente. Usa um pouco mais de memória. Os painéis continuam desfocados.
+Join with {} = Juntar com {}
+Separate from the others = Separar das outras

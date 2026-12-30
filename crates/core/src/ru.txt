@@ -802,3 +802,5 @@ Medium = Средний
 Full = Полный
 Liquid = Жидкое
 Clear in the middle, and the edge bends the wallpaper like a lens. It uses a little more memory. Panels stay blurred. = В середине прозрачно, а край искривляет обои, как линза. Нужно чуть больше памяти. Панели остаются размытыми.
+Join with {} = Объединить с «{}»
+Separate from the others = Отделить от остальных

@@ -563,14 +563,15 @@ fn paint(gfx: &Rc<Gfx>, st: &State, list: &[What], scale: f32) -> Result<(u32, u
             None => {
                 let all = layout::islands(st, sh, &mut ctx, None);
                 let off = (if st.cfg.bar.edge == Edge::Right { w - ctx.w } else { 0.0 }, h - ctx.h);
-                for r in layout::plates(st, ctx, &all) {
-                    glass(p, st, r.offset(off.0, off.1), layout::plate_round(st), true);
+                let under = layout::plates(st, ctx, &all);
+                for r in &under {
+                    glass(p, st, r.offset(off.0, off.1), layout::plate_round(st, *r), true);
                 }
                 if st.cfg.bar.style == Style::Line {
                     line(p, st, ctx, &all, off, scale);
                 }
                 for (i, r) in all {
-                    let bare = layout::bare(st, r);
+                    let bare = layout::bare(st, r, under.iter().copied());
                     let r = r.offset(off.0, off.1);
                     let what = What::Island(i);
                     if !bare {

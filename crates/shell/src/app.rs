@@ -195,6 +195,8 @@ pub struct App {
     pub shone: Instant,
     /// The app or folder in the bar that a dragged app is over right now.
     pub over: Option<String>,
+    /// The same for a dragged island.
+    pub beside: Option<Island>,
     pub grab: crate::input::Grab,
     pub focus_tray: bool,
     pub focus: Option<(isize, Slot, Place)>,
@@ -320,6 +322,7 @@ impl App {
             calls: false,
             shone: Instant::now(),
             over: None,
+            beside: None,
             grab: crate::input::Grab::None,
             focus_tray: false,
             focus: None,
@@ -763,8 +766,9 @@ impl App {
             }
             Tick::Hop => self.hop(),
             Tick::Merge => {
-                self.st.merge = self.over.clone();
-                self.dirty |= topic::APPS;
+                (self.st.merge, self.st.fuse) = (self.over.clone(), self.beside);
+                // Any island may be the one that lights up.
+                self.dirty |= if self.beside.is_some() { topic::ALL } else { topic::APPS };
             }
             Tick::Switcher => self.open_switcher(),
             Tick::Apps => {
@@ -1487,6 +1491,7 @@ impl App {
         self.grab = crate::input::Grab::None;
         self.cancel(Tick::Merge);
         (self.over, self.st.merge) = (None, None);
+        (self.beside, self.st.fuse) = (None, None);
         self.gfx.recover();
         if self.build().is_ok() {
             if self.failed >= GIVE_BACK {

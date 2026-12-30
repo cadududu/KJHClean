@@ -234,7 +234,14 @@ pub fn radius(st: &State, w: &What, r: smooth_core::Rect) -> f32 {
 
 pub fn draw(ui: &mut Ui, w: &What) {
     match w {
-        What::Island(i) => bar::draw(ui, *i),
+        What::Island(i) => {
+            if ui.st.fuse == Some(*i) {
+                // Let go here and they share their glass.
+                let a = ui.p.area().inset(2.0, 2.0);
+                ui.p.fill(a, radius(ui.st, w, a), ui.c.accent.alpha(0.4));
+            }
+            bar::draw(ui, *i)
+        }
         What::Note => note::draw(ui),
         What::Count => note::count(ui),
         What::Home => home::draw(ui),
