@@ -1,5 +1,12 @@
 # Mudanças
 
+## KJH Clean 0.5.75
+
+### Corrigido
+
+- **O próximo verso sobe em vez de recomeçar.** Em *Mostrar só a letra*, o verso de baixo agora desliza para a linha de cima, cresce e ganha a cor no caminho. Só o verso seguinte entra
+  embaixo. Antes, ele sumia e aparecia de novo, palavra por palavra.
+
 ## KJH Clean 0.5.74
 
 ### Corrigido
