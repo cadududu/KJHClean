@@ -173,11 +173,17 @@ fn pick(st: &mut State, name: &str) -> Option<Vec<What>> {
         }
         "bar-more" => {
             use Island::*;
-            st.cfg.bar.order = vec![Rings, Temperature, Devices, Volume, Battery, Clocks, Downloads, Status, Pill, Apps, Tray, Agenda, Todo, Timer];
+            st.cfg.bar.order = vec![Temperature, Devices, Volume, Battery, Clocks, Downloads, Status, Pill, Apps, Tray, Agenda, Todo, Timer];
             st.code = None;
             // There is no picture for this one here.
             st.cfg.bar.order.retain(|i| *i != Island::Wallpaper);
             trayed(st, 4);
+            return Some(vec![]);
+        }
+        "bar-rings" => {
+            use Island::*;
+            st.cfg.bar.order = vec![Rings, Pill, Apps, Status];
+            st.code = None;
             return Some(vec![]);
         }
         "call" | "call-muted" | "settings-call" => {
