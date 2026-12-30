@@ -1151,7 +1151,12 @@ fn rows(l: &mut List, p: Page, part: Facet) {
             l.toggle(tr("Find files"), tr("Uses the index Windows already keeps"), cfg.search.files, |c| c.search.files ^= true);
             l.section(tr("Start"));
             if cfg.bar.start_pins.is_some() {
-                l.button(tr("Bring the pins back from Windows"), tr("Replaces the ones you chose here"), tr("Bring back"), Act::Set(Rc::new(|c| c.bar.start_pins = None)));
+                l.button(
+                    tr("Bring the pins back from Windows"),
+                    tr("Replaces the ones you chose here"),
+                    tr("Bring back"),
+                    Act::Set(Rc::new(|c| (c.bar.start_pins, c.bar.start_folders) = (None, vec![]))),
+                );
             }
             l.toggle(tr("Show recent files"), "", cfg.search.recent, |c| c.search.recent ^= true);
             let own = cfg.bar.icons.get(START).map(|s| s.as_str());

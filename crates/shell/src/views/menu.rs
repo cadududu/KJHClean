@@ -77,12 +77,25 @@ fn items(st: &State, m: &Menu) -> Vec<Option<Item>> {
             None,
             i(g::APPS, tr("Ungroup the apps"), Act::Dissolve(id.clone())),
         ],
+        Menu::StartFolder(id) => {
+            let gone = id.clone();
+            vec![
+                i(g::FOLDER, tr("Open"), Act::StartFolder(Some(id.clone()))),
+                i(g::EDIT, tr("Rename"), Act::RenameStartFolder(id.clone())),
+                None,
+                i(g::APPS, tr("Ungroup the apps"), Act::Set(Rc::new(move |c| c.bar.start_folders.retain(|f| f.id != gone)))),
+            ]
+        }
         Menu::StartApp(id) => {
             let [run, pins, gone] = search::with_app(st, id);
             let mut v = vec![i(g::WINDOW, tr("Open"), Act::Launch(id.clone()))];
             v.extend(run.into_iter().map(|(glyph, label, act)| i(glyph, label, act)));
             v.push(None);
             v.extend(pins.into_iter().map(|(glyph, label, act)| i(glyph, label, act)));
+            if st.cfg.bar.start_folders.iter().any(|f| f.apps.contains(id)) {
+                let id = id.clone();
+                v.push(i(g::FOLDER, tr("Take out of the folder"), Act::Set(Rc::new(move |c| c.bar.start_ungroup(&id)))));
+            }
             if !gone.is_empty() {
                 v.push(None);
                 v.extend(gone.into_iter().map(|(glyph, label, act)| bad(glyph, label, act)));

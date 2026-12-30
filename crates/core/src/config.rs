@@ -454,6 +454,8 @@ pub struct Bar {
     pub icons: BTreeMap<String, String>,
     pub start_pins: Option<Vec<String>>,
     pub folders: Vec<Folder>,
+    /// Those among the pins in Start.
+    pub start_folders: Vec<Folder>,
     /// The world clock.
     pub clocks: Vec<City>,
 }
@@ -651,6 +653,7 @@ impl Default for Bar {
             icons: BTreeMap::new(),
             start_pins: None,
             folders: vec![],
+            start_folders: vec![],
             clocks: vec![City::Lisbon, City::NewYork],
         }
     }
@@ -720,6 +723,38 @@ pub const THICK: (f32, f32, f32) = (40.0, 46.0, 64.0);
 pub const ZOOM: (f32, f32) = (0.7, 3.0);
 /// What the ids of folders start with.
 pub const FOLDER: &str = "folder:";
+/// And the same for those in Start, which are other ones.
+pub const START_FOLDER: &str = "start-folder:";
+
+/// Put an app into the folder `onto`, or the one `onto` is in, or into a new one together with it.
+fn group(all: &mut Vec<Folder>, prefix: &str, app: &str, onto: &str, name: &str) {
+    if app == onto || app.starts_with(prefix) {
+        return;
+    }
+    ungroup(all, app);
+    if let Some(f) = all.iter_mut().find(|f| f.id == onto || f.apps.iter().any(|a| a == onto)) {
+        f.apps.push(app.into());
+    } else if !onto.starts_with(prefix) {
+        let n = (1..).find(|n| !all.iter().any(|f| f.id == format!("{prefix}{n}"))).unwrap_or(1);
+        all.push(Folder { id: format!("{prefix}{n}"), name: name.into(), apps: vec![onto.into(), app.into()] });
+    }
+}
+fn ungroup(all: &mut [Folder], app: &str) {
+    all.iter_mut().for_each(|f| f.apps.retain(|a| a != app));
+}
+/// An app is in one folder at most, and a folder with a single app is just that app.
+fn tidy(all: &mut Vec<Folder>, prefix: &str) {
+    let (mut apps, mut ids) = (std::collections::HashSet::new(), std::collections::HashSet::new());
+    all.retain_mut(|f| {
+        f.name = f.name.trim().chars().take(40).collect();
+        f.apps.retain(|a| !a.starts_with(prefix) && !apps.contains(a));
+        let good = f.id.starts_with(prefix) && f.apps.len() > 1 && ids.insert(f.id.clone());
+        if good {
+            f.apps.retain(|a| apps.insert(a.clone()));
+        }
+        good && f.apps.len() > 1
+    });
+}
 
 impl Bar {
     /// Whether an island can be taken off the bar, of the main screen or of the others.
@@ -772,19 +807,16 @@ impl Bar {
     }
     /// Put an app where another one is: into its folder, or into a new one with it. `onto` may be a folder itself.
     pub fn group(&mut self, app: &str, onto: &str, name: &str) {
-        if app == onto || app.starts_with(FOLDER) {
-            return;
-        }
-        self.ungroup(app);
-        if let Some(f) = self.folders.iter_mut().find(|f| f.id == onto || f.apps.iter().any(|a| a == onto)) {
-            f.apps.push(app.into());
-        } else if !onto.starts_with(FOLDER) {
-            let n = (1..).find(|n| !self.folders.iter().any(|f| f.id == format!("{FOLDER}{n}"))).unwrap_or(1);
-            self.folders.push(Folder { id: format!("{FOLDER}{n}"), name: name.into(), apps: vec![onto.into(), app.into()] });
-        }
+        group(&mut self.folders, FOLDER, app, onto, name);
     }
     pub fn ungroup(&mut self, app: &str) {
-        self.folders.iter_mut().for_each(|f| f.apps.retain(|a| a != app));
+        ungroup(&mut self.folders, app);
+    }
+    pub fn start_group(&mut self, app: &str, onto: &str, name: &str) {
+        group(&mut self.start_folders, START_FOLDER, app, onto, name);
+    }
+    pub fn start_ungroup(&mut self, app: &str) {
+        ungroup(&mut self.start_folders, app);
     }
     /// The islands of the main screen, or of the `other` ones.
     pub fn islands(&self, other: bool) -> &[Island] {
@@ -879,17 +911,8 @@ impl Config {
         self.bar.joins.retain(|(a, b)| a != b && pairs.insert((*a.min(b), *a.max(b))));
         let t = self.bar.thick;
         self.bar.thick = if t.is_finite() { t.round().clamp(THICK.0, THICK.2) } else { THICK.1 };
-        // An app is in one folder at most, and a folder with a single app is just that app.
-        let (mut apps, mut ids) = (std::collections::HashSet::new(), std::collections::HashSet::new());
-        self.bar.folders.retain_mut(|f| {
-            f.name = f.name.trim().chars().take(40).collect();
-            f.apps.retain(|a| !a.starts_with(FOLDER) && !apps.contains(a));
-            let good = f.id.starts_with(FOLDER) && f.apps.len() > 1 && ids.insert(f.id.clone());
-            if good {
-                f.apps.retain(|a| apps.insert(a.clone()));
-            }
-            good && f.apps.len() > 1
-        });
+        tidy(&mut self.bar.folders, FOLDER);
+        tidy(&mut self.bar.start_folders, START_FOLDER);
         self.look.tint = if self.look.tint.is_finite() { self.look.tint.clamp(0.3, 0.95) } else { 0.62 };
         if !self.look.accent.is_empty() && Color::parse(&self.look.accent).is_none() {
             self.look.accent.clear();

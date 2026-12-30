@@ -181,7 +181,7 @@ pub fn key(st: &State, w: &What) -> Key {
         What::Quick(Quick::Main) => ("quick".into(), format!("{:?}", st.tab)),
         What::Clips => ("clips".into(), format!("{:?}", st.sort)),
         // The results are chrome, not a list, and the panel changes size: a page change.
-        What::Start => (format!("start{}", st.draft(Field::Search).is_empty()), String::new()),
+        What::Start => (format!("start{}", st.draft(Field::Search).is_empty()), st.start_folder.clone().unwrap_or_default()),
         // While somebody types the list changes in place.
         What::Settings(_) if settings::finding(st) => ("settings".into(), "find".into()),
         What::Settings(Page::Look) => ("settings".into(), format!("look{:?}", st.facet)),

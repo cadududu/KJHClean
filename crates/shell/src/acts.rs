@@ -84,9 +84,12 @@ impl App {
                 let mut v = crate::views::start::pinned(&self.st);
                 v.retain(|p| *p != id);
                 if on {
-                    v.push(id);
+                    v.push(id.clone());
                 }
-                self.set(|c| c.bar.start_pins = Some(v));
+                self.set(|c| {
+                    c.bar.start_pins = Some(v);
+                    c.bar.start_ungroup(&id);
+                });
             }
             Act::Uninstall(id) => {
                 self.expect();
@@ -358,6 +361,14 @@ impl App {
             Act::AllApps => {
                 self.st.all_apps ^= true;
                 self.dirty |= topic::SEARCH;
+            }
+            Act::StartFolder(id) => self.start_folder(id),
+            Act::RenameStartFolder(id) => {
+                self.start_folder(Some(id));
+                self.set_field(Some(Field::Folder));
+                if let Some(t) = self.st.drafts.get_mut(&Field::Folder) {
+                    t.select_all();
+                }
             }
             Act::More => {
                 self.st.more ^= true;
@@ -787,8 +798,24 @@ impl App {
                     self.set_field(None);
                 }
             }
+            // In Start one can go on typing to search.
+            Field::Folder if self.panel() == Some(&What::Start) => self.set_field(Some(Field::Search)),
             Field::Name | Field::Folder | Field::Font | Field::Github => self.set_field(None),
         }
+    }
+    /// Show what is in a folder of Start, or all pins again.
+    pub fn start_folder(&mut self, id: Option<String>) {
+        // Its name is written down before another folder takes the field.
+        if self.st.field == Some(Field::Folder) {
+            self.set_field(Some(Field::Search));
+        }
+        if let Some(id) = &id {
+            let name = self.st.cfg.bar.start_folders.iter().find(|f| f.id == *id).map_or(String::new(), |f| f.name.clone());
+            self.st.drafts.insert(Field::Folder, TextBox::new(&name));
+            self.st.folder.clone_from(id);
+        }
+        self.st.start_folder = id;
+        self.dirty |= topic::SEARCH | topic::EDIT;
     }
     /// Fields that hold a setting take effect when they are left.
     pub fn commit_field(&mut self) {
@@ -798,7 +825,7 @@ impl App {
             Field::Name => self.set(|c| c.general.name = t),
             Field::Folder if !t.is_empty() => {
                 let id = self.st.folder.clone();
-                self.set(|c| c.bar.folders.iter_mut().filter(|f| f.id == id).for_each(|f| f.name.clone_from(&t)))
+                self.set(|c| c.bar.folders.iter_mut().chain(&mut c.bar.start_folders).filter(|f| f.id == id).for_each(|f| f.name.clone_from(&t)))
             }
             Field::Font => self.set(|c| c.look.font = t),
             Field::Github => {

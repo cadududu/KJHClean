@@ -220,6 +220,20 @@ fn pick(st: &mut State, name: &str) -> Option<Vec<What>> {
             What::Home
         }
         "start" => What::Start,
+        // Two folders among the pins, one of them open, and a pin on its way into the other.
+        "start-folders" | "start-folder" | "start-drag" => {
+            let pins = views::start::pinned(st);
+            st.cfg.bar.start_pins = Some(pins.clone());
+            if let [a, b, c, d, ..] = &pins[..] {
+                st.cfg.bar.start_group(b, a, "Trabalho");
+                st.cfg.bar.start_group(d, c, "Jogos");
+            }
+            st.start_folder = st.cfg.bar.start_folders.first().filter(|_| name == "start-folder").map(|f| f.id.clone());
+            let name_of = if st.start_folder.is_some() { "Trabalho" } else { "" };
+            st.drafts.insert(Field::Folder, TextBox::new(name_of));
+            st.carry = pins.get(4).filter(|_| name == "start-drag").map(|p| (p.clone(), 60.0, 80.0));
+            What::Start
+        }
         "search" => {
             st.drafts.insert(Field::Search, TextBox::new("no"));
             st.field = Some(Field::Search);
@@ -824,7 +838,8 @@ fn demo(dark: bool, wall: Option<&str>, accent: Option<Color>) -> State {
             st.screen.add(day.add(-d), a, 900 * (5 - i as i64) + d * 700);
         }
     }
-    st.recent = vec![("notepad.exe".into(), r"C:\Windows\notepad.exe".into()), ("win.ini".into(), r"C:\Windows\win.ini".into())];
+    let recent = |name: &str, ago: i64| os::apps::Recent { name: name.into(), path: format!(r"C:\Windows\{name}"), at: os::util::now() - ago };
+    st.recent = vec![recent("notepad.exe", 20), recent("win.ini", 320), recent("explorer.exe", 7600)];
     st.wallpapers = os::wallpaper::choices(12);
     st.towns = vec![];
     st

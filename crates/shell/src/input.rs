@@ -48,6 +48,8 @@ pub enum Grab {
     Island(Island, Order),
     /// An island in the editor of the settings.
     Piece(Island),
+    /// A pin of Start.
+    Pin(String),
     /// Pressed on an empty part of an island.
     Edge(Island, f32, f32),
     /// An edge of the pill or the apps being pulled.
@@ -198,6 +200,14 @@ impl App {
                         self.grab = Grab::Piece(i);
                         self.drag_piece(n, i, x, y);
                     }
+                    (slot, Some(key)) if far > ISLAND_DRAG && self.panel() == Some(&What::Start) => {
+                        let (slot, place) = (*slot, *place);
+                        self.squeeze(n, slot, false);
+                        self.feel(n, slot, place, None);
+                        self.hide_tip();
+                        self.grab = Grab::Pin(key);
+                        self.drag_pin(n, x, y);
+                    }
                     // Pulled out of its folder, it is on the bar at once.
                     (Slot::Pop, Some(key)) if far > WINDOW_DRAG && matches!(self.panel(), Some(What::Folder(_))) => {
                         let place = *place;
@@ -250,6 +260,7 @@ impl App {
                 let i = *i;
                 self.drag_piece(n, i, x, y);
             }
+            Grab::Pin(_) => self.drag_pin(n, x, y),
             Grab::Width(p) => {
                 let p = *p;
                 self.pull(p, x);
@@ -661,6 +672,7 @@ impl App {
                 self.drag_piece(n, i, x, y);
                 self.drop_piece(n);
             }
+            Grab::Pin(id) => self.drop_pin(&id),
             Grab::Window => self.drop_window(),
             // On its way nobody was told where it is; screen readers have to know now.
             Grab::Sheet(..) => self.dirty |= topic::VIEW,
@@ -698,6 +710,10 @@ impl App {
                 self.dirty |= topic::VIEW;
                 self.beside(None);
                 self.put_back(was);
+            }
+            Grab::Pin(_) => {
+                self.st.carry = None;
+                self.dirty |= topic::SEARCH;
             }
             Grab::Piece(_) => {
                 self.st.pieces.held = None;
@@ -998,6 +1014,50 @@ impl App {
         }
     }
 
+    fn drag_pin(&mut self, n: usize, x: f32, y: f32) {
+        let Grab::Pin(id) = &self.grab else { return };
+        let of = |s: &crate::overlay::Overlay, slot| s.surface(slot).and_then(|s| s.page.inside(x - s.rect.x, y - s.rect.y));
+        let at = of(&self.screens[n], Slot::Pop).or(of(&self.screens[n], Slot::Sheet));
+        self.st.carry = at.map(|(x, y)| (id.clone(), x, y));
+        self.dirty |= topic::SEARCH;
+    }
+    fn drop_pin(&mut self, id: &str) {
+        use smooth_core::start::Aim;
+        let aim = crate::views::start::aimed(&self.st);
+        self.st.carry = None;
+        self.dirty |= topic::SEARCH;
+        let Some(aim) = aim else { return };
+        let pins = crate::views::start::pinned(&self.st);
+        let bar = &self.st.cfg.bar;
+        if let Some(f) = crate::views::start::opened(&self.st).map(|f| f.id.clone()) {
+            let Aim::Before(to) = aim else { return };
+            // In a folder only its own order counts.
+            let shown = crate::views::start::inside(&self.st);
+            let apps = smooth_core::start::put(&shown, &[], id, to);
+            self.set(|c| {
+                if let Some(f) = c.bar.start_folders.iter_mut().find(|x| x.id == f) {
+                    // What is not pinned any more stays behind the others.
+                    let rest: Vec<_> = f.apps.iter().filter(|a| !apps.contains(a)).cloned().collect();
+                    f.apps = apps.into_iter().chain(rest).collect();
+                }
+            });
+            return;
+        }
+        match aim {
+            Aim::Before(to) => {
+                let v = smooth_core::start::put(&pins, &bar.start_folders, id, to);
+                self.set(|c| c.bar.start_pins = Some(v));
+            }
+            Aim::Onto(i) => {
+                let Some(onto) = smooth_core::start::places(&pins, &bar.start_folders).get(i).map(|p| p.id().to_string()) else { return };
+                self.set(|c| {
+                    c.bar.start_pins = Some(pins);
+                    c.bar.start_group(id, &onto, tr("Folder"));
+                });
+            }
+        }
+    }
+
     /// The island in the editor at that place.
     fn piece(&self, n: usize, p: Place) -> Option<Island> {
         match self.screens[n].spot(Slot::Sheet, p)?.0.act {
@@ -1210,7 +1270,7 @@ impl App {
         let searching = self.panel() == Some(&What::Start) && !self.st.draft(Field::Search).trim().is_empty();
         match k {
             // What is being dragged stays where it was, and nothing closes.
-            VK_ESCAPE if matches!(self.grab, Grab::Piece(_)) => {
+            VK_ESCAPE if matches!(self.grab, Grab::Piece(_) | Grab::Pin(_)) => {
                 win::capture(None);
                 return self.let_go();
             }
@@ -1227,6 +1287,7 @@ impl App {
                         self.forget_password();
                         self.dirty |= topic::VIEW;
                     }
+                    _ if self.panel() == Some(&What::Start) && self.st.start_folder.is_some() => self.start_folder(None),
                     _ => self.close(true),
                 }
                 return;

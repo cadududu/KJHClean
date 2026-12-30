@@ -76,7 +76,7 @@ Tudo nesta lista foi feito aqui e não existia na versão do Smooth de onde part
   No automático, segue o Windows. As traduções foram feitas com ajuda de IA: se algo soar estranho, avise.
 - **Códigos de login do seu e-mail**: conecte o Gmail e o código aparece na barra, pronto para copiar. Vem desligado; ligue em
   *Configurações → Contas e serviços → E-mail*.
-- **Iniciar do seu jeito**: abre em cima dos aplicativos da barra, com os fixados que você já tinha no Windows. O resto fica a um clique, sem as
+- **Iniciar do seu jeito**: abre em cima dos aplicativos da barra, com os fixados que você já tinha no Windows. Arraste um sobre o outro para criar uma pasta, ou para o lado para mudar a ordem. O resto fica a um clique, sem as
   ferramentas do sistema no meio.
 - **Entende português na pesquisa**: `15% de 80`, `10 km em milhas`, `dentista amanhã às 15h`.
 - **Notificações perto do relógio**: um cartão com os botões do aplicativo, o tempo que falta e quantas há.
