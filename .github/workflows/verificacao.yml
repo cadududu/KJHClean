@@ -131,6 +131,14 @@ jobs:
       - name: Conferir se abre
         id: abre
         run: target\release\kjh-clean.exe --version
+      - name: Fotos (provisório)
+        run: |
+          mkdir fotos
+          foreach ($t in "dark","light") { foreach ($v in "mail","bar-mail","settings-mail") { Start-Process -Wait -FilePath target\release\kjh-clean.exe -ArgumentList "--render",$v,"fotos\$v-$t.png",$t,"lang=pt","mail" } }
+          Start-Process -Wait -FilePath target\release\kjh-clean.exe -ArgumentList "--render","mail","fotos\vazio.png","dark","lang=pt"
+          cargo test --release --locked -p smooth-platform -- --ignored gmail
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with: { name: fotos, path: fotos }
       - name: Guardar o programa
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
@@ -162,14 +170,6 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: gh run download $env:GITHUB_RUN_ID --name kjh-clean-x64 --dir programa
-      - name: Fotos (provisório)
-        run: |
-          mkdir fotos
-          foreach ($t in "dark","light") { foreach ($v in "mail","bar-mail","settings-mail") { Start-Process -Wait -FilePath target\release\kjh-clean.exe -ArgumentList "--render",$v,"fotos\$v-$t.png",$t,"lang=pt","mail" } }
-          Start-Process -Wait -FilePath target\release\kjh-clean.exe -ArgumentList "--render","mail","fotos\vazio.png","dark","lang=pt"
-          cargo test --release --locked -p smooth-platform -- --ignored gmail
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
-        with: { name: fotos, path: fotos }
       - name: Passar pelo antivírus
         if: matrix.grupo == 'barra'
         timeout-minutes: 8
