@@ -428,6 +428,64 @@ impl Marquee {
     }
 }
 
+/// One word of a line that comes a word at a time.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Word {
+    pub text: String,
+    pub r: Rect,
+    pub style: TextStyle,
+    /// Of the line that comes next: it is there after all the others.
+    pub late: bool,
+}
+/// Lines of a song. The words of a new one rise into their places one after the other, while the old one leaves.
+pub struct Verse {
+    pub visual: ContainerVisual,
+    layers: Vec<Layer>,
+}
+impl Verse {
+    /// How long the old one takes to leave.
+    pub const OUT: Duration = Duration::from_millis(220);
+    /// How far a word moves, before scaling.
+    const RISE: f32 = 7.0;
+    /// `calm`: nothing moves, the words only fade in. `still`: it is there at once.
+    pub fn new(gfx: &Rc<Gfx>, scale: f32, words: &[Word], calm: bool, still: bool) -> Result<Verse> {
+        /// Letters may reach a little out of their place.
+        const AIR: f32 = 3.0;
+        let visual = gfx.compositor.CreateContainerVisual()?;
+        let kids = visual.Children()?;
+        let mut layers = vec![];
+        let n = words.iter().filter(|w| !w.late).count();
+        // A long line does not take longer than somebody needs to sing it.
+        let step = (420.0 / n.max(1) as f32).min(75.0);
+        for (i, w) in words.iter().enumerate() {
+            let l = gfx.layer()?;
+            l.paint(w.r.w + AIR * 2.0, w.r.h, scale, |p| p.text(&w.text, rect(AIR, 0.0, w.r.w + AIR, w.r.h), w.style))?;
+            let (x, y) = (((w.r.x - AIR) * scale).round(), (w.r.y * scale).round());
+            l.visual.SetOffset(v3(x, y))?;
+            kids.InsertAtTop(&l.visual)?;
+            if !still {
+                let after = Duration::from_millis(if w.late { 60 + (n as f32 * step) as u64 } else { 60 + (i as f32 * step) as u64 });
+                fade(&l.visual, Some(0.0), 1.0, Duration::from_millis(460), after)?;
+                if !calm {
+                    go(&l.visual, h!("Offset.Y"), Some(y + Self::RISE * scale), y, Some(Spring::new(13.0, 1.0)), after)?;
+                }
+            }
+            layers.push(l);
+        }
+        Ok(Verse { visual, layers })
+    }
+    pub fn leave(&self, scale: f32, calm: bool) -> Result<()> {
+        fade(&self.visual, None, 0.0, Self::OUT, Duration::ZERO)?;
+        if !calm {
+            go(&self.visual, h!("Offset.Y"), Some(0.0), -Self::RISE * scale, Some(Spring::new(16.0, 1.0)), Duration::ZERO)?;
+        }
+        Ok(())
+    }
+    pub fn stale(&self) -> bool {
+        self.layers.iter().any(Layer::stale)
+    }
+}
+
 /// What is painted on a layer once more, upside down below it and fading. It shares the pixels
 /// of the layer, and its picture moves in the mirror as the layer moves outside of it.
 pub struct Mirror {

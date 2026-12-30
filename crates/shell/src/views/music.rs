@@ -112,7 +112,7 @@ pub fn draw(ui: &mut Ui) {
     if sung(st) > 0.0 {
         let r = a.cut_top(LINE);
         if let Some(words) = st.lyric() {
-            ui.text(words, r, 13.0, 600, c.accent);
+            super::bar::verse(ui, words, &[r], 13.0, 600, c.accent);
         }
     }
     a.cut_top(8.0);

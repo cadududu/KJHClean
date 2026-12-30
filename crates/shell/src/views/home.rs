@@ -188,7 +188,7 @@ pub fn media(ui: &mut Ui, r: Rect, lyric: Option<&str>) {
     ui.text(&t.title, rect(top.x, top.y, top.w, 21.0), 14.5, 600, c.text);
     ui.text(if t.artist.is_empty() { tr("Unknown artist") } else { &t.artist }, rect(top.x, top.y + 20.0, top.w, 18.0), 12.5, 400, c.dim);
     if let Some(line) = lyric {
-        ui.text(line, rect(a.x, a.y + 2.0, a.w, 20.0), 13.0, 600, tint);
+        super::bar::verse(ui, line, &[rect(a.x, a.y + 2.0, a.w, 20.0)], 13.0, 600, tint);
     }
     let mut keys = a.cut_bottom(32.0);
     let now = t.now();

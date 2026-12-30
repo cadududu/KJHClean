@@ -1,8 +1,8 @@
 //! The bar: the islands and the pill at rest.
 use crate::state::*;
 use crate::ui::*;
-use smooth_compose::painter::{Painter, Shared, TextStyle};
-use smooth_compose::parts::Look;
+use smooth_compose::painter::{Painter, Shared};
+use smooth_compose::parts::{Look, Word};
 use smooth_compose::Align;
 use smooth_core::agents::Phase;
 use smooth_core::color::{Color, Palette};
@@ -57,14 +57,68 @@ const NAME: f32 = 190.0;
 fn sung(ui: &mut Ui, r: Rect, now: &str, then: Option<&str>) {
     let col = music_color(ui.st);
     if ui.p.measure(now, 13.0, 600) > r.w {
-        let h = ui.p.height(now, 12.5, 600, r.w).min(35.0);
-        ui.p.text(now, rect(r.x, r.cy() - h / 2.0, r.w, h + 1.0), TextStyle { wrap: true, ..Ui::style(12.5, 600, col, Align::Left) });
-        return;
+        let row = |y| rect(r.x, y, r.w, 17.0);
+        return verse(ui, now, &[row(r.cy() - 17.0), row(r.cy())], 12.5, 600, col);
     }
-    let Some(then) = then else { return ui.text(now, r, 13.0, 600, col) };
+    let Some(then) = then else { return verse(ui, now, &[r], 13.0, 600, col) };
     let (above, below) = lines(r);
-    ui.text(now, above, 13.0, 600, col);
-    ui.text(then, below, 11.5, 400, ui.c.dim);
+    verse(ui, now, &[above], 13.0, 600, col);
+    // It waits below in one piece.
+    ui.out.verse.push(Word { text: then.into(), r: below, style: Ui::style(11.5, 400, ui.c.dim, Align::Left), late: true });
+}
+/// A line of a song in these rows, each word on its own so that they can come one after the other.
+pub fn verse(ui: &mut Ui, text: &str, rows: &[Rect], size: f32, weight: u16, col: Color) {
+    let style = Ui::style(size, weight, col, Align::Left);
+    let parts = broken(text, rows, |t| ui.p.measure(t, size, weight));
+    ui.out.verse.extend(parts.into_iter().map(|(text, r)| Word { text, r, style, late: false }));
+}
+/// Words in their places. What does not fit in the last row stays together and ends with dots.
+fn broken(text: &str, rows: &[Rect], wide: impl Fn(&str) -> f32) -> Vec<(String, Rect)> {
+    let Some(first) = rows.first() else { return vec![] };
+    // Read from the right, the places would be other ones.
+    if text.chars().any(|c| matches!(c, '\u{590}'..='\u{8ff}' | '\u{fb1d}'..='\u{fdff}' | '\u{fe70}'..='\u{feff}')) {
+        return vec![(text.into(), *first)];
+    }
+    // Chinese and Japanese do without spaces, so there a word is two signs.
+    let mut words: Vec<String> = vec![];
+    for w in text.split_whitespace() {
+        let signs: Vec<char> = w.chars().collect();
+        if signs.iter().any(|c| *c >= '\u{2e80}') {
+            words.extend(signs.chunks(2).map(|c| c.iter().collect()));
+            if let Some(last) = words.last_mut() {
+                last.push(' ');
+            }
+        } else {
+            words.push(format!("{w} "));
+        }
+    }
+    // `line` is what this row has so far, and `at` where its last word begins in it.
+    let (mut out, mut row, mut line, mut at): (Vec<(String, Rect)>, usize, String, f32) = (vec![], 0, String::new(), 0.0);
+    for (i, w) in words.iter().enumerate() {
+        let bare = w.trim_end();
+        let mut x = wide(&line);
+        if x + wide(bare) > rows[row].w + 0.5 && !line.is_empty() && row + 1 < rows.len() {
+            (row, x) = (row + 1, 0.0);
+            line.clear();
+        }
+        let r = rows[row];
+        if x + wide(bare) > r.w + 0.5 {
+            let mut rest = words[i..].concat().trim_end().to_string();
+            // Even the shortest rest needs some room for its dots.
+            if r.w - x < 40.0 && !line.is_empty() {
+                out.pop();
+                (rest, x) = (format!("{}{rest}", words[i - 1]), at);
+            }
+            out.push((rest, rect(r.x + x, r.y, r.w - x, r.h)));
+            return out;
+        }
+        if !bare.is_empty() {
+            out.push((bare.into(), rect(r.x + x, r.y, wide(bare).ceil() + 1.0, r.h)));
+            at = x;
+        }
+        line.push_str(w);
+    }
+    out
 }
 /// The sprite of the mark, among those of the apps.
 pub const START: &str = "start:";
@@ -1356,7 +1410,10 @@ fn pill(f: &mut Flow, st: &State) {
                     ui.p.text(&t.title, title, style);
                 }
                 if let Some(a) = artist {
-                    ui.text(second, a, 11.5, 400, if st.lyric().is_some() { music_color(st) } else { c.dim });
+                    match st.lyric() {
+                        Some(line) => verse(ui, line, &[a], 11.5, 400, music_color(st)),
+                        None => ui.text(second, a, 11.5, 400, c.dim),
+                    }
                 }
             });
             if st.controls {
@@ -1529,6 +1586,31 @@ pub fn code(ui: &mut Ui) {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn a_line_is_broken_into_words_in_their_places() {
+        // Every sign is ten wide.
+        let put = |text: &str, rows: &[Rect]| broken(text, rows, |t| t.chars().count() as f32 * 10.0);
+        let (one, two) = (rect(0.0, 0.0, 200.0, 17.0), rect(0.0, 17.0, 200.0, 17.0));
+        let seen = |v: &[(String, Rect)]| v.iter().map(|(t, r)| (t.clone(), r.x, r.y)).collect::<Vec<_>>();
+        let is = |t: &str, x: f32, y: f32| (t.to_string(), x, y);
+        assert_eq!(seen(&put("in the  way", &[one])), [is("in", 0.0, 0.0), is("the", 30.0, 0.0), is("way", 70.0, 0.0)]);
+        // Exactly full, then on with the next row.
+        assert_eq!(seen(&put("0123456789 012345678 on", &[one, two])).last(), Some(&is("on", 0.0, 17.0)));
+        // What is left over stays in one piece, with enough room for its dots.
+        let v = put("0123456789 0123456 and more", &[one]);
+        assert_eq!(seen(&v), [is("0123456789", 0.0, 0.0), is("0123456 and more", 110.0, 0.0)]);
+        assert_eq!(v[1].1.right(), 200.0);
+        assert_eq!(seen(&put("0123456789012345678901234 x", &[one, two])), [is("0123456789012345678901234 x", 0.0, 0.0)]);
+        assert_eq!(seen(&put("夜に駆ける", &[one])), [is("夜に", 0.0, 0.0), is("駆け", 20.0, 0.0), is("る", 40.0, 0.0)]);
+        assert_eq!(put("שלום עולם", &[one]).len(), 1);
+        for text in ["", "  ", "one", "one two three four five six seven eight nine ten eleven twelve"] {
+            for rows in [&[one][..], &[one, two]] {
+                let v = put(text, rows);
+                assert!(v.iter().all(|(_, r)| r.right() <= 201.5), "{text}: {v:?}");
+                assert_eq!(v.iter().map(|(t, _)| t.as_str()).collect::<Vec<_>>().join(" "), text.trim(), "nothing is lost");
+            }
+        }
+    }
     #[test]
     fn the_mirror_stays_on_its_island() {
         let look = smooth_platform::util::SystemLook { dark: true, transparency: true, animations: true, h24: true };

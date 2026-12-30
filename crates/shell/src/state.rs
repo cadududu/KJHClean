@@ -26,7 +26,7 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 /// Words of a song appear these many seconds early: drawing and reading them takes a moment.
-const AHEAD: f64 = 0.1;
+const AHEAD: f64 = 0.25;
 
 /// Something that can be shown in a piece of glass.
 #[derive(Clone, Debug, PartialEq)]
