@@ -1,4 +1,4 @@
-//! Hears of new e-mails and passes on nothing but the login code in one.
+//! Hears of new e-mails and passes on the login code in one, the list of the inbox, and the message the user opens.
 //!
 //! Only for accounts the user has added. Each has a thread that talks to the mail server and to nobody else, encrypted,
 //! with a certificate that Windows has checked. The password is in the Credential Manager of Windows, on this computer
@@ -6,7 +6,7 @@
 use crate::util::thread;
 use crate::Post;
 use smooth_core::imap::{Place, Session, Trouble, Wire};
-use smooth_core::mail::{self, Letter};
+use smooth_core::mail::{self, Letter, Page};
 use std::sync::atomic::{AtomicBool, Ordering::SeqCst};
 use std::sync::mpsc::{channel, Receiver, RecvTimeoutError, Sender};
 use std::sync::{Arc, Condvar, Mutex, Once};
@@ -33,6 +33,8 @@ pub enum Event {
     State(String, State),
     /// The newest messages in the inbox of an account.
     Letters(String, Vec<Letter>),
+    /// The message that was asked for. Without a page there is no such message any more.
+    Page(String, u32, Option<Page>),
     /// Who sent it, and the code. The rest of the message is gone already.
     Code {
         from: String,
@@ -57,13 +59,26 @@ struct Stop {
     bell: Condvar,
     /// Is the inbox shown anywhere?
     list: AtomicBool,
+    /// The message the user has opened: its number, and that of its conversation.
+    want: Mutex<Option<(u32, u64)>>,
     /// Cuts a long wait short.
     poke: Mutex<Option<Sender<Heard>>>,
 }
 impl Stop {
     fn list(&self, on: bool) {
         self.list.store(on, SeqCst);
-        if let Some(p) = self.poke.lock().unwrap().as_ref().filter(|_| on) {
+        if on {
+            self.wake();
+        }
+    }
+    fn read(&self, what: Option<(u32, u64)>) {
+        *self.want.lock().unwrap() = what;
+        if what.is_some() {
+            self.wake();
+        }
+    }
+    fn wake(&self) {
+        if let Some(p) = self.poke.lock().unwrap().as_ref() {
             let _ = p.send(None);
         }
     }
@@ -118,6 +133,14 @@ impl Boxes {
             self.list = on;
             self.open.iter().for_each(|b| b.1.list(on));
         }
+    }
+    /// The user opens a message, which marks it as read.
+    pub fn read(&self, address: &str, l: &Letter) {
+        self.open.iter().filter(|b| b.0 == address).for_each(|b| b.1.read(Some((l.id, l.thread))));
+    }
+    /// Nobody waits for a message any more.
+    pub fn leave(&self) {
+        self.open.iter().for_each(|b| b.1.read(None));
     }
     pub fn listing(&self) -> bool {
         self.list
@@ -209,6 +232,27 @@ fn one(address: &str, password: &mut Option<String>, keep: bool, stop: &Stop, la
                 }
             }
             *last = Some((place, Instant::now()));
+            // Forgotten only when it is there: a connection may break on the way.
+            let want = *stop.want.lock().unwrap();
+            if let Some((id, thread)) = want {
+                let got = s.open_one(id, thread)?;
+                let unread = got.as_ref().is_some_and(|g| !g.1);
+                if stop.over.load(SeqCst) {
+                    return Err(Trouble::Lost);
+                }
+                {
+                    let mut now = stop.want.lock().unwrap();
+                    // Another one has been opened, or none.
+                    if *now != want {
+                        continue;
+                    }
+                    *now = None;
+                }
+                post(Event::Page(address.into(), id, got.map(|g| Page::new(&g.0))));
+                if unread {
+                    s.mark_read(id, &place)?;
+                }
+            }
             let list = stop.list.load(SeqCst);
             if list {
                 let all = s.list()?;

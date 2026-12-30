@@ -3,6 +3,7 @@ use super::bar::*;
 use super::sky;
 use crate::state::*;
 use crate::ui::*;
+use smooth_compose::{Align, TextStyle};
 use smooth_core::color::Color;
 use smooth_core::config::{City, Count, Island, Seat};
 use smooth_core::date::{minutes, span, Date, DAY};
@@ -35,6 +36,7 @@ pub fn size(st: &State, ctx: Ctx, w: &What) -> (f32, f32) {
             Island::Memory | Island::Cpu => (340.0, PAD * 2.0 + 30.0 + 92.0 + 34.0 + TOP as f32 * 38.0),
             Island::Network => (340.0, PAD * 2.0 + 30.0 + 150.0 + 66.0),
             Island::Downloads => (360.0, (PAD * 2.0 + 30.0 + if st.downloads.is_empty() { 96.0 } else { st.downloads.len() as f32 * ROW }).min(max)),
+            Island::Mail if st.reading.is_some() && !st.presenting() => (420.0, max.min(600.0)),
             Island::Mail => {
                 (420.0, (PAD * 2.0 + 30.0 + if st.presenting() || st.letters.iter().all(|l| l.1.is_empty()) { 140.0 } else { st.inbox().len() as f32 * LETTER + 44.0 }).min(max).min(600.0))
             }
@@ -196,6 +198,7 @@ pub fn draw(ui: &mut Ui, w: &What) {
                 ui.out.body = Some((a, st.downloads.len() as f32 * ROW));
             }
         }
+        Island::Mail if st.reading.is_some() && !st.presenting() => reading(ui, a),
         Island::Mail => {
             let n = st.unread_mail() as u64;
             title(ui, &mut a, tr("E-mail"), &if n > 0 { plural(n, "unread message", "unread messages") } else { String::new() });
@@ -349,16 +352,97 @@ pub fn draw(ui: &mut Ui, w: &What) {
     }
 }
 
-/// One download with the space below it.
+/// When a message came: the time today, and how long ago before that.
+fn came(st: &State, l: &smooth_core::mail::Letter) -> String {
+    let at = l.at + st.now - utc(st);
+    if Date::of(at) == Date::of(st.now) {
+        st.clock(minutes(at))
+    } else {
+        super::home::ago(st, l.at)
+    }
+}
+/// The panel around a message that is being read.
+fn reading(ui: &mut Ui, mut a: Rect) {
+    use smooth_platform::mail::State as Now;
+    let st = ui.st;
+    let Some(r) = &st.reading else { return };
+    let mut h = a.cut_top(32.0);
+    a.cut_top(8.0);
+    ui.icon_button(h.cut_left(34.0).center(32.0, 32.0), g::BACK, tr("Back"), Act::MailBack);
+    h.cut_left(8.0);
+    ui.text(tr("E-mail"), h, 15.0, 600, ui.c.text);
+    let foot = a.cut_bottom(34.0);
+    a.cut_bottom(10.0);
+    let page = if r.letter.thread > 0 { r.letter.page(&r.address) } else { smooth_core::mail::inbox(&r.address) };
+    ui.button(foot, None, tr("Open in Gmail"), Kind::Normal, Act::Url(page));
+    match &r.page {
+        Some(Some(p)) => {
+            let total = page_of(ui, rect(a.x, a.y, a.w, 1e5), r, p, false);
+            ui.out.body = Some((a, total));
+        }
+        Some(None) => ui.empty(a, g::MAIL, tr("This message is not in the inbox any more"), ""),
+        None if st.mail.iter().any(|m| m.0 == r.address && matches!(m.1, Now::Offline | Now::Refused)) => ui.empty(a, g::MAIL, tr("No connection. It tries again by itself"), ""),
+        None => ui.empty(a, g::MAIL, tr("Opening…"), ""),
+    }
+}
+/// The message itself. Returns how high it is.
+fn page_of(ui: &Ui, r: Rect, open: &crate::state::OpenMail, p: &smooth_core::mail::Page, paint: bool) -> f32 {
+    let (st, c, l) = (ui.st, ui.c, &open.letter);
+    let mut a = r.inset(8.0, 0.0);
+    // Measured once more for the paint, because only a part of it is painted at a time.
+    let para = |a: &mut Rect, s: &str, size: f32, weight: u16, ink| {
+        let h = ui.p.height(s, size, weight, a.w);
+        let q = a.cut_top(h);
+        if paint {
+            ui.p.text(s, rect(q.x, q.y, q.w, h + 1.0), TextStyle { wrap: true, ..Ui::style(size, weight, ink, Align::Left) });
+        }
+    };
+    para(&mut a, if l.subject.is_empty() { tr("No subject") } else { &l.subject }, 17.0, 600, c.text);
+    a.cut_top(8.0);
+    para(&mut a, &format!("{} · {}", l.from, came(st, l)), 13.0, 600, c.text);
+    if p.address != l.from {
+        para(&mut a, &p.address, 12.0, 400, c.dim);
+    }
+    a.cut_top(14.0);
+    for s in &p.text {
+        if s.is_empty() {
+            a.cut_top(9.0);
+        } else {
+            para(&mut a, s, 13.5, 400, c.text);
+            a.cut_top(3.0);
+        }
+    }
+    if p.text.is_empty() {
+        para(&mut a, tr("There are no words in this message, maybe only pictures. Gmail shows them"), 13.0, 400, c.dim);
+    }
+    if p.cut {
+        a.cut_top(10.0);
+        para(&mut a, tr("The message goes on in Gmail"), 12.5, 600, c.dim);
+    }
+    if !p.files.is_empty() {
+        a.cut_top(14.0);
+        para(&mut a, tr("Attached files"), 12.5, 600, c.dim);
+        for f in &p.files {
+            a.cut_top(6.0);
+            let q = a.cut_top(36.0);
+            if paint {
+                ui.card(q);
+                let mut q = q.inset(12.0, 0.0);
+                ui.p.icon(g::FILE, q.cut_left(18.0), 14.0, c.dim);
+                q.cut_left(8.0);
+                ui.text(f, q, 13.0, 400, c.text);
+            }
+        }
+    }
+    a.y - r.y + 12.0
+}
 /// A line of the inbox.
 const LETTER: f32 = 56.0;
 fn message(ui: &mut Ui, r: Rect, address: &str, l: &smooth_core::mail::Letter) {
     let (st, c) = (ui.st, ui.c);
-    let at = l.at + st.now - utc(st);
-    let when = if Date::of(at) == Date::of(st.now) { st.clock(minutes(at)) } else { super::home::ago(st, l.at) };
+    let when = came(st, l);
     let subject = if l.subject.is_empty() { tr("No subject") } else { &l.subject };
-    let act = Act::Url(if l.thread > 0 { l.page(address) } else { smooth_core::mail::inbox(address) });
-    let s = ui.spot(r, &l.from, 12.0, act);
+    let s = ui.spot(r, &l.from, 12.0, Act::MailOpen(address.into(), l.id));
     s.detail = if l.seen { format!("{subject}, {when}") } else { format!("{}, {subject}, {when}", tr("Unread")) };
     let mut q = r.inset(8.0, 0.0);
     let dot = q.cut_left(16.0);
@@ -373,6 +457,7 @@ fn message(ui: &mut Ui, r: Rect, address: &str, l: &smooth_core::mail::Letter) {
     ui.text(&l.from, top, 13.5, weight, c.text);
     ui.text(subject, rect(q.x, r.cy() + 1.0, q.w, 18.0), 12.5, 400, ink);
 }
+/// One download with the space below it.
 const ROW: f32 = 74.0;
 fn coming(ui: &mut Ui, r: Rect, d: &Download) {
     let (st, c) = (ui.st, ui.c);
@@ -771,6 +856,12 @@ pub fn body(ui: &mut Ui, w: &What) {
         for d in &st.downloads {
             let r = a.cut_top(ROW);
             coming(ui, rect(r.x, r.y, r.w, r.h - 8.0), d);
+        }
+        return;
+    }
+    if let (What::Widget(Island::Mail), Some(r)) = (w, &st.reading) {
+        if let Some(Some(p)) = &r.page {
+            page_of(ui, a, r, p, true);
         }
         return;
     }

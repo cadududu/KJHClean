@@ -1425,8 +1425,9 @@ fn rows(l: &mut List, p: Page, part: Facet) {
             l.note(tr("Google gives them to accounts with 2-Step Verification. Create one named KJH Clean, copy the 16 letters and paste them above. You can cancel it there at any time."));
             l.button(tr("App passwords"), "myaccount.google.com", tr("Open page"), Act::Url("https://myaccount.google.com/apppasswords".into()));
             l.section(tr("What it does with your e-mail"));
-            l.note(tr("It looks at new messages in the inbox to find a login code, and forgets them. It deletes nothing, sends nothing and marks nothing as read. This PC talks to Google directly."));
+            l.note(tr("It looks at new messages in the inbox to find a login code, and forgets them. It deletes nothing and sends nothing, and marks as read only what you open here. This PC talks to Google directly."));
             l.note(tr("While it is on the bar, it also shows who wrote and the subject of the 50 newest messages. They stay in memory and are never saved."));
+            l.note(tr("A message opens with its words only. Pictures are never loaded, so the sender does not find out that you read it."));
         }
         Page::Privacy => {
             l.section(tr("While others see your screen"));
@@ -1444,7 +1445,7 @@ fn rows(l: &mut List, p: Page, part: Facet) {
             l.note(tr("Whether there is a new version, from GitHub, unless you switch it off. Only what you switch on: weather (Open-Meteo), lyrics (LRCLIB), calendars and widgets at the addresses you add, public contributions from GitHub. Web searches open in your browser."));
             if !st.mail.is_empty() {
                 l.note(tr(
-                    "It looks at new messages in the inbox to find a login code, and forgets them. It deletes nothing, sends nothing and marks nothing as read. This PC talks to Google directly.",
+                    "It looks at new messages in the inbox to find a login code, and forgets them. It deletes nothing and sends nothing, and marks as read only what you open here. This PC talks to Google directly.",
                 ));
             }
             l.button(tr("Your data"), "", tr("Open folder"), Act::Url(smooth_platform::util::data_dir().to_string_lossy().into_owned()));

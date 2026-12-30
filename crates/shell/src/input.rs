@@ -1295,6 +1295,7 @@ impl App {
                     }
                     _ if self.panel() == Some(&What::Start) && self.st.arranging => self.act(Act::ArrangeBlocks, self.keyboard()),
                     _ if self.panel() == Some(&What::Start) && self.st.start_folder.is_some() => self.start_folder(None),
+                    _ if self.st.reading.is_some() => self.stop_reading(),
                     _ => self.close(true),
                 }
                 return;
