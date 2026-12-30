@@ -260,6 +260,8 @@ pub struct Out {
     pub marquee: Option<(Rect, String, TextStyle)>,
     /// Lines of a song, word by word.
     pub verse: Vec<Word>,
+    /// In the scrolled part: what it follows, whenever that changes. The top and how tall it is.
+    pub follow: Option<(f32, f32)>,
     /// Text fields: where the text starts, how wide it is, its size.
     pub edits: Vec<(Field, Rect, f32)>,
 }

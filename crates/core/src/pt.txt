@@ -908,3 +908,4 @@ Hide from the list = Esconder da lista
 Hidden from the list = Escondidos da lista
 Is a device missing? Copy details = Falta um aparelho? Copiar detalhes
 Paste it in a message to whoever helps you = Cole em uma mensagem para quem ajuda você
+No synced words for this song = Sem letra sincronizada para esta música

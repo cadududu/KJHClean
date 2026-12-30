@@ -908,3 +908,4 @@ Hide from the list = 從清單中隱藏
 Hidden from the list = 已從清單中隱藏
 Is a device missing? Copy details = 缺少裝置？複製詳細資訊
 Paste it in a message to whoever helps you = 貼到訊息中，傳給協助你的人
+No synced words for this song = 這首歌沒有同步歌詞

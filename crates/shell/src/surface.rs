@@ -70,6 +70,7 @@ struct Body {
     area: Rect,
     total: f32,
     scroll: f32,
+    followed: Option<(f32, f32)>,
     out: Out,
 }
 
@@ -91,7 +92,7 @@ impl Body {
         thumb.SetOpacity(0.0)?;
         clip.Children()?.InsertAtTop(&thumb)?;
         host.Children()?.InsertAtTop(&clip)?;
-        Ok(Body { clip, scroller, strips: BTreeMap::new(), hover, ring: None, focus: None, caret: None, thumb, area, total, scroll: 0.0, out: Out::default() })
+        Ok(Body { clip, scroller, strips: BTreeMap::new(), hover, ring: None, focus: None, caret: None, thumb, area, total, scroll: 0.0, followed: None, out: Out::default() })
     }
     fn paint(&mut self, cx: &Cx, w: &What, again: bool) -> Result<()> {
         let k = cx.scale;
@@ -361,6 +362,16 @@ impl Page {
                 }
                 let b = self.body.as_mut().unwrap();
                 b.paint(cx, w, true)?;
+                if b.out.follow != b.followed {
+                    let first = b.followed.is_none();
+                    b.followed = b.out.follow;
+                    if let Some((y, h)) = b.followed {
+                        let spring = cx.motion.follow().filter(|_| !first).map(|_| Spring::new(9.0, 1.0));
+                        b.go(cx, w, y + h / 2.0 - b.area.h * 0.42, spring)?;
+                        // Nobody scrolled, so there is no need to show where that led.
+                        fade(&b.thumb, None, 0.0, Duration::ZERO, Duration::ZERO)?;
+                    }
+                }
                 // The way to them is at the very end, so what comes out would be out of sight.
                 if cx.st.more && !self.more && !swap && matches!(w, What::Settings(_)) {
                     let spring = cx.motion.follow().map(|s| Spring::new(s.omega, 1.0));

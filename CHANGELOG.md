@@ -10,8 +10,8 @@
 ### Corrigido
 
 - **O fone MCHOSE V9 PRO pode aparecer na bateria dos aparelhos.** O receptor dele podia ser descartado antes da pergunta. Falta confirmar com o fone de verdade.
-- **O botão das letras leva ao lugar certo.** Com as letras desligadas, ele abre as configurações já na opção *Letras de música*, marcada na tela. O desenho dele agora são linhas de
-  texto com uma nota.
+- **O botão das letras mostra a letra.** No cartão da música, um clique põe a letra inteira no lugar da capa, acompanhando o verso cantado, e outro clique traz a capa de volta. Ele não
+  desliga mais as letras. Com elas desligadas, abre as configurações já na opção *Letras de música*, marcada na tela. O desenho dele agora são linhas de texto com uma nota.
 - **Saiu o botão de voltar do cartão da música,** que abria o menu das horas.
 
 ### Melhorado

@@ -908,3 +908,4 @@ Hide from the list = 一覧から隠す
 Hidden from the list = 一覧から隠したもの
 Is a device missing? Copy details = デバイスがない？ 詳細をコピー
 Paste it in a message to whoever helps you = サポートしてくれる人へのメッセージに貼り付けてください
+No synced words for this song = この曲には同期された歌詞がありません

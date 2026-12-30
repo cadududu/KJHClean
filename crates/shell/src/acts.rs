@@ -358,6 +358,10 @@ impl App {
                 self.after(Tick::Typing, 120);
             }
             Act::CopyConnected => jobs::connected(&self.link),
+            Act::Lyrics if self.st.cfg.home.lyrics => {
+                self.st.singing ^= true;
+                self.dirty |= topic::VIEW;
+            }
             Act::Lyrics => {
                 self.open(What::Settings(Page::Home), Some(at.monitor), None);
                 self.st.sought = Some(tr("Lyrics"));
