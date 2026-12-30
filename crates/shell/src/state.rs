@@ -270,6 +270,8 @@ pub enum Act {
     Caller,
     /// Its microphone, or what it plays, off or on again.
     CallMic(bool),
+    /// Press our button in TeamSpeak, a little later.
+    CallBind,
     CallSound(bool),
     TimerStop,
     Tab(Tab),

@@ -1,5 +1,18 @@
 # Mudanças
 
+## KJH Clean 0.5.65
+
+### Corrigido
+
+- **O desenho do som não fica mais parado em alguns fones.** Em certos aparelhos, o som da música quase não aparece no medidor geral do Windows, e o desenho ao lado da
+  música virava um traço reto. Nesses casos ele agora acompanha o volume do programa que está tocando. Se você trocar de fone ou de alto-falante no meio da música, o desenho
+  vai junto. Nenhum som é gravado.
+
+### Novo
+
+- **Botão para ligar o mudo do TeamSpeak.** Em *Configurações → Ilhas*, depois que o TeamSpeak dá a permissão, *Enviar* manda o botão do KJH Clean para ele 5 segundos depois.
+  É o tempo de voltar ao TeamSpeak e deixá-lo esperando a tecla. Os passos agora usam os nomes que aparecem lá: *Combinações de teclas → Microfone → Alternar*.
+
 ## KJH Clean 0.5.63
 
 ### Novo
