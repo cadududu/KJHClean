@@ -553,21 +553,18 @@ foreach ($e in 'islands', 'strip') {
 Abrir "style = `"islands`"`n[home]`njoined = false`n"
 $m = (Achar '^Mem').R; $p = Pilula; $y = [int]($m.Y + $m.Height / 2); $status = [int](($m.Right + $p.X) / 2)
 function Vao { $r = (Achar '^Mem').R; Brilho (Quadro ([int]$r.Right + 5) ($y - 5) 3 11) }
-function Foto($nome) { New-Item "$env:RUNNER_TEMP\fotos" -ItemType Directory -Force | Out-Null; $b = New-Object Drawing.Bitmap 900, 90; $g = [Drawing.Graphics]::FromImage($b); $g.CopyFromScreen([int]$m.X - 20, $tela.Height - 90, 0, 0, $b.Size); $g.Dispose(); $b.Save("$env:RUNNER_TEMP\fotos\$nome.png"); $b.Dispose() } # PROVISORIO
-Ver 'juntar: as ilhas começam separadas' { (Vao) -gt 180 } { "brilho $(Vao)" }; Foto '1-separadas'
+Ver 'juntar: as ilhas começam separadas' { (Vao) -gt 180 } { "brilho $(Vao)" }
 [Mouse]::Ir([int]($m.X + $m.Width / 2), $y); Start-Sleep -Milliseconds 300
-[Mouse]::Apertar($true); [Mouse]::Ir($status, $y); Start-Sleep -Milliseconds 700; Foto '2-em-cima'; [Mouse]::Apertar($false); [Mouse]::Ir(300, 200); Start-Sleep 1
-Ver 'juntar: soltar em cima da outra junta as duas' { (Vao) -lt 180 } { "brilho $(Vao), $(Ordem)" }; Foto '3-juntas'
+[Mouse]::Apertar($true); [Mouse]::Ir($status, $y); Start-Sleep -Milliseconds 700; [Mouse]::Apertar($false); [Mouse]::Ir(300, 200); Start-Sleep 1
+Ver 'juntar: soltar em cima da outra junta as duas' { (Vao) -lt 180 } { "brilho $(Vao), $(Ordem)" }
 $r = (Achar '^Mem').R
 [Mouse]::Ir([int]($r.X + $r.Width / 2), $y); Start-Sleep -Milliseconds 300
 [Mouse]::Apertar($true); [Mouse]::Ir([int]($r.X - 40), $y); Start-Sleep -Milliseconds 400; [Mouse]::Apertar($false); [Mouse]::Ir(300, 200); Start-Sleep 1
-Ver 'juntar: puxar para o lado separa' { (Vao) -gt 180 } { "brilho $(Vao), $(Ordem)" }; Foto '4-separadas-de-novo'
+Ver 'juntar: puxar para o lado separa' { (Vao) -gt 180 } { "brilho $(Vao), $(Ordem)" }
 $r = (Achar '^Mem').R; [Mouse]::Ir([int]($r.X + $r.Width / 2), $y); Start-Sleep -Milliseconds 300; [Mouse]::Direito(); Start-Sleep 1
 ClicarEm '^(Join with|Juntar com) '; [Mouse]::Ir(300, 200)
 Ver 'juntar: o menu também junta' { (Vao) -lt 180 } { "brilho $(Vao); $((Partes).Nome -join '; ')" }
 Start-Process $Programa '--quit' -Wait
-Abrir "style = `"islands`"`nthick = 56.0`njoins = [[`"memory`", `"status`"], [`"pill`", `"apps`"]]`n[home]`njoined = false`n" "theme = `"light`"" # PROVISORIO
-$m = (Achar '^Mem').R; Foto '5-claro-dois-pares'; Start-Process $Programa '--quit' -Wait # PROVISORIO
 
 # O reflexo: logo abaixo dos ícones não há nada, e com ele há a imagem deles.
 function Tinta {
