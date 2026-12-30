@@ -446,8 +446,15 @@ fn pick(st: &mut State, name: &str) -> Option<Vec<What>> {
             }
             What::Settings(Page::Islands)
         }
-        "settings-find" | "settings-find-none" => {
-            st.drafts.insert(Field::Find, TextBox::new(if name.ends_with("none") { "zzz" } else { val("find").unwrap_or("barra") }));
+        "settings-find" | "settings-find-none" | "settings-find-music" => {
+            st.drafts.insert(
+                Field::Find,
+                TextBox::new(match name {
+                    "settings-find-none" => "zzz",
+                    "settings-find-music" => "tocando",
+                    _ => "barra",
+                }),
+            );
             st.field = Some(Field::Find);
             What::Settings(Page::General)
         }
