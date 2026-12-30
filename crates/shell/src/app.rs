@@ -2043,7 +2043,11 @@ impl App {
     }
     /// Have ready what a panel is going to show.
     fn prepare(&mut self, w: &What) {
-        let watch = matches!(w, What::Quick(Quick::Sound) | What::Music);
+        let block = |b| *w == What::Start && self.st.cfg.hub.on && self.st.cfg.hub.tiles.iter().any(|t| t.block == b);
+        let watch = matches!(w, What::Quick(Quick::Sound) | What::Music) || block(smooth_core::config::Block::Mixer);
+        if block(smooth_core::config::Block::Places) {
+            self.st.places = util::known_places();
+        }
         let _ = self.to.audio.send(audio::Cmd::Watch(watch));
         match w {
             What::Start => {

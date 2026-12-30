@@ -221,8 +221,18 @@ fn pick(st: &mut State, name: &str) -> Option<Vec<What>> {
         }
         "start" => What::Start,
         // Its calendar has something on it, and the player may be silent.
-        "hub" | "hub-quiet" | "hub-small" | "hub-drag" => {
+        "hub" | "hub-quiet" | "hub-small" | "hub-drag" | "hub-all" | "hub-more" => {
             st.cfg.hub.on = true;
+            st.places = smooth_platform::util::known_places();
+            use smooth_core::config::Block;
+            for b in [Block::Mixer, Block::Notes, Block::Places] {
+                if name == "hub-all" || name == "hub-more" {
+                    smooth_core::hub::switch(&mut st.cfg.hub.tiles, b);
+                }
+            }
+            if name == "hub-more" {
+                st.cfg.hub.tiles.retain(|t| matches!(t.block, Block::Mixer | Block::Notes | Block::Places));
+            }
             if name == "hub-quiet" {
                 (st.track, st.todos, st.recent) = (None, vec![], vec![]);
             }

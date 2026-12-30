@@ -705,6 +705,10 @@ ClicarEm '^(Add a to-do|Adicionar uma tarefa)$'
 'regar'.ToCharArray() | ForEach-Object { [Mouse]::LetraNaBarra($_) }; Start-Sleep -Milliseconds 300; [Mouse]::TeclaNaBarra(0x0D); Start-Sleep 1
 Ver 'blocos: a tarefa escrita aparece na lista' { Achar '^regar$' } { (Partes).Nome -join '; ' }
 Start-Process $Programa '--quit' -Wait
+Abrir "[hub]`non = true`ntiles = [{ block = 'mixer', w = 2, h = 2 }, { block = 'notes', w = 2, h = 2 }, { block = 'places', w = 2, h = 1 }]`n"
+ClicarEm '^(Start|Iniciar)$'; Start-Sleep 1
+Ver 'blocos: volume, notificações e pastas do Windows' { (Achar '^Volume$') -and (Achar '^(Documents|Documentos)$') -and (Achar '^Downloads$') } { (Partes).Nome -join '; ' }
+Start-Process $Programa '--quit' -Wait
 # Com os widgets livres, o da memória fica onde é solto, cresce pela lateral e volta para a barra.
 Abrir "free = true`n"
 $m = (Achar '^Mem').R; $de = @([int]($m.X + $m.Width / 2), [int]($m.Y + $m.Height / 2)); $alvo = @([int]($tela.Width * 0.3), [int]($tela.Height * 0.3))

@@ -18,8 +18,8 @@ jobs:
           New-Item fotos -ItemType Directory -Force | Out-Null
           $e = 'target\fast\kjh-clean.exe'
           $o = 'lang=pt-BR', 'scale=1.5', 'accent=#3b82f6'
-          foreach ($d in 'start', 'hub', 'hub-quiet', 'hub-small', 'hub-drag', 'start-folder', 'settings-search') { & $e --render $d "fotos\$d.png" @o | Out-Host }
-          & $e --render hub fotos\claro.png light @o | Out-Host
+          foreach ($d in 'hub', 'hub-all', 'hub-more', 'quick', 'quick-sound') { & $e --render $d "fotos\$d.png" @o | Out-Host }
+          & $e --render hub-more fotos\claro.png light @o | Out-Host
           exit 0
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:

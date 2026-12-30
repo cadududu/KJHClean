@@ -17,7 +17,7 @@ const PAD: f32 = 16.0;
 const TRAY_COLS: usize = 9;
 /// How tall the parts of the first page are.
 const ROW: f32 = 40.0;
-const LEVEL: f32 = 40.0;
+pub const LEVEL: f32 = 40.0;
 const TOOL: f32 = 64.0;
 const TRAY_ROW: f32 = 38.0;
 const FOOT: f32 = 34.0;
@@ -109,7 +109,7 @@ fn row(ui: &mut Ui, mut r: Rect, l: Link) {
 }
 
 /// The icon, a line to drag and the number. The icon of the volume also mutes it.
-fn level(ui: &mut Ui, r: Rect, value: f32, glyph: char, label: &str, slide: Slide, mute: Option<bool>) {
+pub fn level(ui: &mut Ui, r: Rect, value: f32, glyph: char, label: &str, slide: Slide, mute: Option<bool>) {
     let c = ui.c;
     let v = value.clamp(0.0, 1.0);
     let mut a = r.inset(2.0, 0.0);
@@ -414,6 +414,34 @@ fn choice(ui: &mut Ui, r: Rect, label: &str, on: bool, act: Act) {
     ui.spot(r, label, 12.0, act).role = Role::Radio(on);
 }
 
+/// How loud one app is.
+pub fn player(ui: &mut Ui, mut r: Rect, s: &smooth_platform::audio::Session) {
+    let (st, c) = (ui.st, ui.c);
+    r = r.inset(4.0, 2.0);
+    let name = if s.exe.is_empty() { tr("System sounds").to_string() } else { st.app_name(&s.exe) };
+    let i = r.cut_left(32.0).center(30.0, 30.0);
+    if s.exe.is_empty() {
+        ui.p.icon(g::SPEAKER, i, 18.0, c.dim);
+    } else {
+        ui.picture(&IconRef::App(s.exe.clone()), i);
+    }
+    ui.spot(i, &format!("{} {name}", if s.muted { tr("Unmute") } else { tr("Mute") }), 9.0, Act::MuteApp(s.exe.clone(), !s.muted)).role = Role::Toggle(s.muted);
+    r.cut_left(12.0);
+    let mut top = r.cut_top(24.0);
+    ui.right(&if s.muted { tr("Muted").to_string() } else { percent(s.volume) }, top.cut_right(64.0), 11.5, 400, c.dim);
+    ui.text(&name, top, 12.5, 600, c.text);
+    let line = r.cut_top(18.0);
+    let v = if s.muted { 0.0 } else { s.volume };
+    let b = rect(line.x, line.cy() - 3.0, line.w, 6.0);
+    ui.p.fill(b, 3.0, c.track);
+    ui.p.fill(rect(b.x, b.y, (b.w * v).max(6.0), 6.0), 3.0, c.accent);
+    ui.p.circle(b.x + 6.0 + (b.w - 12.0) * v, b.cy(), 7.0, c.accent.mix(c.text, 0.35));
+    let s = ui.spot(line, &name, 0.0, Act::Slide(Slide::App(s.exe.clone())));
+    s.role = Role::Slider;
+    s.glow = None;
+    s.value = v;
+}
+
 pub fn body(ui: &mut Ui, q: Quick) {
     let (st, c) = (ui.st, ui.c);
     let mut a = ui.p.area();
@@ -471,29 +499,7 @@ pub fn body(ui: &mut Ui, q: Quick) {
                 ui.text(tr("Nothing is playing"), a.cut_top(40.0).inset(4.0, 0.0), 13.0, 400, c.faint);
             }
             for s in &st.sound.sessions {
-                let mut r = a.cut_top(56.0).inset(4.0, 2.0);
-                let name = if s.exe.is_empty() { tr("System sounds").to_string() } else { st.app_name(&s.exe) };
-                let i = r.cut_left(32.0).center(30.0, 30.0);
-                if s.exe.is_empty() {
-                    ui.p.icon(g::SPEAKER, i, 18.0, c.dim);
-                } else {
-                    ui.picture(&IconRef::App(s.exe.clone()), i);
-                }
-                ui.spot(i, &format!("{} {name}", if s.muted { tr("Unmute") } else { tr("Mute") }), 9.0, Act::MuteApp(s.exe.clone(), !s.muted)).role = Role::Toggle(s.muted);
-                r.cut_left(12.0);
-                let mut top = r.cut_top(24.0);
-                ui.right(&if s.muted { tr("Muted").to_string() } else { percent(s.volume) }, top.cut_right(64.0), 11.5, 400, c.dim);
-                ui.text(&name, top, 12.5, 600, c.text);
-                let line = r.cut_top(18.0);
-                let v = if s.muted { 0.0 } else { s.volume };
-                let b = rect(line.x, line.cy() - 3.0, line.w, 6.0);
-                ui.p.fill(b, 3.0, c.track);
-                ui.p.fill(rect(b.x, b.y, (b.w * v).max(6.0), 6.0), 3.0, c.accent);
-                ui.p.circle(b.x + 6.0 + (b.w - 12.0) * v, b.cy(), 7.0, c.accent.mix(c.text, 0.35));
-                let s = ui.spot(line, &name, 0.0, Act::Slide(Slide::App(s.exe.clone())));
-                s.role = Role::Slider;
-                s.glow = None;
-                s.value = v;
+                player(ui, a.cut_top(56.0), s);
             }
         }
         Quick::Main => super::home::body(ui),

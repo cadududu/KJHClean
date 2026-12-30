@@ -5,6 +5,7 @@ use crate::ui::*;
 use smooth_core::config::Block;
 use smooth_core::i18n::{capital, long_date, month_year, tr, weekday_short};
 use smooth_core::{hub, rect, Rect};
+use smooth_platform::util::Known;
 
 /// One column and one row, and the air between them.
 const CELL: (f32, f32) = (204.0, 116.0);
@@ -18,6 +19,9 @@ const BOTH: f32 = 380.0;
 const FIELD: f32 = 34.0;
 const JOB: f32 = 34.0;
 const FILE: f32 = 38.0;
+const PLAYER: f32 = 48.0;
+const NOTE: f32 = 62.0;
+const PLACE: f32 = 76.0;
 
 pub fn name(b: Block) -> &'static str {
     match b {
@@ -26,6 +30,9 @@ pub fn name(b: Block) -> &'static str {
         Block::Music => tr("Music"),
         Block::Todo => tr("To do"),
         Block::Recent => tr("Recent"),
+        Block::Mixer => tr("Volume"),
+        Block::Notes => tr("Notifications"),
+        Block::Places => tr("Folders of Windows"),
     }
 }
 fn cols(room: f32) -> usize {
@@ -90,8 +97,11 @@ pub fn draw(ui: &mut Ui, room: f32) {
         match b {
             Block::Pinned if start::count(ui.st) == 0 => ui.text(tr("Right-click an app to pin it here"), a.cut_top(HEAD).inset(4.0, 0.0), 12.5, 400, ui.c.faint),
             Block::Pinned => {}
+            Block::Mixer => mixer(ui, a, head),
+            Block::Places => folders(ui, a),
             _ if ui.st.presenting() => ui.empty(a, g::HIDE, tr("Hidden while you present"), ""),
             Block::Todo => todo(ui, a, head),
+            Block::Notes => notes(ui, a, head),
             _ => recent(ui, a),
         }
     }
@@ -106,7 +116,7 @@ fn music(ui: &mut Ui, r: Rect) {
 }
 
 fn todo(ui: &mut Ui, mut a: Rect, head: Rect) {
-    let (st, c) = (ui.st, ui.c);
+    let st = ui.st;
     ui.field(a.cut_bottom(FIELD), Field::Todo, tr("Add a to-do"), Some(g::ADD), 12.5);
     a.cut_bottom(4.0);
     if st.todos.is_empty() {
@@ -119,10 +129,79 @@ fn todo(ui: &mut Ui, mut a: Rect, head: Rect) {
         super::home::todo(ui, a.cut_top(JOB), *i);
     }
     if st.todos.len() > fit {
-        let more = format!("+{}", st.todos.len() - fit);
-        let r = rect(head.right() - 40.0, head.y + 2.0, 40.0, head.h - 4.0);
-        ui.spot(r, tr("Show everything"), 8.0, Act::Open(What::Home));
-        ui.center(&more, r, 12.0, 600, c.dim);
+        more(ui, head, st.todos.len() - fit, What::Home);
+    }
+}
+/// How many do not fit, and the way to where they all are.
+fn more(ui: &mut Ui, head: Rect, n: usize, to: What) {
+    let r = rect(head.right() - 40.0, head.y + 2.0, 40.0, head.h - 4.0);
+    ui.spot(r, tr("Show everything"), 8.0, Act::Open(to));
+    ui.center(&format!("+{n}"), r, 12.0, 600, ui.c.dim);
+}
+
+/// The PC and the apps that make a sound, each with its own volume.
+fn mixer(ui: &mut Ui, mut a: Rect, head: Rect) {
+    use super::bar::volume_glyph;
+    use super::quick::{level, player, LEVEL};
+    let (st, c) = (ui.st, ui.c);
+    let muted = st.sound.muted;
+    level(ui, a.cut_top(LEVEL), if muted { 0.0 } else { st.sound.volume }, volume_glyph(st), tr("Volume"), Slide::Volume, Some(muted));
+    let all = &st.sound.sessions;
+    let fit = (a.h / PLAYER) as usize;
+    for s in all.iter().take(fit) {
+        player(ui, a.cut_top(PLAYER), s);
+    }
+    if all.is_empty() {
+        ui.text(tr("Nothing is playing"), a.cut_top(30.0).inset(4.0, 0.0), 12.5, 400, c.faint);
+    }
+    if all.len() > fit {
+        more(ui, head, all.len() - fit, What::Quick(Quick::Sound));
+    }
+}
+
+fn notes(ui: &mut Ui, mut a: Rect, head: Rect) {
+    let st = ui.st;
+    if st.notes_denied {
+        let r = a.cut_bottom(32.0).center(160.0, 28.0);
+        ui.text(tr("Windows is not sharing notifications"), a.inset(4.0, 0.0), 12.5, 400, ui.c.dim);
+        ui.button(r, None, tr("Open settings"), Kind::Normal, Act::Url("ms-settings:privacy-notifications".into()));
+        return;
+    }
+    if st.notes.is_empty() {
+        return ui.empty(a, g::BELL, tr("No notifications"), "");
+    }
+    let mut head = head;
+    ui.icon_button(head.cut_right(24.0).center(24.0, 24.0), g::DELETE, tr("Clear all notifications"), Act::NotesClear);
+    let fit = (a.h / NOTE) as usize;
+    for n in st.notes.iter().take(fit) {
+        super::home::note(ui, a.cut_top(NOTE), n);
+    }
+    if st.notes.len() > fit {
+        more(ui, head, st.notes.len() - fit, What::Home);
+    }
+}
+
+pub fn place(p: Known) -> &'static str {
+    match p {
+        Known::Desktop => tr("Desktop"),
+        Known::Downloads => tr("Downloads"),
+        Known::Documents => tr("Documents"),
+        Known::Pictures => tr("Pictures"),
+        Known::Music => tr("Music"),
+        Known::Videos => tr("Videos"),
+    }
+}
+/// The folders of the user, wherever they were moved to.
+fn folders(ui: &mut Ui, mut a: Rect) {
+    let st = ui.st;
+    let cols = ((a.w / 62.0) as usize).max(1);
+    for row in st.places.chunks(cols).take((a.h / PLACE) as usize) {
+        for ((p, path), r) in row.iter().zip(a.cut_top(PLACE).columns(cols, 0.0)) {
+            let q = r.inset(1.0, 1.0);
+            ui.spot(q, place(*p), 12.0, Act::Url(path.clone())).alt = Act::Open(What::Menu(Menu::File(path.clone())));
+            ui.picture(&IconRef::File(path.clone()), rect(q.cx() - 17.0, q.y + 8.0, 34.0, 34.0));
+            ui.center(place(*p), rect(q.x, q.bottom() - 26.0, q.w, 18.0), 11.0, 400, ui.c.text);
+        }
     }
 }
 

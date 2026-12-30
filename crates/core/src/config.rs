@@ -511,7 +511,7 @@ pub struct SearchCfg {
 
 choice!(
     /// What Start can show side by side.
-    Block { Pinned, Calendar, Music, Todo, Recent }
+    Block { Pinned, Calendar, Music, Todo, Recent, Mixer, Notes, Places }
 );
 /// A block and how many columns and rows it takes up.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -529,7 +529,7 @@ pub struct HubCfg {
 }
 impl Default for HubCfg {
     fn default() -> Self {
-        HubCfg { on: false, tiles: Block::ALL.iter().map(|b| b.usual()).collect() }
+        HubCfg { on: false, tiles: [Block::Pinned, Block::Calendar, Block::Music, Block::Todo, Block::Recent].map(Block::usual).into() }
     }
 }
 
