@@ -718,7 +718,7 @@ mod tests {
     }
     #[test]
     fn a_notification_comes_up_by_the_clock() {
-        use crate::state::{Pill, To, Toast};
+        use crate::state::{To, Toast};
         let sh = shared();
         for (w, h) in [(1920.0, 1080.0), (1366.0, 768.0), (1080.0, 1920.0)] {
             for edge in [Edge::Bottom, Edge::Top, Edge::Left, Edge::Right] {
@@ -749,9 +749,6 @@ mod tests {
                         assert!(r.x >= MARGIN && r.right() <= w - MARGIN && r.y >= MARGIN && r.bottom() <= h - MARGIN, "{here}");
                         assert!(rest.iter().all(|(_, i)| i.right() <= r.x || i.x >= r.right() || i.bottom() <= r.y || i.y >= r.bottom()), "{here} covers {rest:?}");
                     }
-                    // As it was before.
-                    st.cfg.alerts.cards = false;
-                    assert!(st.pill() == Pill::Toast && note(&st, &sh, ctx, clock).is_none(), "{here}");
                 }
             }
         }

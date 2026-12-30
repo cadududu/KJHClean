@@ -359,6 +359,14 @@ impl App {
                 self.st.all_apps ^= true;
                 self.dirty |= topic::SEARCH;
             }
+            Act::More => {
+                self.st.more ^= true;
+                self.dirty |= topic::VIEW;
+            }
+            Act::Peek => {
+                self.st.peek ^= true;
+                self.dirty |= topic::VIEW | topic::EDIT;
+            }
             Act::Month => {
                 self.st.month ^= true;
                 self.dirty |= topic::VIEW;
@@ -723,10 +731,11 @@ impl App {
                     return self.say(tr("Only Gmail addresses work for now"), "");
                 }
                 let Some(password) = smooth_core::mail::app_password(&text) else {
-                    clear(self);
+                    // It stays, so that it can be looked at and put right.
                     return self.say(tr("That is not an app password"), tr("It has 16 letters. The password of your account is not accepted here"));
                 };
                 clear(self);
+                self.st.peek = false;
                 self.st.drafts.remove(&Field::MailAddress);
                 self.set_field(None);
                 self.st.mail.retain(|m| !m.0.eq_ignore_ascii_case(&address));

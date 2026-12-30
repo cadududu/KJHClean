@@ -96,7 +96,6 @@ pub enum Page {
     Bar,
     Islands,
     Home,
-    Windows,
     Search,
     Alerts,
     Keys,
@@ -120,23 +119,15 @@ impl Facet {
     pub const ALL: [Facet; 4] = [Facet::Themes, Facet::Colours, Facet::Shape, Facet::Motion];
 }
 impl Page {
-    pub const ALL: [Page; 15] = [
-        Page::General,
-        Page::Look,
-        Page::Bar,
-        Page::Islands,
-        Page::Home,
-        Page::Windows,
-        Page::Search,
-        Page::Alerts,
-        Page::Keys,
-        Page::Ai,
-        Page::Weather,
-        Page::Feeds,
-        Page::Mail,
-        Page::Privacy,
-        Page::About,
-    ];
+    /// What the user connected. They share one place in the list, with a tab for each.
+    pub const SERVICES: [Page; 4] = [Page::Weather, Page::Feeds, Page::Mail, Page::Ai];
+    /// The list on the left.
+    pub const NAV: [Page; 11] = [Page::General, Page::Look, Page::Bar, Page::Islands, Page::Home, Page::Search, Page::Alerts, Page::Keys, Page::Weather, Page::Privacy, Page::About];
+    pub fn service(self) -> bool {
+        Page::SERVICES.contains(&self)
+    }
+    pub const ALL: [Page; 14] =
+        [Page::General, Page::Look, Page::Bar, Page::Islands, Page::Home, Page::Search, Page::Alerts, Page::Keys, Page::Ai, Page::Weather, Page::Feeds, Page::Mail, Page::Privacy, Page::About];
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -296,6 +287,10 @@ pub enum Act {
     Month,
     /// Open or close the list of all apps in Start.
     AllApps,
+    /// Show or hide what few people need on a page of settings.
+    More,
+    /// Show or hide the password that is being typed.
+    Peek,
     EventDelete(usize),
     Field(Field),
     Submit(Field),
@@ -428,7 +423,6 @@ pub enum Pill {
     /// Agents that wait or work, when there is nothing else to tell.
     Agents,
     Volume,
-    Toast,
     Shot,
     Code,
     Device,
@@ -542,6 +536,10 @@ pub struct State {
     pub month: bool,
     /// All apps are listed in Start, for as long as it is open.
     pub all_apps: bool,
+    /// The options of a page of settings that few people need are on show.
+    pub more: bool,
+    /// The password that is being typed can be read.
+    pub peek: bool,
     pub drafts: BTreeMap<Field, TextBox>,
     pub field: Option<Field>,
     pub results: Vec<Hit>,
@@ -647,6 +645,8 @@ impl State {
             day: Date::of(now),
             month: false,
             all_apps: false,
+            more: false,
+            peek: false,
             drafts: Default::default(),
             field: None,
             results: vec![],
@@ -716,7 +716,7 @@ impl State {
     }
     /// The notification that is up by the clock.
     pub fn card(&self) -> Option<&Toast> {
-        self.toast.as_ref().filter(|t| self.cfg.alerts.cards && t.until > Instant::now())
+        self.toast.as_ref().filter(|t| t.until > Instant::now())
     }
     /// How many there are from the same program.
     pub fn stacked(&self) -> usize {
@@ -789,7 +789,7 @@ impl State {
     /// Whether Home is part of the menu of the clock, on a screen this wide.
     pub fn joined(&self, w: f32) -> bool {
         let h = &self.cfg.home;
-        h.joined && (h.stash || h.todo || h.notifications || h.calendar) && w >= crate::views::quick::BOTH + 24.0
+        (h.stash || h.todo || h.notifications || h.calendar) && w >= crate::views::quick::BOTH + 24.0
     }
     pub fn presenting(&self) -> bool {
         self.cfg.alerts.presenting
@@ -840,17 +840,16 @@ impl State {
         }
         self.stash.find(self.draft(Field::Clips), self.sort)
     }
+    /// Whether dots stand for what is in the field.
+    pub fn hides(&self, f: Field) -> bool {
+        f.secret() && !(self.peek && !self.presenting())
+    }
     pub fn pill(&self) -> Pill {
         let now = Instant::now();
-        let toast = self.toast.as_ref().map(|t| t.until).filter(|t| *t > now && !self.cfg.alerts.cards);
-        let shot = self.shot.map(|s| s.until).filter(|t| *t > now && !self.presenting());
         if self.volume_until.is_some_and(|t| t > now) {
             Pill::Volume
-        } else if shot.is_some() && shot > toast {
-            // Of these two whichever came last.
+        } else if self.shot.is_some_and(|s| s.until > now) && !self.presenting() {
             Pill::Shot
-        } else if toast.is_some() {
-            Pill::Toast
         } else if self.code.as_ref().is_some_and(|c| c.until > now && !self.presenting()) {
             Pill::Code
         } else if self.device.as_ref().is_some_and(|d| d.until > now) {

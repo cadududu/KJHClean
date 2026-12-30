@@ -123,11 +123,11 @@ pub fn run(args: &[String]) -> Result<()> {
             Some("shapes") => QuickLook::Shapes,
             _ => QuickLook::Lines,
         };
-        st.cfg.home.joined = !has("apart");
         if has("nameless") {
             st.cfg.general.name.clear();
         }
         st.trial = has("trial");
+        st.more = has("more");
         if has("mail") {
             st.mail = vec![("ana@gmail.com".into(), os::mail::State::Connected)];
         }
@@ -303,6 +303,12 @@ fn pick(st: &mut State, name: &str) -> Option<Vec<What>> {
             st.field = Some(Field::Find);
             What::Settings(Page::General)
         }
+        "mail-typing" | "mail-peek" => {
+            st.drafts.insert(Field::MailAddress, TextBox::new("maria@gmail.com"));
+            st.drafts.insert(Field::MailPassword, TextBox::new("abcd efgh ijkl"));
+            (st.field, st.peek) = (Some(Field::MailPassword), name.ends_with("peek"));
+            What::Settings(Page::Mail)
+        }
         "recording" => {
             st.cfg.keys.home = Combo { with: CTRL | ALT, key: 0x48 };
             st.cfg.keys.todo = Combo::win('D');
@@ -320,14 +326,12 @@ fn pick(st: &mut State, name: &str) -> Option<Vec<What>> {
                 match mode {
                     "card" => {
                         use smooth_core::toast::{Button, Offers};
-                        st.cfg.alerts.cards = true;
                         let mut n = st.notes.first().cloned()?;
                         (n.told, n.offers) =
                             (Some(Default::default()), Offers { reply: true, buttons: vec![Button { label: "Marcar como lida".into(), press: Default::default() }], ..Default::default() });
                         st.toast = Some(Toast { note: n, until: Instant::now() + Duration::from_millis(4500), to: To::Sender });
                         return Some(vec![What::Note, What::Count]);
                     }
-                    "toast" => st.toast = st.notes.first().map(|n| Toast { note: n.clone(), until: soon, to: To::Sender }),
                     "agent" => st.agents = Some(vec![agent("Dark theme for the settings", Phase::Question)]),
                     "agents" => st.agents = Some(vec![agent("Dark theme for the settings", Phase::Working), agent("Release notes", Phase::Working)]),
                     "code" => {}

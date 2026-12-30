@@ -159,7 +159,6 @@ pub fn key(st: &State, w: &What) -> Key {
             match st.pill() {
                 Pill::Media => format!("m{}", st.track.as_ref().map_or("", |t| t.title.as_str())),
                 Pill::Shot => format!("s{}", st.shot.map_or(0, |s| s.id)),
-                Pill::Toast => st.toast.as_ref().map_or(String::new(), |t| format!("t{}{}", t.note.id, t.note.title)),
                 p => format!("{p:?}"),
             },
             String::new(),
@@ -316,9 +315,6 @@ mod tests {
         let ctx = |w| Ctx { apps: 10, monitor: 1, other: false, w, h: 1080.0 };
         let wide = |st: &State, w| quick::size(st, ctx(w), Quick::Main).0;
         assert_eq!((wide(&st, 1920.0), wide(&st, 1366.0), wide(&st, 720.0)), (quick::BOTH, quick::BOTH, quick::W));
-        // The way it was before.
-        st.cfg.home.joined = false;
-        assert_eq!(wide(&st, 1920.0), quick::W);
         // Every look has a height of its own and fits on a laptop.
         for look in smooth_core::config::QuickLook::ALL {
             st.cfg.home.quick = *look;
@@ -326,7 +322,6 @@ mod tests {
             assert!((400.0..700.0).contains(&h), "{look:?}: {h}");
         }
         // Nothing to show there.
-        st.cfg.home.joined = true;
         (st.cfg.home.stash, st.cfg.home.todo, st.cfg.home.notifications, st.cfg.home.calendar) = (false, false, false, false);
         assert_eq!(wide(&st, 1920.0), quick::W);
     }

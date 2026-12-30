@@ -358,7 +358,6 @@ pub struct Look {
     pub font: String,
     pub style: MotionStyle,
     pub speed: MotionSpeed,
-    pub marquee: bool,
     pub album_colour: bool,
 }
 
@@ -453,19 +452,13 @@ pub struct Bar {
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Home {
-    /// All of it stands next to Quick settings, in the menu of the clock, instead of opening from the pill.
-    pub joined: bool,
-    /// The timer there too, even while none is running.
+    /// The timer stands next to Quick settings even while none is running.
     pub joined_timer: bool,
     pub quick: QuickLook,
-    pub media: bool,
-    /// A click on the song opens a card with its cover instead of the whole panel.
-    pub player: bool,
     /// The cover fills that whole card, behind the words and the buttons.
     pub backdrop: bool,
     /// And moves there, slowly.
     pub drift: bool,
-    pub timer: bool,
     pub stash: bool,
     pub todo: bool,
     pub notifications: bool,
@@ -501,8 +494,6 @@ pub struct SearchCfg {
     pub engine: Engine,
     pub files: bool,
     pub recent: bool,
-    /// Every app below the pins in Start; without it the search still finds them.
-    pub all_apps: bool,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -511,14 +502,11 @@ pub struct Alerts {
     pub do_not_disturb: bool,
     /// Others see the screen: nothing personal is shown.
     pub presenting: bool,
-    pub in_pill: bool,
     pub codes: bool,
     pub seconds: u32,
     pub agents: Agents,
     /// Screenshots wait in the pill for a moment, to be dragged somewhere.
     pub shots: bool,
-    /// Notifications come up by the clock, large and with their buttons, instead of in the pill.
-    pub cards: bool,
     pub muted: Vec<String>,
 }
 
@@ -615,7 +603,6 @@ impl Default for Look {
             font: String::new(),
             style: MotionStyle::Springy,
             speed: MotionSpeed::Normal,
-            marquee: true,
             album_colour: true,
         }
     }
@@ -659,22 +646,7 @@ impl Default for Bar {
 }
 impl Default for Home {
     fn default() -> Self {
-        Self {
-            joined: true,
-            joined_timer: false,
-            quick: QuickLook::Lines,
-            media: true,
-            player: true,
-            backdrop: false,
-            drift: false,
-            timer: true,
-            stash: true,
-            todo: true,
-            notifications: true,
-            calendar: true,
-            lyrics: false,
-            focus_minutes: 25,
-        }
+        Self { joined_timer: false, quick: QuickLook::Lines, backdrop: false, drift: false, stash: true, todo: true, notifications: true, calendar: true, lyrics: false, focus_minutes: 25 }
     }
 }
 impl Default for WeatherCfg {
@@ -684,12 +656,12 @@ impl Default for WeatherCfg {
 }
 impl Default for SearchCfg {
     fn default() -> Self {
-        Self { engine: Engine::Google, files: true, recent: true, all_apps: true }
+        Self { engine: Engine::Google, files: true, recent: true }
     }
 }
 impl Default for Alerts {
     fn default() -> Self {
-        Self { do_not_disturb: false, presenting: false, in_pill: true, codes: true, seconds: 6, agents: Agents::Off, shots: true, cards: true, muted: vec![] }
+        Self { do_not_disturb: false, presenting: false, codes: true, seconds: 6, agents: Agents::Off, shots: true, muted: vec![] }
     }
 }
 impl Default for Games {
@@ -845,6 +817,10 @@ impl Config {
             widgets: t.get("widgets").and_then(|v| v.as_array()).into_iter().flatten().filter_map(|w| w.clone().try_into().ok()).collect(),
             themes: t.get("themes").and_then(|v| v.as_array()).into_iter().flatten().filter(|v| v.is_table()).map(lenient).collect(),
         };
+        // Until 0.5.46 new notifications could also be left out one by one.
+        if t.get("alerts").and_then(|a| a.get("in_pill")).and_then(|v| v.as_bool()) == Some(false) {
+            c.alerts.do_not_disturb = true;
+        }
         c.repair();
         c
     }
@@ -937,6 +913,18 @@ mod tests {
         c.bar.pins = Some(vec!["a".into()]);
         c.themes = crate::themes::ready();
         assert_eq!(Config::parse(&toml::to_string_pretty(&c).unwrap()), c);
+    }
+    /// Whoever used an option that is gone keeps everything else.
+    #[test]
+    fn options_that_are_gone_do_no_harm() {
+        let old = "[look]\nmarquee = false\ntint = 0.4\n[home]\njoined = false\nplayer = false\nmedia = false\ntimer = false\nstash = false\n[search]\nall_apps = false\nrecent = false\n[alerts]\ncards = false\nin_pill = false\nseconds = 10\n";
+        let c = Config::parse(old);
+        assert!(c.look.tint == 0.4 && !c.home.stash && c.home.todo && !c.search.recent && c.alerts.seconds == 10);
+        // Nobody who wanted quiet is disturbed from now on.
+        assert!(c.alerts.do_not_disturb && !Config::parse("[alerts]\nin_pill = true\ncards = false\n").alerts.do_not_disturb);
+        let text = toml::to_string_pretty(&c).unwrap();
+        assert!(!["marquee", "joined =", "player", "all_apps", "cards", "in_pill"].iter().any(|k| text.contains(k)), "{text}");
+        assert_eq!(Config::parse(&text), c);
     }
     /// They ask the hardware again and again, so nobody gets them unasked.
     #[test]

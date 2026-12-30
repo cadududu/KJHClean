@@ -40,17 +40,13 @@ fn agenda_height(st: &State) -> f32 {
     }
 }
 
-/// Whether the song is part of it. Next to Quick settings only when it has no card of its own.
+/// Whether the song is part of it. Next to Quick settings it is not: it has a card of its own.
 fn song(st: &State, beside: bool) -> bool {
-    st.cfg.home.media && st.track.is_some() && !(beside && st.cfg.home.player)
+    st.track.is_some() && !beside
 }
 /// Next to Quick settings the timer only shows while one is running, unless it is asked for.
 fn timed(st: &State, beside: bool) -> bool {
-    if beside {
-        st.cfg.home.joined_timer || st.timer.is_some()
-    } else {
-        st.cfg.home.timer
-    }
+    !beside || st.cfg.home.joined_timer || st.timer.is_some()
 }
 
 /// How tall everything is, without the edges of the panel. `beside`: next to Quick settings.
