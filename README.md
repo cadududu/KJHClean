@@ -53,7 +53,7 @@ Tudo nesta lista foi feito aqui e não existia na versão do Smooth de onde part
 **A aparência**
 
 - **Dezesseis temas prontos**, e os seus podem ser salvos em arquivo e passados a outra pessoa.
-- **Vidro cristal e fosco liso**, cor própria para o vidro e um brilho que acompanha o mouse (vem desligado).
+- **Vidro líquido, cristal e fosco liso**, cor própria para o vidro e um brilho que acompanha o mouse (vem desligado).
 - **Reflexo dos ícones**: cada ícone espelhado embaixo dele. Vem desligado; ligue em *Configurações → Barra*.
 - **Desfazer e refazer** em tudo o que você muda na aparência.
 

@@ -1,5 +1,15 @@
 # Mudanças
 
+## KJH Clean 0.5.45
+
+### Novo
+
+- **Vidro líquido.** A barra fica transparente no meio, e a borda dobra o papel de parede como uma lente grossa, com um reflexo de luz no contorno. Era o que
+  faltava dos estilos inspirados no PuwBar.
+- Vem desligado. Para ligar: *Configurações → Aparência → Cores → Fundo → Líquido*. Vale só para a barra: os painéis continuam desfocados, para dar para ler.
+- A borda usa a imagem do papel de parede, então uma janela que passe por trás da barra aparece no meio do vidro, mas não na dobra. Nada da tela é capturado.
+- Ligado, usa de 2 a 3 MB a mais de memória que o Cristal.
+
 ## KJH Clean 0.5.44
 
 ### Novo

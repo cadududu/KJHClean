@@ -30,7 +30,7 @@ use std::time::{Duration, Instant};
 use windows::core::Result;
 use windows::Win32::System::WinRT::*;
 
-/// `what out.png [light] [scale=1.5] [wall=picture.jpg] [accent=#rrggbb] [start=windows] [weather=full] [pill=400] [edge=left] [style=strip] [glass=clear] [along=ends] [reflect] [focus=16] [corners=soft] [thick=56] [all]`.
+/// `what out.png [light] [scale=1.5] [wall=picture.jpg] [accent=#rrggbb] [start=windows] [weather=full] [pill=400] [edge=left] [style=strip] [glass=liquid] [along=ends] [reflect] [focus=16] [corners=soft] [thick=56] [all]`.
 pub fn run(args: &[String]) -> Result<()> {
     unsafe {
         RoInitialize(RO_INIT_SINGLETHREADED)?;
@@ -64,6 +64,7 @@ pub fn run(args: &[String]) -> Result<()> {
         st.cfg.look.glass = match val("glass") {
             Some("flat") => Glass::Flat,
             Some("clear") => Glass::Clear,
+            Some("liquid") => Glass::Liquid,
             _ => Glass::Live,
         };
         if val("along") == Some("ends") {
@@ -434,7 +435,7 @@ fn glass(p: &mut Painter, st: &State, r: Rect, radius: f32, flat: bool) {
         p.fill(rect(r.x - g, r.y - g + (reach * 0.2).round(), r.w + 2.0 * g, r.h + 2.0 * g), radius + g, Color::BLACK.alpha(a));
         under = want;
     }
-    let breath = if finish == Finish::Clear { BREATH } else { 1.0 };
+    let breath = if finish.open() { BREATH } else { 1.0 };
     p.fill_gradient(r, radius, &[(0.0, st.pal.tint.0), (1.0, st.pal.tint.1)].map(|(at, c)| (at, c.alpha(c.a * breath))), false);
     if finish != Finish::Flat {
         p.stroke(r, radius, 1.0, st.pal.rim);

@@ -506,11 +506,19 @@ foreach ($e in @{ Nome = 'islands'; Vao = $false; Ilha = $true }, @{ Nome = 'str
 }
 Write-Host "::notice::Estilos: $($pesos -join ', ')"
 
-# O vidro cristal deixa ver o branco de trás, o fosco liso não, e o painel tem vidro inteiro nos dois.
-foreach ($v in @{ Nome = 'flat'; Escuro = $true }, @{ Nome = 'clear'; Escuro = $false }) {
+# O vidro cristal deixa ver o branco de trás, o fosco liso não, e o painel tem vidro inteiro em todos.
+# O líquido é aberto no meio, e na beirada mostra o papel de parede, que aqui é um azul escuro.
+$papel = "$env:RUNNER_TEMP\papel.png"; $b = New-Object Drawing.Bitmap $tela.Width, $tela.Height; $g = [Drawing.Graphics]::FromImage($b); $g.Clear([Drawing.Color]::FromArgb(20, 50, 90)); $g.Dispose(); $b.Save($papel); $b.Dispose()
+Add-Type 'using System; using System.Runtime.InteropServices; public static class Papel { [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern bool SystemParametersInfoW(uint a, uint n, string v, uint f); }'
+Conferir 'o papel de parede azul' { [Papel]::SystemParametersInfoW(20, 0, $papel, 3) }
+foreach ($v in @{ Nome = 'flat'; Escuro = $true }, @{ Nome = 'clear'; Escuro = $false }, @{ Nome = 'liquid'; Escuro = $false }) {
     Abrir "[home]`njoined = false`n" "theme = `"dark`"`nglass = `"$($v.Nome)`""
     Ver "a barra abre com o vidro $($v.Nome)" { Achar '^Mem' }
     $m = (Achar '^Mem').R; $y = [int]($m.Y + $m.Height / 2); $ilha = Quadro ([int]$m.X + 3) ($y - 3) 5 7
+    if ($v.Nome -eq 'liquid') {
+        Ver 'liquid: a beirada mostra o papel de parede' { (Brilho $ilha) -lt 120 } { "brilho $(Brilho $ilha)" }
+        $ilha = Quadro ([int]$m.X + 16) ($y - 5) ([int]$m.Width - 32) 11
+    }
     Ver "$($v.Nome): o vidro da ilha" { ((Brilho $ilha) -lt 160) -eq $v.Escuro } { "brilho $(Brilho $ilha)" }
     $p = Pilula; $topo = Quadro ([int]($p.X + $p.Width / 2) - 150) ([int]$p.Y - 60) 30 12
     [Mouse]::Ir([int]($p.X + 14), $y); [Mouse]::Apertar($true); [Mouse]::Apertar($false)

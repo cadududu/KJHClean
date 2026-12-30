@@ -507,16 +507,22 @@ fn codex() -> Option<Plan> {
     })
 }
 
-/// `screens`: the ones that need a blurred picture, as id, x, y, width, height.
-pub fn wallpaper(link: &Link, main: (i32, i32), screens: Vec<(isize, i32, i32, i32, i32)>) {
+pub type Screen = ((isize, i32, i32, i32, i32), Option<(u32, u32, u32, u32)>);
+/// `screens`: the ones that need a picture for their glass, as id, x, y, width, height. It is blurred, or only the
+/// given part of it as it is.
+pub fn wallpaper(link: &Link, main: (i32, i32), screens: Vec<Screen>) {
     let link = link.clone();
     thread("wallpaper", move || {
         let small = os::wallpaper::pixels(&os::wallpaper::current(main.0, main.1), 320, 180);
         let accent = smooth_core::color::accent(&small.rgba());
         let blurred = screens
             .into_iter()
-            .map(|(id, x, y, w, h)| {
-                let mut p = os::wallpaper::pixels(&os::wallpaper::current(x + w / 2, y + h / 2), (w / 8).max(1) as u32, (h / 8).max(1) as u32);
+            .map(|((id, x, y, w, h), part)| {
+                let now = os::wallpaper::current(x + w / 2, y + h / 2);
+                if let Some(part) = part {
+                    return (id, os::wallpaper::part(&now, w as u32, h as u32, part));
+                }
+                let mut p = os::wallpaper::pixels(&now, (w / 8).max(1) as u32, (h / 8).max(1) as u32);
                 p.blur(9);
                 (id, p)
             })
