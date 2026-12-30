@@ -547,7 +547,7 @@ impl Overlay {
                 Some(n) => {
                     let mut p = old.remove(n);
                     p.rect = r;
-                    p.glass.move_to(Shape { rect: px(r, self.scale), radius: layout::plate_round(st) * self.scale }, spring)?;
+                    p.glass.move_to(Shape { rect: px(r, self.scale), radius: layout::plate_round(st, r) * self.scale }, spring)?;
                     self.plates.push(p);
                 }
                 None => rest.push(r),
@@ -560,7 +560,7 @@ impl Overlay {
     }
     /// A new piece of it.
     fn slab(&mut self, st: &State, motion: Motion, r: Rect, anchor: (f32, f32)) -> Result<()> {
-        let shape = Shape { rect: px(r, self.scale), radius: layout::plate_round(st) * self.scale };
+        let shape = Shape { rect: px(r, self.scale), radius: layout::plate_round(st, r) * self.scale };
         let glass = Glass::new(&self.gfx, (self.m.w as f32, self.m.h as f32))?;
         glass.style(&self.style, &st.pal)?;
         glass.shade(&self.style, true)?;
@@ -637,7 +637,7 @@ impl Overlay {
     fn dress(&self, st: &State, motion: Motion, held: Option<Island>) {
         for (i, s) in &self.bar {
             let afloat = st.cfg.bar.afloat(*i).is_some();
-            let bare = matches!(s.what, What::Island(_)) && !self.alone && held != Some(*i) && !afloat && layout::bare(st, s.rect);
+            let bare = matches!(s.what, What::Island(_)) && !self.alone && held != Some(*i) && !afloat && layout::bare(st, s.rect, self.plates.iter().map(|p| p.rect));
             let _ = s.glass.strip(bare, if bare { motion.popover() } else { motion.content_out() });
             let _ = s.glass.finish(if self.live() && matches!(s.what, What::Island(_)) {
                 if afloat {
@@ -782,7 +782,7 @@ impl Overlay {
         }
         for p in self.plates.iter().filter(|_| self.side == Side::Here) {
             let r = px(p.rect, k);
-            v.push((r.x as i32, r.y as i32, r.right() as i32, r.bottom() as i32, (layout::plate_round(st) * k) as i32));
+            v.push((r.x as i32, r.y as i32, r.right() as i32, r.bottom() as i32, (layout::plate_round(st, p.rect) * k) as i32));
         }
         if let Some(r) = self.corner(st) {
             let r = px(r, k);

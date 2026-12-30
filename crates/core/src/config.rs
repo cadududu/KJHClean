@@ -430,10 +430,14 @@ pub struct Bar {
     pub magnify: bool,
     /// The icons are mirrored under themselves, on a bar that lies.
     pub reflect: bool,
+    /// The microphone on the island of the call mutes TeamSpeak itself, and not only for Windows.
+    pub teamspeak: bool,
     /// Islands can be left anywhere on the screen, and be made larger there.
     pub free: bool,
     /// Those that were. They count only while `free` is on.
     pub afloat: BTreeMap<Island, Afloat>,
+    /// Islands on one piece of glass, two by two. They count only while the two are next to each other.
+    pub joins: Vec<(Island, Island)>,
     /// The wheel over an app changes how loud that app is.
     pub wheel: bool,
     pub labels: bool,
@@ -628,8 +632,10 @@ impl Default for Bar {
             reserve_space: true,
             magnify: true,
             reflect: false,
+            teamspeak: false,
             free: false,
             afloat: BTreeMap::new(),
+            joins: vec![],
             wheel: false,
             labels: true,
             pins: None,
@@ -703,6 +709,43 @@ impl Bar {
     /// Where it is, if it is not in the row with the others.
     pub fn afloat(&self, i: Island) -> Option<Afloat> {
         self.afloat.get(&i).copied().filter(|_| self.free && !i.fixed())
+    }
+    pub fn joined(&self, a: Island, b: Island) -> bool {
+        self.joins.iter().any(|j| *j == (a, b) || *j == (b, a))
+    }
+    /// Put an island on the glass of another one, on the side of it where it is.
+    pub fn join(&mut self, i: Island, onto: Island, other: bool) {
+        if i == onto {
+            return;
+        }
+        self.part(i);
+        let v = self.islands_mut(other);
+        let (Some(from), Some(to)) = (v.iter().position(|x| *x == i), v.iter().position(|x| *x == onto)) else { return };
+        v.remove(from);
+        // Next to it, whatever is not to be seen just now between them.
+        let at = if from < to { to - 1 } else { to + 1 };
+        v.insert(at, i);
+        // Between two that are joined it is joined with both.
+        let beyond = if from < to { at.checked_sub(1) } else { Some(at + 1) }.and_then(|k| v.get(k).copied());
+        if let Some(b) = beyond.filter(|b| self.joined(*b, onto)) {
+            self.joins.retain(|j| *j != (b, onto) && *j != (onto, b));
+            self.joins.push((i, b));
+        }
+        self.joins.push((i, onto));
+    }
+    /// Join two that are next to each other, and leave everything else as it is.
+    pub fn beside(&mut self, a: Island, b: Island) {
+        if a != b && !self.joined(a, b) {
+            self.joins.push((a, b));
+        }
+    }
+    /// Take an island off the glass it shares. Those on both sides of it stay together.
+    pub fn part(&mut self, i: Island) {
+        let with: Vec<Island> = self.joins.iter().filter_map(|j| if j.0 == i { Some(j.1) } else { (j.1 == i).then_some(j.0) }).collect();
+        self.joins.retain(|j| j.0 != i && j.1 != i);
+        if let [a, b] = with[..] {
+            self.joins.push((a, b));
+        }
     }
     pub fn small(&self, i: Island) -> u8 {
         self.small.get(&i).copied().unwrap_or(0).min(i.steps())
@@ -812,6 +855,8 @@ impl Config {
         for a in self.bar.afloat.values_mut() {
             *a = Afloat { x: a.x.clamp(0.0, 1.0), y: a.y.clamp(0.0, 1.0), zoom: a.zoom.clamp(ZOOM.0, ZOOM.1) };
         }
+        let mut pairs = std::collections::HashSet::new();
+        self.bar.joins.retain(|(a, b)| a != b && pairs.insert((*a.min(b), *a.max(b))));
         let t = self.bar.thick;
         self.bar.thick = if t.is_finite() { t.round().clamp(THICK.0, THICK.2) } else { THICK.1 };
         // An app is in one folder at most, and a folder with a single app is just that app.
@@ -895,6 +940,18 @@ mod tests {
     }
     #[test]
     fn islands_float_only_when_they_may() {
+        let mut c = Config::parse("[bar]\norder = [\"disk\", \"memory\", \"cpu\", \"status\", \"pill\", \"apps\"]\njoins = [[\"disk\", \"memory\"], [\"memory\", \"disk\"], [\"cpu\", \"cpu\"]]\n");
+        assert_eq!(c.bar.joins, [(Island::Disk, Island::Memory)]);
+        // One that is let go between the two is joined with both, and when it leaves they are as before.
+        c.bar.order = vec![Island::Disk, Island::Cpu, Island::Memory, Island::Status, Island::Pill, Island::Apps];
+        c.bar.join(Island::Cpu, Island::Memory, false);
+        assert!(c.bar.joined(Island::Disk, Island::Cpu) && c.bar.joined(Island::Cpu, Island::Memory) && c.bar.joins.len() == 2);
+        c.bar.part(Island::Cpu);
+        assert!(c.bar.joined(Island::Disk, Island::Memory) && c.bar.joins.len() == 1);
+        // From afar it comes next to the other one.
+        c.bar.join(Island::Apps, Island::Status, false);
+        assert_eq!(c.bar.order, [Island::Disk, Island::Cpu, Island::Memory, Island::Status, Island::Apps, Island::Pill]);
+        assert_eq!(Config::parse(&toml::to_string(&c).unwrap()).bar.joins, c.bar.joins);
         let mut c = Config::parse("[bar]\n[bar.afloat.memory]\nx = 2.0\ny = 0.25\nzoom = 99.0\n[bar.afloat.pill]\nx = 0.1\n");
         assert!(!c.bar.free, "as it comes");
         assert_eq!(c.bar.afloat(Island::Memory), None);

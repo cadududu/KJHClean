@@ -42,7 +42,28 @@ pub fn plates(st: &State, ctx: Ctx, all: &[(Island, Rect)]) -> Vec<Rect> {
         Edge::Right => rect(ctx.w - off - thick, from, thick, long),
     };
     match st.cfg.bar.style {
-        Style::Islands | Style::Bare | Style::Line => vec![],
+        Style::Bare | Style::Line => vec![],
+        // Only those that were joined, and where they are next to each other.
+        Style::Islands => {
+            let (from, to) = (|r: Rect| edge.along(r.x, r.y), |r: Rect| edge.along(r.right(), r.bottom()));
+            let thick = |r: Rect| if edge.upright() { r.w } else { r.h }.min(bar::thick(st));
+            let mut runs: Vec<(f32, f32, f32)> = vec![];
+            let mut open = false;
+            for w in all.windows(2) {
+                let ((a, ra), (b, rb)) = (w[0], w[1]);
+                let room = from(rb) - to(ra);
+                if !st.cfg.bar.joined(a, b) || !(0.0..=st.cfg.bar.spacing.gap() + 2.0).contains(&room) {
+                    open = false;
+                    continue;
+                }
+                match runs.last_mut().filter(|_| open) {
+                    Some(r) => (r.1, r.2) = (to(rb), r.2.max(thick(rb))),
+                    None => runs.push((from(ra), to(rb), thick(ra).max(thick(rb)))),
+                }
+                open = true;
+            }
+            runs.into_iter().map(|(from, to, t)| across(from, to - from, t, MARGIN + (bar::thick(st) - t) / 2.0)).collect()
+        }
         // A little over the edges, so that its rim is only seen where the screen goes on.
         Style::Classic => vec![across(-1.0, edge.along(ctx.w, ctx.h) + 2.0, deep + 1.0, -1.0)],
         Style::Strip => {
@@ -66,16 +87,17 @@ pub fn shade(st: &State) -> f32 {
     reach(st) + 24.0
 }
 /// How round that is.
-pub fn plate_round(st: &State) -> f32 {
+pub fn plate_round(st: &State, r: Rect) -> f32 {
     if st.cfg.bar.style == Style::Classic {
         0.0
     } else {
-        st.cfg.look.corners.bar(bar::thick(st) / 2.0)
+        st.cfg.look.corners.bar(r.w.min(r.h) / 2.0)
     }
 }
-/// Whether an island of that size does without glass of its own. What is larger than the bar, like a notification, keeps it.
-pub fn bare(st: &State, r: Rect) -> bool {
-    st.cfg.bar.style != Style::Islands && slim(st, r)
+/// Whether an island of that size does without glass of its own, `under` being what `plates` says. What is larger than the
+/// bar, like a notification, keeps it.
+pub fn bare(st: &State, r: Rect, mut under: impl Iterator<Item = Rect>) -> bool {
+    slim(st, r) && (st.cfg.bar.style != Style::Islands || under.any(|p| p.contains(r.cx(), r.cy())))
 }
 fn slim(st: &State, r: Rect) -> bool {
     let across = if st.cfg.bar.edge.upright() { r.w } else { r.h };
@@ -613,7 +635,7 @@ mod tests {
                     let bar = strip(&st, ctx, edge);
                     for (i, r) in &v {
                         assert!(r.x >= bar.x && r.right() <= bar.right() && r.y >= bar.y && r.bottom() <= bar.bottom(), "{i:?} {r:?} leaves {bar:?}: {here}");
-                        assert_eq!(bare(&st, *r), *style != Style::Islands, "{i:?} {here}");
+                        assert_eq!(bare(&st, *r, plates(&st, ctx, &v).into_iter()), *style != Style::Islands, "{i:?} {here}");
                     }
                     let under = plates(&st, ctx, &v);
                     assert_eq!(under.len(), matches!(style, Style::Strip | Style::Classic) as usize, "{here}");
@@ -630,7 +652,7 @@ mod tests {
                     // A panel that opens from it, and what floats next to the bar, stay on the screen.
                     let open = islands(&st, &sh, &mut ctx, Some((Island::Pill, (456.0, 600.0))));
                     let r = open.iter().find(|i| i.0 == Island::Pill).unwrap().1;
-                    assert!(!bare(&st, r) && r.x >= 0.0 && r.right() <= ctx.w && r.y >= 0.0 && r.bottom() <= ctx.h, "{r:?} {here}");
+                    assert!(!bare(&st, r, plates(&st, ctx, &open).into_iter()) && r.x >= 0.0 && r.right() <= ctx.w && r.y >= 0.0 && r.bottom() <= ctx.h, "{r:?} {here}");
                     let tip = above(&st, ctx, v[0].1, (120.0, 30.0), 9.0);
                     let clear = match edge {
                         Edge::Bottom => tip.bottom() < v[0].1.y,
@@ -641,6 +663,28 @@ mod tests {
                     assert!(clear, "{tip:?} covers {:?}: {here}", v[0].1);
                 }
             }
+        }
+    }
+    #[test]
+    fn joined_islands_share_one_piece_of_glass() {
+        let sh = shared();
+        for edge in [Edge::Bottom, Edge::Top, Edge::Left, Edge::Right] {
+            let (mut ctx, mut st) = screen(1920.0, 1080.0);
+            st.cfg.bar.edge = edge;
+            st.cfg.bar.order = vec![Island::Disk, Island::Memory, Island::Status, Island::Pill, Island::Apps];
+            let v = islands(&st, &sh, &mut ctx, None);
+            assert!(plates(&st, ctx, &v).is_empty(), "nothing is joined until it is asked for");
+            // The second pair is not next to each other.
+            st.cfg.bar.joins = vec![(Island::Memory, Island::Disk), (Island::Status, Island::Apps)];
+            let under = plates(&st, ctx, &v);
+            let on = |under: &[Rect]| v.iter().filter(|i| bare(&st, i.1, under.iter().copied())).map(|i| i.0).collect::<Vec<_>>();
+            assert_eq!((under.len(), on(&under)), (1, vec![Island::Disk, Island::Memory]), "{edge:?}");
+            for (i, r) in &v[..2] {
+                let p = under[0];
+                assert!(r.x >= p.x && r.right() <= p.right() && r.y >= p.y && r.bottom() <= p.bottom(), "{i:?} {r:?} leaves {p:?}: {edge:?}");
+            }
+            st.cfg.bar.joins = vec![(Island::Memory, Island::Disk), (Island::Memory, Island::Status), (Island::Pill, Island::Apps)];
+            assert_eq!(plates(&st, ctx, &v).len(), 2, "{edge:?}");
         }
     }
     #[test]

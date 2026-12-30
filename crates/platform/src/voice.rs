@@ -1,10 +1,13 @@
 //! The call somebody is in, and silencing the microphone or the sound of that one program.
 //!
-//! This is the volume mixer of Windows and nothing else: no sound is read, and nothing is sent to the program or
-//! anywhere. The program does not know either, so it does not show itself as muted.
+//! This is the volume mixer of Windows: no sound is read, and nothing is sent to the program or anywhere. The program
+//! does not know either, so it does not show itself as muted. Only TeamSpeak can be asked to mute itself, for whoever
+//! wants that; see `teamspeak`.
 use crate::audio::{controls, enumerator};
+use crate::teamspeak::{Link, Told};
 use crate::{util, Post};
-use smooth_core::voice::talks;
+use smooth_core::teamspeak;
+use smooth_core::voice::{talks, Calls};
 use std::path::{Path, PathBuf};
 use std::sync::mpsc::{channel, RecvTimeoutError, Sender};
 use std::time::Duration;
@@ -22,6 +25,8 @@ pub struct Call {
 pub enum Cmd {
     /// Whether anybody wants to know.
     On(bool),
+    /// Whether TeamSpeak is to mute itself.
+    Inside(bool),
     /// Silence the microphone of the call, or stop that.
     Mic(bool),
     Sound(bool),
@@ -127,8 +132,12 @@ pub fn start(file: PathBuf, post: Post<Option<Call>>) -> Sender<Cmd> {
         }
         let mut on = false;
         let mut call: Option<Call> = None;
-        // The microphone was switched off here.
-        let mut held = false;
+        let mut calls = Calls::default();
+        // Whose microphone was switched off here.
+        let mut held: Vec<String> = vec![];
+        // `blind`: our button was pressed to mute, and TeamSpeak has not told what it did.
+        let (mut inside, mut link, mut blind) = (false, None::<Link>, false);
+        let key = file.with_file_name("teamspeak.key");
         loop {
             let cmd = match if on { rx.recv_timeout(if call.is_some() { LOOK } else { WAIT }) } else { rx.recv().map_err(|_| RecvTimeoutError::Disconnected) } {
                 Ok(c) => Some(c),
@@ -139,6 +148,7 @@ pub fn start(file: PathBuf, post: Post<Option<Call>>) -> Sender<Cmd> {
             let mut want = None;
             match cmd {
                 Some(Cmd::On(x)) => on = x,
+                Some(Cmd::Inside(x)) => inside = x,
                 Some(Cmd::Mic(off)) => want = Some((true, off)),
                 Some(Cmd::Sound(off)) => want = Some((false, off)),
                 Some(Cmd::End(tell)) => (on, done) = (false, Some(tell)),
@@ -155,23 +165,38 @@ pub fn start(file: PathBuf, post: Post<Option<Call>>) -> Sender<Cmd> {
                 continue;
             }
             all.extend(lines(&e, eRender));
-            let records = |exe: &str| of(&all, exe, true).any(|l| l.active);
-            // Some let go of the microphone while they are muted. As long as one plays on, the call is not over.
-            let same = call.as_ref().filter(|c| records(&c.exe) || of(&all, &c.exe, false).any(|l| l.active)).map(|c| (c.exe.clone(), c.since));
-            let next = if !on { None } else { same.or_else(|| all.iter().find(|l| l.mic && l.active).map(|l| (l.exe.clone(), util::now()))) };
-            if let Some(was) = call.as_ref().filter(|c| next.as_ref().is_none_or(|n| n.0 != c.exe)) {
-                if std::mem::take(&mut held) {
-                    silence(&all, &was.exe, true, false);
+            let names = |mic: bool| if on { all.iter().filter(|l| l.mic == mic && l.active).map(|l| l.exe.as_str()).collect() } else { vec![] };
+            let (over, new) = calls.look(&names(true), &names(false), util::now());
+            for exe in &over {
+                if held.iter().any(|h| h.eq_ignore_ascii_case(exe)) {
+                    held.retain(|h| !h.eq_ignore_ascii_case(exe));
+                    silence(&all, exe, true, false);
                 }
-                owed.settle(&all, |o| o.eq_ignore_ascii_case(&was.exe));
             }
-            let now = next.map(|(exe, since)| {
-                if call.as_ref().is_none_or(|c| c.exe != exe) {
-                    // Left over from before.
-                    owed.settle(&all, |o| o.eq_ignore_ascii_case(&exe));
-                }
+            if !over.is_empty() || !new.is_empty() {
+                // What is new may have something left over from before.
+                owed.settle(&all, |o| over.iter().chain(&new).any(|e| o.eq_ignore_ascii_case(e)));
+            }
+            if !(inside && calls.any(teamspeak::is)) {
+                (link, blind) = (None, false);
+            } else if link.is_none() {
+                link = Some(Link::new(&key, teamspeak::PORT));
+            }
+            let now = calls.now().cloned().map(|(exe, since)| {
+                let link = link.as_ref().filter(|_| teamspeak::is(&exe));
                 match want {
-                    Some((true, off)) => held = silence(&all, &exe, true, off) && off,
+                    Some((true, off)) => {
+                        held.retain(|h| !h.eq_ignore_ascii_case(&exe));
+                        // At once. TeamSpeak may take a moment, or not answer at all.
+                        let done = silence(&all, &exe, true, off) && off;
+                        let told = link.filter(|l| off || blind || l.muted() == Some(true)).map(|l| l.mute(off));
+                        blind = off && told == Some(Told::Nothing);
+                        if off && told == Some(Told::Yes) {
+                            silence(&all, &exe, true, false);
+                        } else if done {
+                            held.push(exe.clone());
+                        }
+                    }
                     Some((false, true)) => {
                         if owed.add(&exe) {
                             silence(&all, &exe, false, true);
@@ -181,13 +206,14 @@ pub fn start(file: PathBuf, post: Post<Option<Call>>) -> Sender<Cmd> {
                         silence(&all, &exe, false, false);
                         owed.settle(&all, |o| o.eq_ignore_ascii_case(&exe));
                     }
-                    // Another microphone was chosen in the program: that one has to be silent as well.
-                    None if held && !silent(&all, &exe, true) => {
-                        silence(&all, &exe, true, true);
-                    }
                     None => {}
                 }
-                Call { mic_off: silent(&all, &exe, true), sound_off: silent(&all, &exe, false), exe, since }
+                // Another microphone was chosen in a program: that one has to be silent as well. So does a call that
+                // goes on behind another one, or it would hear what is said there.
+                for h in held.iter().filter(|h| !silent(&all, h, true)) {
+                    silence(&all, h, true, true);
+                }
+                Call { mic_off: silent(&all, &exe, true) || link.is_some_and(|l| l.muted() == Some(true)), sound_off: silent(&all, &exe, false), exe, since }
             });
             if now != call {
                 call = now;

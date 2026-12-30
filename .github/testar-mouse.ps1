@@ -570,6 +570,23 @@ foreach ($e in 'islands', 'strip') {
     Start-Process $Programa '--quit' -Wait
 }
 
+# Juntar: uma ilha solta em cima do meio da outra fica no mesmo vidro, e puxada para o lado volta a ficar sozinha.
+Abrir "style = `"islands`"`n"
+$m = (Achar '^Mem').R; $p = Pilula; $y = [int]($m.Y + $m.Height / 2); $status = [int](($m.Right + $p.X) / 2)
+function Vao { $r = (Achar '^Mem').R; Brilho (Quadro ([int]$r.Right + 5) ($y - 5) 3 11) }
+Ver 'juntar: as ilhas começam separadas' { (Vao) -gt 180 } { "brilho $(Vao)" }
+[Mouse]::Ir([int]($m.X + $m.Width / 2), $y); Start-Sleep -Milliseconds 300
+[Mouse]::Apertar($true); [Mouse]::Ir($status, $y); Start-Sleep -Milliseconds 700; [Mouse]::Apertar($false); [Mouse]::Ir(300, 200); Start-Sleep 1
+Ver 'juntar: soltar em cima da outra junta as duas' { (Vao) -lt 180 } { "brilho $(Vao), $(Ordem)" }
+$r = (Achar '^Mem').R
+[Mouse]::Ir([int]($r.X + $r.Width / 2), $y); Start-Sleep -Milliseconds 300
+[Mouse]::Apertar($true); [Mouse]::Ir([int]($r.X - 40), $y); Start-Sleep -Milliseconds 400; [Mouse]::Apertar($false); [Mouse]::Ir(300, 200); Start-Sleep 1
+Ver 'juntar: puxar para o lado separa' { (Vao) -gt 180 } { "brilho $(Vao), $(Ordem)" }
+$r = (Achar '^Mem').R; [Mouse]::Ir([int]($r.X + $r.Width / 2), $y); Start-Sleep -Milliseconds 300; [Mouse]::Direito(); Start-Sleep 1
+ClicarEm '^(Join with|Juntar com) '; [Mouse]::Ir(300, 200)
+Ver 'juntar: o menu também junta' { (Vao) -lt 180 } { "brilho $(Vao); $((Partes).Nome -join '; ')" }
+Start-Process $Programa '--quit' -Wait
+
 # O reflexo: logo abaixo dos ícones não há nada, e com ele há a imagem deles.
 function Tinta {
     $r = (Achar '^(Start|Iniciar)$').R; $b = New-Object Drawing.Bitmap 220, 2; $g = [Drawing.Graphics]::FromImage($b)

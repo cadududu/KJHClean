@@ -23,6 +23,8 @@ const SOON: Duration = Duration::from_secs(30);
 /// A line or a message longer than this is no answer to what we ask.
 const LINE: usize = 64 << 10;
 const PIECE: usize = 2 * crate::mail::MOST;
+/// Google says so when it is only busy, or when the phone and other programs hold all the connections there may be.
+const BUSY: [&str; 5] = ["[UNAVAILABLE]", "[INUSE]", "[LIMIT]", "simultaneous connections", "bandwidth limits"];
 /// Messages looked at in one go, the newest ones.
 const FEW: u32 = 10;
 
@@ -153,8 +155,7 @@ impl<W: Wire> Session<W> {
             let mut r = self.reply(SOON)?.ok_or(Lost)?;
             match r.line.strip_prefix(tag).and_then(|l| l.strip_prefix(' ')) {
                 Some(l) if l.starts_with("OK") => return Ok(()),
-                // Google says so when it is only busy.
-                Some(l) if l.starts_with("NO") && !l.contains("[UNAVAILABLE]") && !l.contains("[INUSE]") => return Err(no),
+                Some(l) if l.starts_with("NO") && !BUSY.iter().any(|b| l.contains(b)) => return Err(no),
                 Some(_) => return Err(Lost),
                 None if r.line.starts_with("* BYE") => return Err(Lost),
                 None => each(&mut r),
@@ -265,7 +266,7 @@ mod tests {
             Session::open(w).ok().unwrap().login("a", &"no".repeat(8))
         };
         assert_eq!(login("k1 NO [AUTHENTICATIONFAILED] Invalid credentials\n"), Err(Refused));
-        for a in ["k1 NO [UNAVAILABLE] later\n", "k1 BAD what\n", "* BYE\n", "", "k1 O"] {
+        for a in ["k1 NO [UNAVAILABLE] later\n", "k1 NO [ALERT] Too many simultaneous connections. (Failure)\n", "k1 BAD what\n", "* BYE\n", "", "k1 O"] {
             assert_eq!(login(a), Err(Lost), "{a}");
         }
         let (w, said) = fake(&[HI]);

@@ -453,6 +453,8 @@ pub struct State {
     pub tasks: Vec<Task>,
     /// What a dragged app would go into if it were let go now.
     pub merge: Option<String>,
+    /// The island whose glass a dragged one would share if it were let go now.
+    pub fuse: Option<Island>,
     /// The folder that was opened last.
     pub folder: String,
     pub order: Vec<String>,
@@ -580,6 +582,7 @@ impl State {
             agents: None,
             tasks: vec![],
             merge: None,
+            fuse: None,
             folder: String::new(),
             order: vec![],
             taskbar_pins: vec![],

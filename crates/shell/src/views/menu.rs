@@ -102,6 +102,22 @@ fn items(st: &State, m: &Menu) -> Vec<Option<Item>> {
             if !st.notes.is_empty() {
                 v.extend([i(g::BELL, tr("Clear all notifications"), Act::NotesClear), None]);
             }
+            if let Some(x) = of.filter(|x| st.cfg.bar.style == smooth_core::config::Style::Islands && st.cfg.bar.afloat(*x).is_none()) {
+                // What dragging one onto the other does, for those who do not drag.
+                let row: Vec<_> = st.cfg.bar.islands(false).iter().copied().filter(|i| super::bar::present(st, *i) && st.cfg.bar.afloat(*i).is_none()).collect();
+                let at = row.iter().position(|i| *i == x);
+                let near = at.into_iter().flat_map(|n| [n.checked_sub(1), Some(n + 1)]).flatten().filter_map(|n| row.get(n).copied());
+                let (with, apart): (Vec<_>, Vec<_>) = near.partition(|o| st.cfg.bar.joined(x, *o));
+                for o in apart {
+                    v.push(i(g::ADD, &tr("Join with {}").replace("{}", super::settings::island_name(o)), Act::Set(Rc::new(move |c| c.bar.beside(x, o)))));
+                }
+                if !with.is_empty() {
+                    v.push(i(g::UNDO, tr("Separate from the others"), Act::Set(Rc::new(move |c| c.bar.part(x)))));
+                }
+                if at.is_some() {
+                    v.push(None);
+                }
+            }
             if let Some(x) = of.filter(|x| !x.fixed()) {
                 if st.cfg.bar.afloat(x).is_some() {
                     v.push(i(g::PIN, tr("Put back on the bar"), Act::Set(Rc::new(move |c| _ = c.bar.afloat.remove(&x)))));
