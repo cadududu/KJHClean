@@ -1,7 +1,7 @@
 name: verificação
 on:
   push:
-    branches: [main]
+    branches: [main, 'claude/aneis-temperatura-1798655080']
   pull_request:
   # Uma falha pode ser descoberta depois, em algo que já usamos.
   schedule:
@@ -131,6 +131,17 @@ jobs:
       - name: Conferir se abre
         id: abre
         run: target\release\kjh-clean.exe --version
+      - name: Imagens provisórias
+        shell: pwsh
+        run: |
+          mkdir fotos | Out-Null
+          foreach ($v in 'bar-rings', 'bar-heat', 'widget-rings', 'widget-temperature', 'widget-devices') { target\release\kjh-clean.exe --render $v "fotos\$v.png" lang=pt-BR | Out-Host }
+          target\release\kjh-clean.exe --render widget-rings fotos\ru.png lang=ru-RU light | Out-Host
+          target\release\kjh-clean.exe --render bar-heat fotos\lado.png lang=pt-BR edge=left | Out-Host
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: fotos
+          path: fotos
       - name: Guardar o programa
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
