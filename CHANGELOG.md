@@ -1,5 +1,19 @@
 # Mudanças
 
+## KJH Clean 0.5.68
+
+### Melhorado
+
+- **A pílula mostra só música.** Filmes, séries e vídeos no navegador, como Netflix e YouTube, não aparecem mais nela. O Spotify, os outros players e as músicas ouvidas no
+  navegador, como no YouTube Music, continuam.
+- **Se um vídeo e uma música estiverem abertos juntos**, a pílula fica com a música.
+- No navegador, música é o que informa um álbum. Um site que não informa fica de fora; nesse caso, escolha *Tudo*.
+
+### Novo
+
+- **Mostrar o que está tocando**, em *Configurações → Pílula e painel → Música*: *Música*, como vem agora, só o *Spotify*, ou *Tudo*, como era antes.
+- Nada é gravado nem enviado.
+
 ## KJH Clean 0.5.67
 
 ### Novo

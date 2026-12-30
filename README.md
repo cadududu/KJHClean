@@ -64,6 +64,8 @@ Tudo nesta lista foi feito aqui e não existia na versão do Smooth de onde part
 - **Botões da música na barra**: pare o mouse nela para voltar, pausar ou pular.
 - **Cartão da música**: clique na música da barra para ver a capa grande, a posição, os botões e o volume, que muda só o som do
   player. Em *Configurações → Pílula e painel* dá para usar a capa como fundo do cartão inteiro, parada ou em movimento.
+- **Só música na pílula**: vídeos do navegador, como Netflix e YouTube, ficam de fora. Em *Configurações → Pílula e painel*, escolha *Música*, *Spotify* ou
+  *Tudo*.
 - **Volume de um aplicativo só**: gire a roda do mouse sobre ele na barra. Vem desligado; ligue em *Configurações → Barra*.
 - **Chamada na barra**: no Discord, TeamSpeak, Mumble ou Zoom, uma ilha mostra o tempo e desliga o microfone ou o som. Vem desligada;
   coloque a ilha *Chamada* na barra em *Configurações → Ilhas*. Ali também dá para ligar o mudo dentro do próprio TeamSpeak.

@@ -1,13 +1,14 @@
 //! What is playing, from whichever app plays it.
 use crate::image::{self, Pixels};
 use crate::Post;
+use smooth_core::config::Players;
 use std::sync::mpsc::{channel, Sender};
 use std::sync::Arc;
 use std::time::Instant;
 use windows::core::*;
 use windows::Foundation::TypedEventHandler;
 use windows::Media::Control::*;
-use windows::Media::MediaPlaybackAutoRepeatMode;
+use windows::Media::{MediaPlaybackAutoRepeatMode, MediaPlaybackType};
 use windows::Storage::Streams::*;
 
 type Session = GlobalSystemMediaTransportControlsSession;
@@ -81,6 +82,8 @@ pub enum Cmd {
     Repeat(Repeat),
     /// Follow the next app that has something to play.
     Other,
+    /// Which apps count.
+    Only(Players),
 }
 
 const TICKS: f64 = 1e7;
@@ -190,7 +193,50 @@ fn read(s: &Session, song: &(String, String, Option<Arc<Pixels>>), sources: usiz
     })
 }
 
-pub fn start(post: Post<Option<Track>>) -> Sender<Cmd> {
+/// Whether something that plays is music. A browser calls every page music, but only songs come with an album:
+/// films, series and videos have none.
+fn musical(app: &str, album: &str, video: bool) -> bool {
+    const BROWSERS: [&str; 14] = ["chrome", "msedge", "microsoftedge", "firefox", "mozilla", "brave", "opera", "vivaldi", "chromium", "thebrowsercompany", "yandex", "zen", "librewolf", "waterfox"];
+    const FILMS: [&str; 9] = ["netflix", "primevideo", "disney", "hbo", "crunchyroll", "globoplay", "twitch", "paramount", "youtube.exe"];
+    let app = app.to_lowercase();
+    // Firefox goes by a number made from the folder it is in.
+    let number = app.len() == 16 && app.chars().all(|c| c.is_ascii_hexdigit());
+    let browser = number || BROWSERS.iter().any(|b| app.starts_with(b));
+    !video && !FILMS.iter().any(|f| app.contains(f)) && (!browser || !album.trim().is_empty())
+}
+
+/// One of the apps that offer something to play.
+struct Known {
+    watch: Watch,
+    app: String,
+    music: bool,
+}
+impl Known {
+    fn new(session: Session, tx: &Sender<Cmd>) -> Option<Known> {
+        let app = session.SourceAppUserModelId().ok()?.to_string();
+        Some(Known { music: musical(&app, "", false), app, watch: Watch::new(session, tx).ok()? })
+    }
+    fn look(&mut self) {
+        let Ok(p) = self.watch.session.TryGetMediaPropertiesAsync().and_then(|a| a.join()) else { return };
+        // Between two songs there is nothing for a moment; that does not make it a film.
+        if p.Title().is_ok_and(|t| !t.is_empty()) {
+            let video = p.PlaybackType().and_then(|t| t.Value()).is_ok_and(|t| t == MediaPlaybackType::Video);
+            self.music = musical(&self.app, &p.AlbumTitle().map(|a| a.to_string()).unwrap_or_default(), video);
+        }
+    }
+    fn wanted(&self, players: Players) -> bool {
+        match players {
+            Players::Music => self.music,
+            Players::Spotify => self.app.to_lowercase().contains("spotify"),
+            Players::All => true,
+        }
+    }
+    fn playing(&self) -> bool {
+        self.watch.session.GetPlaybackInfo().and_then(|i| i.PlaybackStatus()).is_ok_and(|s| s == GlobalSystemMediaTransportControlsSessionPlaybackStatus::Playing)
+    }
+}
+
+pub fn start(mut players: Players, post: Post<Option<Track>>) -> Sender<Cmd> {
     let (tx, rx) = channel();
     let own = tx.clone();
     crate::util::thread("media", move || {
@@ -205,30 +251,53 @@ pub fn start(post: Post<Option<Track>>) -> Sender<Cmd> {
             let _ = send.send(Cmd::Sessions);
             Ok(())
         }));
-        let mut watch: Option<Watch> = None;
+        // Everything that offers something to play, and whether it counts.
+        let mut known: Vec<Known> = vec![];
+        let mut current: Option<Session> = None;
         let mut picked: Option<String> = None;
         let mut song = (String::new(), String::new(), None);
         let mut last: Option<Track> = None;
         let mut clock = Clock::default();
         let mut cmd = Cmd::Sessions;
         loop {
-            let all: Vec<Session> = m.GetSessions().map(|v| v.into_iter().collect()).unwrap_or_default();
-            let name = |s: &Session| s.SourceAppUserModelId().map(|h| h.to_string()).unwrap_or_default();
-            if cmd == Cmd::Other && all.len() > 1 {
-                let at = watch.as_ref().and_then(|w| all.iter().position(|s| name(s) == name(&w.session))).unwrap_or(0);
-                picked = Some(name(&all[(at + 1) % all.len()]));
+            if let Cmd::Only(p) = cmd {
+                players = p;
             }
-            if matches!(cmd, Cmd::Sessions | Cmd::Other) || watch.is_none() {
-                let chosen = picked.as_ref().and_then(|p| all.iter().find(|s| name(s) == *p).cloned()).or_else(|| m.GetCurrentSession().ok());
-                let same = matches!((&watch, &chosen), (Some(w), Some(c)) if w.session == *c);
-                if !same {
+            if matches!(cmd, Cmd::Sessions | Cmd::Other) || known.is_empty() {
+                let all: Vec<Session> = m.GetSessions().map(|v| v.into_iter().collect()).unwrap_or_default();
+                known.retain(|k| all.contains(&k.watch.session));
+                for s in all {
+                    if !known.iter().any(|k| k.watch.session == s) {
+                        known.extend(Known::new(s, &own));
+                    }
+                }
+            }
+            // A page in the browser can go from a film to a song.
+            if matches!(cmd, Cmd::Song | Cmd::Sessions) {
+                known.iter_mut().for_each(Known::look);
+            }
+            let all: Vec<&Known> = known.iter().filter(|k| k.wanted(players)).collect();
+            if cmd == Cmd::Other && all.len() > 1 {
+                let at = all.iter().position(|k| Some(&k.watch.session) == current.as_ref()).unwrap_or(0);
+                picked = Some(all[(at + 1) % all.len()].app.clone());
+            }
+            if matches!(cmd, Cmd::Sessions | Cmd::Song | Cmd::Other | Cmd::Only(_)) {
+                let front = m.GetCurrentSession().ok();
+                let chosen = (picked.as_ref().and_then(|p| all.iter().find(|k| k.app == *p)))
+                    .or_else(|| all.iter().find(|k| Some(&k.watch.session) == front.as_ref()))
+                    // Windows follows something that does not count.
+                    .or_else(|| all.iter().find(|k| k.playing()))
+                    .or_else(|| all.iter().find(|k| Some(&k.watch.session) == current.as_ref()))
+                    .or_else(|| all.first())
+                    .map(|k| k.watch.session.clone());
+                if chosen != current {
                     clock = Clock::default();
-                    watch = chosen.and_then(|c| Watch::new(c, &own).ok());
+                    current = chosen;
+                    // What was asked for was meant for the one before.
                     cmd = Cmd::Song;
                 }
             }
-            if let Some(w) = &watch {
-                let s = &w.session;
+            if let Some(s) = &current {
                 let _ = match cmd {
                     Cmd::Toggle => s.TryTogglePlayPauseAsync().map(|_| ()),
                     Cmd::Next => s.TrySkipNextAsync().map(|_| ()),
@@ -260,7 +329,7 @@ pub fn start(post: Post<Option<Track>>) -> Sender<Cmd> {
             } else {
                 song = Default::default();
             }
-            let now = watch.as_ref().and_then(|w| read(&w.session, &song, all.len(), &mut clock).ok()).filter(|t| !t.title.is_empty());
+            let now = current.as_ref().and_then(|s| read(s, &song, all.len(), &mut clock).ok()).filter(|t| !t.title.is_empty());
             if now != last {
                 last = now.clone();
                 post(now);
@@ -285,6 +354,25 @@ pub fn start(post: Post<Option<Track>>) -> Sender<Cmd> {
 mod tests {
     use super::*;
 
+    #[test]
+    fn a_film_in_the_browser_is_no_music() {
+        for (app, album, music) in [
+            ("Spotify.exe", "", true),
+            ("SpotifyAB.SpotifyMusic_zpdnekdrzrea0!Spotify", "Album", true),
+            ("AppleInc.AppleMusicWin_nzyj5cx40ttqa!App", "", true),
+            ("Chrome", "", false),
+            ("Chrome", " ", false),
+            ("Chrome", "Album", true),
+            ("Chrome._crx_cinhimbnkkaeohfgghhklpk", "Album", true),
+            ("MSEdge", "", false),
+            ("308046B0AF4A39CB", "", false),
+            ("308046B0AF4A39CB", "Album", true),
+            ("4DF9E0F8.Netflix_mcm4njqhnhss8!Netflix.App", "", false),
+        ] {
+            assert_eq!(musical(app, album, false), music, "{app} {album:?}");
+        }
+        assert!(!musical("Microsoft.ZuneMusic_8wekyb3d8bbwe!Microsoft.ZuneMusic", "Album", true));
+    }
     #[test]
     fn the_clock_follows_the_player() {
         let stamp = |unix: f64| ((unix + 11_644_473_600.0) * TICKS) as i64;
