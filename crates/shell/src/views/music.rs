@@ -12,21 +12,12 @@ const W: f32 = 340.0;
 const PAD: f32 = 24.0;
 /// From the title down to the last buttons.
 const WORDS: f32 = 238.0;
-const LINE: f32 = 26.0;
 /// How large all the words together are.
 const SONG: f32 = 18.0;
 
-/// Songs with synced words get a line for them, also between two verses, so that nothing jumps.
-fn sung(st: &State) -> f32 {
-    if st.cfg.home.lyrics && st.lyrics.is_some() && !st.singing {
-        LINE
-    } else {
-        0.0
-    }
-}
-/// All the words are there, over the cover.
+/// All the words are there, where the cover would be.
 pub fn singing(st: &State) -> bool {
-    st.singing && st.cfg.home.lyrics
+    st.cfg.home.lyrics && st.singing.unwrap_or(st.lyrics.is_some())
 }
 /// The lines of the song below each other, and how tall they are together.
 fn lines<'s>(ui: &Ui, st: &'s State, w: f32) -> (Vec<(Rect, &'s str)>, f32) {
@@ -52,8 +43,8 @@ pub fn body(ui: &mut Ui) {
         }
     }
 }
-pub fn size(st: &State, ctx: Ctx) -> (f32, f32) {
-    (W, (W - 14.0 + WORDS + sung(st)).min(ctx.h - 24.0))
+pub fn size(ctx: Ctx) -> (f32, f32) {
+    (W, (W - 14.0 + WORDS).min(ctx.h - 24.0))
 }
 
 /// Dark in the colour of the cover, whatever the theme: white words have to stand on it.
@@ -97,7 +88,7 @@ pub fn draw(ui: &mut Ui) {
     let c = ui.c;
 
     // The cover runs to the edges and melts into the ground below.
-    let words = all.h - WORDS - sung(st);
+    let words = all.h - WORDS;
     if let Some(k) = st.cover.as_ref().filter(|_| st.cfg.home.backdrop) {
         // All of it can be seen, but the words still have to stand out from the brightest cover.
         if st.cfg.home.drift && st.look.animations && !st.cfg.look.light {
@@ -116,7 +107,7 @@ pub fn draw(ui: &mut Ui) {
             None => {
                 let tint = super::bar::music_color(st);
                 ui.p.fill_gradient(top, q, &[(0.0, base.mix(tint, 0.55)), (1.0, base)], false);
-                let free = rect(0.0, 0.0, all.w, all.h - WORDS - sung(st));
+                let free = rect(0.0, 0.0, all.w, all.h - WORDS);
                 ui.picture(&IconRef::App(t.app.clone()), free.center(96.0, 96.0));
             }
         }
@@ -132,7 +123,7 @@ pub fn draw(ui: &mut Ui) {
 
     let name = st.player().map(|id| st.app_name(&id)).unwrap_or_default();
     if singing(st) {
-        ui.p.fill(all, q, base.alpha(0.82));
+        ui.p.fill(all, q, base);
         // The button for another player has its corner.
         let top = if t.sources > 1 { 48.0 } else { 14.0 };
         let r = rect(PAD, top, all.w - PAD * 2.0, words - top - 10.0);
@@ -157,12 +148,6 @@ pub fn draw(ui: &mut Ui) {
     let mut a = rect(PAD, words, all.w - PAD * 2.0, all.h - words);
     ui.text(&t.title, a.cut_top(28.0), 20.0, 600, Color::WHITE);
     ui.text(if t.artist.is_empty() { tr("Unknown artist") } else { &t.artist }, a.cut_top(20.0), 13.5, 400, Color::WHITE.alpha(0.72));
-    if sung(st) > 0.0 {
-        let r = a.cut_top(LINE);
-        if let Some(words) = st.lyric() {
-            super::bar::verse(ui, words, &[r], 13.0, 600, c.accent);
-        }
-    }
     a.cut_top(8.0);
     let (bar, times) = (a.cut_top(18.0), a.cut_top(16.0));
     if t.duration > 0.0 {

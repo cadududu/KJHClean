@@ -212,7 +212,7 @@ pub fn size(st: &State, sh: &Shared, ctx: Ctx, w: &What) -> (f32, f32) {
         What::Note => note::size(st, sh),
         What::Count => note::count_size(st, sh),
         What::Home => home::size(st, ctx),
-        What::Music => music::size(st, ctx),
+        What::Music => music::size(ctx),
         What::Start => start::size(st, ctx),
         What::Code => bar::CODE_SIZE,
         What::Clips => clips::size(ctx),

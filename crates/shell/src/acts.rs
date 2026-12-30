@@ -359,7 +359,7 @@ impl App {
             }
             Act::CopyConnected => jobs::connected(&self.link),
             Act::Lyrics if self.st.cfg.home.lyrics => {
-                self.st.singing ^= true;
+                self.st.singing = Some(!crate::views::music::singing(&self.st));
                 self.dirty |= topic::VIEW;
             }
             Act::Lyrics => {
