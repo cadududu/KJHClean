@@ -129,6 +129,16 @@ fn cursor() {
     }
 }
 
+/// Let go of the pointer where a game holds it, and make Windows ask at once what it looks like here.
+pub fn show_pointer() {
+    use windows::Win32::UI::Input::KeyboardAndMouse::*;
+    unsafe {
+        let _ = ClipCursor(None);
+        let still = MOUSEINPUT { dwFlags: MOUSEEVENTF_MOVE, ..Default::default() };
+        SendInput(&[INPUT { r#type: INPUT_MOUSE, Anonymous: INPUT_0 { mi: still } }], size_of::<INPUT>() as i32);
+    }
+}
+
 /// Windows calls this when the screen goes on or off. As a window message the same thing would come with an address in
 /// it, and a window cannot tell who sent a message: any program could make us read from anywhere.
 unsafe extern "system" fn screen(host: *const core::ffi::c_void, kind: u32, setting: *const core::ffi::c_void) -> u32 {
