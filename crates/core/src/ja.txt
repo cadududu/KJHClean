@@ -887,3 +887,5 @@ The copy was saved = コピーを保存しました
 The file could not be written = ファイルに書き込めませんでした
 This is not a safe of KJH Clean = KJH Clean の金庫ではありません
 Usage = 使用率
+Show what is playing = 再生中のものを表示
+Music leaves out videos in the browser, such as Netflix and YouTube = 「音楽」では、Netflix や YouTube などブラウザーの動画を表示しません

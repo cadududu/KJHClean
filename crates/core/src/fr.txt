@@ -887,3 +887,5 @@ The copy was saved = La copie a été enregistrée
 The file could not be written = Impossible d’écrire le fichier
 This is not a safe of KJH Clean = Ce n’est pas un coffre de KJH Clean
 Usage = Utilisation
+Show what is playing = Afficher ce qui est en lecture
+Music leaves out videos in the browser, such as Netflix and YouTube = Musique laisse de côté les vidéos du navigateur, comme Netflix et YouTube

@@ -887,3 +887,5 @@ The copy was saved = Копия сохранена
 The file could not be written = Не удалось записать файл
 This is not a safe of KJH Clean = Это не сейф KJH Clean
 Usage = Загрузка
+Show what is playing = Показывать, что играет
+Music leaves out videos in the browser, such as Netflix and YouTube = «Музыка» не показывает видео в браузере, например Netflix и YouTube

@@ -93,6 +93,10 @@ choice!(
     Dance { Bars, Thin, Curve, Dots }
 );
 choice!(
+    /// What counts as playing. `Music`: no films or videos of the browser.
+    Players { Music, Spotify, All }
+);
+choice!(
     /// The corners of all glass.
     Corners { Round, Soft, Sharp }
 );
@@ -482,6 +486,7 @@ pub struct Home {
     /// And moves there, slowly.
     pub drift: bool,
     pub dance: Dance,
+    pub players: Players,
     pub stash: bool,
     pub todo: bool,
     pub notifications: bool,
@@ -704,6 +709,7 @@ impl Default for Home {
             backdrop: false,
             drift: false,
             dance: Dance::Bars,
+            players: Players::Music,
             stash: true,
             todo: true,
             notifications: true,

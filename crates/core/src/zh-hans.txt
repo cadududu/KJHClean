@@ -887,3 +887,5 @@ The copy was saved = 副本已保存
 The file could not be written = 无法写入文件
 This is not a safe of KJH Clean = 这不是 KJH Clean 的保险箱
 Usage = 使用率
+Show what is playing = 显示正在播放的内容
+Music leaves out videos in the browser, such as Netflix and YouTube = “音乐”不包括浏览器中的视频，例如 Netflix 和 YouTube

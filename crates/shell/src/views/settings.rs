@@ -1167,6 +1167,11 @@ fn rows(l: &mut List, p: Page, part: Facet) {
                 picks!(cfg.bar.brightness, bar.brightness; tr("Only on laptops") => Light::Laptop, tr("Always") => Light::Always, tr("Never") => Light::Never),
             );
             l.section(tr("Music"));
+            l.pick(
+                tr("Show what is playing"),
+                tr("Music leaves out videos in the browser, such as Netflix and YouTube"),
+                picks!(cfg.home.players, home.players; tr("Music") => Players::Music, "Spotify" => Players::Spotify, tr("All") => Players::All),
+            );
             l.dances();
             l.toggle(tr("Cover as the background"), tr("It fills the whole card, behind the buttons"), cfg.home.backdrop, |c| c.home.backdrop ^= true);
             if cfg.home.backdrop {
