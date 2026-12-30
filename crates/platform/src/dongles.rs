@@ -1,4 +1,4 @@
-//! Batteries behind the receivers of HyperX and of the many makers that use the chip of CompX.
+//! Batteries behind the receivers of HyperX, MCHOSE and of the many makers that use the chip of CompX.
 use crate::hid::{ports, Channel, Port};
 use smooth_core::dongles::{battery, tongue, Said, Tongue, MAKERS};
 use smooth_core::gadgets::Gadget;
@@ -15,12 +15,12 @@ const SLEEP: Duration = Duration::from_secs(3600);
 pub fn batteries() -> Vec<Gadget> {
     static SEEN: Mutex<BTreeMap<String, (Gadget, Instant)>> = Mutex::new(BTreeMap::new());
     let Ok(mut seen) = SEEN.lock() else { return vec![] };
-    let ports: Vec<(Port, Tongue)> = ports(&MAKERS).into_iter().filter_map(|p| tongue(p.maker, &p.takes, p.long).map(|t| (p, t))).collect();
+    let ports: Vec<(Port, Tongue)> = ports(&MAKERS).into_iter().filter_map(|p| tongue(p.maker, p.page, &p.takes, p.long).map(|t| (p, t))).collect();
     // Unplugged or asleep for too long.
     seen.retain(|k, v| ports.iter().any(|p| p.0.path == *k) && v.1.elapsed() < SLEEP);
     for (p, t) in &ports {
         let Some(c) = Channel::open(&p.path) else { continue };
-        match battery(*t, |q, hear| ask(&c, p.long.1, q, hear)) {
+        match battery(*t, |q, hear| ask(&c, *t, p.long, q, hear)) {
             Some(Some((charge, plugged))) => {
                 let g = Gadget { name: name(&p.name, *t), kind: t.kind(), charge, plugged };
                 seen.insert(p.path.clone(), (g, Instant::now()));
@@ -35,8 +35,13 @@ pub fn batteries() -> Vec<Gadget> {
     seen.values().map(|v| v.0.clone()).collect()
 }
 
-fn ask(c: &Channel, long: usize, q: &[u8], hear: &dyn Fn(&[u8]) -> Said) -> Said {
-    if !c.send(q) {
+fn ask(c: &Channel, t: Tongue, (to, long): (usize, usize), q: &[u8], hear: &dyn Fn(&[u8]) -> Said) -> Said {
+    let until = Instant::now() + WAIT;
+    let mut q = q.to_vec();
+    q.resize(to, 0);
+    // The others only listen to what comes as a setting.
+    let sent = if t == Tongue::Mchose { c.pass(&mut q, true, until).is_some() } else { c.send(&q) };
+    if !sent {
         return Said::Nothing;
     }
     let until = Instant::now() + WAIT;
@@ -59,6 +64,7 @@ fn name(told: &str, t: Tongue) -> String {
     }
     match t {
         Tongue::HyperX => "HyperX".into(),
+        Tongue::Mchose => "MCHOSE".into(),
         Tongue::CompX => tr("Mouse").into(),
     }
 }
