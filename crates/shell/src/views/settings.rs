@@ -1351,7 +1351,7 @@ fn rows(l: &mut List, p: Page, part: Facet) {
             match &cfg.weather.town {
                 Some(t) => l.button(&t.name, &t.region, tr("Remove"), Act::Set(Rc::new(|c| c.weather.town = None))),
                 None => {
-                    l.field(tr("Town"), tr("Weather comes from Open-Meteo once you choose one"), Field::Town, tr("Search for a town"));
+                    l.field(tr("Town"), tr("Weather comes from Open-Meteo and the nearest airport once you choose one"), Field::Town, tr("Search for a town"));
                     for t in st.towns.iter().take(6) {
                         l.button(&t.name, &t.region, tr("Choose"), Act::Town(t.clone()));
                     }
@@ -1452,7 +1452,7 @@ fn rows(l: &mut List, p: Page, part: Facet) {
             );
             l.button(tr("Delete everything I copied"), tr("Only what you pinned is kept"), tr("Delete now"), Act::StashClear);
             l.section(tr("What goes online"));
-            l.note(tr("Whether there is a new version, from GitHub, unless you switch it off. Only what you switch on: weather (Open-Meteo), lyrics (LRCLIB), calendars and widgets at the addresses you add, public contributions from GitHub. Web searches open in your browser."));
+            l.note(tr("Whether there is a new version, from GitHub, unless you switch it off. Only what you switch on: weather (Open-Meteo, aviationweather.gov), lyrics (LRCLIB), calendars and widgets at the addresses you add, public contributions from GitHub. Web searches open in your browser."));
             if !st.mail.is_empty() {
                 l.note(tr(
                     "It looks at new messages in the inbox to find a login code, and forgets them. It deletes nothing, sends only the replies you write, and marks as read only what you open here. This PC talks to Google directly.",

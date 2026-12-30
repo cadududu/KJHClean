@@ -357,8 +357,19 @@ pub fn weather(link: &Link, t: &Town) {
         "https://api.open-meteo.com/v1/forecast?latitude={:.3}&longitude={:.3}&current=temperature_2m,apparent_temperature,relative_humidity_2m,wind_speed_10m,weather_code,is_day&hourly=temperature_2m,weather_code,precipitation_probability&daily=weather_code,temperature_2m_max,temperature_2m_min&timezone=auto&forecast_days=7",
         t.lat, t.lon
     );
-    let link = link.clone();
-    thread("weather", move || link.send(Msg::Weather(os::web::get(&url).ok().and_then(|j| feeds::weather(&j)))));
+    let (link, lat, lon) = (link.clone(), t.lat, t.lon);
+    thread("weather", move || {
+        let mut w = os::web::get(&url).ok().and_then(|j| feeds::weather(&j));
+        if let Some(w) = &mut w {
+            // What is seen outside is worth more than what was foretold. Without an airport nearby the forecast stands.
+            let [south, west, north, east] = feeds::around(lat, lon);
+            let url = format!("https://aviationweather.gov/api/data/metar?format=json&bbox={south:.1},{west:.1},{north:.1},{east:.1}");
+            if let Some(sky) = os::web::get_limited(&url, 1 << 20).ok().and_then(|j| feeds::observed(&j, lat, lon, os::util::now())) {
+                w.sky = sky;
+            }
+        }
+        link.send(Msg::Weather(w));
+    });
 }
 pub fn towns(link: &Link, name: &str) {
     let url = format!("https://geocoding-api.open-meteo.com/v1/search?count=6&language=pt&name={}", smooth_core::search::encode(name));
