@@ -1016,4 +1016,50 @@ mod tests {
             }
         }
     }
+    /// With the real compositor: another choice in the settings is what is seen in the pill from then on.
+    #[test]
+    fn another_drawing_of_the_sound_takes_the_place_of_the_old_one() {
+        use smooth_core::config::{Dance, Island};
+        use windows::Win32::System::WinRT::*;
+        unsafe {
+            RoInitialize(RO_INIT_SINGLETHREADED).unwrap();
+            let _queue =
+                CreateDispatcherQueueController(DispatcherQueueOptions { dwSize: size_of::<DispatcherQueueOptions>() as u32, threadType: DQTYPE_THREAD_CURRENT, apartmentType: DQTAT_COM_STA })
+                    .unwrap();
+            let gfx = Gfx::new().unwrap();
+            let look = smooth_platform::util::SystemLook { dark: true, transparency: true, animations: true, h24: true };
+            let mut st = State::new(Default::default(), look);
+            st.track = Some(smooth_platform::media::Track {
+                app: "player.exe".into(),
+                title: "Song".into(),
+                artist: "Somebody".into(),
+                cover: None,
+                playing: true,
+                position: 0.0,
+                duration: 0.0,
+                at: Instant::now(),
+                can_next: false,
+                can_prev: false,
+                can_seek: false,
+                shuffle: None,
+                repeat: None,
+                sources: 1,
+            });
+            let (lens, glass) = (Lens::new(&gfx).unwrap(), Glass::new(&gfx, (1920.0, 1080.0)).unwrap());
+            fn cx<'a>(gfx: &'a Rc<Gfx>, st: &'a State, lens: &'a Lens) -> Cx<'a> {
+                Cx { gfx, st, motion: Motion::default(), ctx: Ctx { apps: 0, monitor: 0, other: false, w: 1920.0, h: 1080.0 }, scale: 1.0, lens }
+            }
+            let mut page = Page::new(&cx(&gfx, &st, &lens), &glass).unwrap();
+            let at = rect(0.0, 0.0, 330.0, 46.0);
+            let mut parts = None;
+            for d in Dance::ALL.iter().copied().chain([Dance::Bars]) {
+                st.cfg.home.dance = d;
+                page.paint(&cx(&gfx, &st, &lens), &glass, &What::Island(Island::Pill), at, false).unwrap();
+                assert_eq!(page.wave.as_ref().map(|w| w.2), Some(views::look(d)), "{d:?}");
+                page.levels(&[0.9, 0.7, 0.5, 0.4, 0.3], Duration::from_millis(60));
+                let n = page.root.Children().unwrap().Count().unwrap();
+                assert_eq!(*parts.get_or_insert(n), n, "{d:?}: the old one is gone");
+            }
+        }
+    }
 }

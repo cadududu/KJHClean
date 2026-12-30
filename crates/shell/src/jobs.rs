@@ -36,6 +36,7 @@ pub enum Msg {
     InUse(os::privacy::InUse),
     /// The call that is going on, if any.
     Call(Option<os::voice::Call>),
+    TeamSpeak(Option<os::teamspeak::Step>),
     Notes(os::notify::Event),
     Mail(os::mail::Event),
     Tray(os::tray::Event),

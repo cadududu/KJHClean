@@ -285,7 +285,7 @@ impl App {
         st.autostart = crate::install::autostart();
         let to = Services {
             audio: audio::start(link.post(Msg::Sound)),
-            voice: voice::start(file("silenced.txt"), link.post(Msg::Call)),
+            voice: voice::start(file("silenced.txt"), link.post(Msg::Call), link.post(Msg::TeamSpeak)),
             media: media::start(link.post(Msg::Track)),
             net: net::start(link.post(Msg::Net)),
             notes: notify::start(link.post(Msg::Notes)),
@@ -1162,6 +1162,10 @@ impl App {
             Msg::InUse(v) => {
                 st.in_use = v;
                 self.dirty |= topic::PRIVACY;
+            }
+            Msg::TeamSpeak(s) => {
+                st.teamspeak = s;
+                self.dirty |= topic::VIEW;
             }
             Msg::Call(c) => {
                 st.call = c;

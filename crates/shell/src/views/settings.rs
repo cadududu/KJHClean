@@ -1117,6 +1117,14 @@ fn rows(l: &mut List, p: Page, part: Facet) {
             if cfg.bar.has(Island::Call) || l.find.is_some() {
                 l.toggle(tr("Mute inside TeamSpeak"), tr("The microphone of the Call island also shows as muted there. TeamSpeak 5 or newer"), cfg.bar.teamspeak, |c| c.bar.teamspeak ^= true);
                 if cfg.bar.teamspeak {
+                    use smooth_platform::teamspeak::Step;
+                    l.note(match l.ui.st.teamspeak {
+                        None => tr("Now: TeamSpeak is not open, or the Call island is not on the bar."),
+                        Some(Step::Silent) => tr("Now: TeamSpeak does not answer. Switch on its Remote Apps."),
+                        Some(Step::Asked) => tr("Now: the request is in TeamSpeak, under Settings, Remote Apps. Allow it there."),
+                        Some(Step::Allowed) => tr("Now: allowed by TeamSpeak. If the button does not mute it yet, do steps 2 and 3."),
+                        Some(Step::Refused) => tr("Now: TeamSpeak refused. Switch this off and on again to ask once more."),
+                    });
                     l.note(tr("Once only: 1. In TeamSpeak, under Settings, Remote Apps, switch them on. The request of KJH Clean comes within a few seconds; allow it. 2. Join a server. Under Key bindings, add the action that mutes the microphone. 3. While it waits for a key, click the microphone of the Call island."));
                 }
             }

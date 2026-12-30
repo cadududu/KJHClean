@@ -83,6 +83,7 @@ public static class Mouse {
     P p; GetCursorPos(out p);
     for (int i = 1; i <= 20; i++) { SetCursorPos(p.x + (x - p.x) * i / 20, p.y + (y - p.y) * i / 20); System.Threading.Thread.Sleep(15); }
   }
+  public static void Rodar(int n) { mouse_event(0x0800u, 0, 0, unchecked((uint)(n * 120)), UIntPtr.Zero); System.Threading.Thread.Sleep(80); }
   public static void Direito() { mouse_event(8u, 0, 0, 0, UIntPtr.Zero); System.Threading.Thread.Sleep(80); mouse_event(16u, 0, 0, 0, UIntPtr.Zero); }
   public static void Apertar(bool sim) { mouse_event(sim ? 2u : 4u, 0, 0, 0, UIntPtr.Zero); System.Threading.Thread.Sleep(80); }
 }
@@ -205,6 +206,37 @@ Start-Sleep 1
 if (-not (Achar '^(General|Geral)$')) { throw 'FALHOU: as configurações fecharam ao ir para outra janela' }
 Write-Host 'ok: as configurações ficam abertas ao ir para outra janela'
 function Clicar($nome) { $r = (Achar $nome).R; [Mouse]::Ir([int]($r.X + $r.Width / 2), [int]($r.Y + $r.Height / 2)); Start-Sleep -Milliseconds 300; [Mouse]::Apertar($true); [Mouse]::Apertar($false); Start-Sleep 1 }
+# Cada desenho do som é escolhido com um clique, e fica guardado.
+Clicar '^(Pill and panel|Pílula e painel)$'
+Conferir 'a página da pílula tem os desenhos do som' { Achar '^(Dots|Pontos)$' } { (Partes).Nome -join '; ' }
+$g = (Achar '^(General|Geral)$').R
+[Mouse]::Ir([int]($g.Right + 200), [int]($g.Y + 200)); 1..6 | ForEach-Object { [Mouse]::Rodar(-1) }; Start-Sleep 1
+function Desenho { [regex]::Match((Get-Content "$env:KJH_HOME\config.toml" -Raw), '(?m)^dance = "(\w+)"').Groups[1].Value }
+# Uma música de mentira, só com o nome, para a pílula mostrar o desenho. Sem som, cada um tem as suas próprias partes:
+# cinco barras, nove finas, uma linha ou sete pontos.
+$musica = Start-Process powershell -PassThru -NoNewWindow -ArgumentList '-NoProfile', '-Command', "`"[void][Windows.Media.Playback.MediaPlayer, Windows.Media, ContentType = WindowsRuntime]; `$m = New-Object Windows.Media.Playback.MediaPlayer; `$m.CommandManager.IsEnabled = `$false; `$s = `$m.SystemMediaTransportControls; `$s.IsEnabled = `$true; `$s.IsPlayEnabled = `$true; `$s.IsPauseEnabled = `$true; `$u = `$s.DisplayUpdater; `$u.Type = 'Music'; `$u.MusicProperties.Title = 'Musica de Teste'; `$u.MusicProperties.Artist = 'Ninguem'; `$u.Update(); `$s.PlaybackStatus = 'Playing'; Start-Sleep 600; `$m.Dispose()`""
+Conferir 'a pílula mostra a música' { Achar '^Musica de Teste' } { (Partes).Nome -join '; ' }
+Add-Type -AssemblyName System.Drawing
+function PartesDoSom {
+    $r = (Achar '^Musica de Teste').R; $l = 54
+    $b = New-Object Drawing.Bitmap $l, 1
+    $g = [Drawing.Graphics]::FromImage($b)
+    $g.CopyFromScreen([int]$r.Right - 62, [int]($r.Y + $r.Height / 2), 0, 0, $b.Size); $g.Dispose()
+    $claro = 0..($l - 1) | ForEach-Object { $c = $b.GetPixel($_, 0); [int]$c.R + $c.G + $c.B }; $b.Dispose()
+    $script:linha = $claro -join ','
+    $meio = (($claro | Measure-Object -Minimum).Minimum + ($claro | Measure-Object -Maximum).Maximum) / 2
+    $fundo = $claro[0] -gt $meio; $n = 0; $dentro = $false
+    foreach ($v in $claro) { $e = ($v -gt $meio) -ne $fundo; if ($e -and -not $dentro) { $n++ }; $dentro = $e }
+    $n
+}
+$partes = @{ thin = 9; curve = 1; dots = 7; bars = 5 }
+foreach ($d in @('^(Thin bars|Barras finas)$', 'thin'), @('^(Wave|Onda)$', 'curve'), @('^(Dots|Pontos)$', 'dots'), @('^(Bars|Barras)$', 'bars')) {
+    Clicar $d[0]
+    Conferir "o clique escolhe o desenho $($d[1])" { (Desenho) -eq $d[1] } { "guardado: $(Desenho), em $((Achar $d[0]).R), $((Partes | ForEach-Object { "$($_.Nome) $($_.R)" }) -join '; ')" }
+    Conferir "a pílula troca para o desenho $($d[1])" { (PartesDoSom) -eq $partes[$d[1]] } { "$(PartesDoSom) partes: $linha" }
+}
+$musica | Stop-Process -Force
+Clicar '^(General|Geral)$'
 # O Iniciar toma o lugar delas, e elas voltam depois dele.
 [Mouse]::Tecla(0x5B)
 Conferir 'o Iniciar abre no lugar das configurações' { -not (Achar '^(General|Geral)$') } { (Partes).Nome -join '; ' }

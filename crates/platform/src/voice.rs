@@ -4,7 +4,7 @@
 //! does not know either, so it does not show itself as muted. Only TeamSpeak can be asked to mute itself, for whoever
 //! wants that; see `teamspeak`.
 use crate::audio::{controls, enumerator};
-use crate::teamspeak::{Link, Told};
+use crate::teamspeak::{Link, Step, Told};
 use crate::{util, Post};
 use smooth_core::teamspeak;
 use smooth_core::voice::{talks, Calls};
@@ -121,8 +121,9 @@ const LOOK: Duration = Duration::from_secs(2);
 /// the microphone would tell without asking, but on some computers it stands still for months.
 const WAIT: Duration = Duration::from_secs(3);
 
-/// Runs until the sender is dropped. `file`: where it is noted what has to be undone.
-pub fn start(file: PathBuf, post: Post<Option<Call>>) -> Sender<Cmd> {
+/// Runs until the sender is dropped. `file`: where it is noted what has to be undone. `tell` hears how far we have got
+/// with TeamSpeak, and `None` while that is of no use or it is not open.
+pub fn start(file: PathBuf, post: Post<Option<Call>>, tell: Post<Option<Step>>) -> Sender<Cmd> {
     let (tx, rx) = channel();
     util::thread("voice", move || {
         let Ok(e) = enumerator() else { return };
@@ -138,6 +139,14 @@ pub fn start(file: PathBuf, post: Post<Option<Call>>) -> Sender<Cmd> {
         // `blind`: our button was pressed to mute, and TeamSpeak has not told what it did.
         let (mut inside, mut link, mut blind) = (false, None::<Link>, false);
         let key = file.with_file_name("teamspeak.key");
+        let mut step = None;
+        let mut steps = move |link: Option<&Link>| {
+            let now = link.map(Link::step);
+            if now != step {
+                step = now;
+                tell(now);
+            }
+        };
         loop {
             let cmd = match if on { rx.recv_timeout(if call.is_some() { LOOK } else { WAIT }) } else { rx.recv().map_err(|_| RecvTimeoutError::Disconnected) } {
                 Ok(c) => Some(c),
@@ -156,6 +165,7 @@ pub fn start(file: PathBuf, post: Post<Option<Call>>) -> Sender<Cmd> {
             }
             if !on && call.is_none() {
                 link = None;
+                steps(None);
                 if let Some(tell) = done {
                     let _ = tell.send(());
                 }
@@ -164,6 +174,7 @@ pub fn start(file: PathBuf, post: Post<Option<Call>>) -> Sender<Cmd> {
             let mut all = lines(&e, eCapture);
             if call.is_none() && !inside && !all.iter().any(|l| l.active) {
                 link = None;
+                steps(None);
                 continue;
             }
             all.extend(lines(&e, eRender));
@@ -174,6 +185,7 @@ pub fn start(file: PathBuf, post: Post<Option<Call>>) -> Sender<Cmd> {
             } else if link.is_none() {
                 link = Some(Link::new(&key, teamspeak::PORT));
             }
+            steps(link.as_ref());
             // It lets go of the microphone while it is muted. Whoever is on a server, muted or not, is in a call.
             let there = there.filter(|_| link.as_ref().is_some_and(|l| l.muted().is_some()));
             let names = |mic: bool| if on { all.iter().filter(|l| l.mic == mic && l.active).map(|l| l.exe.as_str()).collect() } else { vec![] };

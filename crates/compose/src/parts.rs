@@ -177,6 +177,8 @@ struct Swing {
     of: [(usize, f32); 2],
 }
 const CURVES: [Swing; 2] = [Swing { turns: 2.6, from: 1.9, alpha: 0.45, of: [(1, 0.5), (3, 0.4)] }, Swing { turns: 2.0, from: 0.0, alpha: 1.0, of: [(0, 0.6), (2, 0.4)] }];
+/// The bands are rarely all loud at once, so without this the lines stay almost flat in most songs.
+const HIGH: f32 = 1.6;
 /// The music `still` shows.
 const STILL: [f32; 5] = [0.95, 0.8, 0.7, 0.6, 0.3];
 
@@ -256,7 +258,7 @@ impl Wave {
                     s.SetStrokeLineJoin(CompositionStrokeLineJoin::Round)?;
                     s.SetOffset(v2(0.0, r.h / 2.0))?;
                     // Never quite flat, or a line without height may not be drawn.
-                    follow(&s.cast()?, h!("Scale"), format!("Vector2(1, 0.03 + {} * p.{} + {} * p.{})", a.1, BAR[a.0], b.1, BAR[b.0]))?;
+                    follow(&s.cast()?, h!("Scale"), format!("Vector2(1, Min(1, 0.03 + {HIGH} * ({} * p.{} + {} * p.{})))", a.1, BAR[a.0], b.1, BAR[b.0]))?;
                     shapes.push((s, alpha, true));
                 }
             }

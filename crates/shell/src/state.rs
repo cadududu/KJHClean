@@ -494,6 +494,8 @@ pub struct State {
     pub plans: Vec<os::power::Plan>,
     pub in_use: os::privacy::InUse,
     pub call: Option<os::voice::Call>,
+    /// How far we have got with its Remote Apps, while it is open and that is wanted.
+    pub teamspeak: Option<os::teamspeak::Step>,
     pub typing: Option<os::typing::Typing>,
     /// How far the settings were moved from the middle of the screen.
     pub moved: (f32, f32),
@@ -627,6 +629,7 @@ impl State {
             plans: vec![],
             in_use: Default::default(),
             call: None,
+            teamspeak: None,
             typing: None,
             moved: (0.0, 0.0),
             stats: Default::default(),
