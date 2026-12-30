@@ -980,7 +980,7 @@ pub fn level_color(c: &Palette, level: u8) -> Color {
 }
 
 /// The picture of an app, or its letter until that arrives.
-fn portrait(st: &State, id: &str) -> Drawn {
+pub fn portrait(st: &State, id: &str) -> Drawn {
     match st.icon(st.cfg.bar.icons.get(id).map_or(id, |s| s)) {
         Some(b) => Drawn::Icon(b, 1.0),
         None => Drawn::Letter(st.app_name(id)),

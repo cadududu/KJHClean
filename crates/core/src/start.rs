@@ -1,4 +1,5 @@
 //! What Start shows: the pins Windows has in its own Start menu, and which entries are only tools of Windows.
+use crate::config::Folder;
 use serde_json::Value;
 
 #[derive(Clone, Debug, PartialEq)]
@@ -81,6 +82,70 @@ pub fn is_tool(id: &str, name: &str, target: &str, args: bool, windows: &str) ->
     inside.is_some_and(|r| (r.starts_with("system32\\") || r.starts_with("syswow64\\") || !r.contains('\\')) && !r.contains("\\driverstore\\"))
 }
 
+/// One place among the pins: an app, or a folder with those of its apps that are pinned.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Place<'a> {
+    pub folder: Option<&'a Folder>,
+    pub apps: Vec<&'a str>,
+}
+impl Place<'_> {
+    pub fn id(&self) -> &str {
+        self.folder.map_or(self.apps[0], |f| &f.id)
+    }
+}
+/// The pins with their folders. One stands where the first of its apps would be.
+pub fn places<'a>(pins: &'a [String], folders: &'a [Folder]) -> Vec<Place<'a>> {
+    let mut out: Vec<Place> = vec![];
+    for p in pins {
+        let folder = folders.iter().find(|f| f.apps.contains(p));
+        match out.iter_mut().find(|e| folder.is_some() && e.folder == folder) {
+            Some(e) => e.apps.push(p),
+            None => out.push(Place { folder, apps: vec![p] }),
+        }
+    }
+    for e in &mut out {
+        if let Some(f) = e.folder {
+            e.apps.sort_by_key(|a| f.apps.iter().position(|x| x == a));
+        }
+    }
+    out
+}
+/// The pins after what is called `id` was put before the place with the number `to`. A folder takes its apps along.
+pub fn put(pins: &[String], folders: &[Folder], id: &str, to: usize) -> Vec<String> {
+    let mut all = places(pins, folders);
+    if let Some(from) = all.iter().position(|p| p.id() == id) {
+        let p = all.remove(from);
+        all.insert(if from < to { to - 1 } else { to }.min(all.len()), p);
+    }
+    all.iter().flat_map(|p| p.apps.iter().map(|a| a.to_string())).collect()
+}
+
+/// Where something that is dragged over a grid would go.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Aim {
+    /// Into a folder with this one.
+    Onto(usize),
+    /// Before this one, or after the last.
+    Before(usize),
+}
+/// `x` and `y` in places of the grid from its first one. `joins`: whether it may go into a folder.
+/// `None` where it is already, and away from the grid.
+pub fn aim(n: usize, cols: usize, x: f32, y: f32, from: usize, joins: bool) -> Option<Aim> {
+    if n == 0 || x < 0.0 || y < 0.0 || x >= cols as f32 || y >= n.div_ceil(cols) as f32 {
+        return None;
+    }
+    let i = y as usize * cols + x as usize;
+    let part = x.fract();
+    let to = if i >= n {
+        n
+    } else if joins && i != from && (0.25..0.75).contains(&part) {
+        return Some(Aim::Onto(i));
+    } else {
+        i + (part >= 0.5) as usize
+    };
+    (to != from && to != from + 1).then_some(Aim::Before(to))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -131,5 +196,40 @@ mod tests {
         ] {
             assert!(!tool(id, name, target, args), "{name} {target}");
         }
+    }
+    fn folder(id: &str, apps: &[&str]) -> Folder {
+        Folder { id: id.into(), name: "x".into(), apps: apps.iter().map(|a| a.to_string()).collect() }
+    }
+    #[test]
+    fn a_folder_among_the_pins_moves_as_one() {
+        let pins: Vec<String> = ["a", "b", "c", "d", "e"].map(String::from).into();
+        let all = [folder("start-folder:1", &["d", "b", "gone"])];
+        let ids = |v: &[String]| places(v, &all).iter().map(|p| p.id().to_string()).collect::<Vec<_>>();
+        assert_eq!(ids(&pins), ["a", "start-folder:1", "c", "e"]);
+        assert_eq!(places(&pins, &all)[1].apps, ["d", "b"]);
+        assert_eq!(ids(&put(&pins, &all, "start-folder:1", 4)), ["a", "c", "e", "start-folder:1"]);
+        assert_eq!(ids(&put(&pins, &all, "e", 0)), ["e", "a", "start-folder:1", "c"]);
+        // Nothing gets lost, whatever is asked for.
+        for (id, to) in [("a", 99), ("nobody", 0), ("start-folder:1", 0)] {
+            let mut v = put(&pins, &all, id, to);
+            v.sort();
+            assert_eq!(v, pins, "{id} {to}");
+        }
+    }
+    #[test]
+    fn the_middle_of_a_tile_joins_and_its_sides_make_room() {
+        // Eight in rows of six; the third one is dragged.
+        let at = |x, y, joins| aim(8, 6, x, y, 2, joins);
+        assert_eq!(at(0.5, 0.5, true), Some(Aim::Onto(0)));
+        assert_eq!(at(0.1, 0.5, true), Some(Aim::Before(0)));
+        assert_eq!(at(0.9, 0.5, true), Some(Aim::Before(1)));
+        assert_eq!(at(0.4, 0.5, false), Some(Aim::Before(0)));
+        // Over itself and right beside itself nothing changes.
+        for x in [1.9, 2.1, 2.5, 2.9, 3.1] {
+            assert_eq!(at(x, 0.2, true), None, "{x}");
+        }
+        assert_eq!(at(4.5, 1.5, true), Some(Aim::Before(8)));
+        assert!([(-0.1, 0.0), (6.0, 0.0), (1.0, 2.0), (1.0, -0.5)].iter().all(|p| at(p.0, p.1, true).is_none()));
+        assert_eq!(aim(0, 6, 0.5, 0.5, 0, true), None);
     }
 }

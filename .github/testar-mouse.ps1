@@ -674,6 +674,29 @@ Ver 'os fixados do Iniciar do Windows foram lidos' { (Get-Content "$env:KJH_HOME
 $poucos = (Partes).Count; ClicarEm '^(All apps|Todos os aplicativos)$'; Start-Sleep 1
 Ver 'um clique mostra todos os aplicativos' { (Partes).Count -gt $poucos + 3 } { "$poucos para $((Partes).Count)" }
 Start-Process $Programa '--quit' -Wait
+# Um fixado solto no meio de outro vira uma pasta com ele, e solto ao lado troca de lugar.
+Abrir "start_pins = ['C:\Windows\notepad.exe', 'C:\Windows\regedit.exe', 'C:\Windows\hh.exe']`n"
+$bloco = '^(Notepad|Bloco de [Nn]otas)$'; $registro = '^(regedit|Registry Editor|Editor do Registro)$'
+function Fixados { ([regex]::Match((Get-Content "$env:KJH_HOME\config.toml" -Raw), '(?s)\nstart_pins = \[(.*?)\]').Groups[1].Value -replace '\s+', ' ').Trim() }
+function LevarFixado($nome, $ate, $parte) {
+    $a = (Achar $nome).R; $b = (Achar $ate).R
+    [Mouse]::Ir([int]($a.X + $a.Width / 2), [int]($a.Y + $a.Height / 2)); Start-Sleep -Milliseconds 300; [Mouse]::Apertar($true)
+    [Mouse]::Ir([int]($b.X + $b.Width * $parte), [int]($b.Y + $b.Height / 2)); Start-Sleep -Milliseconds 400; [Mouse]::Apertar($false); Start-Sleep 1
+}
+ClicarEm '^(Start|Iniciar)$'; Start-Sleep 1
+Ver 'pastas: os fixados aparecem no Iniciar' { (Achar $bloco) -and (Achar $registro) } { (Partes).Nome -join '; ' }
+if ((Achar $bloco) -and (Achar $registro)) {
+    $antes = Fixados
+    LevarFixado $bloco $registro 0.95
+    Ver 'pastas: soltar ao lado muda a ordem' { (Fixados) -ne $antes -and (Get-Content "$env:KJH_HOME\config.toml" -Raw) -notmatch 'start-folder:1' } { "$antes para $(Fixados)" }
+    LevarFixado $bloco $registro 0.5
+    Ver 'pastas: soltar no meio cria a pasta' { (Get-Content "$env:KJH_HOME\config.toml" -Raw) -match 'start-folder:1' } { (Partes).Nome -join '; ' }
+    ClicarEm '^(Folder|Pasta)$'
+    Ver 'pastas: um clique abre a pasta' { (Achar '^(Back|Voltar)$') -and (Achar $bloco) } { (Partes).Nome -join '; ' }
+    [Mouse]::TeclaNaBarra(0x1B); Start-Sleep 1
+    Ver 'pastas: Esc volta para os fixados' { (Achar '^(Folder|Pasta)$') -and -not (Achar '^(Back|Voltar)$') } { (Partes).Nome -join '; ' }
+}
+Start-Process $Programa '--quit' -Wait
 # Com os widgets livres, o da memória fica onde é solto, cresce pela lateral e volta para a barra.
 Abrir "free = true`n"
 $m = (Achar '^Mem').R; $de = @([int]($m.X + $m.Width / 2), [int]($m.Y + $m.Height / 2)); $alvo = @([int]($tela.Width * 0.3), [int]($tela.Height * 0.3))

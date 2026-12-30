@@ -1259,7 +1259,10 @@ impl App {
                         c.bar.pins = bar.or(c.bar.pins.take());
                     });
                 }
-                self.set(|c| c.bar.ungroup(&id));
+                self.set(|c| {
+                    c.bar.ungroup(&id);
+                    c.bar.start_ungroup(&id);
+                });
                 self.windows();
                 self.refresh_search();
                 self.dirty |= topic::APPS | topic::SEARCH | topic::ICONS;
@@ -1643,8 +1646,9 @@ impl App {
         let theirs = smooth_core::tasks::mend(&st.start_shortcuts.iter().map(|s| s.0.clone()).collect::<Vec<_>>(), &st.start_shortcuts, &apps);
         st.windows_pins = theirs.iter().filter_map(|p| apps.iter().find(|a| a.0.eq_ignore_ascii_case(p)).map(|a| a.0.to_string())).collect();
         let mut folders = st.cfg.bar.folders.clone();
-        folders.iter_mut().for_each(|f| f.apps = mend(&f.apps));
-        self.set(|c| (c.bar.pins, c.bar.start_pins, c.bar.folders) = (bar, start, folders));
+        let mut inner = st.cfg.bar.start_folders.clone();
+        folders.iter_mut().chain(&mut inner).for_each(|f| f.apps = mend(&f.apps));
+        self.set(|c| (c.bar.pins, c.bar.start_pins, c.bar.folders, c.bar.start_folders) = (bar, start, folders, inner));
     }
 
     /// Read the list of windows and match them with apps.
@@ -2045,6 +2049,7 @@ impl App {
             What::Start => {
                 self.st.drafts.insert(Field::Search, TextBox::default());
                 self.st.all_apps = false;
+                self.st.start_folder = None;
                 (self.st.results, self.st.selected) = (vec![], 0);
                 self.set_field(Some(Field::Search));
                 self.refresh_apps();

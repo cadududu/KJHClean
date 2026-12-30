@@ -60,7 +60,7 @@ pub enum Msg {
     /// The same for the Start menu of Windows.
     StartPins(Vec<(String, String)>),
     Name(String, String),
-    Recent(Vec<(String, String)>),
+    Recent(Vec<os::apps::Recent>),
     Files(String, Vec<os::files::Hit>),
     Weather(Option<Weather>),
     Towns(Vec<Town>),

@@ -73,6 +73,7 @@ pub enum Quick {
 pub enum Menu {
     App(String),
     StartApp(String),
+    StartFolder(String),
     Folder(String),
     /// Asks first: many uninstallers do not.
     Uninstall(String),
@@ -287,6 +288,9 @@ pub enum Act {
     Month,
     /// Open or close the list of all apps in Start.
     AllApps,
+    /// Show what is in a folder of Start, or all pins again.
+    StartFolder(Option<String>),
+    RenameStartFolder(String),
     /// Show or hide what few people need on a page of settings.
     More,
     /// Show or hide the password that is being typed.
@@ -527,7 +531,7 @@ pub struct State {
     pub update: crate::update::Update,
     pub wallpaper: Option<Rc<Bitmap>>,
     pub wallpapers: Vec<String>,
-    pub recent: Vec<(String, String)>,
+    pub recent: Vec<os::apps::Recent>,
     pub timer: Option<Timer>,
 
     // The interface itself.
@@ -536,6 +540,10 @@ pub struct State {
     pub month: bool,
     /// All apps are listed in Start, for as long as it is open.
     pub all_apps: bool,
+    /// The folder of Start that is open.
+    pub start_folder: Option<String>,
+    /// The pin that is being dragged, and where the pointer is on the page.
+    pub carry: Option<(String, f32, f32)>,
     /// The options of a page of settings that few people need are on show.
     pub more: bool,
     /// The password that is being typed can be read.
@@ -645,6 +653,8 @@ impl State {
             day: Date::of(now),
             month: false,
             all_apps: false,
+            start_folder: None,
+            carry: None,
             more: false,
             peek: false,
             drafts: Default::default(),

@@ -1,5 +1,18 @@
 # Mudanças
 
+## KJH Clean 0.5.50
+
+### Novo
+
+- **Pastas no Iniciar.** Arraste um fixado até o meio de outro e solte: os dois viram uma pasta, como no celular. Clique nela para abrir, escreva em cima para
+  mudar o nome e volte com a seta ou com <kbd>Esc</kbd>. O botão direito tem *Renomear*, *Desfazer a pasta* e, em um aplicativo da pasta, *Tirar da pasta*.
+- **Fixados na ordem que você quiser.** Arraste um fixado para o espaço entre dois outros. Uma linha mostra onde ele vai ficar. Dentro de uma pasta também.
+- As pastas do Iniciar são separadas das pastas da barra.
+
+### Melhorado
+
+- **Os arquivos recentes mostram há quanto tempo foram usados**, como *5 min* ou *2 h*.
+
 ## KJH Clean 0.5.49
 
 ### Novo
