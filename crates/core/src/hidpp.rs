@@ -45,6 +45,17 @@ pub fn answer(asked: &[u8; LONG], got: &[u8]) -> Answer {
 pub fn question(battery: u16) -> u8 {
     (battery == 0x1004) as u8
 }
+/// How a full lithium cell loses its voltage, in steps of ten percent, the way the driver of Linux has it for such mice.
+const CURVE: [(u16, u8); 11] = [(4186, 100), (4067, 90), (3989, 80), (3922, 70), (3859, 60), (3811, 50), (3778, 40), (3751, 30), (3717, 20), (3671, 10), (3537, 1)];
+fn percent(mv: u16) -> Option<u8> {
+    if !(3000..4500).contains(&mv) {
+        return None;
+    }
+    let Some(at) = CURVE.iter().position(|c| mv >= c.0) else { return Some(1) };
+    let Some(above) = at.checked_sub(1).map(|i| CURVE[i]) else { return Some(100) };
+    let (v, p) = CURVE[at];
+    Some(p + ((mv - v) as u32 * (above.1 - p) as u32 / (above.0 - v) as u32) as u8)
+}
 /// How full it is, and whether it is being charged.
 pub fn charge(battery: u16, p: &[u8]) -> Option<(Charge, bool)> {
     let volts = u16::from_be_bytes([*p.first()?, *p.get(1)?]);
@@ -62,7 +73,7 @@ pub fn charge(battery: u16, p: &[u8]) -> Option<(Charge, bool)> {
             let level = if flags == 3 { 100 } else { p[0] };
             (1..=100).contains(&level).then_some((Charge::Percent(level), matches!(flags, 1..=4)))
         }
-        0x1001 => Some((step(volts)?, flags & 0x80 != 0)),
+        0x1001 => Some((Charge::Percent(percent(volts)?), flags & 0x80 != 0)),
         0x1004 => {
             let full = match (p[0], p[1]) {
                 (1..=100, _) => Charge::Percent(p[0]),
@@ -114,7 +125,9 @@ mod tests {
         assert_eq!(charge(0x1004, &[0, 2, 1]), Some((Charge::Step(1), true)));
         assert_eq!(charge(0x1000, &[90, 50, 0]), Some((Charge::Percent(90), false)));
         assert_eq!(charge(0x1000, &[0, 0, 3]), Some((Charge::Percent(100), true)));
-        assert_eq!(charge(0x1001, &[0x0f, 0xa0, 0x80]), Some((Charge::Step(3), true)));
+        assert_eq!(charge(0x1001, &[0x0f, 0xa0, 0x80]), Some((Charge::Percent(81), true)));
+        assert_eq!([3100, 3537, 3671, 3811, 4186, 4300, 2000, 5000].map(percent), [Some(1), Some(1), Some(10), Some(50), Some(100), Some(100), None, None]);
+        assert!((3500..4200).all(|v| percent(v) <= percent(v + 1)));
         assert_eq!(charge(0x1f20, &[0x0e, 0x74, 1]), Some((Charge::Step(1), false)));
         for nothing in [(0x1000, &[0, 0, 0][..]), (0x1001, &[0, 0, 0]), (0x1004, &[0, 0, 0]), (0x1004, &[200, 0, 0]), (0x1004, &[5]), (7, &[1, 2, 3])] {
             assert_eq!(charge(nothing.0, nothing.1), None, "{nothing:?}");

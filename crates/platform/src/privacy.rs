@@ -3,6 +3,7 @@ use crate::Post;
 use windows::core::*;
 use windows::Win32::Foundation::*;
 use windows::Win32::System::Registry::*;
+use windows::Win32::System::SystemInformation::GetTickCount64;
 use windows::Win32::System::Threading::*;
 
 #[derive(Clone, Debug, PartialEq, Default)]
@@ -31,11 +32,18 @@ fn children(path: &str) -> Vec<String> {
         out
     }
 }
+/// Windows sometimes never notes that a program has stopped. What began before the computer did is over for sure.
+/// `start`: in tenths of microseconds since 1601; `boot`: in seconds since 1970.
+fn since_boot(start: u64, boot: i64) -> bool {
+    // The clock may have been set right in between.
+    (start / 10_000_000) as i64 - 11_644_473_600 >= boot - 300
+}
 fn using(what: &str) -> Vec<String> {
     let base = format!("{STORE}\\{what}");
+    let boot = crate::util::now() - unsafe { GetTickCount64() } as i64 / 1000;
     let active = |p: &str| {
         let q = |n: &str| crate::util::reg_bytes(HKEY_CURRENT_USER, p, n).filter(|b| b.len() == 8).map(|b| u64::from_le_bytes(b.try_into().unwrap()));
-        q("LastUsedTimeStart").is_some_and(|v| v > 0) && q("LastUsedTimeStop") == Some(0)
+        q("LastUsedTimeStart").is_some_and(|v| since_boot(v, boot)) && q("LastUsedTimeStop") == Some(0)
     };
     let mut out: Vec<String> = children(&base).into_iter().filter(|c| c != "NonPackaged" && active(&format!("{base}\\{c}"))).collect();
     let desktop = format!("{base}\\NonPackaged");
@@ -43,14 +51,6 @@ fn using(what: &str) -> Vec<String> {
     // Windows' own parts are not worth an alert.
     out.retain(|p| !p.to_lowercase().contains("\\windows\\system32\\"));
     out
-}
-
-/// Since when a desktop program has been using the microphone, in seconds since 1970.
-pub fn since(exe: &str) -> Option<i64> {
-    let b = crate::util::reg_bytes(HKEY_CURRENT_USER, &format!("{STORE}\\microphone\\NonPackaged\\{}", exe.replace('\\', "#")), "LastUsedTimeStart")?;
-    // Windows counts tenths of microseconds since 1601.
-    let v = u64::from_le_bytes(b.try_into().ok()?);
-    (v > 0).then(|| (v / 10_000_000) as i64 - 11_644_473_600)
 }
 
 /// Reports now and on every change; sleeps in between.
@@ -76,4 +76,16 @@ pub fn watch(post: Post<InUse>) {
             }
         }
     });
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn what_began_before_the_computer_is_over() {
+        // 2026-08-12, and a computer started on 2026-12-29.
+        assert!(!since_boot(134310101942843538, 1798500000));
+        assert!(!since_boot(0, 1798500000));
+        assert!(since_boot((1798500060 + 11_644_473_600) * 10_000_000, 1798500000));
+    }
 }

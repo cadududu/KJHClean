@@ -182,6 +182,8 @@ pub struct Overlay {
     unseen: bool,
     /// Something is full screen here, and the edge belongs to it.
     kept_off: bool,
+    /// Every click on this screen is ours, and so is the pointer.
+    pub caught: bool,
     hide_at: Option<Instant>,
 }
 
@@ -245,6 +247,7 @@ impl Overlay {
             alone: false,
             unseen: false,
             kept_off: false,
+            caught: false,
             hide_at: None,
         };
         win::visible(show, true);
@@ -794,6 +797,9 @@ impl Overlay {
             let r = px(s.rect, k);
             v.push((r.x as i32, r.y as i32, r.right() as i32, r.bottom() as i32, (s.radius(st) * k) as i32));
         }
+        if self.caught {
+            v = vec![(0, 0, self.m.w, self.m.h, 0)];
+        }
         if v != self.region {
             win::region(self.input, &v);
             self.region = v;
@@ -1011,6 +1017,16 @@ impl Overlay {
     pub fn keep_off(&mut self, st: &State, on: bool) {
         if std::mem::replace(&mut self.kept_off, on) != on {
             self.mask(st);
+        }
+    }
+    /// Over a game that hides the pointer, a panel takes the whole screen: the program under the pointer decides
+    /// whether there is one to see.
+    pub fn catch(&mut self, st: &State, on: bool) {
+        if std::mem::replace(&mut self.caught, on) != on {
+            self.mask(st);
+            if on {
+                win::show_pointer();
+            }
         }
     }
     /// The pointer touches the edge where the bar is hidden: answer at once.

@@ -501,6 +501,9 @@ impl App {
             if button == Button::Left && self.in_corner(n, x, y) {
                 self.give_way();
                 wins::toggle_desktop();
+            } else if self.screens[n].caught && !self.screens[n].on_plate(x, y) {
+                // Back to the game.
+                self.close(true);
             } else if self.screens[n].on_plate(x, y) {
                 match button {
                     Button::Right => self.open_menu(What::Menu(Menu::Bar(None)), self.screens[n].m.id, x, y),

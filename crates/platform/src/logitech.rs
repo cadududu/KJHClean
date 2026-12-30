@@ -1,15 +1,10 @@
-//! Batteries behind a receiver of Logitech, which has to be asked in its own language. Only the channel for such
-//! questions is opened: what is typed or clicked goes through another one.
+//! Batteries behind a receiver of Logitech, which has to be asked in its own language.
+use crate::hid::Channel;
 use smooth_core::gadgets::Gadget;
 use smooth_core::hidpp::{self, Answer, BATTERIES, LONG, NAME};
 use std::collections::BTreeMap;
 use std::sync::Mutex;
 use std::time::{Duration, Instant};
-use windows::core::*;
-use windows::Win32::Foundation::*;
-use windows::Win32::Storage::FileSystem::*;
-use windows::Win32::System::Threading::*;
-use windows::Win32::System::IO::*;
 
 /// How long an answer may take. A mouse that sleeps gives none.
 const WAIT: Duration = Duration::from_millis(300);
@@ -22,7 +17,10 @@ type Seen = BTreeMap<(String, u8), (Gadget, Instant)>;
 pub fn batteries() -> Vec<Gadget> {
     static SEEN: Mutex<Seen> = Mutex::new(BTreeMap::new());
     let Ok(mut seen) = SEEN.lock() else { return vec![] };
-    let channels = crate::hid::channels(0x046d);
+    let long = (LONG, LONG);
+    let mut ports = crate::hid::ports(&[0x046d]);
+    ports.retain(|p| matches!((p.page, p.usage), (0xff00, 2) | (0xff43, 0x0202)) && p.long == long);
+    let channels: Vec<_> = ports.into_iter().map(|p| p.path).collect();
     // Unplugged or asleep for too long.
     seen.retain(|k, v| channels.contains(&k.0) && v.1.elapsed() < SLEEP);
     for path in &channels {
@@ -37,38 +35,7 @@ pub fn batteries() -> Vec<Gadget> {
     seen.values().map(|v| v.0.clone()).collect()
 }
 
-struct Channel {
-    file: Owned<HANDLE>,
-    done: Owned<HANDLE>,
-}
 impl Channel {
-    fn open(path: &str) -> Option<Channel> {
-        unsafe {
-            let file = CreateFileW(&HSTRING::from(path), GENERIC_READ.0 | GENERIC_WRITE.0, FILE_SHARE_READ | FILE_SHARE_WRITE, None, OPEN_EXISTING, FILE_FLAG_OVERLAPPED, None).ok()?;
-            let file = Owned::new(file);
-            Some(Channel { file, done: Owned::new(CreateEventW(None, true, false, None).ok()?) })
-        }
-    }
-    /// Write or read one message, and give up at `until`.
-    fn pass(&self, m: &mut [u8; LONG], write: bool, until: Instant) -> Option<usize> {
-        unsafe {
-            let mut o = OVERLAPPED { hEvent: *self.done, ..Default::default() };
-            ResetEvent(*self.done).ok()?;
-            let r = if write { WriteFile(*self.file, Some(&m[..]), None, Some(&mut o)) } else { ReadFile(*self.file, Some(&mut m[..]), None, Some(&mut o)) };
-            if r.is_err_and(|e| e.code() != ERROR_IO_PENDING.to_hresult()) {
-                return None;
-            }
-            let left = until.saturating_duration_since(Instant::now()).as_millis() as u32;
-            let late = WaitForSingleObject(*self.done, left) != WAIT_OBJECT_0;
-            if late {
-                let _ = CancelIoEx(*self.file, Some(&o));
-            }
-            // Windows writes to `m` and `o` until this says that it is over, cancelled or not.
-            let mut n = 0u32;
-            GetOverlappedResult(*self.file, &o, &mut n, true).ok()?;
-            Some(n as usize)
-        }
-    }
     fn ask(&self, device: u8, place: u8, what: u8, with: &[u8]) -> Option<[u8; LONG - 4]> {
         let q = hidpp::ask(device, place, what, with);
         let until = Instant::now() + WAIT;

@@ -1143,7 +1143,6 @@ impl App {
                 }
             }
             Msg::InUse(v) => {
-                let _ = self.to.voice.send(voice::Cmd::Using(v.microphone.clone()));
                 st.in_use = v;
                 self.dirty |= topic::PRIVACY;
             }
@@ -1763,6 +1762,10 @@ impl App {
             let called = self.called.is_some_and(|c| c.0 == id);
             let full = self.covered.contains(&id) && !called;
             self.screens[n].keep_off(&self.st, full);
+            // The Start menu of Windows takes care of the pointer itself, and the settings stay open next to others.
+            let own = self.shown.panel.as_ref().is_some_and(|p| p.monitor == id && !in_the_middle(&p.what)) || self.shown.menu.as_ref().is_some_and(|p| p.monitor == id);
+            let catch = called && own && !self.stays();
+            self.screens[n].catch(&self.st, catch);
             let s = &self.screens[n];
             let away = full || self.st.cfg.bar.hide == Hide::Always || self.reached.contains(&id);
             // It does not leave from under the pointer, except for something that is full screen.
@@ -2001,7 +2004,7 @@ impl App {
                 }
             }
         }
-        if !self.covered.is_empty() {
+        if !self.covered.is_empty() || self.st.cfg.bar.over_full {
             // Over a game or a video: the bar comes along at once.
             self.look_around();
         }
@@ -2093,6 +2096,10 @@ impl App {
         self.close_menu();
         self.shown.tip = None;
         let Some(p) = self.shown.panel.take() else { return };
+        // The game has its pointer back at once.
+        for s in &mut self.screens {
+            s.catch(&self.st, false);
+        }
         self.commit_field();
         self.set_field(None);
         self.forget_password();

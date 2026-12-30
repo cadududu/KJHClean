@@ -100,8 +100,9 @@ Ao abrir algo pelo Iniciar, a primeira janela nova é trazida para a frente (`Ap
 
 ## Chamadas
 
-A ilha *Chamada* usa só o que o Windows já sabe: quem está com o microfone (`platform/privacy.rs`) e o misturador de volume (`platform/voice.rs`). Os
-programas reconhecidos estão em `core/voice.rs`. Durante a chamada, ela olha a cada dois segundos; fora dela, ou sem a ilha na barra, nada roda.
+A ilha *Chamada* usa só o misturador de volume do Windows (`platform/voice.rs`): há chamada quando um programa conhecido está com o microfone aberto. Os
+programas reconhecidos estão em `core/voice.rs`. Ela olha a cada três segundos, e a cada dois durante a chamada; sem a ilha na barra, nada roda. A lista do
+Windows de quem usa o microfone avisaria sozinha, mas em alguns PCs ela fica meses parada.
 
 O mudo do microfone o Windows esquece sozinho quando a chamada acaba. O do som ele guarda, então o programa anota em `silenced.txt` o que desligou
 e devolve no fim da chamada, ao fechar ou, se travou, na próxima vez que abrir.
