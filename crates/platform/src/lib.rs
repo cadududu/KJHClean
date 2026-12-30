@@ -19,6 +19,7 @@ pub mod mail;
 pub mod media;
 pub mod net;
 pub mod notify;
+mod pdh;
 pub mod power;
 pub mod privacy;
 pub mod sqlite;

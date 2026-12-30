@@ -4,10 +4,11 @@ use crate::state::*;
 use crate::ui::*;
 use crate::{layout, views};
 use smooth_compose::glass::{shade, BREATH};
+use smooth_compose::parts::Wave;
 use smooth_compose::{Bitmap, Finish, Gfx, Painter};
 use smooth_core::agents::{Agent, Phase};
 use smooth_core::color::{rgb, Color, Palette};
-use smooth_core::config::{Agents, Along, Config, Corners, Detailed, Edge, Folder, Glass, Island, QuickLook, Style};
+use smooth_core::config::{Agents, Along, Config, Corners, Dance, Detailed, Edge, Folder, Glass, Island, QuickLook, Style};
 use smooth_core::date::Date;
 use smooth_core::downloads::Download;
 use smooth_core::edit::TextBox;
@@ -132,6 +133,12 @@ pub fn run(args: &[String]) -> Result<()> {
             st.mail = vec![("ana@gmail.com".into(), os::mail::State::Connected)];
         }
         st.cfg.alerts.presenting = has("present");
+        st.cfg.home.dance = match val("dance") {
+            Some("thin") => Dance::Thin,
+            Some("curve") => Dance::Curve,
+            Some("dots") => Dance::Dots,
+            _ => Dance::Bars,
+        };
         let name = args.first().map_or("bar", |s| s.as_str());
         let Some(list) = pick(&mut st, name) else {
             eprintln!("unknown view: {name}");
@@ -166,7 +173,7 @@ fn pick(st: &mut State, name: &str) -> Option<Vec<What>> {
         }
         "bar-more" => {
             use Island::*;
-            st.cfg.bar.order = vec![Temperature, Devices, Volume, Battery, Clocks, Downloads, Status, Pill, Apps, Tray, Agenda, Todo, Timer];
+            st.cfg.bar.order = vec![Rings, Temperature, Devices, Volume, Battery, Clocks, Downloads, Status, Pill, Apps, Tray, Agenda, Todo, Timer];
             st.code = None;
             // There is no picture for this one here.
             st.cfg.bar.order.retain(|i| *i != Island::Wallpaper);
@@ -469,11 +476,8 @@ pub fn view(p: &mut Painter, st: &State, ctx: Ctx, w: &What, r: Rect) -> Out {
             }
             draw_sprite(p, &st.pal, &s.draw, s.r);
         }
-        if let Some((r, c)) = out.wave {
-            for i in 0..5 {
-                let h = r.h * [0.45, 0.8, 1.0, 0.6, 0.3][i];
-                p.fill(rect(r.x + i as f32 * 5.6, r.cy() - h / 2.0, 3.4, h), 1.7, c);
-            }
+        if let Some((r, c, look)) = out.wave {
+            Wave::still(p, r, c, look);
         }
         if let Some(d) = out.dial {
             p.ring(d.r.cx(), d.r.cy(), (d.r.w - Countdown::LINE) / 2.0, Countdown::LINE, d.share(), st.pal.text, Color::BLACK.alpha(0.0));
@@ -729,7 +733,7 @@ fn demo(dark: bool, wall: Option<&str>, accent: Option<Color>) -> State {
     st.plans = vec![os::power::Plan { id: 1, name: "Equilibrado".into(), active: true }, os::power::Plan { id: 2, name: "Alto desempenho".into(), active: false }];
     const GB: u64 = 1 << 30;
     let disk = |letter, label: &str, free, total| os::stats::Disk { letter, label: label.into(), free: free * GB, total: total * GB };
-    st.stats = os::stats::Stats { cpu: 0.41, mem_used: 27 * GB, mem_total: 32 * GB, disks: vec![disk('C', "", 296, 953), disk('D', "Jogos", 120, 1862)], down: 1.4e6, up: 9.2e4 };
+    st.stats = os::stats::Stats { cpu: 0.41, mem_used: 27 * GB, mem_total: 32 * GB, disks: vec![disk('C', "", 296, 953), disk('D', "Jogos", 120, 1862)], gpu: Some(0.17), down: 1.4e6, up: 9.2e4 };
     st.cpu = (0..60).map(|i| 0.25 + 0.2 * (i as f32 * 0.35).sin().abs() + if i % 13 == 0 { 0.25 } else { 0.0 }).collect();
     st.traffic = (0..60).map(|i| (6e5 + 5e5 * (i as f32 * 0.3).sin(), 1e5 + 8e4 * (i as f32 * 0.5).cos())).collect();
     st.top = [("explorer", 0.12, 900), ("notepad", 0.06, 420), ("regedit", 0.02, 300), ("write", 0.01, 210), ("hh", 0.01, 120), ("splwow64", 0.0, 80)]
