@@ -48,7 +48,7 @@ impl Model {
         use Block::*;
         let all: &[(Block, usize, usize)] = match self {
             Model::Usual => &[(Pinned, 2, 2), (Calendar, 2, 2), (Music, 2, 1), (Todo, 2, 2), (Recent, 2, 1)],
-            Model::Work => &[(Pinned, 2, 1), (Calendar, 2, 2), (Recent, 2, 1), (Todo, 2, 2), (Notes, 2, 1), (Places, 2, 1)],
+            Model::Work => &[(Pinned, 2, 2), (Calendar, 2, 2), (Todo, 2, 2), (Recent, 2, 1), (Notes, 2, 1), (Places, 4, 1)],
             Model::Music => &[(Music, 2, 1), (Mixer, 2, 2), (Pinned, 2, 2), (Places, 2, 1)],
             Model::Everything => &[(Pinned, 2, 2), (Calendar, 2, 2), (Music, 2, 1), (Todo, 1, 2), (Mixer, 1, 2), (Recent, 2, 1), (Notes, 2, 1), (Places, 2, 1)],
         };
