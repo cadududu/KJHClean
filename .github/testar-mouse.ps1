@@ -277,20 +277,26 @@ if ($texto -notmatch 'exes = \["powershell') { $texto += "`n[games]`nexes = [`"p
 $p = Start-Process $Programa -PassThru
 Conferir 'a barra abre de novo' { [Mouse]::BarraVisivel() }
 Start-Sleep 5
+# Sem um mouse ligado, o Windows esconde o ponteiro sempre, e só dá para ver de quem é a janela embaixo dele.
+[Mouse]::Ir([int]($tela.Width / 2), 40)
+Start-Sleep 1
+$ve = [Mouse]::Ponteiro() -eq 1
+Write-Host "O Windows desta máquina mostra o ponteiro: $ve"
+function Nosso { [Mouse]::Em([int]($tela.Width / 2), 40) -eq 'KjhClean' }
 $cheia = Start-Process powershell -PassThru -NoNewWindow -ArgumentList '-NoProfile', '-Command', "`"Add-Type -AssemblyName System.Windows.Forms; `$f = New-Object Windows.Forms.Form; `$f.Text = 'Jogo de Teste'; `$f.FormBorderStyle = 'None'; `$f.StartPosition = 'Manual'; `$f.Bounds = [Windows.Forms.Screen]::PrimaryScreen.Bounds; `$f.BackColor = 'Black'; `$f.Add_Shown({ [Windows.Forms.Cursor]::Hide(); `$f.Activate() }); [Windows.Forms.Application]::Run(`$f)`""
 Conferir 'a barra some no jogo' { [Mouse]::Cheia('Jogo de Teste', $tela.Width, $tela.Height) -and -not [Mouse]::BarraVisivel() } { [Mouse]::Conta('Jogo de Teste') }
 Start-Sleep 3
 $antes = (Partes).Count
 [Mouse]::Ir([int]($tela.Width / 2), 40)
-Conferir 'o jogo esconde o mouse' { [Mouse]::Ponteiro() -eq 0 } { [Mouse]::Ponteiro() }
+Conferir 'o jogo esconde o mouse' { [Mouse]::Ponteiro() -eq 0 -and -not (Nosso) } { "$([Mouse]::Ponteiro()), $(Nosso)" }
 [Mouse]::Tecla(0x5B)
 Conferir 'a tecla Windows abre o nosso Iniciar por cima do jogo' { [Mouse]::BarraVisivel() -and (Partes).Count -gt $antes -and [Mouse]::NaFrente() -ne 'Windows.UI.Core.CoreWindow' } { "$([Mouse]::Conta('Jogo de Teste')); $((Partes).Nome -join '; ')" }
-Conferir 'e o mouse aparece sem clicar em nada' { [Mouse]::Ponteiro() -eq 1 } { [Mouse]::Ponteiro() }
+Conferir 'e o mouse aparece sem clicar em nada' { (Nosso) -and (-not $ve -or [Mouse]::Ponteiro() -eq 1) } { "$([Mouse]::Ponteiro()), $(Nosso)" }
 Start-Sleep 3
 Conferir 'e ele fica aberto' { [Mouse]::BarraVisivel() -and (Partes).Count -gt $antes } { [Mouse]::Conta('Jogo de Teste') }
 [Mouse]::Tecla(0x5B)
 Conferir 'apertar de novo volta ao jogo' { -not [Mouse]::BarraVisivel() } { [Mouse]::Conta('Jogo de Teste') }
-Conferir 'e o jogo esconde o mouse de novo' { [Mouse]::Ponteiro() -eq 0 } { [Mouse]::Ponteiro() }
+Conferir 'e o jogo esconde o mouse de novo' { [Mouse]::Ponteiro() -eq 0 -and -not (Nosso) } { "$([Mouse]::Ponteiro()), $(Nosso)" }
 [Mouse]::Tecla(0x5B)
 Conferir 'o Iniciar abre outra vez' { [Mouse]::BarraVisivel() }
 Start-Sleep 1
