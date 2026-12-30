@@ -160,6 +160,7 @@ fn items(st: &State, m: &Menu) -> Vec<Option<Item>> {
             i(g::RESTART, tr("Restart"), Act::Session(Session::Restart)),
             i(g::POWER, tr("Shut down"), Act::Session(Session::ShutDown)),
             None,
+            i(g::SETTINGS, tr("Windows settings"), Act::Url("ms-settings:".into())),
             i(g::PICTURE, tr("Change the Start button"), Act::Open(What::Settings(Page::Search))),
         ],
         Menu::Language => {

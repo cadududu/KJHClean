@@ -1,5 +1,18 @@
 # Mudanças
 
+## KJH Clean 0.5.57
+
+### Novo
+
+- **Configurações do Windows no botão Iniciar.** O menu do botão direito no botão Iniciar agora tem um atalho para elas.
+- **As configurações dizem em que passo está o mudo do TeamSpeak.** Em *Configurações → Ilhas*, embaixo de *Mudo dentro do TeamSpeak*, aparece se o TeamSpeak está fechado,
+  se falta ligar o *Remote Apps*, se o pedido espera a sua permissão, se ela já foi dada ou se foi recusada.
+
+### Mudou
+
+- **O desenho *Onda* ficou mais alto.** Ao lado da música, na pílula, as duas linhas ficavam quase retas em muitas músicas, e mal dava para ver que o desenho tinha mudado.
+  Agora elas balançam mais. Os outros desenhos continuam iguais.
+
 ## KJH Clean 0.5.56
 
 ### Novo

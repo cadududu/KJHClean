@@ -25,7 +25,7 @@ pub mod privacy;
 pub mod sqlite;
 pub mod stats;
 pub mod taskbar;
-mod teamspeak;
+pub mod teamspeak;
 pub mod tray;
 pub mod typing;
 pub mod util;

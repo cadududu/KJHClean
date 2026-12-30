@@ -23,11 +23,22 @@ struct Now {
     /// TeamSpeak has let us in.
     ready: bool,
     muted: Option<bool>,
+    refused: bool,
 }
 #[derive(Default)]
 struct Shared {
     now: Mutex<Now>,
     bell: Condvar,
+}
+/// How far we have got with TeamSpeak.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Step {
+    /// Nobody answers: its Remote Apps are switched off.
+    Silent,
+    /// It has our request, and waits for the user.
+    Asked,
+    Allowed,
+    Refused,
 }
 /// What became of a wish.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -47,6 +58,15 @@ impl Link {
         let (s, key) = (shared.clone(), key.to_path_buf());
         util::thread("teamspeak", move || run(&s, key, port));
         Link(shared)
+    }
+    pub fn step(&self) -> Step {
+        let n = self.0.now.lock().unwrap();
+        match (n.refused, n.ready, &n.socket) {
+            (true, ..) => Step::Refused,
+            (_, true, _) => Step::Allowed,
+            (_, _, Some(_)) => Step::Asked,
+            _ => Step::Silent,
+        }
     }
     /// `None` while that is not known.
     pub fn muted(&self) -> Option<bool> {
@@ -105,7 +125,7 @@ fn run(shared: &Shared, key: PathBuf, port: u16) {
     loop {
         let refused = one(shared, &key, port, &mut tries).is_none();
         let mut n = shared.now.lock().unwrap();
-        (n.socket, n.ready, n.muted) = (None, false, None);
+        (n.socket, n.ready, n.muted, n.refused) = (None, false, None, refused);
         shared.bell.notify_all();
         if refused {
             // Asked again when the option is switched on the next time.
@@ -246,6 +266,7 @@ mod tests {
                 assert!(begun.elapsed() < Duration::from_secs(20), "never let in");
                 std::thread::sleep(Duration::from_millis(20));
             }
+            assert_eq!(link.step(), Step::Allowed);
             let want = if bound { Told::Yes } else { Told::No };
             assert_eq!((link.mute(true), link.muted()), (want, Some(bound)));
             assert_eq!((link.mute(false), link.muted()), (Told::Yes, Some(false)));
@@ -255,5 +276,23 @@ mod tests {
             assert!(!raw.windows(6).any(|w| w == b"secret"));
         }
         std::fs::remove_file(&key).unwrap();
+    }
+    #[test]
+    fn tells_how_far_it_has_got() {
+        let key = std::env::temp_dir().join(format!("kjh-teamspeak-step-{}.key", std::process::id()));
+        let l = TcpListener::bind((Ipv4Addr::LOCALHOST, 0)).unwrap();
+        let link = Link::new(&key, l.local_addr().unwrap().port());
+        let wait = |step| {
+            let begun = Instant::now();
+            while link.step() != step {
+                assert!(begun.elapsed() < Duration::from_secs(20), "{step:?} never came, but {:?}", link.step());
+                std::thread::sleep(Duration::from_millis(20));
+            }
+        };
+        let (mut s, _) = l.accept().unwrap();
+        s.write_all(b"HTTP/1.1 101 Switching Protocols\r\n\r\n").unwrap();
+        wait(Step::Asked);
+        send(&mut s, r#"{"type":"auth","payload":{},"status":{"code":1,"message":"no"}}"#);
+        wait(Step::Refused);
     }
 }

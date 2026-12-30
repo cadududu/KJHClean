@@ -23,7 +23,7 @@ use smooth_compose::painter::Shared;
 use smooth_compose::parts::Look;
 use smooth_core::config::Dance;
 
-fn look(d: Dance) -> Look {
+pub fn look(d: Dance) -> Look {
     match d {
         Dance::Bars => Look::Bars,
         Dance::Thin => Look::Thin,
