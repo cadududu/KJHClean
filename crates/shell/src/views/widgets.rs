@@ -442,7 +442,7 @@ fn message(ui: &mut Ui, r: Rect, address: &str, l: &smooth_core::mail::Letter) {
     let (st, c) = (ui.st, ui.c);
     let when = came(st, l);
     let subject = if l.subject.is_empty() { tr("No subject") } else { &l.subject };
-    let s = ui.spot(r, &l.from, 12.0, Act::MailOpen(address.into(), l.id));
+    let s = ui.spot(r, &l.from, 12.0, Act::MailOpen(address.into(), l.clone()));
     s.detail = if l.seen { format!("{subject}, {when}") } else { format!("{}, {subject}, {when}", tr("Unread")) };
     let mut q = r.inset(8.0, 0.0);
     let dot = q.cut_left(16.0);

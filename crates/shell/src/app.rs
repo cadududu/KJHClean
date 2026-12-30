@@ -595,6 +595,7 @@ impl App {
         // Without it on show, only new messages are looked at, for their codes.
         let mail = widget == Some(Island::Mail) || self.st.cfg.bar.has(Island::Mail);
         self.to.mail.list(mail);
+        self.to.mail.news(self.st.cfg.alerts.mail);
         if !mail {
             self.st.letters.clear();
         }
@@ -2286,6 +2287,17 @@ impl App {
                 if let Some(r) = self.st.reading.as_mut().filter(|r| r.address == who && r.letter.id == id) {
                     r.page = Some(page);
                     self.dirty |= topic::MAIL;
+                }
+                return;
+            }
+            mail::Event::New(who, letter, code) => {
+                // The code says enough.
+                if self.to.mail.has(&who) && !(code && self.st.cfg.alerts.codes) && !self.st.presenting() && !self.quiet() {
+                    let subject = if letter.subject.is_empty() { tr("No subject").into() } else { letter.subject.clone() };
+                    self.say(&letter.from, &subject);
+                    if let Some(t) = &mut self.st.toast {
+                        (t.note.app, t.to) = (tr("E-mail").into(), To::Mail(who, letter));
+                    }
                 }
                 return;
             }

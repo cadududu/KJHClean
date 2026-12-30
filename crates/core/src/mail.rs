@@ -98,8 +98,9 @@ pub struct Letter {
     pub seen: bool,
 }
 impl Letter {
-    /// From what the server says about a message, and the lines of its head.
-    pub fn new(line: &str, head: &[u8]) -> Option<Letter> {
+    /// From what the server says about a message, and the message itself or only the lines of its head.
+    pub fn new(line: &str, raw: &[u8]) -> Option<Letter> {
+        let (head, _) = halves(raw);
         let after = |name: &str| line.split_once(name).map(|x| x.1);
         let number = |name: &str| after(name)?.split([' ', ')']).next()?.parse::<u64>().ok();
         let flags = after("FLAGS (")?.split(')').next()?;
@@ -539,6 +540,7 @@ mod tests {
         assert_eq!((m.id, m.from.as_str(), m.subject.as_str(), m.seen, m.at), (42, "Léo", "Fotos da viagem", true, 1784283265));
         assert_eq!(m.page("a+b@gmail.com"), format!("https://mail.google.com/mail/u/?authuser=a%2Bb@gmail.com#all/{:x}", 1278455344230334865u64));
         assert!(!Letter::new(&l.replace("\\Seen", ""), head).unwrap().seen);
+        assert_eq!(Letter::new(l, b"From: a@b\r\n\r\nSubject: only words").unwrap().subject, "");
         for bad in ["* 12 FETCH (FLAGS (\\Seen))", "* 1 FETCH (UID x FLAGS () INTERNALDATE \"17-Jul-2026 02:44:25 -0730\")", "* 1 FETCH (UID 1 FLAGS () INTERNALDATE \"17-Foo-2026 02:44 é\")", ""] {
             assert_eq!(Letter::new(bad, head), None, "{bad}");
         }

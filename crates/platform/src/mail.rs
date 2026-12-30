@@ -35,6 +35,8 @@ pub enum Event {
     Letters(String, Vec<Letter>),
     /// The message that was asked for. Without a page there is no such message any more.
     Page(String, u32, Option<Page>),
+    /// A message that has just come in. The last part: there is a login code in it.
+    New(String, Letter, bool),
     /// Who sent it, and the code. The rest of the message is gone already.
     Code {
         from: String,
@@ -59,6 +61,8 @@ struct Stop {
     bell: Condvar,
     /// Is the inbox shown anywhere?
     list: AtomicBool,
+    /// Is the user told about new messages?
+    news: AtomicBool,
     /// The message the user has opened: its number, and that of its conversation.
     want: Mutex<Option<(u32, u64)>>,
     /// Cuts a long wait short.
@@ -104,11 +108,12 @@ pub struct Boxes {
     /// Remember accounts for the next time.
     keep: bool,
     list: bool,
+    news: bool,
     open: Vec<(String, Arc<Stop>)>,
 }
 impl Boxes {
     pub fn new(post: Post<Event>, keep: bool) -> Boxes {
-        let mut b = Boxes { post, keep, list: false, open: vec![] };
+        let mut b = Boxes { post, keep, list: false, news: false, open: vec![] };
         if keep {
             for address in vault::all() {
                 b.watch(address, None);
@@ -133,6 +138,11 @@ impl Boxes {
             self.list = on;
             self.open.iter().for_each(|b| b.1.list(on));
         }
+    }
+    /// Whether the user wants to be told about new messages.
+    pub fn news(&mut self, on: bool) {
+        self.news = on;
+        self.open.iter().for_each(|b| b.1.news.store(on, SeqCst));
     }
     /// The user opens a message, which marks it as read.
     pub fn read(&self, address: &str, l: &Letter) {
@@ -160,6 +170,7 @@ impl Boxes {
     fn watch(&mut self, address: String, password: Option<String>) {
         let stop = Arc::new(Stop::default());
         stop.list(self.list);
+        stop.news.store(self.news, SeqCst);
         self.open.push((address.clone(), stop.clone()));
         let (post, keep) = (self.post.clone(), self.keep);
         thread("mail", move || watch(&address, password, keep, &stop, &post));
@@ -225,9 +236,21 @@ fn one(address: &str, password: &mut Option<String>, keep: bool, stop: &Stop, la
         tell(State::Connected);
         *tries = 0;
         loop {
-            for raw in s.fresh(&mut place)? {
+            let from = place.next;
+            let new = s.fresh(&mut place)?;
+            let news = stop.news.load(SeqCst) && !new.is_empty();
+            let noise = if news { s.noise(from)? } else { vec![] };
+            for (letter, raw) in new {
+                if stop.over.load(SeqCst) {
+                    break;
+                }
                 let m = mail::read(&raw);
-                if let Some(code) = mail::code(&m).filter(|_| !stop.over.load(SeqCst)) {
+                let code = mail::code(&m);
+                // What was read elsewhere in the meantime is no news.
+                if let Some(l) = letter.filter(|l| news && !l.seen && !noise.contains(&l.id)) {
+                    post(Event::New(address.into(), l, code.is_some()));
+                }
+                if let Some(code) = code {
                     post(Event::Code { from: m.from, code });
                 }
             }

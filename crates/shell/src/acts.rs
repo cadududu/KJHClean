@@ -433,14 +433,19 @@ impl App {
                 }
             }
 
-            Act::MailOpen(address, id) => {
-                let found = self.st.letters.iter().find(|l| l.0 == address).and_then(|l| l.1.iter().find(|l| l.id == id)).cloned();
-                if let Some(letter) = found {
-                    self.to.mail.leave();
-                    self.to.mail.read(&address, &letter);
-                    self.st.reading = Some(crate::state::OpenMail { address, letter, page: None });
-                    self.dirty |= topic::MAIL;
+            Act::MailOpen(address, letter) => {
+                if self.st.toast.as_ref().is_some_and(|t| matches!(t.to, To::Mail(..))) {
+                    self.st.toast = None;
+                    self.dirty |= topic::NOTES;
                 }
+                let place = What::Widget(smooth_core::config::Island::Mail);
+                if self.panel() != Some(&place) {
+                    self.open(place, Some(at.monitor), None);
+                }
+                self.to.mail.leave();
+                self.to.mail.read(&address, &letter);
+                self.st.reading = Some(crate::state::OpenMail { address, letter, page: None });
+                self.dirty |= topic::MAIL;
             }
             Act::MailBack => self.stop_reading(),
             Act::MailRemove(address) => {

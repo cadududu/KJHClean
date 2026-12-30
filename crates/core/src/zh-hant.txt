@@ -835,3 +835,5 @@ There are no words in this message, maybe only pictures. Gmail shows them = 此�
 The message goes on in Gmail = 其餘內容請在 Gmail 中檢視
 Attached files = 附件
 A message opens with its words only. Pictures are never loaded, so the sender does not find out that you read it. = 郵件只顯示文字。圖片從不載入，因此寄件者不會知道你已閱讀。
+Tell me about new e-mails = 有新郵件時提醒我
+Who wrote and the subject. Advertising and social networks stay quiet = 顯示寄件者和主旨。促銷和社交郵件不提醒

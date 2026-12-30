@@ -436,6 +436,22 @@ fn pick(st: &mut State, name: &str) -> Option<Vec<What>> {
                         st.toast = Some(Toast { note: n, until: Instant::now() + Duration::from_millis(4500), to: To::Sender });
                         return Some(vec![What::Note, What::Count]);
                     }
+                    "letter" => {
+                        let l = letters().remove(0);
+                        let n = os::notify::Note {
+                            id: 0,
+                            app: "E-mail".into(),
+                            aumid: String::new(),
+                            title: l.from.clone(),
+                            body: l.subject.clone(),
+                            at: 0,
+                            face: None,
+                            offers: Default::default(),
+                            told: None,
+                        };
+                        st.toast = Some(Toast { note: n, until: Instant::now() + Duration::from_millis(4500), to: To::Mail("ana@gmail.com".into(), l) });
+                        return Some(vec![What::Note]);
+                    }
                     "agent" => st.agents = Some(vec![agent("Dark theme for the settings", Phase::Question)]),
                     "agents" => st.agents = Some(vec![agent("Dark theme for the settings", Phase::Working), agent("Release notes", Phase::Working)]),
                     "code" => {}

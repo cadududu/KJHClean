@@ -835,3 +835,5 @@ There are no words in this message, maybe only pictures. Gmail shows them = Esta
 The message goes on in Gmail = A mensagem continua no Gmail
 Attached files = Arquivos anexados
 A message opens with its words only. Pictures are never loaded, so the sender does not find out that you read it. = A mensagem abre só com o texto. As imagens nunca são carregadas, então quem enviou não fica sabendo que você leu.
+Tell me about new e-mails = Avisar quando chegar e-mail
+Who wrote and the subject. Advertising and social networks stay quiet = Quem escreveu e o assunto. Promoções e redes sociais não avisam
