@@ -903,3 +903,6 @@ Top right = 右上
 Bottom left = 左下
 Bottom centre = 底部置中
 Bottom right = 右下
+More actions = 更多動作
+Hide from the list = 從清單中隱藏
+Hidden from the list = 已從清單中隱藏

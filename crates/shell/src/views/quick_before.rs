@@ -1,6 +1,6 @@
 //! The first page of Quick settings the way it looked up to 0.5.38, for those who like it better.
 use super::bar::{battery_glyph, net_glyph, volume_glyph};
-use super::quick::{background, brightness, mode_name};
+use super::quick::{brightness, mode_name, programs, programs_height};
 use crate::state::*;
 use crate::ui::*;
 use smooth_core::i18n::tr;
@@ -8,13 +8,11 @@ use smooth_core::{rect, Rect};
 use smooth_platform::power::Mode;
 use std::rc::Rc;
 
-const TRAY_COLS: usize = 8;
-
 /// How tall it is, without the edges of the panel.
 pub fn height(st: &State, ctx: Ctx) -> f32 {
     let sliders = 1.0 + brightness(st, ctx).is_some() as u8 as f32;
-    let n = st.background().len().div_ceil(TRAY_COLS) as f32;
-    2.0 * 62.0 + 8.0 + 12.0 + sliders * 48.0 + 3.0 * 66.0 + 16.0 + 12.0 + if n > 0.0 { 28.0 + n * 42.0 + 8.0 } else { 0.0 } + 36.0
+    let list = programs_height(st);
+    2.0 * 62.0 + 8.0 + 12.0 + sliders * 48.0 + 3.0 * 66.0 + 16.0 + 12.0 + if list > 0.0 { list + 8.0 } else { 0.0 } + 36.0
 }
 
 /// A wide tile: the left part switches, the arrow leads further.
@@ -127,16 +125,8 @@ pub fn main(ui: &mut Ui, mut a: Rect) {
         a.cut_top(8.0);
     }
     a.cut_top(4.0);
-    let icons = st.background();
-    if !icons.is_empty() {
-        ui.text(tr("In the background"), a.cut_top(28.0).inset(4.0, 0.0), 12.5, 600, c.dim);
-        for row in icons.chunks(TRAY_COLS) {
-            for (i, r) in row.iter().zip(a.cut_top(42.0).columns(TRAY_COLS, 0.0)) {
-                let q = r.center(38.0, 38.0);
-                background(ui, *i, q);
-                ui.picture(&IconRef::File(format!("tray:{i}")), q.center(20.0, 20.0));
-            }
-        }
+    if programs_height(st) > 0.0 {
+        programs(ui, &mut a);
         a.cut_top(8.0);
     }
     let mut foot = a.cut_top(36.0);

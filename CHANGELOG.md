@@ -1,5 +1,18 @@
 # Mudanças
 
+## KJH Clean 0.5.72
+
+### Novo
+
+- **Menu para os aplicativos em segundo plano.** O botão direito em um ícone da bandeja agora abre um menu com *Abrir*, *Mais ações* (o menu do próprio programa), *Esconder da
+  lista*, *Mostrar na pasta* e *Finalizar tarefa*. <kbd>Shift</kbd> + botão direito vai direto para o menu do programa.
+- **Esconda os que você não usa.** Esconder tira o ícone da lista, mas não fecha o programa. Eles ficam em *Escondidos da lista*, no fim do painel rápido: um clique mostra, e o
+  botão direito traz de volta.
+
+### Melhorado
+
+- **O nome de cada programa** aparece embaixo do ícone no painel rápido.
+
 ## KJH Clean 0.5.71
 
 ### Novo

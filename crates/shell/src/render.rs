@@ -419,6 +419,17 @@ fn pick(st: &mut State, name: &str) -> Option<Vec<What>> {
             trayed(st, 9);
             What::Quick(Quick::Main)
         }
+        // Some of them are out of the list, and the line below it is open.
+        "quick-tucked" => {
+            trayed(st, 9);
+            st.cfg.bar.hidden_tray = vec!["steam.exe".into(), "onedrive.exe".into()];
+            st.tray_open = std::env::var("KJH_MONTH").is_err();
+            What::Quick(Quick::Main)
+        }
+        "menu-tray" => {
+            trayed(st, 1);
+            What::Menu(Menu::Tray((0, 0)))
+        }
         "wifi" => What::Quick(Quick::Wifi),
         "bluetooth" => What::Quick(Quick::Bluetooth),
         "sound" => What::Quick(Quick::Sound),
@@ -554,6 +565,8 @@ fn trayed(st: &mut State, n: usize) {
             os::tray::Icon::sample("", Pixels { w: 16, h: 16, bgra: [b, g, r, 255].repeat(256) })
         })
         .collect();
+    let names = ["Discord", "Spotify", "Steam", "Rockstar Games Launcher", "OneDrive"];
+    st.tray_exes = names.iter().cycle().take(n).enumerate().map(|(i, name)| format!("C:\\Apps\\{name}{}.exe", if i < names.len() { String::new() } else { format!(" {i}") })).collect();
     for (i, t) in st.tray.iter().enumerate() {
         let picture = t.image.as_ref().map(|p| Bitmap::new(p.w, p.h, p.bgra.clone()));
         st.icons.borrow_mut().insert(format!("tray:{i}"), picture);

@@ -484,6 +484,8 @@ pub struct Bar {
     /// App ids. `None` until the first change: then the taskbar's own pins are used.
     pub pins: Option<Vec<String>>,
     pub hidden_apps: Vec<String>,
+    /// Programs whose icons in the background stay out of sight, by the name of their file: `name.exe`.
+    pub hidden_tray: Vec<String>,
     pub icons: BTreeMap<String, String>,
     pub start_pins: Option<Vec<String>>,
     pub folders: Vec<Folder>,
@@ -716,6 +718,7 @@ impl Default for Bar {
             labels: true,
             pins: None,
             hidden_apps: vec![],
+            hidden_tray: vec![],
             icons: BTreeMap::new(),
             start_pins: None,
             folders: vec![],

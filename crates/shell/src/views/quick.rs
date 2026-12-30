@@ -14,23 +14,25 @@ pub const W: f32 = 384.0;
 pub const BOTH: f32 = W + SIDE + PAD * 2.0;
 const SIDE: f32 = 400.0;
 const PAD: f32 = 16.0;
-const TRAY_COLS: usize = 9;
+const TRAY_COLS: usize = 5;
 /// How tall the parts of the first page are.
 const ROW: f32 = 40.0;
 pub const LEVEL: f32 = 40.0;
 const TOOL: f32 = 64.0;
-const TRAY_ROW: f32 = 38.0;
+const TRAY_ROW: f32 = 56.0;
+/// The line that opens the ones out of the list.
+const TRAY_MORE: f32 = 32.0;
 const FOOT: f32 = 34.0;
 /// A hairline between two groups, with the air around it.
 const RULE: f32 = 17.0;
 
-/// The icon of a program in the background. Clicks go to the program, right ones too.
+/// The icon of a program in the background. Clicks go to the program; the right ones open a menu of ours.
 pub fn background(ui: &mut Ui, i: usize, q: Rect) {
     let t = &ui.st.tray[i];
     // Some tell which account or file they are busy with.
-    let tip = if t.tip.is_empty() || ui.st.presenting() { tr("App in the background").to_string() } else { t.tip.replace(['\r', '\n'], " ") };
+    let tip = if t.tip.is_empty() || ui.st.presenting() { ui.st.tray_name(i) } else { t.tip.replace(['\r', '\n'], " ") };
     let s = ui.spot(q, &tip, 11.0, Act::Tray(i));
-    s.alt = Act::TrayMenu(i);
+    s.alt = Act::Open(What::Menu(Menu::Tray((t.hwnd, t.uid))));
     s.tip = Some(tip);
 }
 pub fn brightness(st: &State, ctx: Ctx) -> Option<&smooth_platform::power::Screen> {
@@ -225,26 +227,57 @@ pub fn tools(st: &State, dark: bool) -> [(char, &'static str, Option<bool>, Act)
     ]
 }
 
-/// How tall the end of the page is: the programs in the background and the last line.
-pub fn end_height(st: &State) -> f32 {
-    let rows = st.background().len().div_ceil(TRAY_COLS) as f32;
-    (if rows > 0.0 { RULE + 26.0 + rows * TRAY_ROW } else { 0.0 }) + RULE + FOOT
+/// How tall the programs in the background are, with the ones out of the list if those are shown.
+pub fn programs_height(st: &State) -> f32 {
+    let rows = |n: usize| n.div_ceil(TRAY_COLS) as f32 * TRAY_ROW;
+    let (shown, tucked) = (st.background().len(), st.tucked().len());
+    let list = if shown > 0 { 26.0 + rows(shown) } else { 0.0 };
+    let more = if tucked > 0 { TRAY_MORE + if st.tray_open { rows(tucked) } else { 0.0 } } else { 0.0 };
+    list + more
 }
-pub fn end(ui: &mut Ui, mut a: Rect) {
+pub fn programs(ui: &mut Ui, a: &mut Rect) {
     let (st, c) = (ui.st, ui.c);
-    let icons = st.background();
+    let (icons, tucked) = (st.background(), st.tucked());
+    let grid = |ui: &mut Ui, a: &mut Rect, icons: &[usize], faint: bool| {
+        for row in icons.chunks(TRAY_COLS) {
+            for (i, r) in row.iter().zip(a.cut_top(TRAY_ROW).columns(TRAY_COLS, 0.0)) {
+                background(ui, *i, r.inset(1.0, 1.0));
+                ui.picture(&IconRef::File(format!("tray:{i}")), rect(r.cx() - 10.0, r.y + 8.0, 20.0, 20.0));
+                ui.center(&st.tray_name(*i), rect(r.x + 4.0, r.y + 33.0, r.w - 8.0, 16.0), 11.0, 400, if faint { c.faint } else { c.dim });
+            }
+        }
+    };
     if !icons.is_empty() {
-        rule(ui, &mut a);
         let mut top = a.cut_top(26.0).inset(8.0, 0.0);
         ui.right(&icons.len().to_string(), top.cut_right(30.0), 12.5, 400, c.dim);
         ui.text(tr("In the background"), top, 12.5, 600, c.dim);
-        for row in icons.chunks(TRAY_COLS) {
-            for (i, r) in row.iter().zip(a.cut_top(TRAY_ROW).columns(TRAY_COLS, 0.0)) {
-                let q = r.center(36.0, 36.0);
-                background(ui, *i, q);
-                ui.picture(&IconRef::File(format!("tray:{i}")), q.center(20.0, 20.0));
-            }
+        grid(ui, a, &icons, false);
+    }
+    if !tucked.is_empty() {
+        let r = a.cut_top(TRAY_MORE);
+        ui.spot(r.inset(0.0, 1.0), tr("Hidden from the list"), 11.0, Act::TrayHidden).role = Role::Toggle(st.tray_open);
+        let mut r = r.inset(8.0, 0.0);
+        ui.p.icon(g::HIDE, r.cut_left(20.0), 13.0, c.dim);
+        r.cut_left(6.0);
+        ui.p.icon(if st.tray_open { g::DOWN } else { g::RIGHT }, r.cut_right(16.0), 10.0, c.faint);
+        ui.right(&tucked.len().to_string(), r.cut_right(30.0), 12.5, 400, c.dim);
+        ui.text(tr("Hidden from the list"), r, 12.5, 400, c.dim);
+        if st.tray_open {
+            grid(ui, a, &tucked, true);
         }
+    }
+}
+
+/// How tall the end of the page is: the programs in the background and the last line.
+pub fn end_height(st: &State) -> f32 {
+    let programs = programs_height(st);
+    (if programs > 0.0 { RULE + programs } else { 0.0 }) + RULE + FOOT
+}
+pub fn end(ui: &mut Ui, mut a: Rect) {
+    let (st, c) = (ui.st, ui.c);
+    if programs_height(st) > 0.0 {
+        rule(ui, &mut a);
+        programs(ui, &mut a);
     }
 
     // At the very bottom, also when Home next to it is taller.
