@@ -10,7 +10,7 @@ use smooth_compose::line::{Along, Line};
 use smooth_compose::parts::{Frame, Lens};
 use smooth_compose::play::{Away, Carrier, Held, Touch};
 use smooth_compose::{Backdrop, Bend, Bitmap, Finish, Gfx, Glass, GlassStyle, Layer, Shape, Thumbs};
-use smooth_core::color::rgb;
+use smooth_core::color::{rgb, Color};
 use smooth_core::config::{Edge, Glass as Look, Island, Shadow, Style};
 use smooth_core::{rect, Rect};
 use smooth_motion::{Motion, Spring};
@@ -552,8 +552,7 @@ impl Overlay {
         }
         if let Some((says, r)) = news {
             let r = px(r, self.scale);
-            // Black or grey would look like a shadow.
-            let col = if st.pal.accent.hsl().1 < 0.15 { rgb(0x5b9bff) } else { st.pal.accent };
+            let col = lit(st.pal.accent);
             let light = Touch::behind(&self.gfx, (r.w, r.h), 64.0 * self.scale, col.alpha(0.75))?;
             // Under all panels.
             self.panels.Children()?.InsertAtBottom(&light.visual)?;
@@ -1242,9 +1241,26 @@ impl Drop for Overlay {
     }
 }
 
+/// The same colour as light. What is black, grey or nearly so would look like a shadow, and turns blue.
+fn lit(c: Color) -> Color {
+    if c.r.max(c.g).max(c.b) - c.r.min(c.g).min(c.b) < 0.12 {
+        return rgb(0x5b9bff);
+    }
+    let (h, s, l) = c.hsl();
+    Color::from_hsl(h, s, l.clamp(0.55, 0.75))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn light_is_never_dark() {
+        for (from, blue) in [(0x000000, true), (0x181b20, true), (0xd0d0d4, true), (0x7a0010, false), (0x00ff80, false)] {
+            let c = lit(rgb(from));
+            assert!(c.r.max(c.g).max(c.b) > 0.6, "{from:06x} gives {}", c.hex());
+            assert_eq!(c == rgb(0x5b9bff), blue, "{from:06x}");
+        }
+    }
     #[test]
     fn the_bar_leaves_only_when_nobody_needs_it() {
         let away = Scene { away: true, ..Default::default() };
