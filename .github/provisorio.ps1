@@ -118,7 +118,15 @@ function Foto($n) {
 }
 Add-Type -AssemblyName System.Drawing
 Add-Type 'using System; using System.Runtime.InteropServices; public static class A { [DllImport("user32.dll")] public static extern bool SystemParametersInfo(uint a, uint b, IntPtr c, uint d); }'
-$musica = Start-Process powershell -PassThru -NoNewWindow -ArgumentList '-NoProfile', '-Command', "`"[void][Windows.Media.Playback.MediaPlayer, Windows.Media, ContentType = WindowsRuntime]; `$m = New-Object Windows.Media.Playback.MediaPlayer; `$m.CommandManager.IsEnabled = `$false; `$s = `$m.SystemMediaTransportControls; `$s.IsEnabled = `$true; `$s.IsPlayEnabled = `$true; `$s.IsPauseEnabled = `$true; `$u = `$s.DisplayUpdater; `$u.Type = 'Music'; `$u.MusicProperties.Title = 'Musica de Teste'; `$u.MusicProperties.Artist = 'Ninguem'; `$u.Update(); `$s.PlaybackStatus = 'Playing'; Start-Sleep 600; `$m.Dispose()`""
+$musica = Start-Process powershell -PassThru -NoNewWindow -ArgumentList '-NoProfile', '-Command', "`"[void][Windows.Media.Playback.MediaPlayer, Windows.Media, ContentType = WindowsRuntime]; `$m = New-Object Windows.Media.Playback.MediaPlayer; `$m.CommandManager.IsEnabled = `$false; `$s = `$m.SystemMediaTransportControls; `$s.IsEnabled = `$true; `$s.IsPlayEnabled = `$true; `$s.IsPauseEnabled = `$true; `$u = `$s.DisplayUpdater; `$u.Type = 'Music'; `$u.MusicProperties.Title = 'Musica de Teste'; `$u.MusicProperties.Artist = 'Ninguem'; `$u.Update(); `$s.PlaybackStatus = 'Playing'; [void][Windows.Media.SystemMediaTransportControlsTimelineProperties, Windows.Media, ContentType = WindowsRuntime]; `$l = New-Object Windows.Media.SystemMediaTransportControlsTimelineProperties; `$l.StartTime = [TimeSpan]::Zero; `$l.EndTime = [TimeSpan]::FromSeconds(500); `$l.MaxSeekTime = [TimeSpan]::FromSeconds(500); `$l.Position = [TimeSpan]::FromSeconds(1); `$s.UpdateTimelineProperties(`$l); Start-Sleep 600; `$m.Dispose()`""
+
+[IO.File]::WriteAllText("$env:KJH_HOME\config.toml", "[general]`nwelcomed = true`nlanguage = `"portuguese`"`n[bar]`norder = [`"pill`", `"status`"]`n")
+Start-Sleep 5; Start-Process $Programa; Start-Sleep 7
+ClicarEm '^Musica de Teste'; Start-Sleep 1; Foto 'cartao'
+ClicarEm '^Letras de m'; Start-Sleep 2; Foto 'letras'
+Partes | ForEach-Object { Write-Host "- $($_.Nome)" }
+ClicarEm '^Letras de m'; Start-Sleep 1; Foto 'letras-ligada'
+Start-Process $Programa '--quit' -Wait
 
 foreach ($c in @(@('anima', 1, 'true'), @('calmo', 0, 'true'), @('nome', 1, 'false'))) {
     [void][A]::SystemParametersInfo(0x1043, 0, [IntPtr]$c[1], 3)

@@ -1247,6 +1247,11 @@ impl App {
                     self.dirty |= topic::POWER;
                 }
             }
+            Msg::Connected(all) => {
+                if self.copy(&format!("{} {}\r\n{all}", smooth_core::APP, env!("CARGO_PKG_VERSION"))) {
+                    self.say(tr("Copied"), tr("Paste it in a message to whoever helps you"));
+                }
+            }
             Msg::Copied(c) => self.copied(c),
             Msg::Dragged => self.drag_on(),
             Msg::Taken(yes) => self.taken(yes),
@@ -2030,6 +2035,7 @@ impl App {
         if matches!(what, What::Settings(_)) {
             (self.waiting, self.tucked) = (None, None);
             self.st.drafts.remove(&Field::Find);
+            self.st.sought = None;
         } else if self.stays() {
             self.waiting = self.shown.panel.clone();
         }

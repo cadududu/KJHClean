@@ -31,6 +31,15 @@ fn ground(st: &State) -> Color {
     Color::from_hsl(h, s.min(0.5), 0.11)
 }
 
+/// Lines of text with a note at their end: the words of the song.
+fn words_icon(ui: &Ui, r: Rect, col: Color) {
+    let r = r.center(17.0, 14.0);
+    for (i, w) in [17.0, 9.0, 7.0].into_iter().enumerate() {
+        ui.p.fill(rect(r.x, r.y + 0.5 + i as f32 * 5.0, w, 1.5), 0.75, col);
+    }
+    ui.p.icon(g::NOTE, rect(r.right() - 9.0, r.bottom() - 9.5, 10.0, 10.0), 10.0, col);
+}
+
 /// A thin line that can be pulled.
 fn line(ui: &mut Ui, r: Rect, v: f32, label: &str, slide: Option<Slide>) {
     let v = v.clamp(0.0, 1.0);
@@ -95,15 +104,11 @@ pub fn draw(ui: &mut Ui) {
         let s = ui.spot(rect(0.0, 0.0, all.w, words), &tr("Open {}").replace("{}", &name), q, Act::Player);
         s.glow = None;
     }
-    let round = |ui: &mut Ui, x: f32, glyph, label: &str, act| {
-        let r = rect(x, 12.0, 32.0, 32.0);
-        ui.p.circle(r.cx(), r.cy(), 16.0, Color::BLACK.alpha(0.45));
-        ui.p.icon(glyph, r, 13.0, Color::WHITE);
-        ui.spot(r, label, 16.0, act);
-    };
-    round(ui, 12.0, g::BACK, tr("Back"), Act::Open(What::Home));
     if t.sources > 1 {
-        round(ui, all.w - 44.0, g::CAST, tr("Another player"), Act::Media(Cmd::Other));
+        let r = rect(all.w - 44.0, 12.0, 32.0, 32.0);
+        ui.p.circle(r.cx(), r.cy(), 16.0, Color::BLACK.alpha(0.45));
+        ui.p.icon(g::CAST, r, 13.0, Color::WHITE);
+        ui.spot(r, tr("Another player"), 16.0, Act::Media(Cmd::Other));
     }
 
     let mut a = rect(PAD, words, all.w - PAD * 2.0, all.h - words);
@@ -165,7 +170,7 @@ pub fn draw(ui: &mut Ui) {
     }
     // Words come from the internet, so switching them on happens where that is explained.
     let lyrics = st.cfg.home.lyrics;
-    more.push((g::LYRICS, tr("Lyrics"), Some(lyrics), if lyrics { Act::Set(std::rc::Rc::new(|c| c.home.lyrics = false)) } else { Act::Open(What::Settings(Page::Home)) }));
+    more.push((g::NOTE, tr("Lyrics"), Some(lyrics), if lyrics { Act::Set(std::rc::Rc::new(|c| c.home.lyrics = false)) } else { Act::Lyrics }));
     more.push((g::HEADPHONES, tr("Sound output"), None, Act::Open(What::Quick(Quick::Sound))));
     if let Some(r) = t.repeat {
         let (glyph, label, next) = match r {
@@ -178,7 +183,12 @@ pub fn draw(ui: &mut Ui) {
     for ((glyph, label, on, act), r) in more.iter().zip(a.cut_top(34.0).columns(more.len(), 0.0)) {
         let r = r.center(34.0, 34.0);
         let lit = *on == Some(true);
-        ui.p.icon(*glyph, r, 16.0, if lit { c.accent } else { Color::WHITE.alpha(0.72) });
+        let col = if lit { c.accent } else { Color::WHITE.alpha(0.72) };
+        if *glyph == g::NOTE {
+            words_icon(ui, r, col);
+        } else {
+            ui.p.icon(*glyph, r, 16.0, col);
+        }
         if lit {
             ui.p.circle(r.cx(), r.bottom() - 2.0, 1.8, c.accent);
         }

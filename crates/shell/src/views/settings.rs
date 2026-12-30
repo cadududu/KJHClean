@@ -292,6 +292,9 @@ impl List<'_, '_, '_> {
             self.rule(r);
         }
         let r = r.inset(0.0, 2.0);
+        if self.find.is_none() && self.ui.st.sought == Some(title) {
+            self.ui.out.ring = Some((r, 12.0));
+        }
         let q = r.inset(EDGE, 0.0);
         let w = q.w - ctl - 14.0;
         if sub.is_empty() {

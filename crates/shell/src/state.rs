@@ -304,6 +304,10 @@ pub enum Act {
     /// The next language of the keyboard.
     Typing,
     CopyCode,
+    /// To the switch for the words of songs.
+    Lyrics,
+    /// Copy what is connected, for whoever misses a battery.
+    CopyConnected,
     Day(Date),
     Month,
     /// Open or close the list of all apps in Start.
@@ -630,6 +634,8 @@ pub struct State {
     pub controls: bool,
     /// Nothing is saved and nothing about Windows changes.
     pub trial: bool,
+    /// The row of the settings somebody was sent to, by its title.
+    pub sought: Option<&'static str>,
     pub tray: Vec<os::tray::Icon>,
     /// The program behind each of them, as far as Windows tells.
     pub tray_exes: Vec<String>,
@@ -761,6 +767,7 @@ impl State {
             volume_app: None,
             controls: false,
             trial: false,
+            sought: None,
             tray: vec![],
             tray_exes: vec![],
             tray_open: false,

@@ -906,3 +906,5 @@ Bottom right = En bas à droite
 More actions = Plus d’actions
 Hide from the list = Masquer de la liste
 Hidden from the list = Masqués de la liste
+Is a device missing? Copy details = Un appareil manque ? Copier les détails
+Paste it in a message to whoever helps you = Collez-les dans un message à qui vous aide
