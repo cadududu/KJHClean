@@ -1,5 +1,14 @@
 # Mudanças
 
+## KJH Clean 0.5.69
+
+### Corrigido
+
+- **O desenho do som não vira mais um traço reto.** Alguns fones e placas de som não deixam nenhum programa ver o volume do que está tocando. Nesses casos, o desenho agora faz
+  um movimento próprio enquanto a música toca.
+- **Com as animações do Windows desligadas, ou no modo leve,** o desenho continua parado, mas mostra a forma escolhida: barras, barras finas, onda ou pontos.
+- Nenhum som é gravado nem enviado.
+
 ## KJH Clean 0.5.68
 
 ### Melhorado

@@ -179,8 +179,8 @@ struct Swing {
 const CURVES: [Swing; 2] = [Swing { turns: 2.6, from: 1.9, alpha: 0.45, of: [(1, 0.5), (3, 0.4)] }, Swing { turns: 2.0, from: 0.0, alpha: 1.0, of: [(0, 0.6), (2, 0.4)] }];
 /// The bands are rarely all loud at once, so without this the lines stay almost flat in most songs.
 const HIGH: f32 = 1.6;
-/// The music `still` shows.
-const STILL: [f32; 5] = [0.95, 0.8, 0.7, 0.6, 0.3];
+/// The music `still` shows, and the bar where nothing is to move.
+pub const STILL: [f32; 5] = [0.95, 0.8, 0.7, 0.6, 0.3];
 
 /// Points of a line, from -1 to 1, that comes to rest at both ends.
 fn swing(turns: f32, from: f32) -> impl Iterator<Item = (f32, f32)> {

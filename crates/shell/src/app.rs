@@ -666,9 +666,14 @@ impl App {
                 audio::listen(self.link.post(Msg::Levels));
             } else {
                 audio::stop_listening();
-                for s in &self.screens {
-                    s.levels(&[0.0; 5], Duration::from_millis(250));
-                }
+            }
+        }
+        // Without movement it still looks like what was chosen, and not like a flat line.
+        let rest = if playing && self.motion.reduced { smooth_compose::parts::STILL } else { [0.0; 5] };
+        if !dance && self.st.levels != rest {
+            self.st.levels = rest;
+            for s in &self.screens {
+                s.levels(&rest, Duration::from_millis(250));
             }
         }
     }
@@ -1129,6 +1134,8 @@ impl App {
                     self.close(false);
                 }
             }
+            // One may still be on its way when nobody listens any more.
+            Msg::Levels(_) if !self.listening => {}
             Msg::Levels(v) => {
                 st.levels = v;
                 for s in self.screens.iter().filter(|s| s.has_wave()) {

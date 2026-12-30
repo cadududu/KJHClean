@@ -290,7 +290,7 @@ pub fn listen(post: Post<[f32; BANDS]>) {
     crate::util::thread("levels", move || {
         while LISTENING.load(Relaxed) == me {
             // The output may change or vanish; start over with whatever is there.
-            let _ = capture(me, &post);
+            let _ = follow(me, &post);
             std::thread::sleep(Duration::from_millis(500));
         }
     });
@@ -302,6 +302,9 @@ pub fn stop_listening() {
 const N: usize = 1024;
 /// When no band is louder than this, the mix may not be what is heard.
 const FAINT: f32 = 0.2;
+/// A program is as good as silent below this, and after so long it is Windows that does not tell.
+const NOTHING: f32 = 0.0005;
+const UNHEARD: Duration = Duration::from_millis(1500);
 
 /// What tells how loud each program is, on every output. Not of ourselves, and not of who only talks.
 fn players(e: &IMMDeviceEnumerator) -> Result<Vec<IAudioMeterInformation>> {
@@ -327,71 +330,108 @@ fn from_peak(peak: f32, t: f32) -> [f32; BANDS] {
     std::array::from_fn(|b| loud * OWN[b].1 * (0.7 + 0.3 * (t * OWN[b].0 + b as f32 * 1.7).sin()))
 }
 
-fn capture(me: u32, post: &Post<[f32; BANDS]>) -> Result<()> {
-    unsafe {
-        let e = enumerator()?;
-        let d = e.GetDefaultAudioEndpoint(eRender, eMultimedia)?;
-        let id = take(d.GetId()?);
-        let c: IAudioClient = d.Activate(CLSCTX_ALL, None)?;
-        let f = c.GetMixFormat()?;
-        let (channels, rate, bits) = ((*f).nChannels as usize, (*f).nSamplesPerSec as f32, (*f).wBitsPerSample);
-        let r = c.Initialize(AUDCLNT_SHAREMODE_SHARED, AUDCLNT_STREAMFLAGS_LOOPBACK, 2_000_000, 0, f, None);
-        CoTaskMemFree(Some(f as _));
-        r?;
-        // The shared mix is always 32-bit float.
-        if bits != 32 || channels == 0 {
-            return Ok(());
+/// The mix of Windows on the output in use.
+struct Tap {
+    id: String,
+    client: IAudioClient,
+    packets: IAudioCaptureClient,
+    channels: usize,
+    rate: f32,
+    ring: Vec<f32>,
+    at: usize,
+}
+impl Tap {
+    fn new(e: &IMMDeviceEnumerator) -> Result<Tap> {
+        unsafe {
+            let d = e.GetDefaultAudioEndpoint(eRender, eMultimedia)?;
+            let id = take(d.GetId()?);
+            let client: IAudioClient = d.Activate(CLSCTX_ALL, None)?;
+            let f = client.GetMixFormat()?;
+            let (channels, rate, bits) = ((*f).nChannels as usize, (*f).nSamplesPerSec as f32, (*f).wBitsPerSample);
+            let r = client.Initialize(AUDCLNT_SHAREMODE_SHARED, AUDCLNT_STREAMFLAGS_LOOPBACK, 2_000_000, 0, f, None);
+            CoTaskMemFree(Some(f as _));
+            r?;
+            // The shared mix is always 32-bit float.
+            if bits != 32 || channels == 0 {
+                return Err(AUDCLNT_E_UNSUPPORTED_FORMAT.into());
+            }
+            let packets = client.GetService()?;
+            client.Start()?;
+            Ok(Tap { id, client, packets, channels, rate, ring: vec![0.0; N], at: 0 })
         }
-        let cap: IAudioCaptureClient = c.GetService()?;
-        c.Start()?;
-        let mut ring = vec![0f32; N];
-        let mut at = 0;
-        let mut out = [0f32; BANDS];
-        let mut quiet = 0;
-        let mut meters: Vec<IAudioMeterInformation> = vec![];
-        let begun = Instant::now();
-        let mut looked = None::<Instant>;
-        while LISTENING.load(Relaxed) == me {
-            std::thread::sleep(Duration::from_millis(33));
-            let mut any = false;
-            while cap.GetNextPacketSize()? > 0 {
+    }
+    fn hear(&mut self) -> Result<[f32; BANDS]> {
+        let mut any = false;
+        unsafe {
+            while self.packets.GetNextPacketSize()? > 0 {
                 let (mut p, mut n, mut flags) = (std::ptr::null_mut(), 0u32, 0u32);
-                cap.GetBuffer(&mut p, &mut n, &mut flags, None, None)?;
+                self.packets.GetBuffer(&mut p, &mut n, &mut flags, None, None)?;
                 let silent = flags & AUDCLNT_BUFFERFLAGS_SILENT.0 as u32 != 0 || p.is_null();
                 for i in 0..n as usize {
-                    let s = if silent { 0.0 } else { (0..channels).map(|k| *(p as *const f32).add(i * channels + k)).sum::<f32>() / channels as f32 };
-                    ring[at] = s;
-                    at = (at + 1) % N;
+                    let s = if silent { 0.0 } else { (0..self.channels).map(|k| *(p as *const f32).add(i * self.channels + k)).sum::<f32>() / self.channels as f32 };
+                    self.ring[self.at] = s;
+                    self.at = (self.at + 1) % N;
                 }
                 any |= n > 0 && !silent;
-                cap.ReleaseBuffer(n)?;
-            }
-            let mut now = if any { bands(&ring, at, rate) } else { [0.0; BANDS] };
-            // On some devices the sound goes past the mix of Windows, and next to nothing of it is heard here.
-            if now.iter().all(|v| *v < FAINT) {
-                if looked.is_none_or(|t| t.elapsed() > Duration::from_secs(2)) {
-                    looked = Some(Instant::now());
-                    if e.GetDefaultAudioEndpoint(eRender, eMultimedia).and_then(|d| d.GetId()).map(take).is_ok_and(|now| now != id) {
-                        // Another output is in use by now.
-                        return c.Stop();
-                    }
-                    meters = players(&e).unwrap_or_default();
-                }
-                let peak = meters.iter().filter_map(|m| m.GetPeakValue().ok()).fold(0.0, f32::max);
-                let guess = from_peak(peak, begun.elapsed().as_secs_f32());
-                now = std::array::from_fn(|b| now[b].max(guess[b]));
-            }
-            for (o, n) in out.iter_mut().zip(now) {
-                // Up at once, down gently.
-                *o = if n > *o { *o + (n - *o) * 0.65 } else { *o * 0.80 + n * 0.20 };
-            }
-            quiet = if out.iter().all(|v| *v < 0.01) { quiet + 1 } else { 0 };
-            if quiet < 4 {
-                post(out);
+                self.packets.ReleaseBuffer(n)?;
             }
         }
-        c.Stop()
+        Ok(if any { bands(&self.ring, self.at, self.rate) } else { [0.0; BANDS] })
     }
+}
+impl Drop for Tap {
+    fn drop(&mut self) {
+        let _ = unsafe { self.client.Stop() };
+    }
+}
+
+/// Only runs while something plays, so there is always something to show: the mix itself, or else how loud the
+/// programs say they are, or, when Windows tells nothing at all, a movement of our own.
+fn follow(me: u32, post: &Post<[f32; BANDS]>) -> Result<()> {
+    let e = enumerator()?;
+    // Some drivers do not let anybody listen.
+    let mut tap = Tap::new(&e).ok();
+    let mut out = [0f32; BANDS];
+    let mut quiet = 0;
+    let mut meters: Vec<IAudioMeterInformation> = vec![];
+    let begun = Instant::now();
+    let (mut looked, mut heard) = (None::<Instant>, begun);
+    while LISTENING.load(Relaxed) == me {
+        std::thread::sleep(Duration::from_millis(33));
+        let mut now = tap.as_mut().map_or(Ok([0.0; BANDS]), Tap::hear).unwrap_or_else(|_| {
+            tap = None;
+            [0.0; BANDS]
+        });
+        // On some devices the sound goes past the mix, and next to nothing of it is heard here.
+        if now.iter().all(|v| *v < FAINT) {
+            if looked.is_none_or(|t| t.elapsed() > Duration::from_secs(2)) {
+                looked = Some(Instant::now());
+                let id = unsafe { e.GetDefaultAudioEndpoint(eRender, eMultimedia).and_then(|d| d.GetId()) }.map(take).unwrap_or_default();
+                if tap.as_ref().is_none_or(|t| t.id != id) {
+                    tap = Tap::new(&e).ok();
+                }
+                meters = players(&e).unwrap_or_default();
+            }
+            let peak = meters.iter().filter_map(|m| unsafe { m.GetPeakValue() }.ok()).fold(0.0, f32::max);
+            if peak > NOTHING || now.iter().any(|v| *v > 0.0) {
+                heard = Instant::now();
+            }
+            let peak = if heard.elapsed() > UNHEARD { 0.25 } else { peak };
+            let guess = from_peak(peak, begun.elapsed().as_secs_f32());
+            now = std::array::from_fn(|b| now[b].max(guess[b]));
+        } else {
+            heard = Instant::now();
+        }
+        for (o, n) in out.iter_mut().zip(now) {
+            // Up at once, down gently.
+            *o = if n > *o { *o + (n - *o) * 0.65 } else { *o * 0.80 + n * 0.20 };
+        }
+        quiet = if out.iter().all(|v| *v < 0.01) { quiet + 1 } else { 0 };
+        if quiet < 4 {
+            post(out);
+        }
+    }
+    Ok(())
 }
 
 /// Loudness of five bands, 0–1, from the last `N` samples.

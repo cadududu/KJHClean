@@ -212,28 +212,36 @@ Conferir 'a página da pílula tem os desenhos do som' { Achar '^(Dots|Pontos)$'
 $g = (Achar '^(General|Geral)$').R
 [Mouse]::Ir([int]($g.Right + 200), [int]($g.Y + 200)); 1..6 | ForEach-Object { [Mouse]::Rodar(-1) }; Start-Sleep 1
 function Desenho { [regex]::Match((Get-Content "$env:KJH_HOME\config.toml" -Raw), '(?m)^dance = "(\w+)"').Groups[1].Value }
-# Uma música de mentira, só com o nome, para a pílula mostrar o desenho. Sem som, cada um tem as suas próprias partes:
-# cinco barras, nove finas, uma linha ou sete pontos.
+# Uma música de mentira, só com o nome, para a pílula mostrar o desenho. Aqui não há som nenhum para medir, como em alguns
+# fones, e mesmo assim ele não pode virar um traço reto. Cada um tem as suas partes: cinco barras, nove finas, uma linha ou sete colunas de pontos.
 $musica = Start-Process powershell -PassThru -NoNewWindow -ArgumentList '-NoProfile', '-Command', "`"[void][Windows.Media.Playback.MediaPlayer, Windows.Media, ContentType = WindowsRuntime]; `$m = New-Object Windows.Media.Playback.MediaPlayer; `$m.CommandManager.IsEnabled = `$false; `$s = `$m.SystemMediaTransportControls; `$s.IsEnabled = `$true; `$s.IsPlayEnabled = `$true; `$s.IsPauseEnabled = `$true; `$u = `$s.DisplayUpdater; `$u.Type = 'Music'; `$u.MusicProperties.Title = 'Musica de Teste'; `$u.MusicProperties.Artist = 'Ninguem'; `$u.Update(); `$s.PlaybackStatus = 'Playing'; Start-Sleep 600; `$m.Dispose()`""
 Conferir 'a pílula mostra a música' { Achar '^Musica de Teste' } { (Partes).Nome -join '; ' }
 Add-Type -AssemblyName System.Drawing
 function PartesDoSom {
-    $r = (Achar '^Musica de Teste').R; $l = 54
-    $b = New-Object Drawing.Bitmap $l, 1
+    $r = (Achar '^Musica de Teste').R; $l = 54; $a = 20
+    $b = New-Object Drawing.Bitmap $l, $a
     $g = [Drawing.Graphics]::FromImage($b)
-    $g.CopyFromScreen([int]$r.Right - 62, [int]($r.Y + $r.Height / 2), 0, 0, $b.Size); $g.Dispose()
-    $claro = 0..($l - 1) | ForEach-Object { $c = $b.GetPixel($_, 0); [int]$c.R + $c.G + $c.B }; $b.Dispose()
-    $script:linha = $claro -join ','
-    $meio = (($claro | Measure-Object -Minimum).Minimum + ($claro | Measure-Object -Maximum).Maximum) / 2
-    $fundo = $claro[0] -gt $meio; $n = 0; $dentro = $false
-    foreach ($v in $claro) { $e = ($v -gt $meio) -ne $fundo; if ($e -and -not $dentro) { $n++ }; $dentro = $e }
+    $g.CopyFromScreen([int]$r.Right - 62, [int]($r.Y + $r.Height / 2) - 10, 0, 0, $b.Size); $g.Dispose()
+    $fundo = $b.GetPixel(0, 10); $fundo = [int]$fundo.R + $fundo.G + $fundo.B
+    $longe = New-Object 'int[,]' $l, $a; $mais = 0
+    foreach ($x in 0..($l - 1)) { foreach ($y in 0..($a - 1)) { $c = $b.GetPixel($x, $y); $d = [math]::Abs([int]$c.R + $c.G + $c.B - $fundo); $longe[$x, $y] = $d; if ($d -gt $mais) { $mais = $d } } }
+    $b.Dispose()
+    $n = 0; $dentro = $false; $linhas = @{}; $script:linha = ''
+    foreach ($x in 0..($l - 1)) {
+        $e = $false
+        foreach ($y in 0..($a - 1)) { if ($longe[$x, $y] * 2 -gt $mais) { $e = $true; $linhas[$y] = 1 } }
+        $script:linha += if ($e) { '#' } else { '.' }
+        if ($e -and -not $dentro) { $n++ }; $dentro = $e
+    }
+    $script:altura = $linhas.Count
     $n
 }
 $partes = @{ thin = 9; curve = 1; dots = 7; bars = 5 }
 foreach ($d in @('^(Thin bars|Barras finas)$', 'thin'), @('^(Wave|Onda)$', 'curve'), @('^(Dots|Pontos)$', 'dots'), @('^(Bars|Barras)$', 'bars')) {
     Clicar $d[0]
     Conferir "o clique escolhe o desenho $($d[1])" { (Desenho) -eq $d[1] } { "guardado: $(Desenho), em $((Achar $d[0]).R), $((Partes | ForEach-Object { "$($_.Nome) $($_.R)" }) -join '; ')" }
-    Conferir "a pílula troca para o desenho $($d[1])" { (PartesDoSom) -eq $partes[$d[1]] } { "$(PartesDoSom) partes: $linha" }
+    Conferir "a pílula troca para o desenho $($d[1])" { (PartesDoSom) -eq $partes[$d[1]] } { "$(PartesDoSom) partes: $linha, altura $altura" }
+    Conferir "o desenho $($d[1]) não fica reto" { (PartesDoSom) -and $altura -gt 6 } { "$(PartesDoSom) partes: $linha, altura $altura" }
 }
 $musica | Stop-Process -Force
 Clicar '^(General|Geral)$'

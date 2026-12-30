@@ -436,6 +436,7 @@ impl Page {
                             self.drop_part(&w.3.visual);
                         }
                         let w = Wave::new(cx.gfx, r, c, look)?;
+                        w.set(&cx.st.levels, Duration::from_millis(60))?;
                         kids.InsertAtTop(&w.visual)?;
                         self.wave = Some((r, c, look, w));
                     }
