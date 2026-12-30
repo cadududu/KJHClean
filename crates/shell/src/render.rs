@@ -228,6 +228,18 @@ fn pick(st: &mut State, name: &str) -> Option<Vec<What>> {
     let island = |s: &str| Island::ALL.iter().copied().find(|i| format!("{i:?}").to_lowercase() == s);
     Some(vec![match name {
         "bar" => return Some(vec![]),
+        // The lines of a song: the usual two, one too long for its place, and the last one.
+        "bar-lyrics" | "bar-words" | "bar-words-long" | "bar-words-last" | "settings-words" => {
+            (st.code, st.timer) = (None, None);
+            (st.cfg.home.lyrics, st.cfg.home.words) = (true, name != "bar-lyrics");
+            let now = if name == "bar-words-long" { "Um verso comprido, que não cabe em uma linha só e por isso ocupa o lugar das duas" } else { "O verso que está sendo cantado" };
+            let mut lines = vec![(80.0, now.to_string())];
+            if name != "bar-words-last" {
+                lines.push((120.0, "E aqui embaixo vem o próximo".into()));
+            }
+            st.lyrics = Some(smooth_core::lyrics::Lyrics { lines });
+            return Some(if name == "settings-words" { vec![What::Settings(Page::Home)] } else { vec![] });
+        }
         // The picture at the top of the README: several panels over the bar.
         "cover" => {
             st.code = None;

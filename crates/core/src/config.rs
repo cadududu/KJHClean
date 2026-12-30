@@ -494,6 +494,8 @@ pub struct Home {
     /// Fetch synced lyrics from LRCLIB for the playing song. Off by default:
     /// it is the one media feature that sends a song title off the PC.
     pub lyrics: bool,
+    /// The pill has two lines of them, and not the name of the song.
+    pub words: bool,
     pub focus_minutes: i64,
 }
 
@@ -715,6 +717,7 @@ impl Default for Home {
             notifications: true,
             calendar: true,
             lyrics: false,
+            words: false,
             focus_minutes: 25,
         }
     }

@@ -889,5 +889,7 @@ The copy was saved = A cópia foi salva
 The file could not be written = Não foi possível gravar o arquivo
 This is not a safe of KJH Clean = Este não é um cofre do KJH Clean
 Usage = Uso
+Only the lyrics in the pill = Mostrar só a letra na pílula
+The line being sung and the next one, instead of the name of the song = O verso que está sendo cantado e o próximo, no lugar do nome da música
 Show what is playing = Mostrar o que está tocando
 Music leaves out videos = Música não inclui vídeos

@@ -889,5 +889,7 @@ The copy was saved = コピーを保存しました
 The file could not be written = ファイルに書き込めませんでした
 This is not a safe of KJH Clean = KJH Clean の金庫ではありません
 Usage = 使用率
+Only the lyrics in the pill = ピルに歌詞だけを表示
+The line being sung and the next one, instead of the name of the song = 曲名の代わりに、今の歌詞と次の行を表示します
 Show what is playing = 再生中のものを表示
 Music leaves out videos = 「音楽」に動画は含まれません

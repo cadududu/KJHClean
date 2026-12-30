@@ -889,5 +889,7 @@ The copy was saved = Копия сохранена
 The file could not be written = Не удалось записать файл
 This is not a safe of KJH Clean = Это не сейф KJH Clean
 Usage = Загрузка
+Only the lyrics in the pill = Только текст песни в капсуле
+The line being sung and the next one, instead of the name of the song = Текущая строка и следующая вместо названия песни
 Show what is playing = Показывать, что играет
 Music leaves out videos = «Музыка» — без видео

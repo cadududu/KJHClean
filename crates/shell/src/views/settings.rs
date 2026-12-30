@@ -1181,6 +1181,9 @@ fn rows(l: &mut List, p: Page, part: Facet) {
                 l.toggle(tr("Moving cover"), tr("The background comes closer and goes back, slowly"), cfg.home.drift, |c| c.home.drift ^= true);
             }
             l.toggle(tr("Lyrics"), tr("Synced words from LRCLIB; sends the song title and artist"), cfg.home.lyrics, |c| c.home.lyrics ^= true);
+            if cfg.home.lyrics {
+                l.toggle(tr("Only the lyrics in the pill"), tr("The line being sung and the next one, instead of the name of the song"), cfg.home.words, |c| c.home.words ^= true);
+            }
             l.more(|l| {
                 l.toggle(tr("Colour from the album cover"), "", cfg.look.album_colour, |c| c.look.album_colour ^= true);
                 l.pick(tr("Music buttons"), tr("Rest the pointer on the song"), picks!(cfg.bar.music_keys, bar.music_keys; tr("Off") => 0, "1 s" => 1, "2 s" => 2, "3 s" => 3));

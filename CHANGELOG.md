@@ -14,6 +14,15 @@
 - **Mostrar o que está tocando**, em *Configurações → Pílula e painel → Música*: *Música*, como vem agora, só o *Spotify*, ou *Tudo*, como era antes.
 - Nada é gravado nem enviado.
 
+## KJH Clean 0.5.67
+
+### Novo
+
+- **Mais letra na pílula.** Com *Mostrar só a letra na pílula*, o verso que está sendo cantado fica em cima, na cor da capa, e o próximo aparece embaixo, no lugar do nome da
+  música. Um verso comprido usa as duas linhas, e a pílula fica um pouco mais larga. Vem desligado. Para ligar: *Configurações → Pílula e painel → Letras de música*, e
+  depois a opção logo abaixo.
+- Quando a música não tem letra, voltam o nome e o artista. O painel da música continua mostrando os dois. Nada a mais é enviado: a letra é a mesma que já era baixada.
+
 ## KJH Clean 0.5.66
 
 ### Corrigido
