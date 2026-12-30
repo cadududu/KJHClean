@@ -128,6 +128,15 @@ Partes | ForEach-Object { Write-Host "- $($_.Nome)" }
 ClicarEm '^Letras de m'; Start-Sleep 1; Foto 'letras-ligada'
 Start-Process $Programa '--quit' -Wait
 
+[void][A]::SystemParametersInfo(0x1043, 0, [IntPtr]1, 3)
+[IO.File]::WriteAllText("$env:KJH_HOME\config.toml", "[general]`nwelcomed = true`nlanguage = `"portuguese`"`n[bar]`norder = [`"pill`", `"status`"]`n[home]`nlyrics = true`n")
+Start-Process $Programa; Start-Sleep 7
+ClicarEm '^Musica de Teste'; Start-Sleep 1; Foto 'com-capa'
+ClicarEm '^Letras de m'; foreach ($k in 1..6) { Foto "com-letra-$k"; Start-Sleep -Milliseconds 700 }
+ClicarEm '^Letras de m'; Start-Sleep 1; Foto 'com-capa-de-novo'
+Write-Host "letras: $((Get-Content "$env:KJH_HOME\config.toml" -Raw) -match 'lyrics = true')"
+Start-Process $Programa '--quit' -Wait
+
 foreach ($c in @(@('anima', 1, 'true'), @('calmo', 0, 'true'), @('nome', 1, 'false'))) {
     [void][A]::SystemParametersInfo(0x1043, 0, [IntPtr]$c[1], 3)
     [IO.File]::WriteAllText("$env:KJH_HOME\config.toml", "[general]`nwelcomed = true`nlanguage = `"portuguese`"`n[bar]`norder = [`"pill`", `"status`"]`n[home]`nlyrics = true`nwords = $($c[2])`n")

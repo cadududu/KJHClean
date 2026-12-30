@@ -188,6 +188,8 @@ pub fn key(st: &State, w: &What) -> Key {
         What::Note => (st.toast.as_ref().map_or(String::new(), |t| format!("n{}{}", t.note.id, t.note.title)), String::new()),
         What::Home => ("home".into(), format!("{:?}", st.tab)),
         What::Quick(Quick::Main) => ("quick".into(), format!("{:?}", st.tab)),
+        // The words of another song begin at their top.
+        What::Music => ("music".into(), if music::singing(st) { format!("words{}", st.lyrics_for) } else { String::new() }),
         What::Clips => ("clips".into(), format!("{:?}", st.sort)),
         // The results are chrome, not a list, and the panel changes size: a page change.
         What::Start => (format!("start{}", st.draft(Field::Search).is_empty()), st.start_folder.clone().unwrap_or_default()),
@@ -295,6 +297,7 @@ pub fn body(ui: &mut Ui, w: &What) {
         What::Home => home::body(ui),
         What::Start => start::body(ui),
         What::Clips => clips::body(ui),
+        What::Music => music::body(ui),
         What::Quick(q) => quick::body(ui, *q),
         What::Settings(p) => settings::body(ui, *p),
         What::Widget(_) | What::Weather | What::Windows(_) => widgets::body(ui, w),

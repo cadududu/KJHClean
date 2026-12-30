@@ -285,6 +285,13 @@ fn pick(st: &mut State, name: &str) -> Option<Vec<What>> {
             return Some(if name == "settings-call" { vec![What::Settings(Page::Islands)] } else { vec![] });
         }
         "home" => What::Home,
+        "music-words" | "music-wordless" => {
+            (st.cfg.home.lyrics, st.singing) = (true, true);
+            let verses = ["Hoje a rua acordou cantando baixinho", "E eu fui atrás do som", "Tem um verso comprido demais para caber aqui, e ele ocupa duas linhas", "Depois volta tudo ao normal"];
+            let lines = verses.iter().cycle().take(12).enumerate().map(|(i, v)| (20.0 + i as f64 * 25.0, v.to_string())).collect();
+            st.lyrics = (name == "music-words").then_some(smooth_core::lyrics::Lyrics { lines });
+            What::Music
+        }
         "music" | "music-full" | "music-drift" => {
             (st.cfg.home.backdrop, st.cfg.home.drift) = (name != "music", name == "music-drift");
             // The player is quieter than the PC.

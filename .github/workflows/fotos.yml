@@ -29,7 +29,7 @@ jobs:
       - run: |
           New-Item fotos -ItemType Directory -Force | Out-Null
           $e = 'target\fast\kjh-clean.exe'
-          foreach ($n in 'bar-words', 'bar-words-long', 'bar-lyrics', 'music', 'settings-sought') { & $e --render $n "fotos\$n.png" lang=pt-BR scale=2 | Out-Default }
+          foreach ($n in 'bar-words', 'bar-words-long', 'bar-lyrics', 'music', 'settings-sought', 'music-words', 'music-wordless', 'music-plain') { & $e --render $n "fotos\$n.png" lang=pt-BR scale=2 | Out-Default }
           exit 0
       - run: ./.github/provisorio.ps1 target\fast\kjh-clean.exe
       - if: always()

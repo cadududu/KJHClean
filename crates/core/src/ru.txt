@@ -908,3 +908,4 @@ Hide from the list = Скрыть из списка
 Hidden from the list = Скрытые из списка
 Is a device missing? Copy details = Нет устройства? Скопировать сведения
 Paste it in a message to whoever helps you = Вставьте их в сообщение тому, кто вам помогает
+No synced words for this song = Для этой песни нет синхронизированного текста
