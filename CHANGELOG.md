@@ -1,5 +1,26 @@
 # Mudanças
 
+## KJH Clean 0.5.64
+
+### Novo
+
+- **Temperaturas no PC em anéis.** Clique na ilha para ver, em um painel só, o uso e a temperatura de cada peça e todos os discos. No alto dele, escolha o que
+  os anéis da barra mostram: *Uso*, como até agora, ou *Temperatura*. O que não tem temperatura continua em porcentagem.
+- **Bateria dos fones MCHOSE** com receptor 2.4 GHz: V9, V9 PRO, V9 Turbo, S9, G9 e X9. Ainda não testamos com um fone de verdade; se o seu não aparecer, conte
+  o modelo.
+- **Temperatura do processador com o Core Temp.** Ler essa temperatura exige um driver, e o KJH Clean não instala nenhum. Se você já usa o Core Temp, ela aparece
+  enquanto ele estiver aberto.
+
+### Melhorado
+
+- **A ilha de temperatura mostra o processador e a placa de vídeo**, e não mais o disco. O resto aparece ao clicar.
+
+### Corrigido
+
+- **Mais discos mostram a temperatura.** Alguns SSDs não respondiam ao Windows do jeito comum, e agora são lidos de outra forma. Cada um aparece com a sua letra.
+  Nos SSDs SATA isso ainda não foi testado. Discos que giram ficam de fora, porque perguntar poderia acordá-los.
+- Tudo é lido no seu PC, sem administrador. Nada é gravado nem enviado.
+
 ## KJH Clean 0.5.63
 
 ### Novo

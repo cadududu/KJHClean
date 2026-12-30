@@ -12,7 +12,7 @@ use crate::win::{self, Call, Ev};
 use smooth_compose::{Bitmap, Gfx};
 use smooth_core::agents::{Agent, Phase};
 use smooth_core::color::{Color, Palette};
-use smooth_core::config::{Agents, Config, Edge, Glass, Hide, Island, MotionSpeed, MotionStyle, Seat, Theme, Updates};
+use smooth_core::config::{Agents, Config, Edge, Gauges, Glass, Hide, Island, MotionSpeed, MotionStyle, Seat, Theme, Updates};
 use smooth_core::dress::Dress;
 use smooth_core::edit::TextBox;
 use smooth_core::i18n::{self, tr};
@@ -609,8 +609,10 @@ impl App {
         if widget != Some(Island::Mail) {
             self.stop_reading();
         }
-        for (i, t) in [(Island::Temperature, Tick::Heat), (Island::Devices, Tick::Gadgets)] {
-            if widget != Some(i) && !(bar && self.st.cfg.bar.has(i)) {
+        // The rings only need to know how warm it is when they say so, or when they are looked at.
+        let warm = widget == Some(Island::Rings) || bar && self.st.cfg.bar.has(Island::Rings) && self.st.cfg.bar.rings == Gauges::Heat;
+        for (i, t, also) in [(Island::Temperature, Tick::Heat, warm), (Island::Devices, Tick::Gadgets, false)] {
+            if !also && widget != Some(i) && !(bar && self.st.cfg.bar.has(i)) {
                 self.cancel(t);
             } else if !self.waiting(t) {
                 self.after(t, 0);
@@ -712,7 +714,7 @@ impl App {
             // Both go on by themselves until `demand` says that nobody looks any more.
             Tick::Heat => {
                 jobs::heat(&self.link);
-                let looked_at = self.panel() == Some(&What::Widget(Island::Temperature));
+                let looked_at = matches!(self.panel(), Some(What::Widget(Island::Temperature | Island::Rings)));
                 self.after(
                     t,
                     if looked_at {
