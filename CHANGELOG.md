@@ -1,5 +1,14 @@
 # Mudanças
 
+## KJH Clean 0.5.71
+
+### Novo
+
+- **Escolha onde as notificações aparecem.** Perto do relógio, como sempre, ou em um de seis lugares da tela: em cima ou embaixo, à esquerda, no centro ou à direita. Elas não
+  cobrem a barra e desviam de um painel aberto. Para mudar: *Configurações → Notificações → Onde aparecem as notificações*.
+- **Brilho suave.** Uma luz na cor do tema pulsa duas vezes atrás da notificação quando ela chega. Vem desligado, na mesma página, e não aparece com as animações do Windows
+  desligadas nem no modo leve.
+
 ## KJH Clean 0.5.70
 
 ### Corrigido

@@ -86,7 +86,7 @@ Tudo nesta lista foi feito aqui e não existia na versão do Smooth de onde part
   ferramentas do sistema no meio.
 - **Iniciar em blocos**, se você ligar: fixados, calendário, música, tarefas, arquivos recentes, volume, notificações e pastas do Windows lado a lado. Escolha um modelo pronto ou arrume do seu jeito: arraste, mude o tamanho, tire e adicione blocos.
 - **Entende português na pesquisa**: `15% de 80`, `10 km em milhas`, `dentista amanhã às 15h`.
-- **Notificações perto do relógio**: um cartão com os botões do aplicativo, o tempo que falta e quantas há.
+- **Notificações perto do relógio, ou onde você quiser**: um cartão com os botões do aplicativo, o tempo que falta e quantas há.
 - **Modo apresentação**: um clique esconde notificações, itens copiados e prévias enquanto você mostra a tela.
 - **Atalhos configuráveis** e **experimentar sem salvar nada**.
 - **Clima redesenhado**: ícones próprios, cores conforme a temperatura e chance de chuva em cada dia.

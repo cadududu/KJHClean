@@ -295,4 +295,9 @@ impl Touch {
         shine(&self.visual, &[(0.0, 0.0), (0.16, 1.0), (1.0, 0.0)], time)?;
         crate::glass::zoom(&self.visual, Some(0.35), 1.0, time)
     }
+    /// Come up around a point twice, softly, and go out.
+    pub fn beat(&self, x: f32, y: f32, time: Duration) -> Result<()> {
+        self.visual.SetOffset(Vector3 { X: x - self.size.0 / 2.0, Y: y - self.size.1 / 2.0, Z: 0.0 })?;
+        shine(&self.visual, &[(0.0, 0.0), (0.2, 1.0), (0.48, 0.3), (0.7, 0.85), (1.0, 0.0)], time)
+    }
 }

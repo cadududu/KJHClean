@@ -164,6 +164,8 @@ pub struct Overlay {
     tip: Option<Surface>,
     note: Option<Surface>,
     count: Option<Surface>,
+    /// The light behind a notification, and what that one says.
+    beat: Option<(Touch, String)>,
     /// The picture under the pointer, and the outline and the shade of the place the window goes to.
     cargo: Option<Surface>,
     target: Option<[Frame; 2]>,
@@ -236,6 +238,7 @@ impl Overlay {
             tip: None,
             note: None,
             count: None,
+            beat: None,
             cargo: None,
             target: None,
             toward: None,
@@ -507,7 +510,9 @@ impl Overlay {
             }
         }
         let clock = places.iter().find(|p| p.0 == Island::Status).map(|p| p.1).filter(|_| self.side != Side::Gone);
-        let (note, count) = clock.and_then(|c| layout::note(st, &sh, self.ctx, c)).unzip();
+        // An island that has turned into a panel, or that is far from the bar, is in the way like any other panel.
+        let taken: Vec<Rect> = if clock.is_some() && st.toast.is_some() { places.iter().map(|p| p.1).chain([&self.pop, &self.sheet].into_iter().flatten().map(|s| s.rect)).collect() } else { vec![] };
+        let (note, count) = clock.and_then(|c| layout::note(st, &sh, self.ctx, c, &taken)).unzip();
         for (slot, what, want) in [(&mut self.note, What::Note, note), (&mut self.count, What::Count, count.flatten())] {
             match (slot.as_mut(), want) {
                 (Some(s), Some(r)) => s.update(&cx, &what, r, dirty, motion.follow())?,
@@ -525,6 +530,7 @@ impl Overlay {
                 (None, None) => {}
             }
         }
+        self.beat(st, motion, note)?;
         self.haul(st, motion, shown.cargo.as_ref(), dirty)?;
         if self.cargo.is_none() {
             self.pictures(motion);
@@ -533,6 +539,26 @@ impl Overlay {
         Ok(())
     }
 
+    /// Light behind a notification that has just come up at `at`, if that is wanted.
+    fn beat(&mut self, st: &State, motion: Motion, at: Option<Rect>) -> Result<()> {
+        let news = st.toast.as_ref().zip(at).filter(|_| st.cfg.alerts.glow && !motion.popover().is_zero());
+        let news = news.map(|(t, r)| (format!("{} {} {} {}", t.note.id, t.note.at, t.note.title, t.note.body), r));
+        if self.beat.as_ref().map(|b| &b.1) == news.as_ref().map(|n| &n.0) {
+            return Ok(());
+        }
+        if let Some((old, _)) = self.beat.take() {
+            self.panels.Children()?.Remove(&old.visual)?;
+        }
+        if let Some((says, r)) = news {
+            let r = px(r, self.scale);
+            let light = Touch::new(&self.gfx, (r.w * 1.5, r.h * 2.6), st.pal.accent.alpha(0.6))?;
+            // Under all panels.
+            self.panels.Children()?.InsertAtBottom(&light.visual)?;
+            light.beat(r.cx(), r.cy(), Duration::from_millis(2600))?;
+            self.beat = Some((light, says));
+        }
+        Ok(())
+    }
     /// Put the glass that lies under all islands where it belongs, or take it away.
     fn lay(&mut self, st: &State, motion: Motion, at: Vec<Rect>, anchor: (f32, f32), spring: Option<Spring>) -> Result<()> {
         // Each piece goes on as the one it covers most of, so that glass splits and joins where it lies.
