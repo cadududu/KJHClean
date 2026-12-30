@@ -674,6 +674,9 @@ pub fn view(p: &mut Painter, st: &State, ctx: Ctx, w: &What, r: Rect) -> Out {
         if let Some((r, t, s)) = &out.marquee {
             p.text(t, *r, *s);
         }
+        for w in &out.verse {
+            p.text(&w.text, w.r, w.style);
+        }
         if let Some(r) = out.caret {
             p.fill(r, 0.8, st.pal.accent);
         }

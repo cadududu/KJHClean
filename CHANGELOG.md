@@ -1,5 +1,12 @@
 # Mudanças
 
+## KJH Clean 0.5.73
+
+### Melhorado
+
+- **A letra da música troca com suavidade.** O verso que passou sobe e some, e o novo entra palavra por palavra. Vale para a pílula e para os cartões da música. Com as animações do
+  Windows desligadas, ou no modo leve, as palavras aparecem aos poucos sem se mover.
+
 ## KJH Clean 0.5.72
 
 ### Novo

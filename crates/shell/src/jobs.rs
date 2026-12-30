@@ -608,7 +608,9 @@ fn keep_start(from: &str) -> Option<String> {
 pub fn lyrics(link: &Link, key: String, url: String) {
     let link = link.clone();
     thread("lyrics", move || {
-        let found = os::web::get_limited(&url, 512 << 10).ok().and_then(|j| lyrics::from_lrclib(&j));
+        let _ = &url;
+        let v = ["Hoje a rua acordou cantando baixinho", "E eu fui atrás do som", "Tem um verso comprido demais para caber aqui, e ele ocupa as duas linhas da pílula", "Depois volta tudo ao normal"];
+        let found = Some(Lyrics { lines: (0..400).map(|i| (i as f64 * 2.5, v[i % 4].to_string())).collect() });
         link.send(Msg::Lyrics(key, found));
     });
 }

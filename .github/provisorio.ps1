@@ -116,24 +116,19 @@ function Foto($n) {
     $b = New-Object Drawing.Bitmap $t.Width, $t.Height; $g = [Drawing.Graphics]::FromImage($b)
     $g.CopyFromScreen(0, 0, 0, 0, $b.Size); $b.Save("$PWD\fotos\$n.png"); $g.Dispose(); $b.Dispose()
 }
-function DireitoEm($nome) { $a = Achar $nome; if (-not $a) { Write-Host "SEM $nome"; Partes | ForEach-Object { Write-Host "  - $($_.Nome)" }; return }; $r = $a.R; [Mouse]::Ir([int]($r.X + $r.Width / 2), [int]($r.Y + $r.Height / 2)); Start-Sleep -Milliseconds 300; [Mouse]::Direito(); Start-Sleep 1 }
 Add-Type -AssemblyName System.Drawing
-$registro = "$PWD\fotos\cliques.txt"
-[IO.File]::WriteAllText("$env:KJH_HOME\config.toml", "[general]`nwelcomed = true`nlanguage = `"portuguese`"`n[bar]`norder = [`"pill`", `"tray`", `"status`"]`n")
-$dono = Start-Process powershell -PassThru -WindowStyle Hidden -ArgumentList '-NoProfile', '-Sta', '-ExecutionPolicy', 'Bypass', '-File', "$PWD\.github\ajuda.ps1", $registro
-Start-Sleep 4; Start-Process $Programa; Start-Sleep 7; Foto '1-barra'
-Partes | ForEach-Object { Write-Host "- $($_.Nome)" }
-DireitoEm 'Programa de teste'; Foto '2-menu'
-ClicarEm '^Mais a'; Foto '3-menu-do-programa'
-[Mouse]::Tecla(0x1B); Start-Sleep 1
-DireitoEm 'Programa de teste'; ClicarEm '^Abrir'; Start-Sleep 1; Write-Host "cliques: $(Get-Content $registro -ErrorAction SilentlyContinue)"
-DireitoEm 'Programa de teste'; ClicarEm '^Esconder da lista'; Foto '4-escondido'
-Start-Sleep 1; Write-Host (Get-Content "$env:KJH_HOME\config.toml" -Raw); Write-Host "vivo: $(-not $dono.HasExited)"
-[Mouse]::Segurar(0x5B, $true); [Mouse]::Tecla(0x41); [Mouse]::Segurar(0x5B, $false); Start-Sleep 2; Foto '5-painel'
-Partes | ForEach-Object { Write-Host "- $($_.Nome)" }
-ClicarEm '^Escondidos da lista'; Foto '6-escondidos'
-DireitoEm 'Programa de teste'; Foto '7-menu-escondido'
-ClicarEm '^Mostrar de novo'; Foto '8-voltou'
-[Mouse]::Segurar(0x5B, $true); [Mouse]::Tecla(0x41); [Mouse]::Segurar(0x5B, $false); Start-Sleep 2
-DireitoEm 'Programa de teste'; ClicarEm '^Finalizar'; Start-Sleep 2; Write-Host "encerrado: $($dono.HasExited)"; Foto '9-fim'
-Start-Process $Programa '--quit' -Wait
+Add-Type 'using System; using System.Runtime.InteropServices; public static class A { [DllImport("user32.dll")] public static extern bool SystemParametersInfo(uint a, uint b, IntPtr c, uint d); }'
+$musica = Start-Process powershell -PassThru -NoNewWindow -ArgumentList '-NoProfile', '-Command', "`"[void][Windows.Media.Playback.MediaPlayer, Windows.Media, ContentType = WindowsRuntime]; `$m = New-Object Windows.Media.Playback.MediaPlayer; `$m.CommandManager.IsEnabled = `$false; `$s = `$m.SystemMediaTransportControls; `$s.IsEnabled = `$true; `$s.IsPlayEnabled = `$true; `$s.IsPauseEnabled = `$true; `$u = `$s.DisplayUpdater; `$u.Type = 'Music'; `$u.MusicProperties.Title = 'Musica de Teste'; `$u.MusicProperties.Artist = 'Ninguem'; `$u.Update(); `$s.PlaybackStatus = 'Playing'; Start-Sleep 600; `$m.Dispose()`""
+
+foreach ($c in @(@('anima', 1, 'true'), @('calmo', 0, 'true'), @('nome', 1, 'false'))) {
+    [void][A]::SystemParametersInfo(0x1043, 0, [IntPtr]$c[1], 3)
+    [IO.File]::WriteAllText("$env:KJH_HOME\config.toml", "[general]`nwelcomed = true`nlanguage = `"portuguese`"`n[bar]`norder = [`"pill`", `"status`"]`n[home]`nlyrics = true`nwords = $($c[2])`n")
+    Start-Process $Programa; Start-Sleep 6
+    Partes | ForEach-Object { Write-Host "- $($_.Nome) $($_.R)" }
+    $r = (Achar '^Musica de Teste').R
+    if (-not $r) { Foto "$($c[0])-sem"; Start-Process $Programa '--quit' -Wait; continue }
+    $b = New-Object Drawing.Bitmap ([int]$r.Width), ([int]$r.Height); $g = [Drawing.Graphics]::FromImage($b); $t = [Diagnostics.Stopwatch]::StartNew()
+    foreach ($k in 0..170) { $g.CopyFromScreen([int]$r.X, [int]$r.Y, 0, 0, $b.Size); $b.Save(("$PWD\fotos\{0}-{1:d5}.png" -f $c[0], $t.ElapsedMilliseconds)); Start-Sleep -Milliseconds 12 }
+    $g.Dispose(); $b.Dispose(); Start-Process $Programa '--quit' -Wait
+}
+$musica | Stop-Process -Force
