@@ -255,6 +255,8 @@ pub struct Page {
     /// Of which picture, how large and how round.
     drift: Option<(Rc<Bitmap>, Rect, f32, Drift)>,
     marquee: Option<(Rect, String, Marquee)>,
+    /// The further options of a page of settings were on show when it was painted last.
+    more: bool,
     sprites: HashMap<String, Live>,
     /// On their way out: from where to take them, and when.
     gone: Vec<(ContainerVisual, Visual, Instant)>,
@@ -289,6 +291,7 @@ impl Page {
             dial: None,
             drift: None,
             marquee: None,
+            more: cx.st.more,
             sprites: HashMap::new(),
             gone: vec![],
             turned: false,
@@ -354,7 +357,13 @@ impl Page {
                     b.mark(k, None)?;
                     self.body = Some(b);
                 }
-                self.body.as_mut().unwrap().paint(cx, w, true)?;
+                let b = self.body.as_mut().unwrap();
+                b.paint(cx, w, true)?;
+                // The way to them is at the very end, so what comes out would be out of sight.
+                if cx.st.more && !self.more && !swap && matches!(w, What::Settings(_)) {
+                    let spring = cx.motion.follow().map(|s| Spring::new(s.omega, 1.0));
+                    b.go(cx, w, b.scroll + 220.0, spring)?;
+                }
             }
             None => {
                 if let Some(b) = self.body.take() {
@@ -366,6 +375,7 @@ impl Page {
                 }
             }
         }
+        self.more = cx.st.more;
         if swap {
             // Places have new numbers: no frame may stay on the place it had.
             self.hover(cx, None)?;
