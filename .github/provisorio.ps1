@@ -33,7 +33,6 @@ $ruim = @()
 function Ver($nome, $achar, $deve) { $v = (Partes) -join '; '; $ok = ($v -match $achar) -eq $deve; Write-Host "VER $nome : $ok"; if (-not $ok) { Write-Host "  $v"; $script:ruim += $nome } }
 $n = Tocar 'Chrome' 'Netflix' '""' '""' 45
 Start-Sleep 6
-[Windows.Media.Control.GlobalSystemMediaTransportControlsSessionManager,Windows.Media.Control,ContentType=WindowsRuntime] | Out-Null
 Abrir 'music'; Ver 'a Netflix nao aparece' 'Netflix' $false
 $s = Tocar 'Spotify.exe' 'Musica' 'Artista' '""'; Start-Sleep 7; Ver 'o Spotify aparece' 'Musica . Artista' $true
 $s | Stop-Process -Force; Start-Sleep 3; Ver 'o Spotify fechado some, sem voltar a Netflix' 'Musica|Netflix' $false
