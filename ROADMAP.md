@@ -34,7 +34,7 @@ O que já foi feito e o que vem depois, um bloco de cada vez. O detalhe de cada 
 ## Bloco 3
 
 - [x] Medir só o que está à vista em algum monitor, e parar os segundos com a barra escondida (0.5.87)
-- [ ] Desenho e memória: refazer só o que mudou, e limitar o que fica guardado
+- [x] Desenho e memória: não desenhar o que está escondido, e limitar as imagens guardadas (0.5.88)
 - [ ] Jogos: escolha por aplicativo
 - [ ] Números de antes e depois, com o que não deu para medir anotado
 

@@ -1,5 +1,15 @@
 # Mudanças
 
+## KJH Clean 0.5.88
+
+### Melhorado
+
+- **O que está escondido não é mais desenhado.** Com a barra escondida, as mudanças do relógio, da rede, do som e dos ícones da bandeja esperam e são desenhadas de uma vez quando ela volta.
+- **Imagens guardadas com limite.** Ícones, miniaturas, fotos e papéis de parede que não estão mais na tela ocupam no máximo 24 MB. Os que ficaram mais tempo sem uso saem primeiro. Antes só a
+  quantidade era contada, e com muitas miniaturas a memória podia passar de 100 MB.
+- **Ícones da bandeja reaproveitados.** Quando um programa muda o ícone dele, só essa imagem é refeita, e não a de todos.
+- **Ilha que não coube não é medida.** Memória, processador, discos e rede param de ser acompanhados quando a ilha ficou de fora por falta de espaço.
+
 ## KJH Clean 0.5.87
 
 ### Melhorado
