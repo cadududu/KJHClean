@@ -259,6 +259,18 @@ fn pick(st: &mut State, name: &str) -> Option<Vec<What>> {
             trayed(st, 4);
             return Some(vec![]);
         }
+        "bar-apart" | "bar-row" => {
+            use smooth_core::config::Spot;
+            st.code = None;
+            st.cfg.bar.order = vec![Island::Memory, Island::Status, Island::Pill, Island::Apps, Island::Cpu];
+            st.gear = Some(true);
+            st.tasks.push(smooth_core::tasks::Task { id: smooth_core::tasks::OWN.into(), windows: vec![smooth_core::tasks::OWN_WINDOW], pinned: false });
+            if name == "bar-apart" {
+                st.cfg.bar.apart = true;
+                st.cfg.bar.spots = [(Island::Memory, Spot { at: 0.0, zoom: 1.4 }), (Island::Cpu, Spot { at: 0.18, zoom: 0.75 }), (Island::Pill, Spot { at: 0.75, zoom: 1.0 }), (Island::Status, Spot { at: 1.0, zoom: 1.0 })].into();
+            }
+            return Some(vec![]);
+        }
         "bar-mail" => {
             use Island::*;
             st.cfg.bar.order = vec![Mail, Volume, Pill, Apps, Status];
