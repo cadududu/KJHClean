@@ -14,11 +14,11 @@ jobs:
         with:
           persist-credentials: false
       - run: rustup update stable --no-self-update && rustup default stable
-      - run: cargo build --profile fast --locked -p smooth-shell
-      - run: gh run download 53002687337 --repo $env:GITHUB_REPOSITORY --name kjh-clean-x64 --dir antes
+      - run: cargo build --release --locked -p smooth-shell
+      - run: gh run download 53008245077 --repo $env:GITHUB_REPOSITORY --name kjh-clean-x64 --dir antes
         env:
           GH_TOKEN: ${{ github.token }}
-      - run: New-Item depois -ItemType Directory | Out-Null; Copy-Item target\fast\kjh-clean.exe depois; ./.github/provisorio-gasto.ps1
+      - run: New-Item depois -ItemType Directory | Out-Null; Copy-Item target\release\kjh-clean.exe depois; ./.github/provisorio-gasto.ps1
   testes:
     runs-on: windows-latest
     timeout-minutes: 30
