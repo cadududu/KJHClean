@@ -1,5 +1,16 @@
 # Mudanças
 
+## KJH Clean 0.5.91
+
+### Novo
+
+- **Prioridade das ilhas.** Clique em uma ilha em *Configurações → Ilhas* e escolha o que acontece com ela *Quando faltar espaço*: *Essencial* fica até o fim, e *Sai primeiro* dá lugar antes das
+  outras. Se nada for escolhido, todas valem o mesmo.
+
+### Melhorado
+
+- **As ilhas diminuem antes de sumir.** Em uma tela estreita, ou com muitos aplicativos abertos, as ilhas ficam compactas para caber. Só depois disso alguma sai. Antes elas sumiam direto.
+
 ## KJH Clean 0.5.90
 
 ### Novo

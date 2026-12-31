@@ -1,5 +1,6 @@
 //! Where the islands go: side by side, the whole row in the middle of the screen.
 
+use crate::config::Rank;
 use crate::{rect, Rect};
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -81,6 +82,23 @@ pub fn fit_apps(count: usize, slot: f32, pad: f32, room: f32) -> usize {
     } else {
         slots.saturating_sub(1)
     }
+}
+
+/// Something on the bar that could make room.
+#[derive(Clone, Copy, Debug)]
+pub struct Give<K> {
+    pub kind: K,
+    pub rank: Rank,
+    /// How far it is from the middle of things.
+    pub far: usize,
+    pub shrinks: bool,
+}
+/// Who makes room when the bar is too short, and whether by becoming smaller. What matters less goes first, and everything
+/// but that is made smaller before anything goes. What is essential goes only if there is no other way.
+pub fn give_way<K: Copy>(all: &[Give<K>], no_other_way: bool) -> Option<(K, bool)> {
+    let of = |rank: Rank, shrink: bool| all.iter().filter(|g| g.rank == rank && (g.shrinks || !shrink)).max_by_key(|g| g.far).map(|g| (g.kind, shrink));
+    let steps = [(Rank::Low, true), (Rank::Normal, true), (Rank::Low, false), (Rank::Essential, true), (Rank::Normal, false)];
+    steps.into_iter().find_map(|(r, s)| of(r, s)).or_else(|| of(Rank::Essential, false).filter(|_| no_other_way))
 }
 
 /// Things that would each like to be at a place of their own. Those that would cover each other make room, and all of them
@@ -172,6 +190,22 @@ pub fn land(size: (f32, f32), at: (f32, f32), work: Rect) -> Rect {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn what_matters_less_makes_room_first() {
+        let g = |kind, rank, far, shrinks| Give { kind, rank, far, shrinks };
+        let mut all = vec![g('a', Rank::Normal, 3, true), g('b', Rank::Normal, 1, true), g('l', Rank::Low, 2, true), g('e', Rank::Essential, 5, true)];
+        let mut order = String::new();
+        while let Some((k, shrink)) = give_way(&all, true) {
+            order.push(if shrink { k } else { k.to_ascii_uppercase() });
+            if shrink {
+                all.iter_mut().filter(|g| g.kind == k).for_each(|g| g.shrinks = false);
+            } else {
+                all.retain(|g| g.kind != k);
+            }
+        }
+        assert_eq!(order, "labLeABE");
+        assert_eq!(give_way(&[g('e', Rank::Essential, 5, false)], false), None);
+    }
     #[test]
     fn things_apart_make_room_for_each_other() {
         let at = |x: f32, kind| Placed { kind, x, w: 100.0 };
