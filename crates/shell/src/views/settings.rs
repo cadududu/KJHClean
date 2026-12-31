@@ -334,6 +334,15 @@ impl List<'_, '_, '_> {
     fn toggle(&mut self, title: &str, sub: &str, on: bool, f: impl Fn(&mut Config) + 'static) {
         self.switch(title, sub, on, Act::Set(Rc::new(f)));
     }
+    /// One that is of no use now, and why.
+    fn barred(&mut self, title: &str, why: &str) {
+        if let Some(q) = self.row(title, why, 44.0) {
+            let c = self.ui.c;
+            let t = rect(q.right() - 42.0, q.cy() - 12.0, 42.0, 24.0);
+            self.ui.p.stroke(t, 12.0, 1.0, c.line);
+            self.ui.p.circle(t.x + 12.0, t.cy(), 7.0, c.track);
+        }
+    }
     fn switch(&mut self, title: &str, sub: &str, on: bool, act: Act) {
         if let Some(q) = self.row(title, sub, 44.0) {
             self.ui.toggle(q, on, title, act);
@@ -620,6 +629,40 @@ impl List<'_, '_, '_> {
             self.ui.spot(r, name, 14.0, Act::Set(set(d))).role = Role::Radio(on);
         }
     }
+    /// Where the islands gather, each way on a small screen.
+    fn alignments(&mut self) {
+        let title = tr("Alignment");
+        let (now, edge) = (self.ui.st.cfg.bar.along, self.ui.st.cfg.bar.edge);
+        let all = [Along::Left, Along::Middle, Along::Dock, Along::Right].map(|a| (a, along_name(a, edge.upright())));
+        let set = |a: Along| Rc::new(move |c: &mut Config| c.bar.along = a) as Change;
+        if self.find.is_some() {
+            return self.pick(title, "", &all.map(|(a, name)| (name, a == now, set(a))));
+        }
+        self.note(title);
+        let line = self.a.cut_top(92.0).inset(0.0, 4.0);
+        if !self.dry {
+            let c = self.ui.c;
+            for ((a, name), r) in all.into_iter().zip(line.columns(all.len(), 8.0)) {
+                let on = a == now;
+                self.ui.p.fill(r, 14.0, c.card);
+                let mut q = r.inset(6.0, 6.0);
+                let picture = q.cut_top(46.0);
+                self.ui.p.fill(picture, 10.0, c.solid);
+                for (r, apps) in gathered(picture.inset(6.0, 6.0), a, edge) {
+                    self.ui.p.fill(r, 2.5, if apps { c.accent } else { c.dim });
+                }
+                self.ui.center(name, q, 12.5, if on { 600 } else { 400 }, c.text);
+                if on {
+                    self.ui.p.stroke(r.inset(1.0, 1.0), 13.0, 2.0, c.accent);
+                }
+                let s = self.ui.spot(r, name, 14.0, Act::Set(set(a)));
+                (s.role, s.detail) = (Role::Radio(on), title.into());
+            }
+        }
+        if now == Along::Dock {
+            self.note(tr("The other islands no longer push the apps aside"));
+        }
+    }
     /// Where notifications come up, each place on a small screen.
     fn perches(&mut self) {
         let title = tr("Where notifications appear");
@@ -900,6 +943,41 @@ fn dance_name(d: Dance) -> &'static str {
         Dance::Dots => tr("Dots"),
     }
 }
+fn along_name(a: Along, upright: bool) -> &'static str {
+    match (a, upright) {
+        (Along::Left, false) => tr("Left"),
+        (Along::Left, true) => tr("Top"),
+        (Along::Middle, _) => tr("Centre of the bar"),
+        (Along::Dock, _) => tr("Centre of the apps"),
+        (Along::Right, false) => tr("Right"),
+        (Along::Right, true) => tr("Bottom"),
+    }
+}
+/// A few islands along the edge of a small screen, and which of them are the apps.
+fn gathered(r: Rect, a: Along, edge: Edge) -> [(Rect, bool); 3] {
+    const THICK: f32 = 5.0;
+    let len = if edge.upright() { r.h } else { r.w };
+    // More on one side of the apps than on the other, or both centres would look the same.
+    let (long, gap) = ([0.09, 0.22, 0.26].map(|w| (w * len).round()), 0.03 * len);
+    let all = long.iter().sum::<f32>() + 2.0 * gap;
+    let mut at = match a {
+        Along::Dock => (len - long[1]) / 2.0 - gap - long[0],
+        _ => (len - all) * a.share(),
+    };
+    let mut n = 0;
+    long.map(|w| {
+        let from = at;
+        at += w + gap;
+        n += 1;
+        let r = match edge {
+            Edge::Bottom => rect(r.x + from, r.bottom() - THICK, w, THICK),
+            Edge::Top => rect(r.x + from, r.y, w, THICK),
+            Edge::Left => rect(r.x, r.y + from, THICK, w),
+            Edge::Right => rect(r.right() - THICK, r.y + from, THICK, w),
+        };
+        (r, n == 2)
+    })
+}
 fn quick_look_name(l: QuickLook) -> &'static str {
     match l {
         QuickLook::Lines => tr("Lines"),
@@ -1122,17 +1200,12 @@ fn rows(l: &mut List, p: Page, part: Facet) {
                 tr("Or pull an island on the bar to that side"),
                 picks!(cfg.bar.edge, bar.edge; tr("Bottom") => Edge::Bottom, tr("Top") => Edge::Top, tr("Left") => Edge::Left, tr("Right") => Edge::Right),
             );
-            let docked = cfg.bar.along == Along::Dock;
-            let (start, end) = if cfg.bar.edge.upright() { (tr("Top"), tr("Bottom")) } else { (tr("Left"), tr("Right")) };
-            l.pick(tr("Alignment"), "", picks!(if docked { Along::Middle } else { cfg.bar.along }, bar.along; start => Along::Left, tr("Centre") => Along::Middle, end => Along::Right));
-            l.toggle(tr("Keep the dock in the middle"), tr("The other islands no longer push the apps aside"), docked, |c| {
-                c.bar.along = if c.bar.along == Along::Dock { Along::Middle } else { Along::Dock }
-            });
+            l.alignments();
             l.toggle(tr("Islands anywhere along the bar"), tr("Drag each one to where you want it, away from the others. Pull the side of a widget to change its size"), cfg.bar.apart, |c| {
                 c.bar.apart ^= true
             });
             if cfg.bar.apart && !cfg.bar.spots.is_empty() {
-                l.button(tr("Islands with a place of their own"), "", tr("Put back"), Act::Set(Rc::new(|c| c.bar.spots.clear())));
+                l.button(tr("Islands with a place of their own"), tr("They do not follow the alignment"), tr("Put back"), Act::Set(Rc::new(|c| c.bar.spots.clear())));
             }
             l.toggle(
                 tr("Widgets anywhere on the screen"),
@@ -1165,11 +1238,15 @@ fn rows(l: &mut List, p: Page, part: Facet) {
             l.more(|l| {
                 l.pick(tr("Spacing"), "", picks!(cfg.bar.spacing, bar.spacing; tr("Compact") => Spacing::Compact, tr("Normal") => Spacing::Normal, tr("Wide") => Spacing::Wide));
                 l.toggle(tr("On every screen"), "", cfg.bar.all_screens, |c| c.bar.all_screens ^= true);
-                if cfg.bar.hide == Hide::Never {
-                    l.toggle(tr("Keep space for the bar"), tr("Maximised windows end above it"), cfg.bar.reserve_space, |c| c.bar.reserve_space ^= true);
+                let (space, corner) = (tr("Keep space for the bar"), tr("Show the desktop from the corner"));
+                match st.unreserved() {
+                    Some(why) => l.barred(space, why),
+                    None => l.toggle(space, tr("Maximised windows end above it"), cfg.bar.reserve_space, |c| c.bar.reserve_space ^= true),
                 }
-                if cfg.bar.hide == Hide::Never && cfg.bar.reserve_space {
-                    l.toggle(tr("Show the desktop from the corner"), tr("Click the very end of the bar"), cfg.bar.corner, |c| c.bar.corner ^= true);
+                if st.unreserved().is_some() || !cfg.bar.reserve_space {
+                    l.barred(corner, tr("Only with space kept for the bar"));
+                } else {
+                    l.toggle(corner, tr("Click the very end of the bar"), cfg.bar.corner, |c| c.bar.corner ^= true);
                 }
                 l.toggle(tr("Leave when something is full screen"), tr("Videos, presentations and games, as the taskbar of Windows does"), !cfg.bar.over_full, |c| c.bar.over_full ^= true);
                 l.toggle(tr("Keyboard language"), tr("When Windows has more than one. A click changes to the next"), cfg.bar.typing, |c| c.bar.typing ^= true);

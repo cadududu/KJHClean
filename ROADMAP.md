@@ -5,7 +5,7 @@ O que já foi feito e o que vem depois, um bloco de cada vez. O detalhe de cada 
 | Bloco | Assunto | Situação |
 | --- | --- | --- |
 | 1 | Correções críticas e estabilidade | 0.5.81 |
-| 2 | Posição e comportamento da barra | a seguir |
+| 2 | Posição e comportamento da barra | em andamento, desde a 0.5.82 |
 | 3 | Desempenho | |
 | 4 | Controle e personalização | |
 | 5 | Perfis e cópia das preferências | |
@@ -22,10 +22,8 @@ O que já foi feito e o que vem depois, um bloco de cada vez. O detalhe de cada 
 
 ## Bloco 2
 
-Uma versão para cada item.
-
-- [ ] Alinhamento com quatro opções claras, sem perder a escolha anterior
-- [ ] Reserva de espaço: opção visível e explicada quando não pode ser usada
+- [x] Alinhamento com quatro opções claras, sem perder a escolha anterior (0.5.82)
+- [x] Reserva de espaço: opção visível e explicada quando não pode ser usada (0.5.82)
 - [ ] Segunda fileira: espaço pelo tamanho real dos widgets, e aviso de janelas nas duas bordas
 - [ ] Vários monitores: menu de juntar ilhas no monitor certo e, aos poucos, configurações por monitor
 

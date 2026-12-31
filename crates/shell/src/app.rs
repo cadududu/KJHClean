@@ -1686,7 +1686,7 @@ impl App {
     pub fn reserve(&mut self) {
         let c = &self.st.cfg;
         wins::FOLLOW.store(c.bar.hide == Hide::Covered || !c.bar.over_full, Relaxed);
-        let on = c.bar.reserve_space && c.bar.hide == Hide::Never && c.general.replace_taskbar && !self.run.trial;
+        let on = c.bar.reserve_space && self.st.unreserved().is_none();
         for s in &mut self.screens {
             s.reserve(&self.st, on);
         }

@@ -2,7 +2,7 @@
 use smooth_compose::Bitmap;
 use smooth_core::agents::{Agent, Phase};
 use smooth_core::color::{Color, Palette};
-use smooth_core::config::{Agents, Config, Island};
+use smooth_core::config::{Agents, Config, Hide, Island};
 use smooth_core::date::Date;
 use smooth_core::downloads::Download;
 use smooth_core::edit::TextBox;
@@ -937,6 +937,18 @@ impl State {
     pub fn on_spotify(&self) -> bool {
         self.track.as_ref().is_some_and(|t| t.app.to_lowercase().contains("spotify"))
     }
+    /// Why windows cannot be kept off the bar now, whatever was chosen.
+    pub fn unreserved(&self) -> Option<&'static str> {
+        if self.trial {
+            Some(tr("Not while you are only trying KJH Clean out"))
+        } else if !self.cfg.general.replace_taskbar {
+            Some(tr("The Windows taskbar is on and keeps its own space"))
+        } else if self.cfg.bar.hide != Hide::Never {
+            Some(tr("Not while the bar hides by itself"))
+        } else {
+            None
+        }
+    }
     /// The volume the player shows in its own window, while that is known.
     pub fn player_inner(&self) -> Option<os::inner::Level> {
         self.inner.filter(|_| self.on_spotify())
@@ -1344,6 +1356,20 @@ mod tests {
         assert_eq!(found(&st), None);
         st.wins = vec![os::wins::Win { hwnd: 7, exe: r"C:\Apps\chrome.exe".into(), title: String::new(), aumid: "Chrome".into(), pid: 1, minimized: false, monitor: 0 }];
         assert_eq!(found(&st).as_deref(), Some(r"C:\Apps\chrome.exe"));
+    }
+    #[test]
+    fn it_says_why_no_space_is_kept() {
+        let mut st = State::new(Config::default(), os::util::SystemLook { dark: true, transparency: true, animations: true, h24: true });
+        assert_eq!(st.unreserved(), None);
+        for hide in [Hide::Covered, Hide::Always] {
+            st.cfg.bar.hide = hide;
+            assert_eq!(st.unreserved(), Some("Not while the bar hides by itself"));
+        }
+        st.cfg.bar.hide = Hide::Never;
+        st.cfg.general.replace_taskbar = false;
+        assert_eq!(st.unreserved(), Some("The Windows taskbar is on and keeps its own space"));
+        st.trial = true;
+        assert!(st.unreserved().is_some());
     }
     #[test]
     fn the_mixer_waits_for_the_player() {
