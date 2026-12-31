@@ -1,5 +1,15 @@
 # Mudanças
 
+## KJH Clean 0.5.79
+
+### Melhorado
+
+- **A barra aparece bem antes quando o Windows inicia.** O Windows abre os programas de inicialização um por um, e o KJH Clean podia ficar no fim da fila, atrás de outros mais pesados.
+  Em um PC com 13 programas na lista, ele só começava 22 segundos depois. Agora ele abre assim que a barra do Windows existe, sem esperar os outros.
+- **Vale para quem já usa *Iniciar com o Windows*,** sem mudar nada nas configurações. A troca é feita na primeira vez que esta versão abre, e o efeito aparece no início seguinte do Windows.
+- Para isso, o KJH Clean cria uma tarefa no Agendador de Tarefas, só para o seu usuário e sem direitos de administrador. Desligar a opção, aqui ou no Gerenciador de Tarefas, continua
+  valendo, e desinstalar apaga a tarefa.
+
 ## KJH Clean 0.5.77
 
 ### Novo
