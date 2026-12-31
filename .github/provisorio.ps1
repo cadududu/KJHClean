@@ -20,7 +20,10 @@ public static class W {
   [DllImport("user32.dll")] public static extern bool IsIconic(IntPtr h);
   [DllImport("user32.dll")] public static extern bool IsWindowVisible(IntPtr h);
   public static IntPtr Page(IntPtr p) { IntPtr r = IntPtr.Zero; EnumChildWindows(p, (h,l) => { var s = new StringBuilder(99); GetClassName(h, s, 99); if (s.ToString() == "Chrome_RenderWidgetHostHWND") r = h; return true; }, IntPtr.Zero); return r; }
-  static IMet met;
+  static IMet met, own; static IVol vol;
+  // O nivel da saida inteira, depois de todos os volumes; e o volume do Spotify no mixer.
+  public static string Mixer() { if (vol == null) return "-"; float v; vol.Get(out v); return v.ToString("0.000"); }
+  public static string Own() { if (own == null) return "-"; float p; own.Peak(out p); return p.ToString("0.000"); }
   public static string Sound(string exe) {
     IDev d; if (((IEn)new En()).Def(0, 1, out d) != 0 || d == null) return "sem saida de som";
     var g = new Guid("77AA99A0-1BD6-484F-8BC7-2C654C9A9B6F"); object o; d.Activate(ref g, 23, IntPtr.Zero, out o);
@@ -28,7 +31,8 @@ public static class W {
     for (int i = 0; i < n; i++) { object c; s.Get(i, out c); uint p; int st; ((ICon)c).Pid(out p); ((ICon)c).State(out st);
       string name = ""; try { name = Process.GetProcessById((int)p).ProcessName; } catch { }
       if (!name.Equals(exe, StringComparison.OrdinalIgnoreCase)) continue;
-      float v; bool m; ((IVol)c).Get(out v); ((IVol)c).GetMute(out m); r += "[mixer=" + v + " mudo=" + m + " estado=" + st + "]"; if (st == 1 || met == null) met = (IMet)c; }
+      float v; bool m; ((IVol)c).Get(out v); ((IVol)c).GetMute(out m); r += "[mixer=" + v + " mudo=" + m + " estado=" + st + "]"; if (st == 1 || own == null) { own = (IMet)c; vol = (IVol)c; } }
+    var mg = new Guid("C02216F6-8C67-4B5B-9D00-D008E73E0064"); object mo; d.Activate(ref mg, 23, IntPtr.Zero, out mo); met = (IMet)mo;
     return r == "" ? "sem sessao" : r;
   }
   // Maior nivel em cada 100 ms.
@@ -50,7 +54,7 @@ if (-not $p) { 'NAO ACHADO'; exit }
 $start = $p.Current.Value; "volume de dentro: $start"
 function Round($label) {
   "$label antes:     $([W]::Levels(600))"
-  $p.SetValue(0); "$label em zero:   $([W]::Levels(2500))"
+  $p.SetValue(0); "$label em zero:   $([W]::Levels(2500)) | sessao=$([W]::Own()) mixer=$([W]::Mixer())"
   $p.SetValue($start); "$label devolvido: $([W]::Levels(2500))"
 }
 try {
@@ -58,4 +62,5 @@ try {
   [void][W]::ShowWindow($h, 6); Start-Sleep 3
   Round 'minimizada'
   $p.SetValue(0); Start-Sleep 2; [void][W]::ShowWindow($h, 9); "reaberta, em zero: $([W]::Levels(1500))"
+  [void][W]::ShowWindow($h, 6)
 } finally { $p.SetValue($start); Start-Sleep 1; "fim: $($p.Current.Value) (era $start)" }
