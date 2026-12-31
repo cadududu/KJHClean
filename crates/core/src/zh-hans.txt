@@ -724,7 +724,7 @@ Drag one off the bar and leave it there, or at the other edge to start a second 
 Widgets away from the bar = 不在任务栏上的小组件
 Put back = 放回
 Lock the layout = 锁定布局
-Nothing on the bar moves, resizes or groups by dragging. The menu of the bar allows it for a moment = 拖动不会改变任务栏上内容的位置、大小或分组。可在任务栏菜单中临时允许
+Dragging changes nothing on the bar until you allow it in its menu = 在任务栏菜单中允许之前，拖动不会改变任何内容
 Unlock the layout = 解锁布局
 Change the layout for a moment = 临时更改布局
 Done with the layout = 完成布局更改

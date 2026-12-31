@@ -724,7 +724,7 @@ Drag one off the bar and leave it there, or at the other edge to start a second 
 Widgets away from the bar = Виджеты вне панели
 Put back = Вернуть
 Lock the layout = Закрепить расположение
-Nothing on the bar moves, resizes or groups by dragging. The menu of the bar allows it for a moment = При перетаскивании ничего на панели не меняет место, размер или группу. Меню панели разрешает это на время
+Dragging changes nothing on the bar until you allow it in its menu = Перетаскивание ничего не меняет, пока вы не разрешите это в меню панели
 Unlock the layout = Открепить расположение
 Change the layout for a moment = Изменить расположение на время
 Done with the layout = Закончить изменение

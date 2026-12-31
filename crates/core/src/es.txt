@@ -724,7 +724,7 @@ Drag one off the bar and leave it there, or at the other edge to start a second 
 Widgets away from the bar = Widgets fuera de la barra
 Put back = Devolver
 Lock the layout = Bloquear el diseño
-Nothing on the bar moves, resizes or groups by dragging. The menu of the bar allows it for a moment = Nada en la barra cambia de lugar, tamaño o grupo al arrastrar. El menú de la barra lo permite por un momento
+Dragging changes nothing on the bar until you allow it in its menu = Arrastrar no cambia nada en la barra hasta que lo permitas en su menú
 Unlock the layout = Desbloquear el diseño
 Change the layout for a moment = Cambiar el diseño por un momento
 Done with the layout = Terminar de cambiar el diseño

@@ -724,7 +724,7 @@ Drag one off the bar and leave it there, or at the other edge to start a second 
 Widgets away from the bar = バーの外にあるウィジェット
 Put back = 戻す
 Lock the layout = レイアウトをロック
-Nothing on the bar moves, resizes or groups by dragging. The menu of the bar allows it for a moment = ドラッグしてもバーの項目の位置、大きさ、グループは変わりません。バーのメニューから一時的に変更できます
+Dragging changes nothing on the bar until you allow it in its menu = メニューで許可するまで、ドラッグしてもバーは変わりません
 Unlock the layout = レイアウトのロックを解除
 Change the layout for a moment = レイアウトを一時的に変更
 Done with the layout = レイアウトの変更を終了
