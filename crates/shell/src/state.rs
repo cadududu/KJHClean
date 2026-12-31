@@ -937,14 +937,14 @@ impl State {
     pub fn on_spotify(&self) -> bool {
         self.track.as_ref().is_some_and(|t| t.app.to_lowercase().contains("spotify"))
     }
-    /// Why windows cannot be kept off the bar now, whatever was chosen.
+    /// Why windows cannot be kept off the bar now, whatever was chosen. Still to be translated.
     pub fn unreserved(&self) -> Option<&'static str> {
         if self.trial {
-            Some(tr("Not while you are only trying KJH Clean out"))
+            Some("Not while you are only trying KJH Clean out")
         } else if !self.cfg.general.replace_taskbar {
-            Some(tr("The Windows taskbar is on and keeps its own space"))
+            Some("The Windows taskbar is on and keeps its own space")
         } else if self.cfg.bar.hide != Hide::Never {
-            Some(tr("Not while the bar hides by itself"))
+            Some("Not while the bar hides by itself")
         } else {
             None
         }
