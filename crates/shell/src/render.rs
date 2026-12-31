@@ -521,12 +521,16 @@ fn pick(st: &mut State, name: &str) -> Option<Vec<What>> {
             }
             What::Settings(Page::Islands)
         }
-        "settings-find" | "settings-find-none" | "settings-find-music" => {
+        "settings-find" | "settings-find-none" | "settings-find-music" | "settings-find-games" => {
+            st.cfg.games.exes = vec!["cs2.exe".into()];
+            st.cfg.games.not = vec!["photos.exe".into()];
             st.drafts.insert(
                 Field::Find,
                 TextBox::new(match name {
                     "settings-find-none" => "zzz",
                     "settings-find-music" => "música",
+                    "settings-find-games" if smooth_core::i18n::tr("Games") == "Jeux" => "jeu",
+                    "settings-find-games" => "jogo",
                     _ => "barra",
                 }),
             );
