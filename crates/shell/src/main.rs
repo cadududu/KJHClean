@@ -43,7 +43,27 @@ const HELP: &str = "kjh-clean [option]
 /// How long to wait for Explorer where there is nothing else to do.
 const PATIENCE: Duration = Duration::from_secs(2);
 
+/// PROVISÓRIO: tempos do início.
+pub fn mark(what: &str) {
+    use std::io::Write;
+    use windows::Win32::Foundation::FILETIME;
+    use windows::Win32::System::{SystemInformation::GetSystemTimePreciseAsFileTime, Threading::*};
+    let Ok(to) = std::env::var("KJH_TIMES") else { return };
+    let n = |f: FILETIME| (f.dwHighDateTime as u64) << 32 | f.dwLowDateTime as u64;
+    let (mut a, mut b, mut c, mut d) = Default::default();
+    let ms = unsafe {
+        let _ = GetProcessTimes(GetCurrentProcess(), &mut a, &mut b, &mut c, &mut d);
+        n(GetSystemTimePreciseAsFileTime()).saturating_sub(n(a)) as f64 / 10_000.0
+    };
+    if let Ok(mut f) = std::fs::OpenOptions::new().create(true).append(true).open(to) {
+        let _ = writeln!(f, "{what} {ms:.1}");
+    }
+}
+
 fn main() {
+    if std::env::args().count() == 1 || std::env::args().nth(1).as_deref() == Some("--try") {
+        mark("main");
+    }
     let args: Vec<String> = std::env::args().skip(1).collect();
     let arg = |i: usize| args.get(i).map_or("", |s| s.as_str());
     let first = arg(0);
@@ -122,6 +142,7 @@ fn run(trial: bool) {
     let var = |k: &str| std::env::var(k).ok();
     let screens = var("KJH_SCREEN").map_or(0, |s| s.split(',').filter_map(|n| n.trim().parse::<u32>().ok()).filter(|n| *n < 32).fold(0, |bits, n| bits | 1 << n));
     let how = app::Run { trial, hands_off: var("KJH_TEST").is_some(), screens };
+    mark("sozinho");
     if !trial {
         if taskbar::left_hidden() {
             // On purpose, when Windows ended last time.
@@ -130,7 +151,9 @@ fn run(trial: bool) {
             // A copy that did not end properly may have left the taskbar hidden.
             taskbar::give_back(PATIENCE);
         }
+        mark("barra-antiga");
         guard::start();
+        mark("guarda");
     }
     let before = std::panic::take_hook();
     std::panic::set_hook(Box::new(move |p| {

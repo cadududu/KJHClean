@@ -1,0 +1,30 @@
+name: medir provisório
+on:
+  push:
+    branches: [claude/project-thread-pumjvw]
+permissions:
+  contents: read
+jobs:
+  medir:
+    runs-on: windows-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+        with:
+          persist-credentials: false
+      - run: rustup update stable --no-self-update && rustup default stable
+      - run: cargo build --release --locked -p smooth-shell
+      - run: |
+          $env:KJH_TEST = '1'
+          $env:KJH_HOME = "$env:RUNNER_TEMP\kjh"
+          $e = (Resolve-Path target\release\kjh-clean.exe).Path
+          foreach ($n in 1..6) {
+            $env:KJH_TIMES = "$env:RUNNER_TEMP\t$n.txt"
+            Start-Process $e; Start-Sleep 8
+            Start-Process $e '--quit' -Wait; Start-Sleep 2
+            Write-Host "== $n"; (Get-Content $env:KJH_TIMES) -join ' | '
+          }
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: medir
+          path: target/release/kjh-clean.exe

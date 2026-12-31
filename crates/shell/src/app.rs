@@ -277,10 +277,13 @@ impl App {
         win::register()?;
         let host = win::host()?;
         let (link, rx) = Link::new(host);
+        crate::mark("janela");
         let gfx = Gfx::new()?;
+        crate::mark("graficos");
         i18n::speak(cfg.general.language, &util::language());
         gfx.shared.set_locale(i18n::locale());
         gfx.shared.set_family(&cfg.look.font);
+        crate::mark("fonte");
         let mut st = State::new(cfg, look);
         st.trial = run.trial;
         st.todos = vault::load(&file("todos.json"));
@@ -288,6 +291,7 @@ impl App {
         st.stash = vault::load(&file("stash.json"));
         st.screen = vault::load(&file("screen.json"));
         st.battery = power::battery();
+        crate::mark("dados");
         st.claude_ready = crate::install::claude_ready();
         st.autostart = crate::install::autostart();
         let to = Services {
@@ -304,6 +308,7 @@ impl App {
             downloads: None,
             loader: Loader::new(&link),
         };
+        crate::mark("servicos");
         let mut a = App {
             gfx,
             st,
@@ -375,16 +380,21 @@ impl App {
         a.tidy();
         a.look();
         a.windows();
+        crate::mark("lista-janelas");
         a.build()?;
+        crate::mark("montar");
         a.take_over();
+        crate::mark("assumir");
         // Everything else arrives while the bar is already there.
         wins::watch(a.link.post(Msg::Windows));
         os::privacy::watch(a.link.post(Msg::InUse));
         os::apps::watch(a.link.post(|()| Msg::AppsChanged));
         a.refresh_apps();
+        crate::mark("apps");
         a.wallpaper();
         a.power();
         let now = Instant::now();
+        crate::mark("papel");
         for t in [Tick::Minute, Tick::Weather, Tick::Calendars, Tick::Github, Tick::Limits, Tick::Widgets, Tick::Agents, Tick::Look] {
             a.at(t, now);
         }
@@ -429,6 +439,8 @@ impl App {
     pub fn main_loop(&mut self) {
         while !self.quit {
             let next = self.settle();
+            static ONCE: std::sync::Once = std::sync::Once::new();
+            ONCE.call_once(|| crate::mark("PRIMEIRA-PINTURA"));
             // The compositor sends what was changed from inside `GetMessageW`. Waiting in any
             // other way, however similar, leaves its changes lying around until something else happens.
             unsafe {
