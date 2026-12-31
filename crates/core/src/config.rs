@@ -497,6 +497,8 @@ pub struct Bar {
     pub reflect: bool,
     /// The microphone on the island of the call mutes TeamSpeak itself, and not only for Windows.
     pub teamspeak: bool,
+    /// Nothing on the bar is moved, made larger or put together by dragging.
+    pub locked: bool,
     /// Islands can be left anywhere on the screen, and be made larger there.
     pub free: bool,
     /// Those that were. They count only while `free` is on.
@@ -794,6 +796,7 @@ impl Default for Bar {
             unfold: false,
             reflect: false,
             teamspeak: false,
+            locked: false,
             free: false,
             afloat: BTreeMap::new(),
             apart: false,

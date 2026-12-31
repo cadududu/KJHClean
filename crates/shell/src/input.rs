@@ -1,6 +1,6 @@
 //! The mouse and the keyboard.
 use crate::acts::At;
-use crate::app::{App, Tick};
+use crate::app::{App, Tick, ADJUST};
 use crate::overlay::{Cargo, Panel, Side, Slot};
 use crate::state::*;
 use crate::surface::{Place, Poke};
@@ -186,6 +186,8 @@ impl App {
                     return;
                 }
                 match (slot, drag.clone()) {
+                    (Slot::Bar(_), _) if self.st.locked() && self.is_island(n, *slot) => {}
+                    (Slot::Pop, Some(_)) if self.st.locked() && matches!(self.panel(), Some(What::Folder(_))) => {}
                     (Slot::Bar(Island::Apps), Some(key)) if far > APP_DRAG => {
                         let place = *place;
                         self.hide_tip();
@@ -553,7 +555,7 @@ impl App {
                 self.open_menu(What::Menu(Menu::Bar(of, self.screens[n].ctx.other)), self.screens[n].m.id, x, y);
             } else {
                 self.set_field(self.home_field());
-                if let (Slot::Bar(i), Button::Left, true) = (slot, button, self.is_island(n, slot)) {
+                if let (Slot::Bar(i), Button::Left, true) = (slot, button, self.is_island(n, slot) && !self.st.locked()) {
                     win::capture(Some(h));
                     self.grab = Grab::Edge(i, x, y);
                 }
@@ -624,6 +626,9 @@ impl App {
         let (x, y) = self.screens[n].point(x, y);
         let monitor = self.screens[n].m.id;
         let grab = std::mem::replace(&mut self.grab, Grab::None);
+        if self.st.adjusting {
+            self.later(Tick::Adjust, ADJUST);
+        }
         win::capture(None);
         match grab {
             Grab::Press { win, slot, place, label, button: b, .. } if win == h && b == button => {
@@ -753,6 +758,9 @@ impl App {
     /// The edge at `x`, if it is one that can be pulled.
     fn edge(&self, n: usize, slot: Slot, x: f32) -> Option<Pull> {
         let Slot::Bar(what) = slot else { return None };
+        if self.st.locked() {
+            return None;
+        }
         let bar = self.bar_on(&self.screens[n]);
         let spot = bar.apart && bar.afloat(what).is_none();
         let zoom = bar.afloat(what).map(|a| a.zoom).or_else(|| (spot && !what.fixed()).then(|| bar.spot(what).map_or(1.0, |s| s.zoom)));

@@ -60,7 +60,9 @@ fn items(st: &State, m: &Menu) -> Vec<Option<Item>> {
             v.push(None);
             v.push(if t.is_some_and(|t| t.pinned) { i(g::UNPIN, tr("Unpin from the bar"), Act::Unpin(id.clone())) } else { i(g::PIN, tr("Pin to the bar"), Act::Pin(id.clone())) });
             v.push(if st.bar().icons.contains_key(id) { i(g::RESTART, tr("Original icon"), Act::ResetIcon(id.clone())) } else { i(g::PICTURE, tr("Change icon…"), Act::ChooseIcon(id.clone())) });
-            if st.folder_of(id).is_some() {
+            if st.locked() {
+                // Folders are part of the layout.
+            } else if st.folder_of(id).is_some() {
                 v.push(i(g::FOLDER, tr("Take out of the folder"), Act::Unfold(id.clone())));
             } else {
                 v.push(i(g::FOLDER, tr("Create a folder with…"), Act::Pick(id.clone())));
@@ -127,6 +129,8 @@ fn items(st: &State, m: &Menu) -> Vec<Option<Item>> {
             if !st.notes.is_empty() {
                 v.extend([i(g::BELL, tr("Clear all notifications"), Act::NotesClear), None]);
             }
+            // A locked layout is not taken apart from here either.
+            let of = &of.filter(|_| !st.locked());
             if let Some(x) = of.filter(|x| st.bar().style == smooth_core::config::Style::Islands && !st.bar().apart && st.bar().afloat(*x).is_none()) {
                 // What dragging one onto the other does, for those who do not drag.
                 let row: Vec<_> = st.bar().islands(*other).iter().copied().filter(|i| super::bar::present(st, *i) && st.bar().afloat(*i).is_none()).collect();
@@ -167,6 +171,15 @@ fn items(st: &State, m: &Menu) -> Vec<Option<Item>> {
                 }
                 v.push(None);
             }
+            let lock = |label| i(g::LOCK, label, Act::Set(Rc::new(|c| c.bar.locked ^= true)));
+            if st.adjusting {
+                v.push(i(g::CHECK, tr("Done with the layout"), Act::Adjust(false)));
+            } else if st.cfg.bar.locked {
+                v.extend([i(g::EDIT, tr("Change the layout for a moment"), Act::Adjust(true)), lock(tr("Unlock the layout"))]);
+            } else {
+                v.push(lock(tr("Lock the layout")));
+            }
+            v.push(None);
             v.extend([
                 i(g::SETTINGS, tr("Settings"), Act::Settings),
                 i(g::APPS, tr("What is on the bar"), Act::Open(What::Settings(Page::Islands))),
@@ -318,5 +331,21 @@ mod tests {
         st.cfg.bar.others = Some(vec![Island::Apps, Island::Status, Island::Pill]);
         let near = |other| items(&st, &Menu::Bar(Some(Island::Status), other)).into_iter().flatten().filter(|i| i.glyph == g::ADD).count();
         assert_eq!((near(false), near(true)), (1, 2));
+    }
+    #[test]
+    fn a_locked_layout_is_not_changed_from_the_menu() {
+        let mut st = State::new(Default::default(), smooth_platform::util::SystemLook { dark: true, transparency: true, animations: true, h24: true });
+        let changes = |st: &State| {
+            let v: Vec<_> = items(st, &Menu::Bar(Some(Island::Memory), false)).into_iter().flatten().collect();
+            (v.iter().any(|i| [g::ADD, g::UNDO, g::CLOSE].contains(&i.glyph)), v.iter().any(|i| matches!(i.act, Act::Adjust(true))))
+        };
+        st.cfg.bar.order = vec![Island::Memory, Island::Status, Island::Pill, Island::Apps];
+        st.each_bar();
+        assert_eq!(changes(&st), (true, false));
+        st.cfg.bar.locked = true;
+        st.each_bar();
+        assert_eq!(changes(&st), (false, true));
+        st.adjusting = true;
+        assert_eq!(changes(&st), (true, false));
     }
 }

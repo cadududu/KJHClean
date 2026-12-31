@@ -38,6 +38,9 @@ use windows::Win32::System::WinRT::*;
 use windows::Win32::UI::WindowsAndMessaging::*;
 
 /// Things that happen at a time.
+/// Milliseconds without a change until the layout is locked again.
+pub const ADJUST: u64 = 120_000;
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Tick {
     Minute,
@@ -66,6 +69,8 @@ pub enum Tick {
     Controls,
     /// The pointer left a preview.
     Unhover,
+    /// Nobody has moved anything for a while: the layout is locked again.
+    Adjust,
     /// Nothing has come of what was started.
     Passing,
     /// Put what was chosen where the user was writing.
@@ -792,6 +797,13 @@ impl App {
             Tick::Windows => {
                 self.windows();
                 self.look_around();
+            }
+            Tick::Adjust => {
+                if matches!(self.grab, crate::input::Grab::None) {
+                    self.act(Act::Adjust(false), self.keyboard());
+                } else {
+                    self.after(Tick::Adjust, ADJUST);
+                }
             }
             Tick::Passing => {
                 if let Some(p) = self.passing.take() {
@@ -2605,6 +2617,10 @@ impl App {
         let now = self.st.cfg.clone();
         if was == now {
             return;
+        }
+        if was.bar.locked != now.bar.locked {
+            self.st.adjusting = false;
+            self.cancel(Tick::Adjust);
         }
         self.st.each_bar();
         self.unsaved.config = true;
