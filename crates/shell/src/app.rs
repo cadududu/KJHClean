@@ -1543,6 +1543,7 @@ impl App {
         for s in &self.screens {
             crate::drop::accept(s.input);
         }
+        self.st.displays = self.screens.iter().map(|s| s.m.clone()).collect();
         self.st.monitor = self.screens.first().map_or(0, |s| s.m.id);
         let px = if self.screens.iter().any(|s| s.scale > 1.55) { 96 } else { 64 };
         if crate::icons::SIZE.swap(px, Relaxed) != px {
@@ -1688,9 +1689,10 @@ impl App {
     /// Keep maximised windows off the bar, or keep an eye on whether they reach it.
     pub fn reserve(&mut self) {
         let c = &self.st.cfg;
-        wins::FOLLOW.store(c.bar.hide == Hide::Covered || !c.bar.over_full, Relaxed);
-        let on = c.bar.reserve_space && self.st.unreserved().is_none();
+        let covered = self.screens.iter().any(|s| c.bar.hide_on(&s.m.key) == Hide::Covered);
+        wins::FOLLOW.store(covered || !c.bar.over_full, Relaxed);
         for s in &mut self.screens {
+            let on = self.st.cfg.bar.reserve_on(&s.m.key) && self.st.unreserved(self.st.cfg.bar.hide_on(&s.m.key)).is_none();
             s.reserve(&self.st, on);
         }
         self.kept = self.rows();
@@ -1792,7 +1794,7 @@ impl App {
         self.reached.clear();
         for s in &self.screens {
             let reaches = |w: &wins::Win| !w.minimized && s.areas(&self.st).any(|a| wins::reaches(w.hwnd, s.m.id, a));
-            if self.st.cfg.bar.hide == Hide::Covered && self.st.wins.iter().any(reaches) {
+            if self.st.cfg.bar.hide_on(&s.m.key) == Hide::Covered && self.st.wins.iter().any(reaches) {
                 self.reached.push(s.m.id);
             }
             // What is in front on that screen decides, not only what has the keyboard.
@@ -1872,7 +1874,7 @@ impl App {
             let catch = called && own && !self.stays();
             self.screens[n].catch(&self.st, catch);
             let s = &self.screens[n];
-            let away = full || self.st.cfg.bar.hide == Hide::Always || self.reached.contains(&id);
+            let away = full || self.st.cfg.bar.hide_on(&s.m.key) == Hide::Always || self.reached.contains(&id);
             // It does not leave from under the pointer, except for something that is full screen.
             if away && !full && s.side == Side::Here && self.revealed.is_none() && self.near(s) {
                 self.revealed = Some(id);
@@ -2611,7 +2613,7 @@ impl App {
             let g = &c.general;
             (g.replace_taskbar, g.win_key, g.alt_tab, g.media_keys, g.clips_key && c.feeds.clipboard, c.bar.reserve_space, c.bar.hide, c.bar.over_full, c.games.win_key)
         };
-        if g(&was) != g(&now) {
+        if g(&was) != g(&now) || was.bar.screens != now.bar.screens {
             self.take_over();
             self.look_around();
         }

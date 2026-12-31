@@ -80,7 +80,8 @@ pub enum Menu {
     Uninstall(String),
     File(String),
     /// Of one island, or of the bar as a whole.
-    Bar(Option<smooth_core::config::Island>),
+    /// And whether it was not on the main screen.
+    Bar(Option<smooth_core::config::Island>, bool),
     Power,
     Language,
     /// What the bar looks like.
@@ -273,6 +274,8 @@ pub enum Act {
     Restyle(bool),
     /// Arrange the bar of the other screens.
     ArrangeOther(bool),
+    /// Choose the screen whose own settings are shown.
+    Display(usize),
     /// Look for a newer version, or install the one that was found.
     Update,
     /// Bring the program that plays to the front.
@@ -611,6 +614,9 @@ pub struct State {
     pub net: os::net::Net,
     pub battery: Option<os::power::Battery>,
     pub screens: Vec<os::power::Screen>,
+    /// Those with a bar, and which of them the settings are about.
+    pub displays: Vec<os::util::Monitor>,
+    pub display: usize,
     pub mode: Option<os::power::Mode>,
     pub plans: Vec<os::power::Plan>,
     pub in_use: os::privacy::InUse,
@@ -771,6 +777,8 @@ impl State {
             net: Default::default(),
             battery: None,
             screens: vec![],
+            displays: vec![],
+            display: 0,
             mode: None,
             plans: vec![],
             in_use: Default::default(),
@@ -938,12 +946,12 @@ impl State {
         self.track.as_ref().is_some_and(|t| t.app.to_lowercase().contains("spotify"))
     }
     /// Why windows cannot be kept off the bar now, whatever was chosen. Still to be translated.
-    pub fn unreserved(&self) -> Option<&'static str> {
+    pub fn unreserved(&self, hide: Hide) -> Option<&'static str> {
         if self.trial {
             Some("Not while you are only trying KJH Clean out")
         } else if !self.cfg.general.replace_taskbar {
             Some("The Windows taskbar is on and keeps its own space")
-        } else if self.cfg.bar.hide != Hide::Never {
+        } else if hide != Hide::Never {
             Some("Not while the bar hides by itself")
         } else {
             None
@@ -1360,16 +1368,14 @@ mod tests {
     #[test]
     fn it_says_why_no_space_is_kept() {
         let mut st = State::new(Config::default(), os::util::SystemLook { dark: true, transparency: true, animations: true, h24: true });
-        assert_eq!(st.unreserved(), None);
+        assert_eq!(st.unreserved(Hide::Never), None);
         for hide in [Hide::Covered, Hide::Always] {
-            st.cfg.bar.hide = hide;
-            assert_eq!(st.unreserved(), Some("Not while the bar hides by itself"));
+            assert_eq!(st.unreserved(hide), Some("Not while the bar hides by itself"));
         }
-        st.cfg.bar.hide = Hide::Never;
         st.cfg.general.replace_taskbar = false;
-        assert_eq!(st.unreserved(), Some("The Windows taskbar is on and keeps its own space"));
+        assert_eq!(st.unreserved(Hide::Never), Some("The Windows taskbar is on and keeps its own space"));
         st.trial = true;
-        assert!(st.unreserved().is_some());
+        assert!(st.unreserved(Hide::Never).is_some());
     }
     #[test]
     fn the_mixer_waits_for_the_player() {

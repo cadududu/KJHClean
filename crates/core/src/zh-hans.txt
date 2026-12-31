@@ -925,3 +925,7 @@ Choose the apps = 选择应用
 Create a folder with… = 创建文件夹并加入…
 Open folders inside the bar = 在任务栏内打开文件夹
 The apps appear next to the folder. Without room for them, the panel opens = 应用会显示在文件夹旁边。空间不足时会打开面板
+Each screen = 每个屏幕
+Screen {} = 屏幕 {}
+Its own way of hiding = 此屏幕单独设置
+Do the same on every screen = 在所有屏幕上相同

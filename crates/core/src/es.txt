@@ -925,3 +925,7 @@ Choose the apps = Elegir las aplicaciones
 Create a folder with… = Crear una carpeta con…
 Open folders inside the bar = Abrir carpetas dentro de la barra
 The apps appear next to the folder. Without room for them, the panel opens = Las aplicaciones aparecen junto a la carpeta. Si no caben, se abre el panel
+Each screen = Cada pantalla
+Screen {} = Pantalla {}
+Its own way of hiding = Esta pantalla se comporta distinto
+Do the same on every screen = Hacer lo mismo en todas las pantallas

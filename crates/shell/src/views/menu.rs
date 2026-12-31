@@ -117,14 +117,14 @@ fn items(st: &State, m: &Menu) -> Vec<Option<Item>> {
         Menu::File(path) => {
             vec![i(g::WINDOW, tr("Open"), Act::Url(path.clone())), i(g::FOLDER, tr("Show in folder"), Act::Reveal(path.clone())), i(g::COPY, tr("Copy the path"), Act::Copy(path.clone()))]
         }
-        Menu::Bar(of) => {
+        Menu::Bar(of, other) => {
             let mut v = vec![];
             if !st.notes.is_empty() {
                 v.extend([i(g::BELL, tr("Clear all notifications"), Act::NotesClear), None]);
             }
             if let Some(x) = of.filter(|x| st.cfg.bar.style == smooth_core::config::Style::Islands && !st.cfg.bar.apart && st.cfg.bar.afloat(*x).is_none()) {
                 // What dragging one onto the other does, for those who do not drag.
-                let row: Vec<_> = st.cfg.bar.islands(false).iter().copied().filter(|i| super::bar::present(st, *i) && st.cfg.bar.afloat(*i).is_none()).collect();
+                let row: Vec<_> = st.cfg.bar.islands(*other).iter().copied().filter(|i| super::bar::present(st, *i) && st.cfg.bar.afloat(*i).is_none()).collect();
                 let at = row.iter().position(|i| *i == x);
                 let near = at.into_iter().flat_map(|n| [n.checked_sub(1), Some(n + 1)]).flatten().filter_map(|n| row.get(n).copied());
                 let (with, apart): (Vec<_>, Vec<_>) = near.partition(|o| st.cfg.bar.joined(x, *o));
@@ -288,5 +288,18 @@ pub fn draw(ui: &mut Ui, m: &Menu) {
         }
         q.cut_left(12.0);
         ui.text(&i.label, q, 13.0, 400, col);
+    }
+}
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn it_joins_with_what_is_next_to_it_on_that_screen() {
+        let mut st = State::new(Default::default(), smooth_platform::util::SystemLook { dark: true, transparency: true, animations: true, h24: true });
+        st.cfg.bar.style = Style::Islands;
+        st.cfg.bar.order = vec![Island::Status, Island::Pill, Island::Apps];
+        st.cfg.bar.others = Some(vec![Island::Apps, Island::Status, Island::Pill]);
+        let near = |other| items(&st, &Menu::Bar(Some(Island::Status), other)).into_iter().flatten().filter(|i| i.glyph == g::ADD).count();
+        assert_eq!((near(false), near(true)), (1, 2));
     }
 }

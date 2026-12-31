@@ -522,6 +522,15 @@ pub struct Bar {
     pub start_folders: Vec<Folder>,
     /// The world clock.
     pub clocks: Vec<City>,
+    /// What single screens do in their own way, also while they are unplugged.
+    pub screens: BTreeMap<String, Own>,
+}
+/// `None`: like all the others.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Own {
+    pub hide: Option<Hide>,
+    pub reserve_space: Option<bool>,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -756,6 +765,7 @@ impl Default for Bar {
             folders: vec![],
             start_folders: vec![],
             clocks: vec![City::Lisbon, City::NewYork],
+            screens: BTreeMap::new(),
         }
     }
 }
@@ -860,6 +870,26 @@ fn tidy(all: &mut Vec<Folder>, prefix: &str) {
 }
 
 impl Bar {
+    pub fn hide_on(&self, screen: &str) -> Hide {
+        self.screens.get(screen).and_then(|s| s.hide).unwrap_or(self.hide)
+    }
+    pub fn reserve_on(&self, screen: &str) -> bool {
+        self.screens.get(screen).and_then(|s| s.reserve_space).unwrap_or(self.reserve_space)
+    }
+    /// Let a screen have settings of its own, which are the same at first, or take them away.
+    pub fn own(&mut self, screen: &str, on: bool) {
+        if on {
+            let own = Own { hide: Some(self.hide_on(screen)), reserve_space: Some(self.reserve_on(screen)) };
+            self.screens.insert(screen.into(), own);
+        } else {
+            self.screens.remove(screen);
+        }
+    }
+    /// Do on every screen what is done on this one.
+    pub fn spread(&mut self, screen: &str) {
+        (self.hide, self.reserve_space) = (self.hide_on(screen), self.reserve_on(screen));
+        self.screens.clear();
+    }
     /// Whether an island can be taken off the bar, of the main screen or of the others.
     pub fn loose(&self, i: Island, other: bool) -> bool {
         !i.fixed() || other && i == Island::Apps
@@ -1013,6 +1043,7 @@ impl Config {
                 }
             }
         }
+        self.bar.screens.retain(|k, s| !k.is_empty() && *s != Own::default());
         let w = self.bar.pill_width;
         self.bar.pill_width = if w.is_finite() && w > 0.0 { w.clamp(PILL.0, PILL.1) } else { 0.0 };
         self.bar.afloat.retain(|i, a| i.floats() && [a.x, a.y, a.zoom].iter().all(|v| v.is_finite()));
@@ -1068,6 +1099,27 @@ impl Config {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn a_screen_can_do_it_its_own_way() {
+        let (one, two) = ("GSM5B09#5&1a2b&0&UID4353", r"\\.\DISPLAY2");
+        let mut c = Config::default();
+        c.bar.own(one, true);
+        // The same as before, until something else is chosen for it.
+        assert_eq!((c.bar.hide_on(one), c.bar.reserve_on(one)), (Hide::Never, true));
+        c.bar.own(two, true);
+        c.bar.screens.get_mut(two).unwrap().hide = Some(Hide::Always);
+        c.bar.hide = Hide::Covered;
+        assert_eq!([one, two, "new"].map(|k| c.bar.hide_on(k)), [Hide::Never, Hide::Always, Hide::Covered]);
+        let back = Config::parse(&toml::to_string(&c).unwrap());
+        assert_eq!(back.bar, c.bar);
+        // Files from before know nothing about it, and what is broken in one does no harm.
+        assert!(Config::parse("[bar]\nhide = \"covered\"\n").bar.screens.is_empty());
+        assert!(Config::parse("[bar]\nthick = 50.0\n[bar.screens.a]\n").bar.screens.is_empty());
+        c.bar.own(one, false);
+        assert_eq!(c.bar.hide_on(one), Hide::Covered);
+        c.bar.spread(two);
+        assert_eq!((c.bar.hide, c.bar.screens.len()), (Hide::Always, 0));
+    }
     #[test]
     fn round_trip() {
         let mut c = Config::default();

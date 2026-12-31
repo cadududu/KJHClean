@@ -233,6 +233,10 @@ impl App {
                 self.st.pieces = Pieces { other, ..Default::default() };
                 self.dirty |= topic::VIEW;
             }
+            Act::Display(n) => {
+                self.st.display = n;
+                self.dirty |= topic::VIEW;
+            }
             Act::Update | Act::Leave | Act::Autostart(_) | Act::CleanStart(_) | Act::ClaudeSetup if self.run.trial => {
                 self.say(tr("Only trying"), tr("This would change your computer, so it waits until you start KJH Clean for good"));
             }
