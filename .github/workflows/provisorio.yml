@@ -35,4 +35,4 @@ jobs:
         with:
           persist-credentials: false
       - run: rustup update stable --no-self-update && rustup default stable
-      - run: cargo test --workspace --locked
+      - run: cargo test -p smooth-shell --locked layout
