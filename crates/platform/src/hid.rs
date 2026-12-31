@@ -41,6 +41,8 @@ pub struct Port {
     pub usage: u16,
     /// Length of a message to the device and of one from it, with the number of its kind in front.
     pub long: (usize, usize),
+    /// Length of one of its settings.
+    pub set: usize,
     /// The numbers of the kinds of message it takes.
     pub takes: Vec<u8>,
     pub name: String,
@@ -69,7 +71,17 @@ fn port(path: String) -> Option<Port> {
         }
         let takes = numbers(&told, HidP_Output, caps.NumberOutputValueCaps, caps.NumberOutputButtonCaps);
         let long = (caps.OutputReportByteLength as usize, caps.InputReportByteLength as usize);
-        Some(Port { path, maker: id.VendorID, product: id.ProductID, page: caps.UsagePage, usage: caps.Usage, long, takes, name: product(*h).unwrap_or_default() })
+        Some(Port {
+            path,
+            maker: id.VendorID,
+            product: id.ProductID,
+            page: caps.UsagePage,
+            usage: caps.Usage,
+            long,
+            set: caps.FeatureReportByteLength as usize,
+            takes,
+            name: product(*h).unwrap_or_default(),
+        })
     }
 }
 /// The numbers of the kinds of message. Some makers describe theirs as values, others as a row of buttons.
@@ -96,7 +108,7 @@ unsafe fn product(h: HANDLE) -> Option<String> {
     (named && !name.is_empty()).then_some(name)
 }
 
-/// Where a device answers questions. What is typed or clicked goes through another one, which is never opened.
+/// Where a device answers questions. What is typed or clicked goes through another one, which is never opened to listen.
 pub struct Channel {
     file: Owned<HANDLE>,
     done: Owned<HANDLE>,
@@ -105,6 +117,22 @@ impl Channel {
     pub fn open(path: &str) -> Option<Channel> {
         unsafe {
             let file = CreateFileW(&HSTRING::from(path), GENERIC_READ.0 | GENERIC_WRITE.0, FILE_SHARE_READ | FILE_SHARE_WRITE, None, OPEN_EXISTING, FILE_FLAG_OVERLAPPED, None).ok()?;
+            let file = Owned::new(file);
+            Some(Channel { file, done: Owned::new(CreateEventW(None, true, false, None).ok()?) })
+        }
+    }
+    /// Without any right to listen: only settings go through, never what is clicked.
+    pub fn quiet(path: &str) -> Option<Channel> {
+        unsafe {
+            let file = CreateFileW(&HSTRING::from(path), 0, FILE_SHARE_READ | FILE_SHARE_WRITE, None, OPEN_EXISTING, Default::default(), None).ok()?;
+            let file = Owned::new(file);
+            Some(Channel { file, done: Owned::new(CreateEventW(None, true, false, None).ok()?) })
+        }
+    }
+    /// Only to listen.
+    pub fn ear(path: &str) -> Option<Channel> {
+        unsafe {
+            let file = CreateFileW(&HSTRING::from(path), GENERIC_READ.0, FILE_SHARE_READ | FILE_SHARE_WRITE, None, OPEN_EXISTING, FILE_FLAG_OVERLAPPED, None).ok()?;
             let file = Owned::new(file);
             Some(Channel { file, done: Owned::new(CreateEventW(None, true, false, None).ok()?) })
         }
@@ -132,6 +160,14 @@ impl Channel {
     /// Send a question the way Windows sends a setting, which is all that some devices listen to.
     pub fn send(&self, m: &[u8]) -> bool {
         unsafe { HidD_SetOutputReport(*self.file, m.as_ptr() as _, m.len() as u32) }
+    }
+    /// Send a question as a setting.
+    pub fn put(&self, m: &[u8]) -> bool {
+        unsafe { HidD_SetFeature(*self.file, m.as_ptr() as _, m.len() as u32) }
+    }
+    /// Read a setting. The first byte says which.
+    pub fn get(&self, m: &mut [u8]) -> bool {
+        unsafe { HidD_GetFeature(*self.file, m.as_mut_ptr() as _, m.len() as u32) }
     }
 }
 
