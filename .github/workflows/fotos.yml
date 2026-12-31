@@ -4,7 +4,7 @@ permissions: { contents: read }
 jobs:
   prova:
     runs-on: windows-latest
-    timeout-minutes: 10
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
       - name: Controle de volume por acessibilidade

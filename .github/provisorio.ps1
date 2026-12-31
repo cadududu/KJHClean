@@ -92,9 +92,11 @@ function Go($label) {
   } catch { "${label}: erro $($_.Exception.Message)" }
   finally { try { $p.SetValue($start); Start-Sleep 1 } catch { "${label}: NAO DEVOLVEU $start" } }
 }
-Go 'aberta'
-if ($Minimize) {
-  [void][W]::ShowWindow($h, 6); Start-Sleep 2; $n = Vol; "minimizada: $([W]::IsIconic($h)) achou de novo: $([bool]$n)"
-  Go 'minimizada'; [void][W]::ShowWindow($h, 9); Start-Sleep 2
-}
-$n = Vol; "fim: inicial=$start agora=$(if ($n) { $n.Current.Value } else { 'nada' }) minimizada: $([W]::IsIconic($h))"
+Add-Type -AssemblyName System.Windows.Forms
+function Title { (Get-Process -Id $win.Id).MainWindowTitle }
+function One($label, $v) { try { $p.SetValue($v); Start-Sleep 1; "${label}: pedido=$v lido=$($p.Current.Value) pagina='$(Title)'" } catch { "${label}: ERRO $($_.Exception.Message)" } }
+$f = New-Object Windows.Forms.Form; $f.WindowState = 'Maximized'; $f.TopMost = $true; $f.Show(); [Windows.Forms.Application]::DoEvents(); Start-Sleep 4; [Windows.Forms.Application]::DoEvents()
+Look 'coberta'; One 'coberta' 0.4; $f.Close(); [Windows.Forms.Application]::DoEvents(); Start-Sleep 2; "descoberta: $($p.Current.Value)"
+[void][W]::ShowWindow($h, 6); Start-Sleep 2; Look 'minimizada'
+foreach ($m in 0..7) { One "minuto $m" (0.5 + $m / 20); $n = Vol; "   achado de novo: $([bool]$n)"; if ($m -lt 7) { Start-Sleep 58 } }
+[void][W]::ShowWindow($h, 9); Start-Sleep 2; $n = Vol; "reaberta: velho=$($p.Current.Value) novo=$(if ($n) { $n.Current.Value })"
