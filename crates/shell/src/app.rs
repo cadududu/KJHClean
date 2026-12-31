@@ -230,8 +230,8 @@ pub struct App {
     /// Screens covered by something that is full screen, and those where a window reaches the bar.
     pub covered: Vec<isize>,
     reached: Vec<isize>,
-    /// The room the rows had when it was last kept free, on the main screen and on the others.
-    kept: [(f32, Option<f32>); 2],
+    /// The room the rows had when it was last kept free, on each screen.
+    kept: Vec<(f32, Option<f32>)>,
     /// The screen where the pointer called the bar back.
     pub revealed: Option<isize>,
     /// Shown over something full screen because the Start menu of Windows is open there, and when it last was.
@@ -1537,13 +1537,14 @@ impl App {
     }
     fn build(&mut self) -> Result<()> {
         self.screens.clear();
-        for m in self.monitors() {
+        self.st.displays = self.monitors();
+        self.st.each_bar();
+        for m in self.st.displays.clone() {
             self.screens.push(Overlay::new(&self.gfx, &self.st, &m)?);
         }
         for s in &self.screens {
             crate::drop::accept(s.input);
         }
-        self.st.displays = self.screens.iter().map(|s| s.m.clone()).collect();
         self.st.monitor = self.screens.first().map_or(0, |s| s.m.id);
         let px = if self.screens.iter().any(|s| s.scale > 1.55) { 96 } else { 64 };
         if crate::icons::SIZE.swap(px, Relaxed) != px {
@@ -1697,8 +1698,12 @@ impl App {
         }
         self.kept = self.rows();
     }
-    fn rows(&self) -> [(f32, Option<f32>); 2] {
-        [false, true].map(|other| crate::layout::rows(&self.st, other))
+    fn rows(&self) -> Vec<(f32, Option<f32>)> {
+        let of = |s: &Overlay| {
+            self.st.on(s.m.id);
+            crate::layout::rows(&self.st, s.ctx.other)
+        };
+        self.screens.iter().map(of).collect()
     }
     /// The same, if a row needs more or less than it did.
     pub fn reserve_again(&mut self) {
@@ -1922,10 +1927,14 @@ impl App {
             util::cursor()
         }
     }
+    pub fn bar_on(&self, s: &Overlay) -> &smooth_core::config::Bar {
+        self.st.on(s.m.id);
+        self.st.bar()
+    }
     /// How far the pointer is from the edge the bar is at, if it is on that screen.
     pub fn depth(&self, s: &Overlay) -> Option<i32> {
         let (x, y) = self.pointer();
-        (util::monitor_at(x, y) == s.m.id).then_some(match self.st.cfg.bar.edge {
+        (util::monitor_at(x, y) == s.m.id).then_some(match self.bar_on(s).edge {
             Edge::Bottom => s.m.y + s.m.h - y,
             Edge::Top => y - s.m.y,
             Edge::Left => x - s.m.x,
@@ -1935,7 +1944,7 @@ impl App {
     /// Where along the bar the pointer is, if it is on that screen.
     fn along(&self, s: &Overlay) -> Option<f32> {
         let (x, y) = self.pointer();
-        (util::monitor_at(x, y) == s.m.id).then(|| s.point(x - s.m.x, y - s.m.y)).map(|(x, y)| self.st.cfg.bar.edge.along(x, y))
+        (util::monitor_at(x, y) == s.m.id).then(|| s.point(x - s.m.x, y - s.m.y)).map(|(x, y)| self.bar_on(s).edge.along(x, y))
     }
     /// Whether the pointer is that close to the bar, or to an island of the row across from it.
     fn by_a_row(&self, s: &Overlay, far: impl Fn(f32) -> f32) -> bool {
@@ -2570,6 +2579,7 @@ impl App {
         if was == now {
             return;
         }
+        self.st.each_bar();
         self.unsaved.config = true;
         self.after(Tick::Save, 400);
         let before = Dress::of(&was);
@@ -2593,7 +2603,8 @@ impl App {
             i18n::speak(now.general.language, &util::language());
             self.gfx.shared.set_locale(i18n::locale());
         }
-        if was.general.language != now.general.language || was.general.size != now.general.size || was.bar.edge != now.bar.edge || was.bar.all_screens != now.bar.all_screens {
+        let moved = was.bar.edge != now.bar.edge || self.st.displays.iter().any(|m| was.bar.edge_on(&m.key) != now.bar.edge_on(&m.key));
+        if was.general.language != now.general.language || was.general.size != now.general.size || moved || was.bar.all_screens != now.bar.all_screens {
             let open = self.shown.panel.clone();
             self.start_over();
             // Stay in the settings while trying things out.
@@ -2601,7 +2612,7 @@ impl App {
                 self.again(p);
             }
         }
-        if (was.bar.style, was.bar.thick) != (now.bar.style, now.bar.thick) {
+        if (was.bar.style, was.bar.thick, &was.bar.screens) != (now.bar.style, now.bar.thick, &now.bar.screens) {
             self.dirty = topic::ALL;
         }
         // While something is being pulled, other windows wait for the end.
@@ -2613,8 +2624,11 @@ impl App {
             let g = &c.general;
             (g.replace_taskbar, g.win_key, g.alt_tab, g.media_keys, g.clips_key && c.feeds.clipboard, c.bar.reserve_space, c.bar.hide, c.bar.over_full, c.games.win_key)
         };
-        if g(&was) != g(&now) || was.bar.screens != now.bar.screens {
+        if g(&was) != g(&now) {
             self.take_over();
+            self.look_around();
+        } else if was.bar.screens != now.bar.screens {
+            self.reserve();
             self.look_around();
         }
         if was.keys != now.keys {

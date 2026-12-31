@@ -59,7 +59,7 @@ fn items(st: &State, m: &Menu) -> Vec<Option<Item>> {
             }
             v.push(None);
             v.push(if t.is_some_and(|t| t.pinned) { i(g::UNPIN, tr("Unpin from the bar"), Act::Unpin(id.clone())) } else { i(g::PIN, tr("Pin to the bar"), Act::Pin(id.clone())) });
-            v.push(if st.cfg.bar.icons.contains_key(id) { i(g::RESTART, tr("Original icon"), Act::ResetIcon(id.clone())) } else { i(g::PICTURE, tr("Change icon…"), Act::ChooseIcon(id.clone())) });
+            v.push(if st.bar().icons.contains_key(id) { i(g::RESTART, tr("Original icon"), Act::ResetIcon(id.clone())) } else { i(g::PICTURE, tr("Change icon…"), Act::ChooseIcon(id.clone())) });
             if st.folder_of(id).is_some() {
                 v.push(i(g::FOLDER, tr("Take out of the folder"), Act::Unfold(id.clone())));
             } else {
@@ -99,7 +99,7 @@ fn items(st: &State, m: &Menu) -> Vec<Option<Item>> {
             v.extend(run.into_iter().map(|(glyph, label, act)| i(glyph, label, act)));
             v.push(None);
             v.extend(pins.into_iter().map(|(glyph, label, act)| i(glyph, label, act)));
-            if st.cfg.bar.start_folders.iter().any(|f| f.apps.contains(id)) {
+            if st.bar().start_folders.iter().any(|f| f.apps.contains(id)) {
                 let id = id.clone();
                 v.push(i(g::FOLDER, tr("Take out of the folder"), Act::Set(Rc::new(move |c| c.bar.start_ungroup(&id)))));
             }
@@ -122,12 +122,12 @@ fn items(st: &State, m: &Menu) -> Vec<Option<Item>> {
             if !st.notes.is_empty() {
                 v.extend([i(g::BELL, tr("Clear all notifications"), Act::NotesClear), None]);
             }
-            if let Some(x) = of.filter(|x| st.cfg.bar.style == smooth_core::config::Style::Islands && !st.cfg.bar.apart && st.cfg.bar.afloat(*x).is_none()) {
+            if let Some(x) = of.filter(|x| st.bar().style == smooth_core::config::Style::Islands && !st.bar().apart && st.bar().afloat(*x).is_none()) {
                 // What dragging one onto the other does, for those who do not drag.
-                let row: Vec<_> = st.cfg.bar.islands(*other).iter().copied().filter(|i| super::bar::present(st, *i) && st.cfg.bar.afloat(*i).is_none()).collect();
+                let row: Vec<_> = st.bar().islands(*other).iter().copied().filter(|i| super::bar::present(st, *i) && st.bar().afloat(*i).is_none()).collect();
                 let at = row.iter().position(|i| *i == x);
                 let near = at.into_iter().flat_map(|n| [n.checked_sub(1), Some(n + 1)]).flatten().filter_map(|n| row.get(n).copied());
-                let (with, apart): (Vec<_>, Vec<_>) = near.partition(|o| st.cfg.bar.joined(x, *o));
+                let (with, apart): (Vec<_>, Vec<_>) = near.partition(|o| st.bar().joined(x, *o));
                 for o in apart {
                     v.push(i(g::ADD, &tr("Join with {}").replace("{}", super::settings::island_name(o)), Act::Set(Rc::new(move |c| c.bar.beside(x, o)))));
                 }
@@ -138,16 +138,16 @@ fn items(st: &State, m: &Menu) -> Vec<Option<Item>> {
                     v.push(None);
                 }
             }
-            if let Some(x) = of.filter(|x| st.cfg.bar.spot(*x).is_some() && st.cfg.bar.afloat(*x).is_none()) {
+            if let Some(x) = of.filter(|x| st.bar().spot(*x).is_some() && st.bar().afloat(*x).is_none()) {
                 v.push(i(g::UNDO, tr("Put back in the row"), Act::Set(Rc::new(move |c| _ = c.bar.spots.remove(&x)))));
             }
             if let Some(x) = of.filter(|x| x.floats()) {
-                if st.cfg.bar.afloat(x).is_some() {
+                if st.bar().afloat(x).is_some() {
                     v.push(i(g::PIN, tr("Put back on the bar"), Act::Set(Rc::new(move |c| _ = c.bar.afloat.remove(&x)))));
                 }
                 // What dragging it there does.
-                if st.cfg.bar.free && !st.cfg.bar.edge.upright() && !st.cfg.bar.across(x) {
-                    let top = st.cfg.bar.edge == Edge::Bottom;
+                if st.bar().free && !st.bar().edge.upright() && !st.bar().across(x) {
+                    let top = st.bar().edge == Edge::Bottom;
                     let (glyph, label) = if top { (g::UP, tr("Move to the top of the screen")) } else { (g::LOWER, tr("Move to the bottom of the screen")) };
                     v.push(i(glyph, label, Act::Set(Rc::new(move |c| c.bar.afloat.entry(x).or_default().across = true))));
                 }
@@ -201,7 +201,7 @@ fn items(st: &State, m: &Menu) -> Vec<Option<Item>> {
             .iter()
             .map(|s| {
                 let s = *s;
-                i(if st.cfg.bar.style == s { g::CHECK } else { BLANK }, super::settings::style_name(s), Act::Set(Rc::new(move |c| c.bar.style = s)))
+                i(if st.bar().style == s { g::CHECK } else { BLANK }, super::settings::style_name(s), Act::Set(Rc::new(move |c| c.bar.style = s)))
             })
             .collect(),
         Menu::Glass => Glass::ALL

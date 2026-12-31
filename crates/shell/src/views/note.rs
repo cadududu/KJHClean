@@ -113,7 +113,7 @@ pub fn draw(ui: &mut Ui) {
 /// Between a notification and the number next to it.
 pub const COUNT_GAP: f32 = 8.0;
 pub fn count_size(st: &State, sh: &Shared) -> (f32, f32) {
-    (12.0 + 24.0 + 9.0 + sh.measure(&st.stacked().to_string(), 14.0, 600, None).0.ceil() + 1.0 + 15.0, st.cfg.bar.thick)
+    (12.0 + 24.0 + 9.0 + sh.measure(&st.stacked().to_string(), 14.0, 600, None).0.ceil() + 1.0 + 15.0, st.bar().thick)
 }
 /// The app and how many notifications there are from it.
 pub fn count(ui: &mut Ui) {

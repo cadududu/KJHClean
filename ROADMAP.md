@@ -27,7 +27,8 @@ O que já foi feito e o que vem depois, um bloco de cada vez. O detalhe de cada 
 - [x] Segunda fileira: espaço pelo tamanho real dos widgets, e aviso de janelas nas duas bordas (0.5.83)
 - [x] Vários monitores: menu de juntar ilhas no monitor certo (0.5.84)
 - [x] Vários monitores: identificação que continua igual, e esconder e reservar espaço por monitor (0.5.84)
-- [ ] Vários monitores: posição, espessura, alinhamento, ilhas, segunda fileira e tamanho por monitor
+- [x] Vários monitores: posição, espessura e alinhamento por monitor (0.5.85)
+- [ ] Vários monitores: ilhas, widgets, segunda fileira e tamanho por monitor
 
 ## Para avaliar depois
 

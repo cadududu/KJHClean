@@ -927,5 +927,5 @@ Open folders inside the bar = フォルダーをバーの中で開く
 The apps appear next to the folder. Without room for them, the panel opens = アプリがフォルダーの横に並びます。入りきらないときはパネルが開きます
 Each screen = 画面ごと
 Screen {} = 画面 {}
-Its own way of hiding = この画面だけ別の動作にする
+This screen is different = この画面だけ別の設定にする
 Do the same on every screen = すべての画面で同じにする

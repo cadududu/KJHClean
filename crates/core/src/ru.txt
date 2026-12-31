@@ -927,5 +927,5 @@ Open folders inside the bar = Открывать папки прямо на па
 The apps appear next to the folder. Without room for them, the panel opens = Приложения появляются рядом с папкой. Если им не хватает места, открывается окно
 Each screen = Каждый экран
 Screen {} = Экран {}
-Its own way of hiding = Своё поведение на этом экране
+This screen is different = Другие настройки на этом экране
 Do the same on every screen = Так же на всех экранах

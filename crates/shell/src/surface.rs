@@ -606,8 +606,8 @@ impl Page {
                         let (x, y) = self.ground(cx, r);
                         holder.SetCenterPoint(Vector3 { X: x, Y: y, Z: 0.0 })?;
                         // It answers the pointer and has a switch of its own, so it also works without animations.
-                        if cx.st.cfg.bar.magnify {
-                            cx.lens.attach(&holder.cast()?, 92.0 * k, GROWTH, cx.st.cfg.bar.edge.upright())?;
+                        if cx.st.bar().magnify {
+                            cx.lens.attach(&holder.cast()?, 92.0 * k, GROWTH, cx.st.bar().edge.upright())?;
                         }
                     }
                     if self.held.as_deref() != Some(&s.key) {
@@ -653,7 +653,7 @@ impl Page {
 
     /// The middle of the side of a picture that is towards the edge of the screen.
     fn ground(&self, cx: &Cx, r: Rect) -> (f32, f32) {
-        match cx.st.cfg.bar.edge {
+        match cx.st.bar().edge {
             Edge::Bottom => (r.w / 2.0, r.h),
             Edge::Top => (r.w / 2.0, 0.0),
             Edge::Left => (0.0, r.h / 2.0),
@@ -666,7 +666,7 @@ impl Page {
         l.pictures().try_for_each(|v| self.feel(cx, v.cast()?, p))
     }
     fn feel(&self, cx: &Cx, v: Visual, p: Poke) -> Result<()> {
-        let up = if cx.st.cfg.bar.edge == Edge::Top { -cx.scale } else { cx.scale };
+        let up = if cx.st.bar().edge == Edge::Top { -cx.scale } else { cx.scale };
         match p {
             _ if cx.motion.reduced => Ok(()),
             Poke::Down => scale(&v, None, 0.8, cx.motion.feedback(), Duration::ZERO),
@@ -679,7 +679,7 @@ impl Page {
     }
     /// The pictures come out one after another, starting at the pointer. `x` is where that is along the bar.
     pub fn emerge(&self, cx: &Cx, x: f32, after: Duration) -> Result<()> {
-        let edge = cx.st.cfg.bar.edge;
+        let edge = cx.st.bar().edge;
         let out = if matches!(edge, Edge::Bottom | Edge::Right) { 30.0 } else { -30.0 } * cx.scale;
         let axis = if edge.upright() { h!("Offset.X") } else { h!("Offset.Y") };
         for l in self.sprites.values().filter(|l| l.sprite.magnify) {
@@ -705,7 +705,7 @@ impl Page {
     /// Hover and press share the same fill. Magnified icons move instead, including Start.
     fn pointer_glow(&self, cx: &Cx, p: Place) -> Option<(Place, Rect, f32)> {
         let s = self.spot(p)?;
-        if s.pic.is_some() && cx.st.cfg.bar.magnify {
+        if s.pic.is_some() && cx.st.bar().magnify {
             return None;
         }
         Some((p, s.r, s.glow?))

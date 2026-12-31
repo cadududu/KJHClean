@@ -64,6 +64,8 @@ pub enum Grab {
 /// Pulling an edge outwards makes an island wider.
 #[derive(Clone, Copy)]
 pub struct Pull {
+    /// The screen it is on.
+    on: isize,
     what: Island,
     /// 1 for the right edge, -1 for the left one.
     side: f32,
@@ -130,7 +132,7 @@ impl App {
             return;
         }
         let (x, y) = self.screens[n].point(self.last.0 - self.screens[n].m.x, self.last.1 - self.screens[n].m.y);
-        let x = self.st.cfg.bar.edge.along(x, y);
+        let x = self.bar_on(&self.screens[n]).edge.along(x, y);
         self.screens[n].touched(&self.st, self.motion, x);
         self.after(Tick::Reveal, 30);
     }
@@ -143,7 +145,7 @@ impl App {
         self.at_the_edge(n);
         let (x, y) = self.screens[n].point(x, y);
         self.shine(n, Some((x, y)));
-        let along = self.st.cfg.bar.edge.along(x, y);
+        let along = self.bar_on(&self.screens[n]).edge.along(x, y);
         match &self.grab {
             Grab::None => {
                 self.at_corner(n, Some((x, y)));
@@ -364,7 +366,7 @@ impl App {
         if at.is_none() {
             self.shine(n, None);
         }
-        let (win, edge) = (self.screens[n].input, self.st.cfg.bar.edge);
+        let (win, edge) = (self.screens[n].input, self.bar_on(&self.screens[n]).edge);
         let hit = at.and_then(|(x, y)| self.screens[n].hit(&self.st, x, y)).map(|(s, p)| (win, s, p));
         self.pointer = at.map(|(x, y)| (win, x, y));
         let over_apps = matches!(hit, Some((_, Slot::Bar(Island::Apps), _)));
@@ -674,7 +676,11 @@ impl App {
                 self.reserve_again();
                 if let Some(e) = self.screens[n].toward.take() {
                     // This was about the whole bar, so what was joined stays so.
-                    self.set(|c| (c.bar.edge, c.bar.joins) = (e, was.3));
+                    let key = self.screens[n].m.key.clone();
+                    self.set(|c| {
+                        c.bar.move_to(&key, e);
+                        c.bar.joins = was.3;
+                    });
                 } else if let Some(onto) = onto {
                     let other = self.screens[n].ctx.other;
                     self.set(|c| c.bar.join(i, onto, other));
@@ -746,14 +752,14 @@ impl App {
     /// The edge at `x`, if it is one that can be pulled.
     fn edge(&self, n: usize, slot: Slot, x: f32) -> Option<Pull> {
         let Slot::Bar(what) = slot else { return None };
-        let bar = &self.st.cfg.bar;
+        let bar = self.bar_on(&self.screens[n]);
         let spot = bar.apart && bar.afloat(what).is_none();
         let zoom = bar.afloat(what).map(|a| a.zoom).or_else(|| (spot && !what.fixed()).then(|| bar.spot(what).map_or(1.0, |s| s.zoom)));
         if !matches!(what, Island::Pill | Island::Apps) && what.steps() == 0 && zoom.is_none() {
             return None;
         }
         // At the sides everything is as wide as the bar.
-        if self.st.cfg.bar.edge.upright() && zoom.is_none() {
+        if bar.edge.upright() && zoom.is_none() {
             return None;
         }
         // Only what follows the setting: a notification is as wide as it needs to be.
@@ -773,17 +779,19 @@ impl App {
             side,
             x,
             width: r.w,
-            spacing: self.st.cfg.bar.spacing,
-            small: self.st.cfg.bar.small(what),
+            on: self.screens[n].m.id,
+            spacing: bar.spacing,
+            small: bar.small(what),
             zoom,
-            spot: spot.then(|| (self.st.cfg.bar.edge.along(r.cx(), r.cy()), self.screens[n].ctx)),
+            spot: spot.then(|| (bar.edge.along(r.cx(), r.cy()), self.screens[n].ctx)),
         })
     }
     fn pull(&mut self, p: Pull, x: f32) {
         // In the middle of the screen both ends move, so that the edge stays under the pointer.
-        let both = if self.st.cfg.bar.along == Along::Middle || p.spot.is_some() { 2.0 } else { 1.0 };
+        self.st.on(p.on);
+        let (along, edge) = (self.st.bar().along, self.st.bar().edge);
+        let both = if along == Along::Middle || p.spot.is_some() { 2.0 } else { 1.0 };
         let more = (x - p.x) * p.side;
-        let edge = self.st.cfg.bar.edge;
         if let (Some(was), Some((middle, ctx))) = (p.zoom, p.spot) {
             let zoom = (was * (p.width + more * 2.0) / p.width).clamp(SPOT_ZOOM.0, SPOT_ZOOM.1);
             // At the sides of the screen its place goes by how high it is, which is not what is pulled.
@@ -912,7 +920,7 @@ impl App {
     fn drag_app(&mut self, n: usize, x: f32) {
         let Grab::App(id, _) = &self.grab else { return };
         let id = id.clone();
-        let (scale, edge) = (self.screens[n].scale, self.st.cfg.bar.edge);
+        let (scale, edge) = (self.screens[n].scale, self.bar_on(&self.screens[n]).edge);
         let _ = self.screens[n].with(&self.st, self.motion, Slot::Bar(Island::Apps), |_, s| {
             s.page.held = Some(id.clone());
             s.page.carry(&id, x - edge.along(s.rect.x, s.rect.y), edge.upright(), scale)
@@ -1001,7 +1009,7 @@ impl App {
         if !self.st.cfg.bar.apart {
             return;
         }
-        let (edge, s) = (self.st.cfg.bar.edge, &self.screens[n]);
+        let (edge, s) = (self.bar_on(&self.screens[n]).edge, &self.screens[n]);
         let now: Vec<_> = s
             .bar
             .iter()
@@ -1031,11 +1039,11 @@ impl App {
         }
     }
     fn drag_island(&mut self, n: usize, i: Island, at: (f32, f32)) {
-        let x = self.st.cfg.bar.edge.along(at.0, at.1);
+        let x = self.bar_on(&self.screens[n]).edge.along(at.0, at.1);
         self.shown.held = Some((i, x));
         self.st.held = Some(i);
         self.dirty |= topic::VIEW;
-        let edge = self.st.cfg.bar.edge;
+        let edge = self.bar_on(&self.screens[n]).edge;
         // Far from the bar it takes all of it along.
         let ctx = self.screens[n].ctx;
         let free = self.st.cfg.bar.free && i.floats();

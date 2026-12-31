@@ -241,9 +241,9 @@ fn swatch(t: &str) -> Option<smooth_core::color::Color> {
 pub fn radius(st: &State, w: &What, r: smooth_core::Rect) -> f32 {
     let q = match w {
         What::Island(i) => {
-            let q = st.cfg.look.corners.bar((r.w.min(r.h) / 2.0).min(st.cfg.bar.thick / 2.0 + 1.0));
+            let q = st.cfg.look.corners.bar((r.w.min(r.h) / 2.0).min(st.bar().thick / 2.0 + 1.0));
             // Its shadow is as round as that of the others, however large it is.
-            return st.cfg.bar.afloat(*i).map_or(q, |a| q.min(st.cfg.look.corners.bar(20.0) / a.zoom));
+            return st.bar().afloat(*i).map_or(q, |a| q.min(st.cfg.look.corners.bar(20.0) / a.zoom));
         }
         What::Count => return st.cfg.look.corners.bar(r.h / 2.0),
         What::Note => 26.0,

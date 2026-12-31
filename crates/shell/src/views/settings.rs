@@ -630,11 +630,9 @@ impl List<'_, '_, '_> {
         }
     }
     /// Where the islands gather, each way on a small screen.
-    fn alignments(&mut self) {
+    fn alignments(&mut self, now: Along, edge: Edge, set: impl Fn(Along) -> Change) {
         let title = tr("Alignment");
-        let (now, edge) = (self.ui.st.cfg.bar.along, self.ui.st.cfg.bar.edge);
         let all = [Along::Left, Along::Middle, Along::Dock, Along::Right].map(|a| (a, along_name(a, edge.upright())));
-        let set = |a: Along| Rc::new(move |c: &mut Config| c.bar.along = a) as Change;
         if self.find.is_some() {
             return self.pick(title, "", &all.map(|(a, name)| (name, a == now, set(a))));
         }
@@ -877,22 +875,28 @@ impl List<'_, '_, '_> {
         let own = bar.screens.contains_key(key);
         let size = format!("{} × {}", m.w, m.h);
         if !own {
-            return self.toggle(tr("Its own way of hiding"), &size, false, set(|b, k| b.own(k, true)));
+            return self.toggle(tr("This screen is different"), &size, false, set(|b, k| b.own(k, true)));
         }
-        self.toggle(tr("Its own way of hiding"), &size, true, set(|b, k| b.own(k, false)));
-        let hide = bar.hide_on(key);
-        let of = |label, h: Hide| {
+        self.toggle(tr("This screen is different"), &size, true, set(|b, k| b.own(k, false)));
+        let here = bar.on(key);
+        let on = |f: Rc<dyn Fn(&mut Own)>| {
             let k = key.clone();
-            (label, hide == h, Rc::new(move |c: &mut Config| _ = c.bar.screens.entry(k.clone()).or_default().hide.replace(h)) as Change)
+            Rc::new(move |c: &mut Config| f(c.bar.screens.entry(k.clone()).or_default())) as Change
         };
-        self.pick(tr("Hide by itself"), "", &[of(tr("Never"), Hide::Never), of(tr("When in the way"), Hide::Covered), of(tr("Always"), Hide::Always)]);
+        let side = |label, e: Edge| (label, here.edge == e, on(Rc::new(move |s| s.edge = Some(e))));
+        self.pick(tr("Place on the screen"), "", &[side(tr("Bottom"), Edge::Bottom), side(tr("Top"), Edge::Top), side(tr("Left"), Edge::Left), side(tr("Right"), Edge::Right)]);
+        self.alignments(here.along, here.edge, |a| on(Rc::new(move |s| s.along = Some(a))));
+        let thick = |label, t: f32| (label, here.thick == t, on(Rc::new(move |s| s.thick = Some(t))));
+        self.pick(tr("Thickness"), "", &[thick(tr("Small"), THICK.0), thick(tr("Normal"), THICK.1), thick(tr("Large"), 56.0)]);
+        let hide = |label, h: Hide| (label, here.hide == h, on(Rc::new(move |s| s.hide = Some(h))));
+        self.pick(tr("Hide by itself"), "", &[hide(tr("Never"), Hide::Never), hide(tr("When in the way"), Hide::Covered), hide(tr("Always"), Hide::Always)]);
         let space = tr("Keep space for the bar");
-        match st.unreserved(hide) {
+        match st.unreserved(here.hide) {
             Some(why) => self.barred(space, tr(why)),
             None => self.toggle(
                 space,
                 tr("Maximised windows end above it"),
-                bar.reserve_on(key),
+                here.reserve_space,
                 set(|b, k| {
                     let on = !b.reserve_on(k);
                     b.screens.entry(k.into()).or_default().reserve_space = Some(on);
@@ -1251,7 +1255,7 @@ fn rows(l: &mut List, p: Page, part: Facet) {
                 tr("Or pull an island on the bar to that side"),
                 picks!(cfg.bar.edge, bar.edge; tr("Bottom") => Edge::Bottom, tr("Top") => Edge::Top, tr("Left") => Edge::Left, tr("Right") => Edge::Right),
             );
-            l.alignments();
+            l.alignments(cfg.bar.along, cfg.bar.edge, |a| Rc::new(move |c: &mut Config| c.bar.along = a));
             l.toggle(tr("Islands anywhere along the bar"), tr("Drag each one to where you want it, away from the others. Pull the side of a widget to change its size"), cfg.bar.apart, |c| {
                 c.bar.apart ^= true
             });

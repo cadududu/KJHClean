@@ -1,5 +1,13 @@
 # Mudanças
 
+## KJH Clean 0.5.85
+
+### Novo
+
+- **Posição, alinhamento e espessura por monitor.** Em *Configurações → Barra → Cada monitor*, ligue *Este monitor é diferente* e escolha onde a barra fica nessa tela, como ela se alinha e
+  a espessura. Por exemplo: embaixo no monitor principal e de lado no segundo. Vem desligado, e o botão *Copiar* repete tudo nos outros monitores.
+- **Arrastar a barra para outro lado respeita o monitor.** Se a tela tem configurações próprias, só a barra dela muda de lugar.
+
 ## KJH Clean 0.5.84
 
 ### Novo

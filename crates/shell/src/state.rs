@@ -617,6 +617,9 @@ pub struct State {
     /// Those with a bar, and which of them the settings are about.
     pub displays: Vec<os::util::Monitor>,
     pub display: usize,
+    /// The bar on the screens that have their own settings, and the screen things are measured for just now.
+    pub bars: Vec<(isize, smooth_core::config::Bar)>,
+    pub at: std::cell::Cell<isize>,
     pub mode: Option<os::power::Mode>,
     pub plans: Vec<os::power::Plan>,
     pub in_use: os::privacy::InUse,
@@ -779,6 +782,8 @@ impl State {
             screens: vec![],
             displays: vec![],
             display: 0,
+            bars: vec![],
+            at: Default::default(),
             mode: None,
             plans: vec![],
             in_use: Default::default(),
@@ -944,6 +949,19 @@ impl State {
     }
     pub fn on_spotify(&self) -> bool {
         self.track.as_ref().is_some_and(|t| t.app.to_lowercase().contains("spotify"))
+    }
+    /// What follows is about that screen.
+    pub fn on(&self, monitor: isize) {
+        self.at.set(monitor);
+    }
+    /// The bar as it is on the screen this is about.
+    pub fn bar(&self) -> &smooth_core::config::Bar {
+        self.bars.iter().find(|b| b.0 == self.at.get()).map_or(&self.cfg.bar, |b| &b.1)
+    }
+    /// After the settings or the screens have changed.
+    pub fn each_bar(&mut self) {
+        let bar = &self.cfg.bar;
+        self.bars = self.displays.iter().filter(|m| bar.screens.contains_key(&m.key)).map(|m| (m.id, bar.on(&m.key))).collect();
     }
     /// Why windows cannot be kept off the bar now, whatever was chosen. Still to be translated.
     pub fn unreserved(&self, hide: Hide) -> Option<&'static str> {
