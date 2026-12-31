@@ -1,5 +1,5 @@
 //! Doing what was asked for.
-use crate::app::{App, Tick};
+use crate::app::{App, Tick, ADJUST};
 use crate::jobs;
 use crate::overlay::{grows_from, Slot};
 use crate::state::*;
@@ -214,6 +214,16 @@ impl App {
                 self.dirty |= topic::VIEW;
             }
             Act::Arrange(i, to) => self.arrange(i, to),
+            Act::Adjust(on) => {
+                self.st.adjusting = on;
+                self.cancel(Tick::Adjust);
+                if on {
+                    self.after(Tick::Adjust, ADJUST);
+                    self.say(tr("You can change the layout now"), tr("It locks again after two minutes without changes"));
+                } else {
+                    self.say(tr("The layout is locked"), "");
+                }
+            }
             Act::ArrangeUndo => {
                 let (_, other, key) = self.st.arranged();
                 let key = key.to_string();

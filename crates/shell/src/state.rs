@@ -270,6 +270,8 @@ pub enum Act {
     /// Put it before the one with that number, or take it off.
     Arrange(smooth_core::config::Island, Option<usize>),
     ArrangeUndo,
+    /// Change the locked layout for a moment, or be done with it.
+    Adjust(bool),
     /// That part of the appearance page.
     Facet(Facet),
     /// Take back a change of the look, or do it again.
@@ -711,6 +713,8 @@ pub struct State {
     pub carry: Option<(String, f32, f32)>,
     /// The blocks of Start are being arranged, and how they were before each step.
     pub arranging: bool,
+    /// The layout is locked, but may be changed for a moment.
+    pub adjusting: bool,
     pub blocks: Vec<Vec<smooth_core::config::Tile>>,
     /// The options of a page of settings that few people need are on show.
     pub more: bool,
@@ -846,6 +850,7 @@ impl State {
             start_folder: None,
             carry: None,
             arranging: false,
+            adjusting: false,
             blocks: vec![],
             more: false,
             peek: false,
@@ -888,6 +893,10 @@ impl State {
         } else {
             self.clock(smooth_core::date::minutes(secs))
         }
+    }
+    /// Is the layout to stay as it is?
+    pub fn locked(&self) -> bool {
+        self.cfg.bar.locked && !self.adjusting
     }
     pub fn draft(&self, f: Field) -> &str {
         self.drafts.get(&f).map_or("", |t| t.text.as_str())

@@ -1,5 +1,13 @@
 # Mudanças
 
+## KJH Clean 0.5.90
+
+### Novo
+
+- **Bloquear layout.** Impede que ilhas, widgets e aplicativos da barra mudem de lugar, de tamanho ou de grupo ao arrastar sem querer. Fica em *Configurações → Barra → Bloquear layout* e no
+  menu do botão direito da barra. Vem desligado.
+- **Mudar por um momento.** Com o layout bloqueado, o menu da barra libera as mudanças sem desligar o bloqueio. Ele volta sozinho após dois minutos sem mudanças, ou quando você terminar.
+
 ## KJH Clean 0.5.89
 
 ### Novo
