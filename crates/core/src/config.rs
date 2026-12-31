@@ -647,7 +647,37 @@ pub struct Games {
     pub step_aside: bool,
     /// The Windows key opens our Start menu during a game too. Otherwise the keyboard is let go of entirely.
     pub win_key: bool,
+    /// Programs that are games, whatever they look like, and those that never are.
     pub exes: Vec<String>,
+    pub not: Vec<String>,
+    /// The bar stays on the screens the game is not on.
+    pub elsewhere: bool,
+}
+impl Games {
+    /// What the user said about a program; `None`: nothing.
+    pub fn says(&self, exe: &str) -> Option<bool> {
+        let exe = exe.to_lowercase();
+        let has = |v: &[String]| v.iter().any(|e| !e.is_empty() && exe.ends_with(&e.to_lowercase()));
+        if has(&self.not) {
+            Some(false)
+        } else {
+            has(&self.exes).then_some(true)
+        }
+    }
+    /// The same for a program by its path or its name.
+    pub fn say(&mut self, exe: &str, game: Option<bool>) {
+        let name = exe.rsplit(['\\', '/']).next().unwrap_or(exe).to_lowercase();
+        // What was written by hand may be a longer path.
+        let other = |e: &String| !e.is_empty() && !e.to_lowercase().ends_with(&name) && !name.ends_with(&e.to_lowercase());
+        self.exes.retain(other);
+        self.not.retain(other);
+        match game {
+            _ if name.is_empty() => {}
+            Some(true) => self.exes.push(name),
+            Some(false) => self.not.push(name),
+            None => {}
+        }
+    }
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -819,7 +849,7 @@ impl Default for Alerts {
 }
 impl Default for Games {
     fn default() -> Self {
-        Self { step_aside: true, win_key: true, exes: vec![] }
+        Self { step_aside: true, win_key: true, exes: vec![], not: vec![], elsewhere: false }
     }
 }
 impl Default for Feeds {
@@ -1182,6 +1212,20 @@ impl Config {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn what_is_said_about_a_program_goes_before_everything() {
+        let mut g = Games::default();
+        let exe = r"D:\Jogos\Foo\Foo.exe";
+        assert_eq!(g.says(exe), None);
+        g.say(exe, Some(true));
+        assert_eq!((g.says(exe), g.exes.len()), (Some(true), 1));
+        g.say("foo.exe", Some(false));
+        assert_eq!((g.says(exe), g.exes.len(), g.not.len()), (Some(false), 0, 1));
+        g.say(exe, None);
+        assert_eq!(g.says(exe), None);
+        g.say("", Some(true));
+        assert!(g.exes.is_empty() && g.says("").is_none());
+    }
     #[test]
     fn a_screen_can_have_its_own_islands() {
         let mut c = Config::default();

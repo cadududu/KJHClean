@@ -87,6 +87,8 @@ pub enum Menu {
     /// What the bar looks like.
     Style,
     Glass,
+    /// Open programs, to say which of them are games.
+    Games,
     Stash(u64),
     /// A program that may have nothing but its icon in the notification area.
     Tray(TrayKey),

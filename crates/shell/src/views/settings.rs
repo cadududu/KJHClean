@@ -1179,14 +1179,31 @@ fn rows(l: &mut List, p: Page, part: Facet) {
             if clean {
                 l.note(tr("With this on, Windows no longer makes programs wait their turn at the start. All of them open at once, so signing in may be slower."));
             }
-            l.toggle(tr("Step aside for games"), tr("Hides everything while a game is full screen"), cfg.games.step_aside, |c| c.games.step_aside ^= true);
             l.more(|l| {
                 l.toggle(tr("Week starts on Monday"), "", cfg.general.week_starts_monday, |c| c.general.week_starts_monday ^= true);
                 l.toggle(tr("Replace the taskbar"), tr("The Windows taskbar hides while this runs"), cfg.general.replace_taskbar, |c| c.general.replace_taskbar ^= true);
-                if cfg.games.step_aside && cfg.general.win_key {
+            });
+            l.section(tr("Games"));
+            l.toggle(tr("Step aside for games"), tr("Hides everything while a game is full screen"), cfg.games.step_aside, |c| c.games.step_aside ^= true);
+            if cfg.games.step_aside {
+                if cfg.general.win_key {
                     l.toggle(tr("Windows key in games"), tr("Opens this Start menu over the game. Off, the whole keyboard is left to the game"), cfg.games.win_key, |c| c.games.win_key ^= true);
                 }
-            });
+                l.toggle(tr("Keep the bar on the other monitors"), tr("It only hides on the screen the game is on"), cfg.games.elsewhere, |c| c.games.elsewhere ^= true);
+                if !st.wins.is_empty() {
+                    l.choice(tr("A game that was not recognised"), tr("Open it first, then pick it here"), tr("Choose…"), Menu::Games);
+                }
+                let mut said: Vec<_> = cfg.games.exes.iter().map(|e| (e, true)).chain(cfg.games.not.iter().map(|e| (e, false))).collect();
+                // In the same place whichever it is.
+                said.sort();
+                for (exe, game) in said {
+                    let say = |to: Option<bool>| {
+                        let exe = exe.clone();
+                        Rc::new(move |c: &mut Config| c.games.say(&exe, to)) as Change
+                    };
+                    l.pick(exe, "", &[(tr("Game"), game, say(Some(true))), (tr("Not a game"), !game, say(Some(false))), (tr("Automatic"), false, say(None))]);
+                }
+            }
         }
         Page::Look => match part {
             Facet::Themes => {

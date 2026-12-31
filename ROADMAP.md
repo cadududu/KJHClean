@@ -35,7 +35,7 @@ O que já foi feito e o que vem depois, um bloco de cada vez. O detalhe de cada 
 
 - [x] Medir só o que está à vista em algum monitor, e parar os segundos com a barra escondida (0.5.87)
 - [x] Desenho e memória: não desenhar o que está escondido, e limitar as imagens guardadas (0.5.88)
-- [ ] Jogos: escolha por aplicativo
+- [x] Jogos: escolha por aplicativo e barra nos outros monitores (0.5.89)
 - [ ] Números de antes e depois, com o que não deu para medir anotado
 
 ## Para avaliar depois

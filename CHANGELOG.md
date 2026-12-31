@@ -1,5 +1,19 @@
 # Mudanças
 
+## KJH Clean 0.5.89
+
+### Novo
+
+- **Jogos por aplicativo.** Em *Configurações → Geral → Jogos*, escolha um programa aberto e diga que ele é um jogo. Para um que foi confundido com jogo, marque *Não é jogo*, e ele passa a
+  ser tratado como um vídeo em tela cheia. *Automático* volta ao reconhecimento de sempre.
+- **Barra nos outros monitores durante o jogo.** A nova opção *Manter a barra nos outros monitores* esconde a barra só na tela do jogo. Nas outras ela continua funcionando, com cliques e
+  medições. Vem desligada.
+
+### Corrigido
+
+- **Barra parada no segundo monitor durante um jogo.** Ela continuava aparecendo lá, mas sem responder a cliques e com os números congelados. Agora ela se esconde em todas as telas, como a
+  opção diz, ou funciona de verdade se você ligar a opção nova.
+
 ## KJH Clean 0.5.88
 
 ### Melhorado

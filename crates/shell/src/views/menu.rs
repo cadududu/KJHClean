@@ -209,6 +209,18 @@ fn items(st: &State, m: &Menu) -> Vec<Option<Item>> {
                 i(if st.bar().style == s { g::CHECK } else { BLANK }, super::settings::style_name(s), Act::Set(Rc::new(move |c| c.bar.style = s)))
             })
             .collect(),
+        Menu::Games => {
+            let mut all: Vec<(String, String)> = st.wins.iter().filter(|w| !w.exe.is_empty()).map(|w| (st.app_name(st.owner.get(&w.hwnd).unwrap_or(&w.exe)), w.exe.clone())).collect();
+            all.sort_by_key(|a| a.0.to_lowercase());
+            all.dedup_by(|a, b| a.1.eq_ignore_ascii_case(&b.1));
+            all.truncate(18);
+            all.into_iter()
+                .map(|(name, exe)| {
+                    let on = st.cfg.games.says(&exe) == Some(true);
+                    i(if on { g::CHECK } else { BLANK }, &name, Act::Set(Rc::new(move |c| c.games.say(&exe, Some(true)))))
+                })
+                .collect()
+        }
         Menu::Glass => Glass::ALL
             .iter()
             .map(|g| {
