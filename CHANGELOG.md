@@ -1,5 +1,19 @@
 # Mudanças
 
+## KJH Clean 0.5.82
+
+### Melhorado
+
+- **O alinhamento da barra virou uma escolha só, com desenhos.** São quatro opções: *Esquerda*, *Centro da barra*, *Centro dos aplicativos* e *Direita*. Na barra em pé, os lados se chamam
+  *Em cima* e *Embaixo*. A opção *Manter a dock sempre no centro* agora é o *Centro dos aplicativos*, e quem já usava continua igual.
+- **As opções que não podem ser usadas agora continuam na tela, com o motivo.** *Reservar espaço para a barra* explica quando a barra se esconde sozinha, quando a barra do Windows está
+  ligada ou quando você só está experimentando. *Mostrar a área de trabalho pelo canto* avisa que precisa do espaço reservado. A sua escolha volta a valer depois.
+- **Ilhas com lugar próprio avisam que não seguem o alinhamento**, ao lado do botão que devolve todas para a fila.
+
+### Corrigido
+
+- **Desligar a dock no centro não apaga mais o seu alinhamento.** Quem usava a barra à esquerda ou à direita voltava para o centro.
+
 ## KJH Clean 0.5.81
 
 ### Corrigido
