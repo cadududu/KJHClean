@@ -689,11 +689,16 @@ fn island(f: &mut Flow, st: &State, ctx: Ctx, i: Island) {
                 f.sized(&st.time(st.now), &st.time(20 * 3600), 13.5, 600, c.text);
                 if bell && small < 2 {
                     f.gap(if f.down { 3.0 } else { 8.0 });
-                    f.icon(g::BELL, 14.0, if n > 0 { c.accent } else { c.dim });
-                    if n > 0 {
-                        f.gap(if f.down { 1.0 } else { 3.0 });
-                        f.text(&if n > 99 { "99+".into() } else { n.to_string() }, 12.5, 600, c.text);
-                    }
+                    // The number lies over the bell, so that the bar stays as it is when something comes.
+                    f.add(20.0, |ui, r| {
+                        ui.p.icon(g::BELL, rect(r.x, r.y, 16.0, r.h), 14.0, if n > 0 { c.text } else { c.dim });
+                        if n > 0 {
+                            let b = rect(r.x + 7.0, r.cy() - 11.0, 13.0, 13.0);
+                            ui.p.circle(b.cx(), b.cy(), 6.5, c.accent);
+                            let ink = if c.dark { smooth_core::color::rgb(0x111114) } else { Color::WHITE };
+                            ui.center(&if n > 9 { "9+".into() } else { n.to_string() }, b, 9.0, 700, ink);
+                        }
+                    });
                 }
             });
             f.gap(6.0);
