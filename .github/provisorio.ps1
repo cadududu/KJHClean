@@ -15,16 +15,16 @@ public static class W {
   [DllImport("oleacc.dll")] static extern int AccessibleChildren(IAccessible a, int s, int n, [Out, MarshalAs(UnmanagedType.LPArray, SizeParamIndex=2)] object[] c, out int got);
   public static List<IntPtr> Kids(IntPtr p) { var r = new List<IntPtr>(); EnumChildWindows(p, (h,l) => { r.Add(h); return true; }, IntPtr.Zero); return r; }
   public static string Cls(IntPtr h) { var s = new StringBuilder(200); GetClassName(h, s, 200); return s.ToString(); }
-  public static IAccessible Acc(IntPtr h) { Guid g = new Guid("618736e0-3c3d-11cf-810c-00aa00389b71"); object o; int r = AccessibleObjectFromWindow(h, 0xFFFFFFFC, ref g, out o); return r == 0 ? o as IAccessible : null; }
+  public static object Acc(IntPtr h) { Guid g = new Guid("618736e0-3c3d-11cf-810c-00aa00389b71"); object o; int r = AccessibleObjectFromWindow(h, 0xFFFFFFFC, ref g, out o); return r == 0 ? o as IAccessible : null; }
   // O mesmo pedido que um leitor de tela faz para o Chromium montar os controles.
-  public static string Wake(IAccessible a) {
+  public static string Wake(object a) {
     var ia2 = new Guid("E89F726E-C4F4-4c19-BB19-B647D7FA8478"); IntPtr p;
     var s = a as ISvc; if (s == null) return "sem servico";
     int r = s.QueryService(ref ia2, ref ia2, out p); if (r == 0 && p != IntPtr.Zero) Marshal.Release(p);
     return "ia2=0x" + r.ToString("X");
   }
   public static int Nodes;
-  public static List<IAccessible> Sliders(IAccessible root) {
+  public static object[] Sliders(object top) { var root = (IAccessible)top;
     Nodes = 0; var r = new List<IAccessible>(); var q = new Stack<IAccessible>(); q.Push(root);
     while (q.Count > 0 && Nodes < 15000) {
       var a = q.Pop(); Nodes++;
@@ -35,11 +35,11 @@ public static class W {
         for (int i = 0; i < got; i++) { var k = c[i] as IAccessible; if (k != null) q.Push(k); }
       } catch { }
     }
-    return r;
+    return r.ToArray();
   }
-  public static string Name(IAccessible a) { try { return a.get_accName(0); } catch { return "?"; } }
-  public static string Val(IAccessible a) { try { return a.get_accValue(0); } catch { return "?"; } }
-  public static string Put(IAccessible a, string v) { try { a.set_accValue(0, v); return "ok"; } catch (Exception e) { return e.Message; } }
+  public static string Name(object a) { try { return ((IAccessible)a).get_accName(0); } catch { return "?"; } }
+  public static string Val(object a) { try { return ((IAccessible)a).get_accValue(0); } catch { return "?"; } }
+  public static string Put(object a, string v) { try { ((IAccessible)a).set_accValue(0, v); return "ok"; } catch (Exception e) { return e.Message; } }
 }
 '@
 $ae = [System.Windows.Automation.AutomationElement]
