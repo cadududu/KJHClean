@@ -121,7 +121,7 @@ Add-Type 'using System; using System.Runtime.InteropServices; public static clas
 
 Add-Type 'using System; using System.Runtime.InteropServices; public static class W { [DllImport("user32.dll")] public static extern bool SystemParametersInfo(uint a, uint b, ref R c, uint d); [StructLayout(LayoutKind.Sequential)] public struct R { public int l, t, r, b; } public static string Area() { var r = new R(); SystemParametersInfo(0x30, 0, ref r, 0); return r.l + "," + r.t + "," + r.r + "," + r.b; } }'
 function Lista($n) { Write-Host "== $n  area $([W]::Area())"; Partes | ForEach-Object { Write-Host "- $($_.Nome) $($_.R)" } }
-function Dir($nome) { $r = (Achar $nome).R; [Mouse]::Ir([int]($r.X + $r.Width / 2), [int]($r.Y + $r.Height / 2)); Start-Sleep -Milliseconds 300; [Mouse]::Direito(); Start-Sleep 1 }
+function BotaoDireito($nome) { $r = (Achar $nome).R; [Mouse]::Ir([int]($r.X + $r.Width / 2), [int]($r.Y + $r.Height / 2)); Start-Sleep -Milliseconds 300; [Mouse]::Direito(); Start-Sleep 1 }
 function Levar($nome, $x, $y) { $r = (Achar $nome).R; [Mouse]::Ir([int]($r.X + $r.Width / 2), [int]($r.Y + $r.Height / 2)); Start-Sleep -Milliseconds 300; [Mouse]::Apertar($true); [Mouse]::Ir($x, $y); Start-Sleep -Milliseconds 600; Foto "levando-$x-$y"; [Mouse]::Apertar($false); Start-Sleep 2 }
 function Comecar($mais) {
     [IO.File]::WriteAllText("$env:KJH_HOME\config.toml", "[general]`nwelcomed = true`nlanguage = `"portuguese`"`n[bar]`norder = [`"memory`", `"cpu`", `"pill`", `"status`", `"apps`"]`npins = [`"Microsoft.Windows.Explorer`", `"MSEdge`", `"windows.immersivecontrolpanel_cw5n1h2txyewy!microsoft.windows.immersivecontrolpanel`"]`n$mais")
@@ -136,11 +136,11 @@ Levar 'Edge' ([int]($fora.Right + 20)) ([int]($r.Y + $r.Height / 2)); Lista 'edg
 Start-Process $Programa '--quit' -Wait
 Comecar "unfold = true`n$pasta"
 ClicarEm '^Teste'; ClicarEm '^Teste'; Lista 'fechada de novo'; Foto 'pasta-4'
-Dir '^Teste'; Foto 'pasta-menu'; ClicarEm '^Escolher os aplicativos'; Lista 'escolher'; Foto 'escolher-1'
+BotaoDireito '^Teste'; Foto 'pasta-menu'; ClicarEm '^Escolher os aplicativos'; Lista 'escolher'; Foto 'escolher-1'
 ClicarEm '^Configura'; Foto 'escolher-2'; ClicarEm '^Pronto'; Lista 'escolhido'; Foto 'escolher-3'
 Start-Process $Programa '--quit' -Wait
 Comecar ''
-Dir 'Edge'; Foto 'app-menu'; ClicarEm '^Criar uma pasta'; Foto 'nova-1'; ClicarEm '^Explor|^File Expl'; Foto 'nova-2'; ClicarEm '^Pronto'; Lista 'nova'; Foto 'nova-3'
+BotaoDireito 'Edge'; Foto 'app-menu'; ClicarEm '^Criar uma pasta'; Foto 'nova-1'; ClicarEm '^Explor|^File Expl'; Foto 'nova-2'; ClicarEm '^Pronto'; Lista 'nova'; Foto 'nova-3'
 Start-Process $Programa '--quit' -Wait
 Comecar "free = true`n"
 Lista 'fileira antes'
@@ -150,7 +150,7 @@ Levar ([regex]::Escape($h.Nome)) 700 15; Lista 'relogio em cima'; Foto 'cima-2'
 $n = Start-Process notepad -PassThru -WindowStyle Maximized; Start-Sleep 3; Lista 'maximizada'; Foto 'cima-3'
 $h = (Partes | Where-Object Nome -match '\d+:\d\d' | Select-Object -First 1); ClicarEm ([regex]::Escape($h.Nome)); Start-Sleep 1; Foto 'cima-painel'
 [Mouse]::TeclaNaBarra(27); Start-Sleep 1
-Dir ([regex]::Escape($h.Nome)); Foto 'cima-menu'; ClicarEm '^Colocar de volta|^Voltar|barra$'; Start-Sleep 1; Lista 'volta'; Foto 'cima-4'
+BotaoDireito ([regex]::Escape($h.Nome)); Foto 'cima-menu'; ClicarEm '^Devolver'; Start-Sleep 1; Lista 'volta'; Foto 'cima-4'
 Levar '^Mem' 400 400; Lista 'solta no meio'; Foto 'cima-5'
 Get-Content "$env:KJH_HOME\config.toml" -Raw | Write-Host
 Start-Process $Programa '--quit' -Wait
