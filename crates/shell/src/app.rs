@@ -24,7 +24,7 @@ use smooth_core::usage::{self, Turn};
 use smooth_core::{rect, Rect};
 use smooth_motion::{Motion, Speed, Style};
 use smooth_platform as os;
-use smooth_platform::{audio, keys, mail, media, net, notify, power, taskbar, tray, util, vault, voice, wins};
+use smooth_platform::{audio, inner, keys, mail, media, net, notify, power, taskbar, tray, util, vault, voice, wins};
 use std::collections::HashMap;
 use std::path::PathBuf;
 use std::rc::Rc;
@@ -137,6 +137,7 @@ struct Passing {
 
 pub struct Services {
     pub audio: Sender<audio::Cmd>,
+    pub inner: Sender<inner::Cmd>,
     pub voice: Sender<voice::Cmd>,
     pub media: Sender<media::Cmd>,
     pub net: Sender<net::Cmd>,
@@ -291,6 +292,7 @@ impl App {
         st.autostart = crate::install::autostart();
         let to = Services {
             audio: audio::start(link.post(Msg::Sound)),
+            inner: inner::start(inner::SPOTIFY, link.post(Msg::Inner)),
             voice: voice::start(file("silenced.txt"), link.post(Msg::Call), link.post(Msg::TeamSpeak)),
             media: media::start(st.cfg.home.playing, link.post(Msg::Track)),
             net: net::start(link.post(Msg::Net)),
@@ -1154,6 +1156,13 @@ impl App {
                 }
                 if !mine && st.sound != s {
                     st.sound = s;
+                    self.dirty |= topic::SOUND;
+                }
+            }
+            Msg::Inner(v) => {
+                let mine = matches!(&self.grab, crate::input::Grab::Slide(Slide::Inner(_), ..));
+                if !mine && st.inner != v {
+                    st.inner = v;
                     self.dirty |= topic::SOUND;
                 }
             }
@@ -2100,6 +2109,7 @@ impl App {
     fn prepare(&mut self, w: &What) {
         let watch = matches!(w, What::Quick(Quick::Sound) | What::Music);
         let _ = self.to.audio.send(audio::Cmd::Watch(watch));
+        let _ = self.to.inner.send(inner::Cmd::Watch(*w == What::Music && self.st.on_spotify()));
         match w {
             What::Start => {
                 self.st.drafts.insert(Field::Search, TextBox::default());
@@ -2186,6 +2196,7 @@ impl App {
             self.set(|c| c.general.welcomed = true);
         }
         let _ = self.to.audio.send(audio::Cmd::Watch(false));
+        let _ = self.to.inner.send(inner::Cmd::Watch(false));
         self.focus = None;
         self.soft = false;
         self.dirty |= topic::VIEW;
