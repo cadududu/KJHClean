@@ -137,7 +137,7 @@ Start-Process $Programa '--quit' -Wait
 Comecar "unfold = true`n$pasta"
 ClicarEm '^Teste'; ClicarEm '^Teste'; Lista 'fechada de novo'; Foto 'pasta-4'
 BotaoDireito '^Teste'; Foto 'pasta-menu'; ClicarEm '^Escolher os aplicativos'; Lista 'escolher'; Foto 'escolher-1'
-ClicarEm '^Configura'; Foto 'escolher-2'; ClicarEm '^Pronto'; Lista 'escolhido'; Foto 'escolher-3'
+ClicarEm '^Settings'; Foto 'escolher-2'; ClicarEm '^Pronto'; Lista 'escolhido'; Foto 'escolher-3'
 Start-Process $Programa '--quit' -Wait
 Comecar ''
 BotaoDireito 'Edge'; Foto 'app-menu'; ClicarEm '^Criar uma pasta'; Foto 'nova-1'; ClicarEm '^Explor|^File Expl'; Foto 'nova-2'; ClicarEm '^Pronto'; Lista 'nova'; Foto 'nova-3'
