@@ -108,6 +108,12 @@ pub fn run(args: &[String]) -> Result<()> {
             Some("left") => st.cfg.bar.along = smooth_core::config::Along::Left,
             _ => {}
         }
+        if has("two") {
+            let m = |n: i32, w, h| smooth_platform::util::Monitor { id: n as isize, name: String::new(), key: format!("s{n}"), x: 0, y: 0, w, h, scale: 1.0, primary: n == 0 };
+            st.displays = vec![m(0, 2560, 1440), m(1, 1920, 1080)];
+            st.display = 1;
+            st.cfg.bar.own("s1", has("own"));
+        }
         if has("hides") {
             st.cfg.bar.hide = smooth_core::config::Hide::Always;
         }
