@@ -19,7 +19,7 @@ const TOLD: Duration = Duration::from_millis(900);
 struct Now {
     over: bool,
     /// While there is a connection.
-    socket: Option<TcpStream>,
+    socket: Option<Arc<TcpStream>>,
     /// TeamSpeak has let us in.
     ready: bool,
     muted: Option<bool>,
@@ -141,25 +141,26 @@ fn run(shared: &Shared, key: PathBuf, port: u16) {
 }
 /// One connection, from the beginning to its end. `None`: the user does not want it.
 fn one(shared: &Shared, key: &Path, port: u16, tries: &mut u32) -> Option<()> {
-    let Ok(mut s) = TcpStream::connect_timeout(&SocketAddr::from((Ipv4Addr::LOCALHOST, port)), CONNECT) else { return Some(()) };
+    let Ok(s) = TcpStream::connect_timeout(&SocketAddr::from((Ipv4Addr::LOCALHOST, port)), CONNECT) else { return Some(()) };
     *tries += 1;
     let _ = (s.set_nodelay(true), s.set_write_timeout(Some(CONNECT)));
-    let Ok(copy) = s.try_clone() else { return Some(()) };
+    // Shared, and not a copy of it: Windows sometimes takes a copy for not connected and does not end it.
+    let s = Arc::new(s);
     {
         let mut n = shared.now.lock().unwrap();
         if n.over {
             return Some(());
         }
-        n.socket = Some(copy);
+        n.socket = Some(s.clone());
     }
     let known = vault::read(key).and_then(|k| String::from_utf8(k).ok()).unwrap_or_default();
-    if s.write_all(hello().as_bytes()).is_err() {
+    if (&*s).write_all(hello().as_bytes()).is_err() {
         return Some(());
     }
     let (mut inbox, mut me, mut asked, mut b) = (Inbox::default(), Me::default(), false, vec![0; 16384]);
     loop {
         // Ended by the other side, or by `Link::drop`.
-        let Some(n) = s.read(&mut b).ok().filter(|n| *n > 0) else { return Some(()) };
+        let Some(n) = (&*s).read(&mut b).ok().filter(|n| *n > 0) else { return Some(()) };
         let Ok(all) = inbox.add(&b[..n]) else { return Some(()) };
         if inbox.open() && !asked {
             asked = true;
@@ -172,7 +173,7 @@ fn one(shared: &Shared, key: &Path, port: u16, tries: &mut u32) -> Option<()> {
                 Kind::Close => return Some(()),
                 Kind::Ping => {
                     let _now = shared.now.lock().unwrap();
-                    if s.write_all(&frame(Kind::Pong, &body)).is_err() {
+                    if (&*s).write_all(&frame(Kind::Pong, &body)).is_err() {
                         return Some(());
                     }
                 }

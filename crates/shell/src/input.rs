@@ -865,6 +865,7 @@ impl App {
                 self.dirty |= topic::SOUND;
             }
             Slide::App(exe) => {
+                self.st.wish = None;
                 for x in self.st.sound.sessions.iter_mut().filter(|x| x.exe == *exe) {
                     (x.volume, x.muted) = (v, false);
                 }
@@ -872,16 +873,10 @@ impl App {
                 self.dirty |= topic::SOUND;
             }
             Slide::Inner(exe) => {
-                self.st.inner = Some(v);
+                self.st.inner = Some(inner::Level { value: v, sure: false });
+                let unmute = self.st.sound.sessions.iter().any(|x| x.exe == *exe && x.muted);
+                self.st.wish = Some(Wish { value: v, at: Instant::now(), unmute });
                 let _ = self.to.inner.send(inner::Cmd::Set(v));
-                // Not before Spotify has taken it over, or it would be loud for a moment.
-                if self.st.sound.sessions.iter().any(|x| x.exe == *exe && x.volume < 1.0) && !self.waiting(Tick::Mixer) {
-                    self.later(Tick::Mixer, 400);
-                }
-                if self.st.sound.sessions.iter().any(|x| x.exe == *exe && x.muted) {
-                    self.st.sound.sessions.iter_mut().filter(|x| x.exe == *exe).for_each(|x| x.muted = false);
-                    let _ = self.to.audio.send(audio::Cmd::SessionMute(exe.clone(), false));
-                }
                 self.dirty |= topic::SOUND;
             }
             Slide::Brightness(m) => {

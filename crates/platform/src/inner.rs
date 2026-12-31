@@ -3,7 +3,9 @@
 //! no login, nothing sent, and nothing else in the window is looked at.
 use crate::util::process_path;
 use crate::Post;
+use std::sync::atomic::{AtomicBool, Ordering::Relaxed};
 use std::sync::mpsc::{channel, RecvTimeoutError, Sender};
+use std::sync::Mutex;
 use std::time::{Duration, Instant};
 use windows::core::*;
 use windows::Win32::Foundation::{COLORREF, HWND, LPARAM, POINT, RECT};
@@ -18,11 +20,37 @@ pub enum Cmd {
     Watch(bool),
     Set(f32),
 }
+/// Where the slider stands.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Level {
+    pub value: f32,
+    /// The player says so itself. Otherwise it was asked for, and the player has not shown it yet.
+    pub sure: bool,
+}
+impl Level {
+    pub fn is(&self, v: f32) -> bool {
+        (self.value - v).abs() < 0.002
+    }
+}
 
 pub const SPOTIFY: &str = "Spotify.exe";
 const EVERY: Duration = Duration::from_millis(900);
-/// While it has not been found and nobody is looking.
+/// Right after it was changed.
+const SOON: Duration = Duration::from_millis(120);
+/// While looking has come to nothing, but the card is still open.
 const SEEK: Duration = Duration::from_secs(3);
+
+/// When to look again without being asked. `None`: not at all.
+fn pause(watch: bool, given_up: bool, sure: bool, checks: u32) -> Option<Duration> {
+    match (watch, given_up) {
+        (false, _) => None,
+        (_, true) => Some(SEEK),
+        _ if !sure && checks < CHECKS => Some(SOON),
+        _ => Some(EVERY),
+    }
+}
+/// How often it is asked in quick succession whether a change has arrived.
+const CHECKS: u32 = 5;
 
 /// Covered or minimized, the window does what it is asked but keeps telling an older value, so that what was asked
 /// counts until something else is told.
@@ -47,6 +75,9 @@ impl Told {
             self.value = Some(v);
         }
         self.last = Some(v);
+    }
+    fn level(&self) -> Option<Level> {
+        self.value.map(|value| Level { value, sure: self.asked.is_empty() })
     }
 }
 
@@ -149,12 +180,14 @@ impl Drop for Unseen {
     fn drop(&mut self) {
         unsafe {
             let _ = SetWindowPos(self.top, Some(HWND_NOTOPMOST), 0, 0, 0, 0, STILL);
-            if !self.visible {
-                let _ = ShowWindow(self.top, SW_HIDE);
-            } else if self.place.showCmd == SW_SHOWMINIMIZED.0 as u32 {
+            let small = self.place.showCmd == SW_SHOWMINIMIZED.0 as u32;
+            if small {
                 let place = WINDOWPLACEMENT { showCmd: SW_SHOWMINNOACTIVE.0 as u32, ..self.place };
                 let _ = SetWindowPlacement(self.top, &place);
-            } else {
+            }
+            if !self.visible {
+                let _ = ShowWindow(self.top, SW_HIDE);
+            } else if !small {
                 let _ = SetWindowPos(self.top, self.above, 0, 0, 0, 0, STILL);
             }
             // Windows takes a moment to shrink it away.
@@ -163,11 +196,23 @@ impl Drop for Unseen {
         }
     }
 }
+/// Held while a window is transparent.
+static PEEKING: Mutex<()> = Mutex::new(());
+static OVER: AtomicBool = AtomicBool::new(false);
+/// Before the program ends: no window may stay transparent. Waits for the one that is just being looked at.
+pub fn stop() {
+    OVER.store(true, Relaxed);
+    drop(PEEKING.lock());
+}
 /// Look in a window that is minimized, covered or hidden.
 fn peek(ui: &IUIAutomation, top: HWND) -> Option<Found> {
+    let _peeking = PEEKING.lock();
+    if OVER.load(Relaxed) {
+        return None;
+    }
     let _unseen = Unseen::new(top)?;
     let begun = Instant::now();
-    while begun.elapsed() < DRAWING {
+    while begun.elapsed() < DRAWING && !OVER.load(Relaxed) {
         std::thread::sleep(Duration::from_millis(50));
         if let Some(f) = look(ui, top) {
             return Some(f);
@@ -204,32 +249,29 @@ fn slider(ui: &IUIAutomation, page: HWND) -> Result<Option<IUIAutomationRangeVal
     }
 }
 
-/// Runs until the sender is dropped. Does nothing before the first `Watch(true)`. `None` means that it is not known,
-/// and is also told when a search has come to nothing.
-pub fn start(exe: &'static str, post: Post<Option<f32>>) -> Sender<Cmd> {
+/// Runs until the sender is dropped. Looks for nothing unless it is watched, and then tells again and again where the
+/// slider stands. `None` means that it is not known, and is also told when a search has come to nothing.
+pub fn start(exe: &'static str, post: Post<Option<Level>>) -> Sender<Cmd> {
     let (tx, rx) = channel();
     crate::util::thread("inner volume", move || {
         let mut ui: Option<IUIAutomation> = None;
         let mut found: Option<Found> = None;
         let mut told = Told::default();
-        let (mut watch, mut wanted) = (false, false);
-        let mut tries = 0;
-        let mut said = false;
+        let mut watch = false;
+        let (mut tries, mut checks) = (0, 0);
+        let mut given_up = false;
         loop {
-            let next = if watch {
-                rx.recv_timeout(EVERY)
-            } else if wanted && found.is_none() {
-                rx.recv_timeout(SEEK)
-            } else {
-                rx.recv().map_err(|_| RecvTimeoutError::Disconnected)
+            let next = match pause(watch, given_up, told.asked.is_empty(), checks) {
+                Some(t) => rx.recv_timeout(t),
+                None => rx.recv().map_err(|_| RecvTimeoutError::Disconnected),
             };
             let mut set = None;
             let mut take = |c: Cmd| match c {
                 Cmd::Watch(w) => {
                     if w && !watch {
-                        (tries, said) = (TRIES, false);
+                        (tries, given_up) = (TRIES, false);
                     }
-                    (watch, wanted) = (w, wanted || w);
+                    watch = w;
                 }
                 // A dragged slider sends many values; only the latest matters.
                 Cmd::Set(v) => set = Some(v.clamp(0.0, 1.0)),
@@ -245,29 +287,23 @@ pub fn start(exe: &'static str, post: Post<Option<f32>>) -> Sender<Cmd> {
             if found.as_ref().is_some_and(|f| !unsafe { IsWindow(Some(f.page)) }.as_bool()) {
                 found = None;
             }
-            if found.is_none() && wanted {
-                let all = tops(exe);
-                if all.is_empty() && !watch {
-                    // It is closed; the next look at the card starts over.
-                    wanted = false;
-                }
+            if found.is_none() && watch {
                 if ui.is_none() {
                     ui = client().ok();
                 }
                 if let Some(ui) = &ui {
+                    let all = tops(exe);
                     found = all.iter().find_map(|top| look(ui, *top));
                     // One that is on the screen wakes up by itself.
-                    if found.is_none() && watch && tries > 0 {
-                        tries -= 1;
-                        if !all.iter().any(|top| on_screen(*top)) {
-                            found = all.iter().find_map(|top| peek(ui, *top));
-                        }
+                    if found.is_none() && tries > 0 && !all.iter().any(|top| on_screen(*top)) {
+                        found = all.iter().find_map(|top| peek(ui, *top));
                     }
                 }
+                tries = tries.saturating_sub(1);
             }
-            let before = told.value;
-            let mut gave_up = false;
+            let before = told.level();
             if let Some(f) = &found {
+                checks = if set.is_some() { 0 } else { checks.saturating_add(1) };
                 let done = match set {
                     Some(v) => unsafe { f.slider.SetValue(v as f64) }.map(|_| told.ask(v)),
                     None => unsafe { f.slider.CurrentValue() }.map(|v| told.tell(v as f32)),
@@ -279,11 +315,10 @@ pub fn start(exe: &'static str, post: Post<Option<f32>>) -> Sender<Cmd> {
             if found.is_none() {
                 told = Told::default();
             }
-            if found.is_none() && watch && tries == 0 && !said {
-                (gave_up, said) = (true, true);
-            }
-            if told.value != before || gave_up {
-                post(told.value);
+            given_up = found.is_none() && tries == 0;
+            // Again and again, because nobody listens while the slider is being dragged.
+            if told.level() != before || watch && (found.is_some() || given_up) {
+                post(told.level());
             }
         }
     });
@@ -312,5 +347,31 @@ mod tests {
         t.ask(0.7);
         t.tell(0.1);
         assert_eq!(t.value, Some(0.1));
+    }
+    #[test]
+    fn what_was_asked_for_is_not_sure_before_the_player_says_so() {
+        let mut t = Told::default();
+        assert_eq!(t.level(), None);
+        t.tell(0.4);
+        assert_eq!(t.level(), Some(Level { value: 0.4, sure: true }));
+        t.ask(1.0);
+        // Minimized, it goes on telling the older one.
+        for _ in 0..3 {
+            t.tell(0.4);
+            assert_eq!(t.level(), Some(Level { value: 1.0, sure: false }));
+        }
+        t.tell(1.0);
+        assert_eq!(t.level(), Some(Level { value: 1.0, sure: true }));
+    }
+    #[test]
+    fn nothing_is_asked_while_the_card_is_closed() {
+        for (given_up, sure, checks) in [(false, false, 0), (false, true, 9), (true, true, 0)] {
+            assert_eq!(pause(false, given_up, sure, checks), None);
+        }
+        // Not found: less often. Changed: soon, but not for ever.
+        assert_eq!(pause(true, true, true, 0), Some(SEEK));
+        assert_eq!(pause(true, false, false, 0), Some(SOON));
+        assert_eq!(pause(true, false, false, CHECKS), Some(EVERY));
+        assert_eq!(pause(true, false, true, 0), Some(EVERY));
     }
 }

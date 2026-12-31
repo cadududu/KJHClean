@@ -733,6 +733,7 @@ Shuffle = Вперемешку
 Repeat = Повтор
 Repeat this song = Повтор песни
 Sound output = Вывод звука
+Sent to Spotify, which has not shown it yet = Отправлено в Spotify, но он ещё не показал изменение
 Cover as the background = Обложка как фон
 It fills the whole card, behind the buttons = Занимает всю карточку, позади кнопок
 E-mail = Эл. почта

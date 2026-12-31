@@ -733,6 +733,7 @@ Shuffle = シャッフル
 Repeat = リピート
 Repeat this song = 1 曲リピート
 Sound output = 音声の出力先
+Sent to Spotify, which has not shown it yet = Spotify に送信しましたが、まだ反映が確認できていません
 Cover as the background = ジャケットを背景にする
 It fills the whole card, behind the buttons = ボタンの後ろで、カード全体に広がります
 E-mail = メール
