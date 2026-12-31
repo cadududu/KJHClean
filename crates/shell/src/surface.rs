@@ -1093,7 +1093,7 @@ mod tests {
             });
             let (lens, glass) = (Lens::new(&gfx).unwrap(), Glass::new(&gfx, (1920.0, 1080.0)).unwrap());
             fn cx<'a>(gfx: &'a Rc<Gfx>, st: &'a State, lens: &'a Lens) -> Cx<'a> {
-                Cx { gfx, st, motion: Motion::default(), ctx: Ctx { apps: 0, monitor: 0, other: false, w: 1920.0, h: 1080.0 }, scale: 1.0, lens }
+                Cx { gfx, st, motion: Motion::default(), ctx: Ctx { apps: 0, monitor: 0, other: false, tight: 0, w: 1920.0, h: 1080.0 }, scale: 1.0, lens }
             }
             let mut page = Page::new(&cx(&gfx, &st, &lens), &glass).unwrap();
             let at = rect(0.0, 0.0, 330.0, 46.0);

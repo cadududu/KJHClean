@@ -60,7 +60,8 @@ Falta medir em um PC de verdade:
 ## Bloco 4
 
 - [x] Bloquear layout, com mudança por um momento (0.5.90)
-- [ ] Prioridade das ilhas quando falta espaço
+- [x] Prioridade das ilhas quando falta espaço, e ilhas que diminuem antes de sair (0.5.91)
+- [ ] Ilha só durante atividade, e menu com as que não couberam
 - [ ] Ícones e aplicativos: tamanhos, espaços, ampliação e indicadores
 - [ ] Bandeja: fixar, ordenar e limitar
 - [ ] Esconder sozinha: tempos e sensibilidade da borda

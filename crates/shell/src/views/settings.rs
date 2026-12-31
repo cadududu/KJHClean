@@ -507,6 +507,15 @@ impl List<'_, '_, '_> {
                 .collect();
             self.pick(tr("Size"), "", &all);
         }
+        if loose {
+            let now = self.ui.st.cfg.bar.rank(i);
+            let to = |label, r: Rank| (label, r == now, Rc::new(move |c: &mut Config| _ = c.bar.ranks.insert(i, r)) as Change);
+            self.pick(
+                tr("When the bar is full"),
+                tr("Islands get smaller first, and then the least important ones go"),
+                &[to(tr("Essential"), Rank::Essential), to(tr("Normal"), Rank::Normal), to(tr("Can leave first"), Rank::Low)],
+            );
+        }
     }
     /// Themes, three in a row. One's own can be written to a file or thrown away.
     fn skins(&mut self, all: &[Skin], own: bool) {
@@ -1281,7 +1290,7 @@ fn rows(l: &mut List, p: Page, part: Facet) {
                 picks!(cfg.bar.edge, bar.edge; tr("Bottom") => Edge::Bottom, tr("Top") => Edge::Top, tr("Left") => Edge::Left, tr("Right") => Edge::Right),
             );
             l.alignments(cfg.bar.along, cfg.bar.edge, |a| Rc::new(move |c: &mut Config| c.bar.along = a));
-            l.toggle(tr("Lock the layout"), tr("Nothing on the bar moves, resizes or groups by dragging. The menu of the bar allows it for a moment"), cfg.bar.locked, |c| c.bar.locked ^= true);
+            l.toggle(tr("Lock the layout"), tr("Dragging changes nothing on the bar until you allow it in its menu"), cfg.bar.locked, |c| c.bar.locked ^= true);
             l.toggle(tr("Islands anywhere along the bar"), tr("Drag each one to where you want it, away from the others. Pull the side of a widget to change its size"), cfg.bar.apart, |c| {
                 c.bar.apart ^= true
             });

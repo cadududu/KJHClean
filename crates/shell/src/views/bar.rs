@@ -220,7 +220,7 @@ pub fn draw(ui: &mut Ui, i: Island) {
         s.take = st.shot.map(|s| s.id).filter(|_| i == Island::Pill && st.pill() == Pill::Shot);
         // Without words on it, it says them when pointed at.
         s.tip = (i == Island::Ai && st.cfg.ai.detail == Detail::Rings).then(|| s.detail.clone());
-        let small = !matches!(i, Island::Pill | Island::Apps) && st.bar().small(i) > 0;
+        let small = !matches!(i, Island::Pill | Island::Apps) && ctx.small(st, i) > 0;
         // At the side there is no room for much more than numbers.
         if down && i != Island::Pill || small {
             s.tip = Some([&s.label, &s.detail].into_iter().filter(|t| !t.is_empty()).cloned().collect::<Vec<_>>().join(": "));
@@ -533,7 +533,7 @@ fn part(st: &State, w: &smooth_core::feeds::Weather, p: Part) -> Option<String> 
         Part::Humidity => tr("humidity {}").replace("{}", &format!("{:.0}%", w.humidity)),
     })
 }
-fn weather(f: &mut Flow, st: &State) {
+fn weather(f: &mut Flow, st: &State, small: bool) {
     let c = f.c;
     let Some(w) = &st.weather else {
         f.add(20.0, |ui, r| super::sky::draw(ui.p, &c, r.center(20.0, 20.0), smooth_core::feeds::Sky::Partly, true));
@@ -543,7 +543,6 @@ fn weather(f: &mut Flow, st: &State) {
         f.gap(6.0);
         return f.text(if st.cfg.weather.town.is_none() { tr("Choose your town") } else { "…" }, 12.5, 400, c.dim);
     };
-    let small = !f.down && st.bar().small(Island::Weather) > 0;
     let full = st.cfg.weather.detail == Detailed::Full;
     sky_icon(f, w, if full { 19.0 } else { 15.0 });
     f.gap(if f.down { 2.0 } else { 6.0 });
@@ -615,7 +614,7 @@ fn island(f: &mut Flow, st: &State, ctx: Ctx, i: Island) {
     let c = f.c;
     let day = Date::of(st.now);
     // At the sides there is little enough already.
-    let small = if f.down { 0 } else { st.bar().small(i) };
+    let small = if f.down { 0 } else { ctx.small(st, i) };
     match i {
         Island::Pill => return pill(f, st),
         Island::Apps => return apps(f, st, ctx),
@@ -1085,7 +1084,7 @@ fn island(f: &mut Flow, st: &State, ctx: Ctx, i: Island) {
                 f.text(&format!("+{}", all.len() - RINGS), 12.5, 400, c.dim);
             }
         }
-        Island::Weather => weather(f, st),
+        Island::Weather => weather(f, st, small > 0),
         Island::Volume => {
             let v = if st.sound.muted { 0.0 } else { st.sound.volume };
             f.icon(volume_glyph(st), 15.0, if st.sound.muted { c.dim } else { c.text });

@@ -239,6 +239,16 @@ impl Engine {
     }
 }
 
+/// How long an island stays when there is not enough room for all of them.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum Rank {
+    Essential,
+    #[default]
+    Normal,
+    Low,
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
 #[serde(rename_all = "kebab-case")]
 pub enum Island {
@@ -487,6 +497,8 @@ pub struct Bar {
     pub rings: Gauges,
     /// How many steps the other islands were pulled smaller.
     pub small: BTreeMap<Island, u8>,
+    /// Who makes room first when the bar is full. Those that are not in it are as important as any other.
+    pub ranks: BTreeMap<Island, Rank>,
     pub hide: Hide,
     /// Only while the bar never hides.
     pub reserve_space: bool,
@@ -790,6 +802,7 @@ impl Default for Bar {
             music_keys: 2,
             rings: Gauges::Load,
             small: BTreeMap::new(),
+            ranks: BTreeMap::new(),
             hide: Hide::Never,
             reserve_space: true,
             magnify: true,
@@ -1035,6 +1048,9 @@ impl Bar {
         if let [a, b] = with[..] {
             self.joins.push((a, b));
         }
+    }
+    pub fn rank(&self, i: Island) -> Rank {
+        self.ranks.get(&i).copied().unwrap_or_default()
     }
     pub fn small(&self, i: Island) -> u8 {
         self.small.get(&i).copied().unwrap_or(0).min(i.steps())

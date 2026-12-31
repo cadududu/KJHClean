@@ -286,8 +286,19 @@ pub struct Ctx {
     pub monitor: isize,
     /// Not the main screen.
     pub other: bool,
+    /// How many steps smaller than chosen each island is, for lack of room: two bits for each.
+    pub tight: u64,
     pub w: f32,
     pub h: f32,
+}
+impl Ctx {
+    /// How many steps smaller than usual an island is here.
+    pub fn small(&self, st: &State, i: smooth_core::config::Island) -> u8 {
+        (st.bar().small(i) + (self.tight >> (i as u64 * 2) & 3) as u8).min(i.steps())
+    }
+    pub fn squeeze(&mut self, i: smooth_core::config::Island) {
+        self.tight += 1 << (i as u64 * 2);
+    }
 }
 
 #[derive(Clone, Copy, PartialEq)]

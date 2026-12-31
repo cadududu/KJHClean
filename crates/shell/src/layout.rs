@@ -5,7 +5,7 @@ use crate::views::{bar, note};
 use smooth_compose::painter::Shared;
 use smooth_compose::Finish;
 use smooth_core::config::{Afloat, Along, Edge, Glass, Island, Style};
-use smooth_core::layout::{apart, balance, fit_apps, grow, row, Item, Placed};
+use smooth_core::layout::{apart, balance, fit_apps, give_way, grow, row, Give, Item, Placed};
 use smooth_core::{rect, Rect};
 use std::cmp::Ordering;
 
@@ -276,24 +276,33 @@ pub fn islands(st: &State, sh: &Shared, ctx: &mut Ctx, grown: Option<(Island, (f
     // The apps take what the others leave.
     let apps = order.contains(&Island::Apps);
     let n = if apps { st.shown().len() } else { 0 };
-    let fit = |items: &mut Vec<Item<Island>>| loop {
+    ctx.tight = 0;
+    let fit = |items: &mut Vec<Item<Island>>, ctx: &mut Ctx| loop {
         let others: f32 = items.iter().filter(|i| i.kind != Island::Apps).map(|i| i.w + gap).sum();
         let (least, room) = (if apps { 10.0 + slot } else { 0.0 }, len - MARGIN * 2.0 - others);
         let shown = fit_apps(n, slot, least, room);
         if shown >= n.min(4) && room >= least {
             break shown;
         }
-        // Too tight: apps matter more than the widgets, and those furthest from the pill go first.
-        let far = |i: &Item<Island>| order.iter().position(|o| *o == i.kind).unwrap_or(mid).abs_diff(mid);
-        let Some(out) = items.iter().filter(|i| !i.kind.fixed()).max_by_key(|i| far(i)).map(|i| i.kind) else { break shown };
-        items.retain(|i| i.kind != out);
+        // Too tight: apps matter more than the widgets, and of those alike the furthest from the pill gives way first.
+        let far = |i: Island| order.iter().position(|o| *o == i).unwrap_or(mid).abs_diff(mid);
+        let rows: Vec<_> = items.iter().map(|i| i.kind).filter(|i| !i.fixed()).map(|i| Give { kind: i, rank: st.bar().rank(i), far: far(i), shrinks: !side && ctx.small(st, i) < i.steps() }).collect();
+        match give_way(&rows, room < least) {
+            Some((i, true)) => {
+                ctx.squeeze(i);
+                let w = long(bar::size(st, sh, *ctx, i)) * zoom(st, &What::Island(i));
+                items.iter_mut().filter(|x| x.kind == i).for_each(|x| x.w = w);
+            }
+            Some((out, false)) => items.retain(|i| i.kind != out),
+            None => break shown,
+        }
     };
     let widen = |items: &mut Vec<Item<Island>>, ctx: Ctx| {
         for i in items.iter_mut().filter(|i| i.kind == Island::Apps) {
             i.w = long(bar::size(st, sh, ctx, Island::Apps));
         }
     };
-    ctx.apps = fit(&mut items);
+    ctx.apps = fit(&mut items, ctx);
     widen(&mut items, *ctx);
     // The apps in the middle; without them it is the pill.
     let heart = if apps { Island::Apps } else { Island::Pill };
@@ -322,7 +331,7 @@ pub fn islands(st: &State, sh: &Shared, ctx: &mut Ctx, grown: Option<(Island, (f
         for i in items.iter_mut().filter(|i| i.kind == was.kind) {
             i.w = long(s);
         }
-        ctx.apps = fit(&mut items);
+        ctx.apps = fit(&mut items, ctx);
         widen(&mut items, *ctx);
         // A panel stays over its island, and one from the side opens away from the pill.
         let at = order.iter().position(|o| *o == was.kind).unwrap_or(mid);
@@ -524,10 +533,36 @@ mod tests {
     use smooth_core::config::{Dance, PILL};
     fn screen(w: f32, h: f32) -> (Ctx, State) {
         let look = smooth_platform::util::SystemLook { dark: true, transparency: true, animations: true, h24: true };
-        (Ctx { apps: 0, monitor: 0, other: false, w, h }, State::new(Default::default(), look))
+        (Ctx { apps: 0, monitor: 0, other: false, tight: 0, w, h }, State::new(Default::default(), look))
     }
     fn shared() -> Shared {
         Gfx::fonts().unwrap()
+    }
+    #[test]
+    fn islands_get_smaller_before_they_go_and_the_essential_ones_stay() {
+        use smooth_core::config::Rank;
+        assert!(Island::ALL.len() <= 32, "there are two bits for each");
+        let sh = shared();
+        let extra = [Island::Memory, Island::Cpu, Island::Network, Island::Disk];
+        let (mut squeezed, mut gone) = (false, false);
+        for w in (640..2200).rev().step_by(40) {
+            let (mut ctx, mut st) = screen(w as f32, 1080.0);
+            st.cfg.bar.order = [&extra[..], &[Island::Status, Island::Pill, Island::Apps]].concat();
+            // The furthest from the pill would go first.
+            st.cfg.bar.ranks = [(Island::Memory, Rank::Essential), (Island::Disk, Rank::Low)].into();
+            st.each_bar();
+            let v = islands(&st, &sh, &mut ctx, None);
+            let there = |i| v.iter().any(|x| x.0 == i);
+            let left = extra.iter().filter(|i| there(**i)).count();
+            squeezed |= left == extra.len() && ctx.small(&st, Island::Disk) == 2;
+            gone |= left == 1;
+            assert!(there(Island::Memory) || left == 0, "{w}");
+            assert!(!there(Island::Disk) || left == extra.len(), "{w}");
+            for (i, r) in &v {
+                assert!(r.x >= 0.0 && r.right() <= w as f32, "{i:?} {r:?} on {w}");
+            }
+        }
+        assert!(squeezed && gone, "{squeezed} {gone}");
     }
     #[test]
     fn neighbours_make_room_for_an_open_panel() {
