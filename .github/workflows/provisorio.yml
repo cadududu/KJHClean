@@ -19,8 +19,8 @@ jobs:
           $e = 'target\fast\kjh-clean.exe'
           & $e --render settings-bar fotos\dock.png lang=pt-BR scale=1.5 along=dock | Out-Host
           & $e --render settings-bar fotos\pe.png lang=pt-BR scale=1.5 edge=left light | Out-Host
-          & $e --render settings-bar fotos\ru.png lang=ru-RU scale=1.5 along=left | Out-Host
-          & $e --render settings-bar fotos\es.png lang=es-ES scale=1.5 along=left | Out-Host
+          & $e --render settings-bar fotos\ru.png lang=ru-RU scale=1.5 | Out-Host
+          & $e --render settings-bar fotos\es.png lang=fr-FR scale=1.5 along=dock | Out-Host
           $env:KJH_SCROLL = '5000'
           & $e --render settings-bar fotos\fim.png lang=pt-BR scale=1.5 more hides | Out-Host
           exit 0
