@@ -1,0 +1,21 @@
+name: provisorio
+on: { push: { branches: ['claude/arrastar-volume-1798680454'] } }
+permissions: { contents: read }
+jobs:
+  prova:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - shell: powershell
+        run: |
+          cargo test -p smooth-platform --test prova --no-run --locked
+          $page = "$env:RUNNER_TEMP\p.html"
+          '<title>inicio</title><input type=range aria-label="Tempo" max=300 value=50><input type=range aria-label="Ajustar o volume" min=0 max=1 step=0.01 value=0.2 oninput="document.title=`in ${this.value}`" onchange="document.title+=` ch ${this.value}`">' | Set-Content $page
+          Start-Process chrome -ArgumentList "--user-data-dir=$env:RUNNER_TEMP\u","--no-first-run","--no-default-browser-check","--window-position=0,0","--window-size=500,400","--app=file:///$($page -replace '\\','/')"
+          $o = Start-Process powershell -PassThru -ArgumentList '-NoProfile','-WindowStyle','Hidden','-Command','Add-Type -A System.Windows.Forms; $f = New-Object Windows.Forms.Form; $f.StartPosition="Manual"; $f.Left=600; $f.Text="outra-janela"; [Windows.Forms.Application]::Run($f)'
+          Start-Sleep 6
+          Add-Type -Name M -Namespace X -MemberDefinition '[DllImport("user32.dll", CharSet=CharSet.Unicode)] public static extern IntPtr FindWindow(string c, string t);'
+          $env:OUTRA = [X.M]::FindWindow([NullString]::Value, 'outra-janela')
+          $env:JANELA = (Get-Process chrome | ? MainWindowHandle -ne 0 | select -First 1).MainWindowHandle
+          cargo test -p smooth-platform --test prova --locked -- --nocapture
