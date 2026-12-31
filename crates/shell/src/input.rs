@@ -187,6 +187,13 @@ impl App {
                         let place = *place;
                         self.hide_tip();
                         self.feel(n, Slot::Bar(Island::Apps), place, None);
+                        // An open folder closes for it, and an app out of it is on the bar by itself.
+                        if let Some(f) = self.st.unfolded.take() {
+                            self.dirty |= topic::APPS | topic::VIEW;
+                            if self.st.folder_of(&key).is_some_and(|x| x.id == f) {
+                                self.set(|c| c.bar.ungroup(&key));
+                            }
+                        }
                         self.grab = Grab::App(key, h);
                         self.drag_app(n, along);
                     }
@@ -659,10 +666,14 @@ impl App {
             }
             Grab::App(id, _) => self.drop_app(n, &id),
             Grab::Island(i, was) => {
-                self.shown.held = None;
+                (self.shown.held, self.st.held) = (None, None);
                 self.dirty |= topic::VIEW;
                 let onto = self.st.fuse;
                 self.beside(None);
+                // On its way the maximised windows stayed as they were.
+                if self.st.cfg.bar.across(i) != was.2.get(&i).is_some_and(|a| a.across) {
+                    self.reserve();
+                }
                 if let Some(e) = self.screens[n].toward.take() {
                     // This was about the whole bar, so what was joined stays so.
                     self.set(|c| (c.bar.edge, c.bar.joins) = (e, was.3));
@@ -708,7 +719,7 @@ impl App {
                 }
             }
             Grab::Island(_, was) => {
-                self.shown.held = None;
+                (self.shown.held, self.st.held) = (None, None);
                 self.screens.iter_mut().for_each(|s| s.toward = None);
                 self.dirty |= topic::VIEW;
                 self.beside(None);
@@ -909,6 +920,10 @@ impl App {
         // The others make room.
         let Some(s) = self.screens[n].surface(Slot::Bar(Island::Apps)) else { return };
         let centres: Vec<(String, f32)> = s.page.out.spots.iter().filter_map(|p| Some((p.drag.clone()?, edge.along(p.r.cx() + s.rect.x, p.r.cy() + s.rect.y)))).collect();
+        // Until the bar is painted again it may show other ones, and their places would mean nothing.
+        if !centres.iter().map(|c| c.0.as_str()).eq(self.st.entries().iter().take(centres.len()).map(|e| e.id())) {
+            return;
+        }
         let Some(from) = centres.iter().position(|c| c.0 == id) else { return };
         // Over the middle of another one it may go into a folder with it; only past that they change places.
         let reach = if id.starts_with(FOLDER) || id == OWN { 0.0 } else { crate::views::bar::slot(&self.st) * 0.3 };
@@ -1018,11 +1033,12 @@ impl App {
     fn drag_island(&mut self, n: usize, i: Island, at: (f32, f32)) {
         let x = self.st.cfg.bar.edge.along(at.0, at.1);
         self.shown.held = Some((i, x));
+        self.st.held = Some(i);
         self.dirty |= topic::VIEW;
         let edge = self.st.cfg.bar.edge;
         // Far from the bar it takes all of it along.
         let ctx = self.screens[n].ctx;
-        let free = self.st.cfg.bar.free && !i.fixed();
+        let free = self.st.cfg.bar.free && i.floats();
         self.screens[n].toward = if free { None } else { crate::layout::toward(&self.st, ctx, edge, at.0, at.1) };
         if crate::layout::away(&self.st, ctx, edge, at.0, at.1) {
             self.beside(None);
@@ -1031,9 +1047,10 @@ impl App {
                 let mut was = was.clone();
                 was.3 = self.st.cfg.bar.joins.clone();
                 if free {
-                    // This one alone: it stays where it is let go.
+                    // This one alone: it stays where it is let go, or in the row across from the bar.
+                    let across = crate::layout::across(&self.st, ctx, at.1);
                     let a = was.2.entry(i).or_default();
-                    *a = Afloat { x: at.0 / ctx.w, y: at.1 / ctx.h, zoom: a.zoom };
+                    *a = Afloat { x: at.0 / ctx.w, y: at.1 / ctx.h, zoom: a.zoom, across };
                 }
                 self.put_back(was);
             }
@@ -1615,7 +1632,13 @@ impl App {
                 let Some(e) = entries.get(n) else { return };
                 let (id, folder) = (e.id().to_string(), e.folder.is_some());
                 if folder {
-                    toggle(self, What::Folder(id));
+                    let here = self.here();
+                    if self.st.unfolded.as_ref() == Some(&id) && self.st.cfg.bar.unfold {
+                        self.st.unfolded = None;
+                        self.dirty |= topic::APPS | topic::VIEW;
+                    } else if !self.unfold(&id, here) {
+                        toggle(self, What::Folder(id));
+                    }
                 } else if id == OWN {
                     self.act(Act::Own, self.keyboard());
                 } else {

@@ -321,6 +321,10 @@ impl Island {
     pub fn fixed(self) -> bool {
         matches!(self, Island::Pill | Island::Apps | Island::Status)
     }
+    /// Whether it can leave the row of the others and stand somewhere else on the screen.
+    pub fn floats(self) -> bool {
+        !matches!(self, Island::Pill | Island::Apps)
+    }
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
@@ -419,10 +423,12 @@ pub struct Afloat {
     pub y: f32,
     /// How large it is; 1 is as on the bar.
     pub zoom: f32,
+    /// It stands in line with others at the edge across from the bar, and only `x` counts.
+    pub across: bool,
 }
 impl Default for Afloat {
     fn default() -> Self {
-        Self { x: 0.5, y: 0.5, zoom: 1.0 }
+        Self { x: 0.5, y: 0.5, zoom: 1.0, across: false }
     }
 }
 
@@ -485,6 +491,8 @@ pub struct Bar {
     /// Only while the bar never hides.
     pub reserve_space: bool,
     pub magnify: bool,
+    /// A folder shows its apps next to itself, and not in a panel.
+    pub unfold: bool,
     /// The icons are mirrored under themselves, on a bar that lies.
     pub reflect: bool,
     /// The microphone on the island of the call mutes TeamSpeak itself, and not only for Windows.
@@ -730,6 +738,7 @@ impl Default for Bar {
             hide: Hide::Never,
             reserve_space: true,
             magnify: true,
+            unfold: false,
             reflect: false,
             teamspeak: false,
             free: false,
@@ -857,7 +866,11 @@ impl Bar {
     }
     /// Where it is, if it is not in the row with the others.
     pub fn afloat(&self, i: Island) -> Option<Afloat> {
-        self.afloat.get(&i).copied().filter(|_| self.free && !i.fixed())
+        self.afloat.get(&i).copied().filter(|_| self.free && i.floats())
+    }
+    /// Whether it stands in the second row, at the edge across from the bar. A bar at the side has none.
+    pub fn across(&self, i: Island) -> bool {
+        !self.edge.upright() && self.afloat(i).is_some_and(|a| a.across)
     }
     /// Its own place along the bar, if it has one.
     pub fn spot(&self, i: Island) -> Option<Spot> {
@@ -1002,9 +1015,9 @@ impl Config {
         }
         let w = self.bar.pill_width;
         self.bar.pill_width = if w.is_finite() && w > 0.0 { w.clamp(PILL.0, PILL.1) } else { 0.0 };
-        self.bar.afloat.retain(|i, a| !i.fixed() && [a.x, a.y, a.zoom].iter().all(|v| v.is_finite()));
+        self.bar.afloat.retain(|i, a| i.floats() && [a.x, a.y, a.zoom].iter().all(|v| v.is_finite()));
         for a in self.bar.afloat.values_mut() {
-            *a = Afloat { x: a.x.clamp(0.0, 1.0), y: a.y.clamp(0.0, 1.0), zoom: a.zoom.clamp(ZOOM.0, ZOOM.1) };
+            *a = Afloat { x: a.x.clamp(0.0, 1.0), y: a.y.clamp(0.0, 1.0), zoom: a.zoom.clamp(ZOOM.0, ZOOM.1), ..*a };
         }
         self.bar.spots.retain(|_, s| s.at.is_finite() && s.zoom.is_finite());
         for (i, s) in &mut self.bar.spots {
@@ -1106,8 +1119,13 @@ mod tests {
         assert!(!c.bar.free, "as it comes");
         assert_eq!(c.bar.afloat(Island::Memory), None);
         c.bar.free = true;
-        assert_eq!(c.bar.afloat(Island::Memory), Some(Afloat { x: 1.0, y: 0.25, zoom: ZOOM.1 }));
+        assert_eq!(c.bar.afloat(Island::Memory), Some(Afloat { x: 1.0, y: 0.25, zoom: ZOOM.1, across: false }));
         assert_eq!((c.bar.afloat(Island::Pill), c.bar.afloat(Island::Cpu)), (None, None));
+        // The clock may go as well, and a second row is across from a bar that lies.
+        c.bar.afloat.insert(Island::Status, Afloat { across: true, ..Default::default() });
+        assert!(c.bar.across(Island::Status) && !c.bar.across(Island::Memory));
+        c.bar.edge = Edge::Left;
+        assert!(!c.bar.across(Island::Status) && c.bar.afloat(Island::Status).is_some());
         // Along the bar every island may have a place of its own, but only the widgets change their size there.
         let mut c = Config::parse("[bar]\n[bar.spots.memory]\nat = -2.0\nzoom = 9.0\n[bar.spots.pill]\nat = 0.1\nzoom = 1.5\n");
         assert!(!c.bar.apart && c.bar.spot(Island::Memory).is_none(), "as it comes");

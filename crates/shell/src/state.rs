@@ -243,6 +243,12 @@ pub enum Act {
     HideApp(String),
     /// Take an app out of its folder.
     Unfold(String),
+    /// Show what is in a folder, on the bar or in a panel.
+    Folder(String),
+    /// Choose what is in a folder, or in a new one that begins with this app.
+    Pick(String),
+    Picked(String),
+    PickDone,
     /// Make single apps of a folder again.
     Dissolve(String),
     RenameFolder(String),
@@ -646,6 +652,12 @@ pub struct State {
     pub trial: bool,
     /// The row of the settings somebody was sent to, by its title.
     pub sought: Option<&'static str>,
+    /// The folder that shows its apps next to itself on the bar.
+    pub unfolded: Option<String>,
+    /// The apps that are chosen for the folder in the panel, while somebody chooses.
+    pub picks: Option<Vec<String>>,
+    /// The island on the pointer.
+    pub held: Option<Island>,
     /// The card of the song shows its words (or its cover), because somebody said so. Until then a song with words shows them.
     pub singing: Option<bool>,
     pub tray: Vec<os::tray::Icon>,
@@ -782,6 +794,9 @@ impl State {
             controls: false,
             trial: false,
             sought: None,
+            unfolded: None,
+            picks: None,
+            held: None,
             singing: None,
             tray: vec![],
             tray_exes: vec![],
@@ -954,6 +969,19 @@ impl State {
     pub fn entries(&self) -> Vec<smooth_core::tasks::Entry<'_>> {
         smooth_core::tasks::entries(&self.tasks, &self.cfg.bar.folders)
     }
+    /// The same with the apps of the open folder behind it.
+    pub fn shown(&self) -> Vec<smooth_core::tasks::Entry<'_>> {
+        let mut v = self.entries();
+        let open = self.open_folder().and_then(|f| v.iter().position(|e| e.folder == Some(f)));
+        if let Some(i) = open {
+            let apps: Vec<_> = v[i].tasks.iter().map(|t| smooth_core::tasks::Entry { folder: None, tasks: vec![*t] }).collect();
+            v.splice(i + 1..i + 1, apps);
+        }
+        v
+    }
+    pub fn open_folder(&self) -> Option<&smooth_core::config::Folder> {
+        self.folder(self.unfolded.as_deref().filter(|_| self.cfg.bar.unfold)?)
+    }
     pub fn folder(&self, id: &str) -> Option<&smooth_core::config::Folder> {
         self.cfg.bar.folders.iter().find(|f| f.id == id)
     }
@@ -989,7 +1017,7 @@ impl State {
     }
     /// The programs behind an app on the bar, by their files. A folder has none of its own.
     pub fn programs(&self, id: &str) -> Vec<String> {
-        let entries = self.entries();
+        let entries = self.shown();
         let Some(e) = entries.iter().find(|e| e.folder.is_none() && e.id() == id) else { return vec![] };
         let open = e.tasks.iter().flat_map(|t| &t.windows).filter_map(|h| self.wins.iter().find(|w| w.hwnd == *h)).map(|w| w.exe.clone());
         // One that plays on without a window is known by its shortcut.

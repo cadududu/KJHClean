@@ -1156,7 +1156,7 @@ pub fn drawn(st: &State, e: &Entry) -> Drawn {
 pub fn named(st: &State, e: &Entry) -> (String, Act, Act) {
     let id = e.id().to_string();
     match e.folder {
-        Some(f) => (f.name.clone(), Act::Toggle(What::Folder(id.clone())), Act::Open(What::Menu(Menu::Folder(id)))),
+        Some(f) => (f.name.clone(), Act::Folder(id.clone()), Act::Open(What::Menu(Menu::Folder(id)))),
         None if id == OWN => (st.app_name(&id), Act::Own, Act::Open(What::Menu(Menu::App(id)))),
         None => (st.app_name(&id), Act::App(id.clone()), Act::Open(What::Menu(Menu::App(id)))),
     }
@@ -1164,6 +1164,10 @@ pub fn named(st: &State, e: &Entry) -> (String, Act, Act) {
 
 /// Whether the window in front belongs to it.
 fn in_front(st: &State, e: &Entry) -> bool {
+    // The one of its apps says so itself.
+    if e.folder.is_some() && e.folder == st.open_folder() {
+        return false;
+    }
     // While they are in front, the keyboard is with us and not with any app.
     match st.gear {
         Some(true) => e.id() == OWN,
@@ -1182,7 +1186,7 @@ pub fn start_place(st: &State, apps: Rect) -> Rect {
 }
 /// How far along its island the app in use is, if it can be seen there.
 pub fn front(st: &State, ctx: Ctx) -> Option<f32> {
-    let n = st.entries().iter().take(ctx.apps).position(|e| in_front(st, e))?;
+    let n = st.shown().iter().take(ctx.apps).position(|e| in_front(st, e))?;
     // Start comes before all of them.
     Some(END + slot(st) * (n as f32 + 1.5))
 }
@@ -1202,27 +1206,34 @@ fn apps(f: &mut Flow, st: &State, ctx: Ctx) {
         s.alt = Act::Open(What::Menu(Menu::Power));
         s.pic = Some(START.into());
     });
-    let all = st.entries();
+    let all = st.shown();
     let n = all.len().min(ctx.apps);
-    for e in &all[..n] {
+    for (i, e) in all[..n].iter().enumerate() {
+        let open = e.folder.is_some() && e.folder == st.open_folder();
         f.add(slot, |ui, r| {
             let (name, act, menu) = named(st, e);
+            if open {
+                // One ground for the folder and what is in it.
+                let many = (e.tasks.len() + 1).min(n - i) as f32;
+                let all = if down { rect(r.x + 5.0, r.y + 1.0, r.w - 10.0, slot * many - 2.0) } else { rect(r.x + 1.0, r.y + 4.0, slot * many - 2.0, r.h - 8.0) };
+                ui.p.fill(all, round + 1.0, c.track);
+            }
             let on = in_front(st, e);
             let alert = e.tasks.iter().any(|t| st.alert(t));
             let windows: usize = e.tasks.iter().map(|t| t.windows.len()).sum();
-            let open = if windows == 0 { String::new() } else { format!(", {}", plural(windows as u64, "window", "windows")) };
+            let count = if windows == 0 { String::new() } else { format!(", {}", plural(windows as u64, "window", "windows")) };
             if st.merge.as_deref() == Some(e.id()) {
                 // Let go here and they share a folder.
                 ui.p.fill(r.center(slot - 2.0, high - 4.0), round + 1.0, c.accent.alpha(0.4));
             }
-            let s = ui.spot(r.center(app, app), &format!("{name}{open}"), round, act);
+            let s = ui.spot(r.center(app, app), &format!("{name}{count}"), round, act);
             s.alt = menu;
             s.tip = Some(name);
             s.drag = Some(e.id().into());
             s.pic = s.drag.clone();
             let icon = rect(r.cx() - icon / 2.0, r.cy() - icon / 2.0 - 1.0 - up, icon, icon);
             ui.out.sprites.push(Sprite { key: e.id().into(), r: icon, draw: drawn(st, e), magnify: true, mirror });
-            if windows > 0 {
+            if windows > 0 && !open {
                 let w = if on {
                     16.0
                 } else if windows > 1 {

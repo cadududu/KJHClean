@@ -199,6 +199,7 @@ pub fn key(st: &State, w: &What) -> Key {
         // A message to read is another page than the list.
         What::Widget(I::Mail) => (format!("mail{:?}", st.reading.as_ref().map(|r| (&r.address, r.letter.id))), String::new()),
         What::Widget(I::Safe) => (format!("safe{}{}{:?}", st.safe.exists, st.safe.open.is_some(), st.safe.page), String::new()),
+        What::Folder(id) => (format!("folder{id}{}", st.picks.is_some()), String::new()),
         w => (format!("{w:?}"), String::new()),
     };
     Key { shell, content }

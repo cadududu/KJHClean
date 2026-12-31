@@ -1,5 +1,16 @@
 # Mudanças
 
+## KJH Clean 0.5.80
+
+### Novo
+
+- **Escolha o que entra em cada pasta da barra.** O lápis na pasta, ou *Escolher os aplicativos* no botão direito, mostra os aplicativos da barra para marcar e desmarcar. No botão
+  direito de um aplicativo, *Criar uma pasta com…* faz uma pasta nova sem precisar arrastar.
+- **Pastas que abrem dentro da barra.** Os aplicativos aparecem ao lado da pasta, e outro clique nela fecha. Se não houver espaço, abre o painel de sempre. Vem desligado: *Configurações
+  → Barra → Abrir pastas dentro da barra*.
+- **Ilhas em cima e embaixo ao mesmo tempo.** Com *Widgets em qualquer lugar da tela* ligado, solte uma ilha na borda oposta à barra e ela entra em uma segunda fileira alinhada. Vale
+  também para a ilha do relógio. As janelas maximizadas param antes dela. O botão direito na ilha também leva para lá e traz de volta.
+
 ## KJH Clean 0.5.79
 
 ### Melhorado

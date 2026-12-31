@@ -115,6 +115,41 @@ impl App {
             }
             Act::HideApp(id) => self.set(|c| c.bar.hidden_apps.push(id)),
             Act::Unfold(id) => self.set(|c| c.bar.ungroup(&id)),
+            Act::Folder(id) => {
+                let on_bar = matches!(at.slot, Slot::Bar(_));
+                if on_bar && self.st.unfolded.as_ref() == Some(&id) && self.st.cfg.bar.unfold {
+                    self.st.unfolded = None;
+                    self.dirty |= topic::APPS | topic::VIEW;
+                } else if on_bar && self.unfold(&id, at.monitor) {
+                    self.close(true);
+                } else {
+                    self.act(Act::Toggle(What::Folder(id)), at);
+                }
+            }
+            Act::Pick(id) => {
+                let apps = self.st.folder(&id).map_or_else(|| vec![id.clone()], |f| f.apps.clone());
+                self.open(What::Folder(id), Some(at.monitor), None);
+                self.st.picks = Some(apps);
+            }
+            Act::Picked(id) => {
+                if let Some(p) = &mut self.st.picks {
+                    match p.iter().position(|a| *a == id) {
+                        Some(i) => _ = p.remove(i),
+                        None => p.push(id),
+                    }
+                    self.dirty |= topic::VIEW;
+                }
+            }
+            Act::PickDone => {
+                let apps = self.st.picks.take().unwrap_or_default();
+                let old = self.st.folder(&self.st.folder).map(|f| f.id.clone());
+                self.fill_folder(old.as_deref(), apps);
+                match self.st.folder_of(&self.st.folder).map(|f| f.id.clone()) {
+                    // A new one still needs its name.
+                    Some(id) if old.is_none() => self.act(Act::RenameFolder(id), at),
+                    _ => self.dirty |= topic::VIEW,
+                }
+            }
             Act::Dissolve(id) => self.set(|c| c.bar.folders.retain(|f| f.id != id)),
             Act::RenameFolder(id) => {
                 self.open(What::Folder(id), Some(at.monitor), None);
@@ -928,6 +963,41 @@ impl App {
             Field::Folder if self.panel() == Some(&What::Start) => self.set_field(Some(Field::Search)),
             Field::Name | Field::Folder | Field::Font | Field::Github => self.set_field(None),
         }
+    }
+    /// Show the apps of a folder on the bar, if there is room for all of them without another island having to go.
+    pub fn unfold(&mut self, id: &str, monitor: isize) -> bool {
+        if !self.st.cfg.bar.unfold {
+            return false;
+        }
+        let Some(n) = self.screens.iter().position(|s| s.m.id == monitor) else { return false };
+        let was = self.st.unfolded.take();
+        let before = self.screens[n].fits(&self.st).0;
+        self.st.unfolded = Some(id.into());
+        let fits = self.screens[n].fits(&self.st) == (before, true);
+        if !fits {
+            self.st.unfolded = was;
+        }
+        self.dirty |= topic::APPS | topic::VIEW;
+        fits
+    }
+    /// These apps are in that folder from now on, or in a new one.
+    fn fill_folder(&mut self, id: Option<&str>, apps: Vec<String>) {
+        if apps.len() < 2 {
+            return;
+        }
+        let mut pins = self.st.pins().to_vec();
+        // What is in a folder stays there, open or not.
+        pins.extend(apps.iter().filter(|a| !self.st.pins().contains(a)).cloned());
+        self.set(|c| {
+            c.bar.pins = Some(pins);
+            match c.bar.folders.iter_mut().find(|f| Some(f.id.as_str()) == id) {
+                Some(f) => f.apps = apps,
+                None => apps[1..].iter().for_each(|a| c.bar.group(a, &apps[0], tr("Folder"))),
+            }
+        });
+        let entries = self.st.entries();
+        self.st.order = smooth_core::tasks::reorder(&self.st.order, &entries, 0, 0);
+        self.windows();
     }
     /// The blocks of Start from now on. One can go back.
     pub fn set_blocks(&mut self, tiles: Vec<smooth_core::config::Tile>) {

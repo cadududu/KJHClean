@@ -3,7 +3,7 @@ use crate::search;
 use crate::state::*;
 use crate::ui::*;
 use smooth_compose::painter::Shared;
-use smooth_core::config::{Glass, Island, Language, Style};
+use smooth_core::config::{Edge, Glass, Island, Language, Style};
 use smooth_core::i18n::tr;
 use smooth_core::rect;
 use smooth_core::removal::{self, Remove};
@@ -62,6 +62,8 @@ fn items(st: &State, m: &Menu) -> Vec<Option<Item>> {
             v.push(if st.cfg.bar.icons.contains_key(id) { i(g::RESTART, tr("Original icon"), Act::ResetIcon(id.clone())) } else { i(g::PICTURE, tr("Change icon…"), Act::ChooseIcon(id.clone())) });
             if st.folder_of(id).is_some() {
                 v.push(i(g::FOLDER, tr("Take out of the folder"), Act::Unfold(id.clone())));
+            } else {
+                v.push(i(g::FOLDER, tr("Create a folder with…"), Act::Pick(id.clone())));
             }
             v.push(i(g::HIDE, tr("Hide from the bar"), Act::HideApp(id.clone())));
             if open {
@@ -78,6 +80,7 @@ fn items(st: &State, m: &Menu) -> Vec<Option<Item>> {
         Menu::Folder(id) => vec![
             i(g::FOLDER, tr("Open"), Act::Open(What::Folder(id.clone()))),
             i(g::EDIT, tr("Rename"), Act::RenameFolder(id.clone())),
+            i(g::CHECK, tr("Choose the apps"), Act::Pick(id.clone())),
             None,
             i(g::APPS, tr("Ungroup the apps"), Act::Dissolve(id.clone())),
         ],
@@ -138,10 +141,21 @@ fn items(st: &State, m: &Menu) -> Vec<Option<Item>> {
             if let Some(x) = of.filter(|x| st.cfg.bar.spot(*x).is_some() && st.cfg.bar.afloat(*x).is_none()) {
                 v.push(i(g::UNDO, tr("Put back in the row"), Act::Set(Rc::new(move |c| _ = c.bar.spots.remove(&x)))));
             }
-            if let Some(x) = of.filter(|x| !x.fixed()) {
+            if let Some(x) = of.filter(|x| x.floats()) {
                 if st.cfg.bar.afloat(x).is_some() {
                     v.push(i(g::PIN, tr("Put back on the bar"), Act::Set(Rc::new(move |c| _ = c.bar.afloat.remove(&x)))));
                 }
+                // What dragging it there does.
+                if st.cfg.bar.free && !st.cfg.bar.edge.upright() && !st.cfg.bar.across(x) {
+                    let top = st.cfg.bar.edge == Edge::Bottom;
+                    let (glyph, label) = if top { (g::UP, tr("Move to the top of the screen")) } else { (g::LOWER, tr("Move to the bottom of the screen")) };
+                    v.push(i(glyph, label, Act::Set(Rc::new(move |c| c.bar.afloat.entry(x).or_default().across = true))));
+                }
+                if x == Island::Status && !v.is_empty() && v.last().is_some_and(|l| l.is_some()) {
+                    v.push(None);
+                }
+            }
+            if let Some(x) = of.filter(|x| !x.fixed()) {
                 v.push(i(g::CLOSE, &tr("Take {} off the bar").replace("{}", super::settings::island_name(x)), Act::TakeOff(x)));
                 if x == Island::Weather {
                     v.push(i(g::GLOBE, tr("Weather options"), Act::Open(What::Settings(Page::Weather))));

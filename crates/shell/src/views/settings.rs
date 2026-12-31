@@ -1134,7 +1134,12 @@ fn rows(l: &mut List, p: Page, part: Facet) {
             if cfg.bar.apart && !cfg.bar.spots.is_empty() {
                 l.button(tr("Islands with a place of their own"), "", tr("Put back"), Act::Set(Rc::new(|c| c.bar.spots.clear())));
             }
-            l.toggle(tr("Widgets anywhere on the screen"), tr("Drag one off the bar and leave it there. Pull its side to make it larger"), cfg.bar.free, |c| c.bar.free ^= true);
+            l.toggle(
+                tr("Widgets anywhere on the screen"),
+                tr("Drag one off the bar and leave it there, or at the other edge to start a second row. Pull its side to make it larger"),
+                cfg.bar.free,
+                |c| c.bar.free ^= true,
+            );
             if cfg.bar.free && !cfg.bar.afloat.is_empty() {
                 l.button(tr("Widgets away from the bar"), "", tr("Put back"), Act::Set(Rc::new(|c| c.bar.afloat.clear())));
             }
@@ -1150,6 +1155,7 @@ fn rows(l: &mut List, p: Page, part: Facet) {
             }
             l.section(tr("Apps"));
             l.toggle(tr("Magnify icons"), "", cfg.bar.magnify, |c| c.bar.magnify ^= true);
+            l.toggle(tr("Open folders inside the bar"), tr("The apps appear next to the folder. Without room for them, the panel opens"), cfg.bar.unfold, |c| c.bar.unfold ^= true);
             l.toggle(tr("Reflection of the icons"), tr("Each icon mirrored under itself, on a bar at the top or bottom"), cfg.bar.reflect, |c| c.bar.reflect ^= true);
             l.toggle(tr("Volume of one app with the wheel"), tr("Turn the wheel over an app that is playing"), cfg.bar.wheel, |c| c.bar.wheel ^= true);
             for id in &cfg.bar.hidden_apps {

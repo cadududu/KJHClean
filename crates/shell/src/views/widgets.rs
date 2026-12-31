@@ -30,6 +30,10 @@ pub fn size(st: &State, ctx: Ctx, w: &What) -> (f32, f32) {
             let cols = n.min(4) as f32;
             (cols * 236.0 + 20.0, (n.div_ceil(4) as f32 * 176.0 + 20.0).min(max))
         }
+        What::Folder(_) if st.picks.is_some() => {
+            let (n, cols) = (choices(st).len(), pick_cols(st));
+            (cols as f32 * 84.0 + 24.0, (n.div_ceil(cols) as f32 * 86.0 + 24.0 + NAME).min(max))
+        }
         What::Folder(id) => {
             let n = folder(st, id).map_or(0, |e| e.tasks.len()).max(2);
             (n.clamp(3, 4) as f32 * 84.0 + 24.0, (n.div_ceil(4) as f32 * 86.0 + 24.0 + NAME).min(max))
@@ -54,7 +58,7 @@ pub fn size(st: &State, ctx: Ctx, w: &What) -> (f32, f32) {
             Island::Custom => (380.0, (PAD * 2.0 + 34.0 + if st.cfg.widgets.is_empty() { 96.0 } else { st.cfg.widgets.len() as f32 * 58.0 }).min(max)),
             Island::Clocks => (320.0, (PAD * 2.0 + 30.0 + City::ALL.len() as f32 * 40.0).min(max)),
             Island::Apps => {
-                let n = st.entries().len().saturating_sub(ctx.apps).max(1);
+                let n = st.shown().len().saturating_sub(ctx.apps).max(1);
                 (n.min(5) as f32 * 84.0 + 24.0, (n.div_ceil(5) as f32 * 86.0 + 24.0).min(max))
             }
             _ => (300.0, 200.0),
@@ -85,6 +89,46 @@ fn more_heat(st: &State) -> Vec<(String, String, f32, Island)> {
 }
 /// The name above the apps of a folder.
 const NAME: f32 = 44.0;
+
+/// The apps on the bar that can go into the folder in the panel. Those of other folders stay there.
+fn choices(st: &State) -> Vec<&smooth_core::tasks::Task> {
+    let free = |id: &str| id != smooth_core::tasks::OWN && st.folder_of(id).is_none_or(|f| f.id == st.folder);
+    st.tasks.iter().filter(|t| free(&t.id)).collect()
+}
+fn pick_cols(st: &State) -> usize {
+    if choices(st).len() > 20 {
+        7
+    } else {
+        5
+    }
+}
+fn picking(ui: &mut Ui, picks: &[String]) {
+    let (st, c) = (ui.st, ui.c);
+    let mut head = ui.p.area().inset(18.0, 0.0).cut_top(NAME + 8.0);
+    let ready = picks.len() > 1;
+    let done = head.cut_right(84.0).center(84.0, 32.0);
+    if ready {
+        ui.button(done, None, tr("Done"), Kind::Primary, Act::PickDone);
+    }
+    ui.text(tr("Choose the apps"), head, 14.0, 600, c.text);
+    for (n, t) in choices(st).into_iter().enumerate() {
+        let r = cell(n, pick_cols(st)).offset(0.0, NAME).inset(2.0, 2.0);
+        let (name, on) = (st.app_name(&t.id), picks.contains(&t.id));
+        if on {
+            ui.p.fill(r, 14.0, c.accent.alpha(0.16));
+        }
+        ui.spot(r, &name, 14.0, Act::Picked(t.id.clone())).role = Role::Toggle(on);
+        draw_sprite(ui.p, &c, &portrait(st, &t.id), rect(r.cx() - 18.0, r.y + 12.0, 36.0, 36.0));
+        ui.center(&name, rect(r.x + 4.0, r.bottom() - 26.0, r.w - 8.0, 18.0), 11.5, 400, c.text);
+        let mark = rect(r.right() - 24.0, r.y + 6.0, 18.0, 18.0);
+        if on {
+            ui.p.circle(mark.cx(), mark.cy(), 9.0, c.accent);
+            ui.p.icon(g::CHECK, mark, 10.0, c.on_accent);
+        } else {
+            ui.p.ring(mark.cx(), mark.cy(), 8.0, 1.5, 1.0, c.faint, c.faint);
+        }
+    }
+}
 
 fn folder<'s>(st: &'s State, id: &str) -> Option<Entry<'s>> {
     st.entries().into_iter().find(|e| e.folder.is_some_and(|f| f.id == id))
@@ -125,8 +169,14 @@ pub fn draw(ui: &mut Ui, w: &What) {
         What::Weather => return weather(ui, a),
         What::Windows(id) => return app_windows(ui, id),
         What::Folder(id) => {
+            if let Some(picks) = &st.picks {
+                return picking(ui, picks);
+            }
             let Some(e) = folder(st, id) else { return };
-            let head = ui.p.area().inset(14.0, 0.0).cut_top(NAME + 8.0);
+            let mut head = ui.p.area().inset(14.0, 0.0).cut_top(NAME + 8.0);
+            let pen = head.cut_right(32.0);
+            head.cut_right(6.0);
+            ui.icon_button(rect(pen.x, pen.y + 12.0, 32.0, 32.0), g::EDIT, tr("Choose the apps"), Act::Pick(id.clone()));
             ui.field(rect(head.x, head.y + 12.0, head.w, 32.0), Field::Folder, tr("Name of the folder"), None, 13.5);
             for (n, t) in e.tasks.iter().enumerate() {
                 tile(ui, cell(n, 4).offset(0.0, NAME), &Entry { folder: None, tasks: vec![t] });
@@ -384,7 +434,7 @@ pub fn draw(ui: &mut Ui, w: &What) {
             }
         }
         Island::Apps => {
-            for (n, e) in st.entries().iter().skip(ui.ctx.apps).enumerate() {
+            for (n, e) in st.shown().iter().skip(ui.ctx.apps).enumerate() {
                 tile(ui, cell(n, 5), e);
             }
         }

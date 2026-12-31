@@ -2175,6 +2175,7 @@ impl App {
                 let name = self.st.folder(id).map_or(String::new(), |f| f.name.clone());
                 self.st.drafts.insert(Field::Folder, TextBox::new(&name));
                 self.st.folder.clone_from(id);
+                self.st.picks = None;
             }
             What::Settings(_) => {
                 let c = &self.st.cfg;
@@ -2199,6 +2200,7 @@ impl App {
         }
         self.commit_field();
         self.set_field(None);
+        self.st.picks = None;
         self.forget_password();
         if matches!(p.what, What::Welcome(_)) && !self.st.cfg.general.welcomed {
             self.set(|c| c.general.welcomed = true);
@@ -2561,6 +2563,11 @@ impl App {
                 self.reserve();
             }
         }
+        // A second row across from the bar came or went.
+        let row = |c: &Config| [false, true].map(|o| c.bar.islands(o).iter().any(|i| c.bar.across(*i)));
+        if row(&was) != row(&now) && !matches!(self.grab, crate::input::Grab::Island(..)) {
+            self.reserve();
+        }
         let g = |c: &Config| {
             let g = &c.general;
             (g.replace_taskbar, g.win_key, g.alt_tab, g.media_keys, g.clips_key && c.feeds.clipboard, c.bar.reserve_space, c.bar.hide, c.bar.over_full, c.games.win_key)
@@ -2640,7 +2647,7 @@ impl App {
         if was.bar.icons != now.bar.icons || was.bar.magnify != now.bar.magnify || was.bar.reflect != now.bar.reflect {
             self.after(Tick::Restyle, 0);
         }
-        if matches!(self.panel(), Some(What::Folder(id)) if self.st.folder(id).is_none()) {
+        if matches!(self.panel(), Some(What::Folder(id)) if self.st.folder(id).is_none() && self.st.picks.is_none()) {
             // Its last apps have been taken out.
             self.close(false);
         }
