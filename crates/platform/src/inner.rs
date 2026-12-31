@@ -51,15 +51,17 @@ fn windows_of(parent: Option<HWND>) -> Vec<HWND> {
     }
     all
 }
-/// The windows a program draws its pages in.
-fn pages(exe: &str) -> Vec<HWND> {
+fn tops(exe: &str) -> Vec<HWND> {
     let mine = |h: &HWND| {
         let mut pid = 0;
         unsafe { GetWindowThreadProcessId(*h, Some(&mut pid)) };
         process_path(pid).is_some_and(|p| p.rsplit('\\').next().is_some_and(|n| n.eq_ignore_ascii_case(exe)))
     };
-    let tops = windows_of(None).into_iter().filter(|h| unsafe { IsWindowVisible(*h) }.as_bool() && class(*h).starts_with("Chrome_WidgetWin_")).filter(mine);
-    tops.flat_map(|h| windows_of(Some(h))).filter(|h| class(*h) == "Chrome_RenderWidgetHostHWND").collect()
+    windows_of(None).into_iter().filter(|h| unsafe { IsWindowVisible(*h) }.as_bool() && class(*h).starts_with("Chrome_WidgetWin_")).filter(mine).collect()
+}
+/// What a window draws its page in. It may have none before it was ever on the screen.
+fn pages(top: HWND) -> Vec<HWND> {
+    windows_of(Some(top)).into_iter().filter(|h| class(*h) == "Chrome_RenderWidgetHostHWND").collect()
 }
 /// Covered or minimized, the page is not drawn, and what it tells is old.
 fn drawn(page: HWND) -> bool {
@@ -118,7 +120,7 @@ pub fn start(exe: &'static str, post: Post<Option<f32>>) -> Sender<Cmd> {
                 found = None;
             }
             if found.is_none() && wanted {
-                let all = pages(exe);
+                let all = tops(exe);
                 if all.is_empty() && !watch {
                     // It is closed; the next look at the card starts over.
                     wanted = false;
@@ -128,7 +130,7 @@ pub fn start(exe: &'static str, post: Post<Option<f32>>) -> Sender<Cmd> {
                 }
                 if let Some(ui) = &ui {
                     // The first question only wakes the page up; the answer comes to the next one.
-                    found = all.into_iter().filter(|p| drawn(*p)).find_map(|page| slider(ui, page).ok().flatten().map(|slider| Found { page, slider }));
+                    found = all.into_iter().flat_map(pages).filter(|p| drawn(*p)).find_map(|page| slider(ui, page).ok().flatten().map(|slider| Found { page, slider }));
                 }
             }
             let before = value;
