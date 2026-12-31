@@ -593,7 +593,7 @@ pub struct State {
     /// What is pinned in the Start menu of Windows, as it is there, and those of them that are apps here.
     pub start_shortcuts: Vec<(String, String)>,
     pub windows_pins: Vec<String>,
-    pub icons: RefCell<HashMap<String, Option<Rc<Bitmap>>>>,
+    pub icons: RefCell<crate::icons::Pictures>,
     pub wanted: RefCell<HashSet<String>>,
 
     pub track: Option<os::media::Track>,
@@ -900,7 +900,7 @@ impl State {
     pub fn icon(&self, key: &str) -> Option<Rc<Bitmap>> {
         let icons = self.icons.borrow();
         match icons.get(key) {
-            Some(i) => i.clone(),
+            Some(i) => i,
             None => {
                 self.wanted.borrow_mut().insert(key.to_string());
                 None

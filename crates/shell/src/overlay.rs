@@ -334,6 +334,11 @@ impl Overlay {
         Ok(())
     }
 
+    /// It belongs here and has something to say, but there was no room for it.
+    pub fn left_out(&self, st: &State, i: Island) -> bool {
+        st.on(self.m.id);
+        !self.bar.is_empty() && views::bar::present(st, i) && !self.bar.iter().any(|b| b.0 == i)
+    }
     /// How many islands are on this screen, and whether all apps are among them.
     pub fn fits(&self, st: &State) -> (usize, bool) {
         st.on(self.m.id);
@@ -445,6 +450,14 @@ impl Overlay {
                         _ => motion.panel(),
                     };
                     let (was, flat) = (matches!(s.what, What::Island(_)), matches!(what, What::Island(_)));
+                    // Out of sight nothing is painted, and what has changed waits. The apps are kept up to date: theirs
+                    // would come and go before everybody's eyes otherwise.
+                    let dirty = if self.side.shows(*i) || *i == Island::Apps {
+                        dirty | std::mem::take(&mut s.owed)
+                    } else {
+                        s.owed |= dirty;
+                        0
+                    };
                     s.update(&cx, &what, *r, dirty, spring)?;
                     if was != flat {
                         s.glass.shade(&self.style, flat)?;

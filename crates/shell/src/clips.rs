@@ -128,9 +128,9 @@ impl App {
         let shot = self.st.shot.and_then(|s| Some(format!("{BIG}{}", self.st.stash.get(s.id)?.face()?)));
         let open = matches!(self.panel(), Some(What::Clips | What::Shot));
         let mut icons = self.st.icons.borrow_mut();
-        let n = icons.keys().filter(|k| k.starts_with(BIG)).count();
+        let n = icons.count(|k| k.starts_with(BIG));
         if !open && n > 0 || n > LARGE {
-            icons.retain(|k, _| !k.starts_with(BIG) || shot.as_ref() == Some(k));
+            icons.retain(|k| !k.starts_with(BIG) || shot.as_deref() == Some(k));
         }
     }
 
@@ -374,7 +374,7 @@ impl App {
             StashKind::Image(p) => Load::Files(vec![p.clone()]),
         };
         // What hangs on the pointer: the picture, or a scrap with the text or the name on it.
-        let face = item.face().and_then(|p| [BIG, "preview:"].iter().find_map(|k| self.st.icons.borrow().get(&format!("{k}{p}")).cloned().flatten()));
+        let face = item.face().and_then(|p| [BIG, "preview:"].iter().find_map(|k| self.st.icons.borrow().get(&format!("{k}{p}")).flatten()));
         let (w, h) = match &face {
             Some(b) => {
                 let k = (200.0 / b.w as f32).min(150.0 / b.h as f32).min(1.0);
