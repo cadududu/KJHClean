@@ -1,12 +1,45 @@
-# Procura o controle de volume de uma janela Chromium pela acessibilidade do Windows.
-# Sem -Set, só lê. Com -Set, muda, confere e devolve o valor de antes.
 param([string]$Exe = 'Spotify', [switch]$Set, [switch]$Minimize)
 Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes
-Add-Type @'
-using System; using System.Runtime.InteropServices;
+Add-Type -ReferencedAssemblies 'Accessibility' -TypeDefinition @'
+using System; using System.Text; using System.Collections.Generic; using System.Runtime.InteropServices; using Accessibility;
+[ComImport, Guid("6d5140c1-7436-11ce-8034-00aa006009fa"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+public interface ISvc { [PreserveSig] int QueryService(ref Guid s, ref Guid i, out IntPtr o); }
 public static class W {
+  delegate bool E(IntPtr h, IntPtr l);
+  [DllImport("user32.dll")] static extern bool EnumChildWindows(IntPtr p, E e, IntPtr l);
+  [DllImport("user32.dll", CharSet=CharSet.Unicode)] static extern int GetClassName(IntPtr h, StringBuilder s, int n);
+  [DllImport("user32.dll")] public static extern bool IsWindowVisible(IntPtr h);
   [DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr h, int c);
   [DllImport("user32.dll")] public static extern bool IsIconic(IntPtr h);
+  [DllImport("oleacc.dll")] static extern int AccessibleObjectFromWindow(IntPtr h, uint id, ref Guid g, [MarshalAs(UnmanagedType.IUnknown)] out object o);
+  [DllImport("oleacc.dll")] static extern int AccessibleChildren(IAccessible a, int s, int n, [Out, MarshalAs(UnmanagedType.LPArray, SizeParamIndex=2)] object[] c, out int got);
+  public static List<IntPtr> Kids(IntPtr p) { var r = new List<IntPtr>(); EnumChildWindows(p, (h,l) => { r.Add(h); return true; }, IntPtr.Zero); return r; }
+  public static string Cls(IntPtr h) { var s = new StringBuilder(200); GetClassName(h, s, 200); return s.ToString(); }
+  public static IAccessible Acc(IntPtr h) { Guid g = new Guid("618736e0-3c3d-11cf-810c-00aa00389b71"); object o; int r = AccessibleObjectFromWindow(h, 0xFFFFFFFC, ref g, out o); return r == 0 ? o as IAccessible : null; }
+  // O mesmo pedido que um leitor de tela faz para o Chromium montar os controles.
+  public static string Wake(IAccessible a) {
+    var ia2 = new Guid("E89F726E-C4F4-4c19-BB19-B647D7FA8478"); IntPtr p;
+    var s = a as ISvc; if (s == null) return "sem servico";
+    int r = s.QueryService(ref ia2, ref ia2, out p); if (r == 0 && p != IntPtr.Zero) Marshal.Release(p);
+    return "ia2=0x" + r.ToString("X");
+  }
+  public static int Nodes;
+  public static List<IAccessible> Sliders(IAccessible root) {
+    Nodes = 0; var r = new List<IAccessible>(); var q = new Stack<IAccessible>(); q.Push(root);
+    while (q.Count > 0 && Nodes < 15000) {
+      var a = q.Pop(); Nodes++;
+      try {
+        object role = a.get_accRole(0); if (role is int && (int)role == 51) r.Add(a);
+        int n = a.accChildCount; if (n <= 0) continue;
+        var c = new object[n]; int got; AccessibleChildren(a, 0, n, c, out got);
+        for (int i = 0; i < got; i++) { var k = c[i] as IAccessible; if (k != null) q.Push(k); }
+      } catch { }
+    }
+    return r;
+  }
+  public static string Name(IAccessible a) { try { return a.get_accName(0); } catch { return "?"; } }
+  public static string Val(IAccessible a) { try { return a.get_accValue(0); } catch { return "?"; } }
+  public static string Put(IAccessible a, string v) { try { a.set_accValue(0, v); return "ok"; } catch (Exception e) { return e.Message; } }
 }
 '@
 $ae = [System.Windows.Automation.AutomationElement]
@@ -15,40 +48,31 @@ $isSlider = New-Object System.Windows.Automation.PropertyCondition($ae::ControlT
 $win = Get-Process $Exe -ErrorAction SilentlyContinue | Where-Object { $_.MainWindowHandle -ne 0 } | Select-Object -First 1
 if (-not $win) { 'SEM JANELA'; exit }
 $h = $win.MainWindowHandle
-"janela: $h minimizada: $([W]::IsIconic($h))"
-function Sliders {
-  $root = $ae::FromHandle($h)
-  $root.FindAll([System.Windows.Automation.TreeScope]::Descendants, $isSlider)
+"janela: $h $([W]::Cls($h)) minimizada: $([W]::IsIconic($h))"
+"opcao de acessibilidade na linha de comando: $((Get-CimInstance Win32_Process -Filter "ProcessId=$($win.Id)").CommandLine -match 'accessib')"
+$kids = [W]::Kids($h)
+$kids | ForEach-Object { "  filha: $_ $([W]::Cls($_)) visivel=$([W]::IsWindowVisible($_))" }
+function Uia($label) {
+  foreach ($x in @($h) + @($kids)) { try {
+    $t = [Diagnostics.Stopwatch]::StartNew(); $e = $ae::FromHandle($x)
+    $n = $e.FindAll('Descendants', [System.Windows.Automation.Condition]::TrueCondition).Count
+    $s = @($e.FindAll('Descendants', $isSlider)); "UIA ${label} ${x}: elementos=$n deslizantes=$($s.Count) em $($t.ElapsedMilliseconds) ms"
+    foreach ($q in $s) { $v = $q.GetCurrentPattern($rv).Current; "    '$($q.Current.Name)' valor=$($v.Value) min=$($v.Minimum) max=$($v.Maximum)" }
+  } catch { "UIA ${label} ${x}: erro $($_.Exception.Message)" } }
 }
-function Show($s) {
-  $c = $s.Current; $v = $s.GetCurrentPattern($rv).Current
-  "  nome='$($c.Name)' id='$($c.AutomationId)' classe='$($c.ClassName)' valor=$($v.Value) min=$($v.Minimum) max=$($v.Maximum) passo=$($v.SmallChange) soLeitura=$($v.IsReadOnly)"
+Uia 'antes'
+$web = @($kids | Where-Object { [W]::Cls($_) -eq 'Chrome_RenderWidgetHostHWND' }); if (-not $web) { $web = @($h) }
+$acc = @()
+foreach ($x in $web) { $a = [W]::Acc($x); if ($a) { "acordar ${x}: nome='$([W]::Name($a))' $([W]::Wake($a))"; $acc += $a } else { "acordar ${x}: nada" } }
+$sl = @()
+foreach ($try in 1..5) {
+  Start-Sleep 1; $t = [Diagnostics.Stopwatch]::StartNew(); $sl = @(); $n = 0
+  foreach ($x in $web) { $a = [W]::Acc($x); if ($a) { [void][W]::Wake($a); $sl += @([W]::Sliders($a)); $n += [W]::Nodes } }
+  "MSAA ${try}: elementos=$n deslizantes=$($sl.Count) em $($t.ElapsedMilliseconds) ms"; if ($sl.Count) { break }
 }
-$found = @()
-foreach ($try in 1..8) {
-  $t = [Diagnostics.Stopwatch]::StartNew(); $found = @(Sliders)
-  "tentativa ${try}: $($found.Count) controles em $($t.ElapsedMilliseconds) ms"
-  if ($found.Count) { break }; Start-Sleep -Milliseconds 700
-}
-$found | ForEach-Object { try { Show $_ } catch { "  erro: $($_.Exception.Message)" } }
+$sl | ForEach-Object { "    '$([W]::Name($_))' valor='$([W]::Val($_))'" }
+Uia 'depois'
 if (-not $Set) { exit }
-# O volume é o controle cujo nome fala de volume; nunca o do tempo da música.
-$vol = @($found | Where-Object { $_.Current.Name -match 'volume' })
+$vol = @($sl | Where-Object { [W]::Name($_) -match 'volume' })
 if ($vol.Count -ne 1) { "VOLUME NAO ACHADO COM CERTEZA ($($vol.Count))"; exit }
-$p = $vol[0].GetCurrentPattern($rv)
-function Try-Set($label) {
-  $before = $p.Current.Value; $max = $p.Current.Maximum
-  $to = if ($before -gt $max / 2) { $before - $max / 10 } else { $before + $max / 10 }
-  try {
-    $p.SetValue($to); Start-Sleep -Milliseconds 400; $got = $p.Current.Value
-    "${label}: antes=$before pedido=$to ficou=$got titulo='$((Get-Process -Id $win.Id).MainWindowTitle)'"
-  } catch { "${label}: erro $($_.Exception.Message)" }
-  finally { try { $p.SetValue($before); Start-Sleep -Milliseconds 400; "${label}: devolvido=$($p.Current.Value)" } catch { "${label}: NAO DEVOLVEU $before" } }
-}
-Try-Set 'aberta'
-if ($Minimize) {
-  [void][W]::ShowWindow($h, 6); Start-Sleep 3
-  "minimizada: $([W]::IsIconic($h)); controles por busca nova: $(@(Sliders).Count)"
-  Try-Set 'minimizada'
-  [void][W]::ShowWindow($h, 9)
-}
+"MSAA escrever 0.3: $([W]::Put($vol[0], '0.3'))"; Start-Sleep 1; "lido: $([W]::Val($vol[0])) titulo='$((Get-Process -Id $win.Id).MainWindowTitle)'"
