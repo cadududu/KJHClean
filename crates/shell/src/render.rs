@@ -753,7 +753,7 @@ fn line(p: &mut Painter, st: &State, ctx: Ctx, all: &[(Island, Rect)], off: (f32
 }
 fn paint(gfx: &Rc<Gfx>, st: &State, list: &[What], scale: f32) -> Result<(u32, u32, Vec<u8>)> {
     let sh = &gfx.shared;
-    let mut ctx = Ctx { apps: 10, monitor: 1, other: false, tight: 0, w: 1920.0, h: 1080.0 };
+    let mut ctx = Ctx { apps: 10, monitor: 1, other: false, tight: 0, left: 0, w: 1920.0, h: 1080.0 };
     const GAP: f32 = 28.0;
     let many = list.len() > 1;
     let sizes: Vec<(f32, f32)> = list.iter().map(|x| views::size(st, sh, ctx, x)).collect();

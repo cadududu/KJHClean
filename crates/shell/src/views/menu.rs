@@ -222,6 +222,14 @@ fn items(st: &State, m: &Menu) -> Vec<Option<Item>> {
                 i(if st.bar().style == s { g::CHECK } else { BLANK }, super::settings::style_name(s), Act::Set(Rc::new(move |c| c.bar.style = s)))
             })
             .collect(),
+        Menu::Crowd(left) => Island::ALL
+            .iter()
+            .filter(|x| left >> **x as u32 & 1 == 1)
+            .map(|x| {
+                let (name, act) = super::bar::stand_in(st, *x);
+                i(g::RIGHT, &name, act)
+            })
+            .collect(),
         Menu::Games => {
             let mut all: Vec<(String, String)> = st.wins.iter().filter(|w| !w.exe.is_empty()).map(|w| (st.app_name(st.owner.get(&w.hwnd).unwrap_or(&w.exe)), w.exe.clone())).collect();
             all.sort_by_key(|a| a.0.to_lowercase());

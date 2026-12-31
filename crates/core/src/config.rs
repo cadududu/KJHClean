@@ -290,6 +290,10 @@ pub enum Island {
 }
 
 impl Island {
+    /// Is there a time when it has nothing to show, that is known without looking for it?
+    pub fn timely(self) -> bool {
+        matches!(self, Island::Timer | Island::Todo | Island::Mail | Island::Agenda | Island::Devices | Island::Safe)
+    }
     /// How many times it can be pulled smaller by its edge. The pill and the apps have a width of their own.
     pub fn steps(self) -> u8 {
         match self {
@@ -499,6 +503,8 @@ pub struct Bar {
     pub small: BTreeMap<Island, u8>,
     /// Who makes room first when the bar is full. Those that are not in it are as important as any other.
     pub ranks: BTreeMap<Island, Rank>,
+    /// Those that are only there while they have something to show.
+    pub timely: Vec<Island>,
     pub hide: Hide,
     /// Only while the bar never hides.
     pub reserve_space: bool,
@@ -803,6 +809,7 @@ impl Default for Bar {
             rings: Gauges::Load,
             small: BTreeMap::new(),
             ranks: BTreeMap::new(),
+            timely: vec![],
             hide: Hide::Never,
             reserve_space: true,
             magnify: true,

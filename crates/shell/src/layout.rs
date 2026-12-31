@@ -262,7 +262,7 @@ fn adrift(st: &State, sh: &Shared, ctx: Ctx, i: Island, a: Afloat) -> Rect {
 /// `grown`: an island that has turned into a panel of that size; the others make room for it.
 pub fn islands(st: &State, sh: &Shared, ctx: &mut Ctx, grown: Option<(Island, (f32, f32))>) -> Vec<(Island, Rect)> {
     // Everybody begins at full size, whatever it was the last time.
-    ctx.tight = 0;
+    (ctx.tight, ctx.left) = (0, 0);
     let order = st.bar().islands(ctx.other);
     let (gap, slot) = (st.bar().spacing.gap(), bar::slot(st));
     let edge = st.bar().edge;
@@ -278,9 +278,9 @@ pub fn islands(st: &State, sh: &Shared, ctx: &mut Ctx, grown: Option<(Island, (f
     // The apps take what the others leave.
     let apps = order.contains(&Island::Apps);
     let n = if apps { st.shown().len() } else { 0 };
-    let fit = |items: &mut Vec<Item<Island>>, ctx: &mut Ctx| loop {
+    let fit = |items: &mut Vec<Item<Island>>, ctx: &mut Ctx, first: bool| loop {
         let others: f32 = items.iter().filter(|i| i.kind != Island::Apps).map(|i| i.w + gap).sum();
-        let (least, room) = (if apps { 10.0 + slot } else { 0.0 }, len - MARGIN * 2.0 - others);
+        let (least, room) = (if apps { 10.0 + slot } else { 0.0 }, len - MARGIN * 2.0 - others - if apps && ctx.left != 0 { bar::LEFT_OUT } else { 0.0 });
         let shown = fit_apps(n, slot, least, room);
         if shown >= n.min(4) && room >= least {
             break shown;
@@ -294,7 +294,13 @@ pub fn islands(st: &State, sh: &Shared, ctx: &mut Ctx, grown: Option<(Island, (f
                 let w = long(bar::size(st, sh, *ctx, i)) * zoom(st, &What::Island(i));
                 items.iter_mut().filter(|x| x.kind == i).for_each(|x| x.w = w);
             }
-            Some((out, false)) => items.retain(|i| i.kind != out),
+            Some((out, false)) => {
+                items.retain(|i| i.kind != out);
+                // Those that only make way for an open panel are back in a moment.
+                if first {
+                    ctx.left |= 1 << out as u32;
+                }
+            }
             None => break shown,
         }
     };
@@ -303,7 +309,7 @@ pub fn islands(st: &State, sh: &Shared, ctx: &mut Ctx, grown: Option<(Island, (f
             i.w = long(bar::size(st, sh, ctx, Island::Apps));
         }
     };
-    ctx.apps = fit(&mut items, ctx);
+    ctx.apps = fit(&mut items, ctx, true);
     widen(&mut items, *ctx);
     // The apps in the middle; without them it is the pill.
     let heart = if apps { Island::Apps } else { Island::Pill };
@@ -332,7 +338,7 @@ pub fn islands(st: &State, sh: &Shared, ctx: &mut Ctx, grown: Option<(Island, (f
         for i in items.iter_mut().filter(|i| i.kind == was.kind) {
             i.w = long(s);
         }
-        ctx.apps = fit(&mut items, ctx);
+        ctx.apps = fit(&mut items, ctx, false);
         widen(&mut items, *ctx);
         // A panel stays over its island, and one from the side opens away from the pill.
         let at = order.iter().position(|o| *o == was.kind).unwrap_or(mid);
@@ -534,10 +540,25 @@ mod tests {
     use smooth_core::config::{Dance, PILL};
     fn screen(w: f32, h: f32) -> (Ctx, State) {
         let look = smooth_platform::util::SystemLook { dark: true, transparency: true, animations: true, h24: true };
-        (Ctx { apps: 0, monitor: 0, other: false, tight: 0, w, h }, State::new(Default::default(), look))
+        (Ctx { apps: 0, monitor: 0, other: false, tight: 0, left: 0, w, h }, State::new(Default::default(), look))
     }
     fn shared() -> Shared {
         Gfx::fonts().unwrap()
+    }
+    #[test]
+    fn some_islands_come_only_when_there_is_something_to_show() {
+        let (_, mut st) = screen(1920.0, 1080.0);
+        st.cfg.bar.order = vec![Island::Todo, Island::Memory, Island::Status, Island::Pill, Island::Apps];
+        st.each_bar();
+        assert!(bar::present(&st, Island::Todo));
+        // For the memory there is no such time.
+        st.cfg.bar.timely = vec![Island::Todo, Island::Memory];
+        st.each_bar();
+        assert!(!bar::present(&st, Island::Todo) && bar::present(&st, Island::Memory));
+        st.todos = vec![smooth_core::store::Todo { text: "x".into(), done: false, day: st.today() }];
+        assert!(bar::present(&st, Island::Todo));
+        st.todos[0].done = true;
+        assert!(!bar::present(&st, Island::Todo));
     }
     #[test]
     fn islands_get_smaller_before_they_go_and_the_essential_ones_stay() {
@@ -554,6 +575,7 @@ mod tests {
             st.each_bar();
             let v = islands(&st, &sh, &mut ctx, None);
             let tight = ctx.tight;
+            assert_eq!(ctx.left.count_ones() as usize, extra.len() - extra.iter().filter(|i| v.iter().any(|x| x.0 == **i)).count(), "{w}");
             assert_eq!((islands(&st, &sh, &mut ctx, None), ctx.tight), (v.clone(), tight), "the same again on {w}");
             let there = |i| v.iter().any(|x| x.0 == i);
             let left = extra.iter().filter(|i| there(**i)).count();

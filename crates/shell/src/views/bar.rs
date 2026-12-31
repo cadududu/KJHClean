@@ -270,9 +270,28 @@ pub fn present(st: &State, i: Island) -> bool {
         Island::Battery => st.battery.is_some(),
         Island::Call => st.call.is_some(),
         Island::Downloads => !st.downloads.is_empty(),
+        _ => !st.bar().timely.contains(&i) || busy(st, i),
+    }
+}
+/// Has one of those that can wait something to show just now?
+fn busy(st: &State, i: Island) -> bool {
+    match i {
+        Island::Timer => st.timer.is_some(),
+        Island::Todo => st.todos.iter().any(|t| !t.done),
+        Island::Mail => st.unread_mail() > 0,
+        Island::Agenda => st.upcoming().is_some(),
+        Island::Devices => !st.gadgets.is_empty(),
+        Island::Safe => st.safe.open.is_some(),
         _ => true,
     }
 }
+/// What an island that is not on the bar for lack of room is called and opens.
+pub fn stand_in(st: &State, i: Island) -> (String, Act) {
+    let name = super::settings::island_name(i).to_string();
+    (name, whole(st, i).map_or(Act::Open(What::Quick(Quick::Main)), |w| w.1))
+}
+/// How wide the button for those is.
+pub const LEFT_OUT: f32 = 26.0;
 /// What dances to the music, and how wide it is.
 fn dance(st: &State) -> (Look, f32) {
     let look = super::look(st.cfg.home.dance);
@@ -1262,6 +1281,16 @@ fn apps(f: &mut Flow, st: &State, ctx: Ctx) {
             let alert = all[n..].iter().flat_map(|e| &e.tasks).any(|t| st.alert(t));
             ui.p.icon(g::MORE, r, 16.0, if alert { c.warn } else { c.dim });
             ui.spot(r.center(app, app), tr("More apps"), round, Act::Toggle(What::Widget(Island::Apps)));
+        });
+    }
+    if ctx.left != 0 {
+        f.add(LEFT_OUT, |ui, r| {
+            let n = ctx.left.count_ones();
+            ui.center(&format!("+{n}"), r, 11.5, 600, c.dim);
+            let s = ui.spot(r.center(LEFT_OUT, app), tr("Islands that did not fit"), round, Act::Open(What::Menu(Menu::Crowd(ctx.left))));
+            s.alt = Act::Open(What::Menu(Menu::Crowd(ctx.left)));
+            s.detail = n.to_string();
+            s.tip = Some(tr("Islands that did not fit").into());
         });
     }
     f.gap(END);
