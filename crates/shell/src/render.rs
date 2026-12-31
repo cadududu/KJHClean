@@ -115,6 +115,10 @@ pub fn run(args: &[String]) -> Result<()> {
             st.cfg.bar.own("s1", has("own"));
             if has("own") {
                 st.cfg.bar.move_to("s1", Edge::Left);
+                st.cfg.bar.own_row("s1", true, true);
+                st.cfg.bar.change("s1", |b| b.order.retain(|i| *i != smooth_core::config::Island::Apps));
+                st.each_bar();
+                (st.pieces.other, st.pieces.screen) = (true, "s1".into());
             }
         }
         if has("hides") {
