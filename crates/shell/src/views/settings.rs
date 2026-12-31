@@ -510,11 +510,7 @@ impl List<'_, '_, '_> {
         if loose {
             let now = self.ui.st.cfg.bar.rank(i);
             let to = |label, r: Rank| (label, r == now, Rc::new(move |c: &mut Config| _ = c.bar.ranks.insert(i, r)) as Change);
-            self.pick(
-                tr("When the bar is full"),
-                tr("Islands get smaller first, and then the least important ones go"),
-                &[to(tr("Essential"), Rank::Essential), to(tr("Normal"), Rank::Normal), to(tr("Can leave first"), Rank::Low)],
-            );
+            self.pick(tr("When the bar is full"), tr("All of them get smaller first"), &[to(tr("Essential"), Rank::Essential), to(tr("Normal"), Rank::Normal), to(tr("Can leave first"), Rank::Low)]);
         }
     }
     /// Themes, three in a row. One's own can be written to a file or thrown away.
