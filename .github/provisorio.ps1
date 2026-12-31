@@ -73,6 +73,24 @@ foreach ($try in 1..5) {
 $sl | ForEach-Object { "    '$([W]::Name($_))' valor='$([W]::Val($_))'" }
 Uia 'depois'
 if (-not $Set) { exit }
-$vol = @($sl | Where-Object { [W]::Name($_) -match 'volume' })
-if ($vol.Count -ne 1) { "VOLUME NAO ACHADO COM CERTEZA ($($vol.Count))"; exit }
-"MSAA escrever 0.3: $([W]::Put($vol[0], '0.3'))"; Start-Sleep 1; "lido: $([W]::Val($vol[0])) titulo='$((Get-Process -Id $win.Id).MainWindowTitle)'"
+function Vol {
+  $r = @(); foreach ($x in $web) { try { $r += @($ae::FromHandle($x).FindAll('Descendants', $isSlider) | Where-Object { $_.Current.Name -match 'volume' }) } catch { } }
+  if ($r.Count -eq 1) { $r[0].GetCurrentPattern($rv) }
+}
+$p = Vol; if (-not $p) { 'VOLUME NAO ACHADO COM CERTEZA'; exit }
+$start = $p.Current.Value; $max = $p.Current.Maximum
+$to = if ($start -gt $max / 2) { $start - $max / 10 } else { $start + $max / 10 }
+function Go($label) {
+  try {
+    $t = [Diagnostics.Stopwatch]::StartNew(); $p.SetValue($to); $w = $t.ElapsedMilliseconds; $r = @()
+    foreach ($ms in 100, 400, 1000, 2000) { Start-Sleep -Milliseconds $ms; $n = Vol; $r += "$([math]::Round($p.Current.Value, 3))/$(if ($n) { [math]::Round($n.Current.Value, 3) } else { 'nada' })" }
+    "${label}: antes=$start pedido=$to (em $w ms) lido velho/novo: $($r -join '  ')"
+  } catch { "${label}: erro $($_.Exception.Message)" }
+  finally { try { $p.SetValue($start); Start-Sleep 1 } catch { "${label}: NAO DEVOLVEU $start" } }
+}
+Go 'aberta'
+if ($Minimize) {
+  [void][W]::ShowWindow($h, 6); Start-Sleep 2; $n = Vol; "minimizada: $([W]::IsIconic($h)) achou de novo: $([bool]$n)"
+  Go 'minimizada'; [void][W]::ShowWindow($h, 9); Start-Sleep 2
+}
+$n = Vol; "fim: inicial=$start agora=$(if ($n) { $n.Current.Value } else { 'nada' }) minimizada: $([W]::IsIconic($h))"
