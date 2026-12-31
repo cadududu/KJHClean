@@ -32,7 +32,7 @@ pub enum Msg {
     Levels([f32; os::audio::BANDS]),
     Sound(os::audio::Sound),
     /// What Spotify's own slider says.
-    Inner(Option<f32>),
+    Inner(Option<smooth_platform::inner::Level>),
     Net(os::net::Net),
     Screens(Vec<os::power::Screen>),
     InUse(os::privacy::InUse),

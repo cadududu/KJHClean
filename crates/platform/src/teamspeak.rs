@@ -110,7 +110,9 @@ impl Drop for Link {
         let mut n = self.0.now.lock().unwrap();
         n.over = true;
         if let Some(s) = n.socket.take() {
-            let _ = s.shutdown(Shutdown::Both);
+            // One after the other: for both at once, Windows first wakes up the thread that reads, and when that one is
+            // quick to close its end, TeamSpeak is never told and the connection stays.
+            let _ = (s.shutdown(Shutdown::Write), s.shutdown(Shutdown::Read));
         }
         self.0.bell.notify_all();
     }

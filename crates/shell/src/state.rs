@@ -603,7 +603,9 @@ pub struct State {
     pub levels: [f32; os::audio::BANDS],
     pub sound: os::audio::Sound,
     /// What Spotify's own slider says, while that is known.
-    pub inner: Option<f32>,
+    pub inner: Option<os::inner::Level>,
+    /// What has just been asked of it.
+    pub wish: Option<Wish>,
     /// It is being looked for.
     pub inner_sought: bool,
     pub net: os::net::Net,
@@ -764,6 +766,7 @@ impl State {
             levels: Default::default(),
             sound: Default::default(),
             inner: None,
+            wish: None,
             inner_sought: false,
             net: Default::default(),
             battery: None,
@@ -935,7 +938,7 @@ impl State {
         self.track.as_ref().is_some_and(|t| t.app.to_lowercase().contains("spotify"))
     }
     /// The volume the player shows in its own window, while that is known.
-    pub fn player_inner(&self) -> Option<f32> {
+    pub fn player_inner(&self) -> Option<os::inner::Level> {
         self.inner.filter(|_| self.on_spotify())
     }
     /// The app the call is in, or its file while the app is not known.
@@ -1222,6 +1225,24 @@ fn packaged(app: &str, exe: &str) -> bool {
     exe.to_lowercase().split('\\').any(|part| part.starts_with(&name) && part.ends_with(&key))
 }
 
+/// A change of Spotify's own slider that Windows' mixer is waiting for.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Wish {
+    pub value: f32,
+    pub at: Instant,
+    /// It was muted, and whoever pulls the slider wants to hear something.
+    pub unmute: bool,
+}
+impl Wish {
+    const LASTS: Duration = Duration::from_secs(3);
+    /// What the mixer has to do now that the player has told this: end the mute, and go up to 100 %. The second only
+    /// when all of it was asked for and the player shows it itself: nothing else may make it louder than it was.
+    pub fn granted(&self, told: Option<os::inner::Level>, now: Instant) -> (bool, bool) {
+        let Some(l) = told.filter(|l| l.is(self.value) && now.duration_since(self.at) < Self::LASTS) else { return (false, false) };
+        (self.unmute && self.value > 0.0, l.sure && self.value >= 0.995)
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1313,8 +1334,9 @@ mod tests {
         assert_eq!(found(&st).as_deref(), Some(desk));
         // Only Spotify goes by its own slider.
         assert_eq!(st.player_inner(), None);
-        st.inner = Some(0.3);
-        assert_eq!(st.player_inner(), Some(0.3));
+        let level = os::inner::Level { value: 0.3, sure: true };
+        st.inner = Some(level);
+        assert_eq!(st.player_inner(), Some(level));
         // A browser goes by a name of its own, and its window tells the file.
         st.sound.sessions.push(ses(r"C:\Apps\chrome.exe"));
         st.track.as_mut().unwrap().app = "Chrome".into();
@@ -1322,5 +1344,24 @@ mod tests {
         assert_eq!(found(&st), None);
         st.wins = vec![os::wins::Win { hwnd: 7, exe: r"C:\Apps\chrome.exe".into(), title: String::new(), aumid: "Chrome".into(), pid: 1, minimized: false, monitor: 0 }];
         assert_eq!(found(&st).as_deref(), Some(r"C:\Apps\chrome.exe"));
+    }
+    #[test]
+    fn the_mixer_waits_for_the_player() {
+        let at = Instant::now();
+        let told = |value, sure| Some(os::inner::Level { value, sure });
+        let all = Wish { value: 1.0, at, unmute: false };
+        assert_eq!(all.granted(told(1.0, true), at), (false, true));
+        // Not confirmed, not there, still the old one, or much later: it stays as loud as it was.
+        assert_eq!(all.granted(told(1.0, false), at), (false, false));
+        assert_eq!(all.granted(None, at), (false, false));
+        assert_eq!(all.granted(told(0.3, true), at), (false, false));
+        assert_eq!(all.granted(told(1.0, true), at + Duration::from_secs(4)), (false, false));
+        // Less than everything never makes the mixer louder.
+        assert_eq!(Wish { value: 0.9, ..all }.granted(told(0.9, true), at), (false, false));
+        // A mute ends when the player has taken the new volume, and not for silence.
+        let muted = Wish { value: 0.2, at, unmute: true };
+        assert_eq!(muted.granted(told(0.8, true), at), (false, false));
+        assert_eq!(muted.granted(told(0.2, false), at), (true, false));
+        assert_eq!(Wish { value: 0.0, ..muted }.granted(told(0.0, true), at), (false, false));
     }
 }

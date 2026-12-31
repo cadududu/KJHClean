@@ -733,6 +733,7 @@ Shuffle = Lecture aléatoire
 Repeat = Répéter
 Repeat this song = Répéter le morceau
 Sound output = Sortie audio
+Sent to Spotify, which has not shown it yet = Envoyé à Spotify, qui ne l’affiche pas encore
 Cover as the background = Pochette en arrière-plan
 It fills the whole card, behind the buttons = Elle remplit toute la carte, derrière les boutons
 E-mail = E-mail

@@ -1306,6 +1306,19 @@ pub fn shot_place(st: &State) -> Option<Rect> {
 }
 
 const MUSIC_KEY: f32 = 30.0;
+/// The cover and what is around it.
+const MUSIC_HEAD: f32 = 48.0;
+/// With the bars, which are the narrowest of the waves.
+const MUSIC_REST: f32 = 104.0;
+/// How much of the pill the words of a song and what is behind them get: together always the same, whatever is behind
+/// them. Also how many buttons there is room for.
+fn music_room(all: f32, wave: f32, keys: Option<usize>) -> (f32, usize) {
+    let Some(keys) = keys else { return (all - MUSIC_HEAD - 30.0 - wave, 0) };
+    let words = |n: usize| all - MUSIC_HEAD - 22.0 - n as f32 * MUSIC_KEY;
+    // In a very narrow pill only the one in the middle stays, rather than making it wider.
+    let n = if words(keys) < 40.0 { keys.min(1) } else { keys };
+    (words(n), n)
+}
 /// What can be done with the song from the pill.
 fn music_keys(t: &smooth_platform::media::Track) -> Vec<(char, &'static str, Cmd)> {
     let play = if t.playing { (g::PAUSE, tr("Pause"), Cmd::Toggle) } else { (g::PLAY, tr("Play"), Cmd::Toggle) };
@@ -1435,12 +1448,17 @@ fn pill(f: &mut Flow, st: &State) {
                 }
             });
             f.gap(10.0);
-            // Always the same, whatever is sung or played, so that the bar does not jump about.
-            let own = if st.cfg.home.words && st.cfg.home.lyrics && st.lyrics.is_some() { WORDS } else { NAME };
-            // The cover, the wave and what is around them take the rest.
-            let shown = if st.cfg.bar.pill_width > 0.0 { st.cfg.bar.pill_width - 104.0 } else { own };
+            // Always the same, whatever is sung or played, so that the bar does not jump about: also while the words
+            // of a song are on their way, and when it has none.
+            let own = if st.cfg.home.words && st.cfg.home.lyrics { WORDS } else { NAME };
+            let all = if st.cfg.bar.pill_width > 0.0 { st.cfg.bar.pill_width } else { own + MUSIC_REST };
+            let mut keys = music_keys(t);
+            let (look, wave) = dance(st);
             // The buttons take their room from the words, so that the pill stays as it is under the pointer.
-            let shown = if st.controls { (shown - music_keys(t).len() as f32 * MUSIC_KEY + 34.0).max(60.0) } else { shown };
+            let (shown, fit) = music_room(all, wave, st.controls.then_some(keys.len()));
+            if fit < keys.len() {
+                keys.retain(|k| k.2 == Cmd::Toggle);
+            }
             f.add(shown, |ui, r| {
                 if let Some((now, then)) = st.words() {
                     return sung(ui, r, now, then);
@@ -1463,7 +1481,7 @@ fn pill(f: &mut Flow, st: &State) {
             });
             if st.controls {
                 f.gap(10.0);
-                for (gl, name, cmd) in music_keys(t) {
+                for (gl, name, cmd) in keys {
                     f.add(MUSIC_KEY, |ui, r| {
                         ui.icon_button(r.center(MUSIC_KEY, MUSIC_KEY), gl, name, Act::Media(cmd));
                     });
@@ -1471,8 +1489,7 @@ fn pill(f: &mut Flow, st: &State) {
                 f.gap(12.0);
             } else {
                 f.gap(14.0);
-                let (look, w) = dance(st);
-                f.add(w, |ui, r| ui.out.wave = Some((r.center(w, 20.0), music_color(st), look)));
+                f.add(wave, |ui, r| ui.out.wave = Some((r.center(wave, 20.0), music_color(st), look)));
                 f.gap(16.0);
             }
         }
@@ -1631,6 +1648,22 @@ pub fn code(ui: &mut Ui) {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use smooth_core::config::PILL;
+    #[test]
+    fn the_pill_is_as_wide_whatever_is_behind_the_words() {
+        for all in [PILL.0, 200.0, 240.0, NAME + MUSIC_REST, WORDS + MUSIC_REST, PILL.1] {
+            for wave in [26.0, 34.0] {
+                let (words, none) = music_room(all, wave, None);
+                assert_eq!((MUSIC_HEAD + words + 30.0 + wave, none), (all, 0));
+                assert!(words >= 40.0);
+                for keys in 1..=3 {
+                    let (words, n) = music_room(all, wave, Some(keys));
+                    assert_eq!(MUSIC_HEAD + words + 22.0 + n as f32 * MUSIC_KEY, all);
+                    assert!(words >= 40.0 && (n == keys || n == 1), "{all} {keys}: {words} {n}");
+                }
+            }
+        }
+    }
     #[test]
     fn a_line_is_broken_into_words_in_their_places() {
         // Every sign is ten wide.

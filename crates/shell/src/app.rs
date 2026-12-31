@@ -73,7 +73,6 @@ pub enum Tick {
     /// What is being dragged hangs straight again.
     Level,
     /// Spotify has taken over the volume; its place in the mixer of Windows no longer holds it down.
-    Mixer,
     Reveal,
     /// No new keys were pressed.
     Record,
@@ -897,11 +896,6 @@ impl App {
                 self.dirty |= topic::APPS | topic::PILL;
             }
             Tick::Save => self.save(),
-            Tick::Mixer => {
-                if let Some(s) = self.st.player_sound().filter(|s| s.volume < 1.0 && self.st.on_spotify()) {
-                    let _ = self.to.audio.send(audio::Cmd::Session(s.exe.clone(), 1.0));
-                }
-            }
             Tick::Restyle => self.restyle(),
             Tick::Display => self.rebuild(),
             Tick::Trim => {
@@ -1169,6 +1163,22 @@ impl App {
             }
             Msg::Inner(v) => {
                 let mine = matches!(&self.grab, crate::input::Grab::Slide(Slide::Inner(_), ..));
+                let (unmute, full) = st.wish.map_or((false, false), |w| w.granted(v, Instant::now()));
+                if let Some(s) = st.player_sound().filter(|_| (unmute || full) && st.on_spotify()) {
+                    let exe = s.exe.clone();
+                    if full && s.volume < 1.0 && (unmute || !s.muted) {
+                        let _ = self.to.audio.send(audio::Cmd::Session(exe.clone(), 1.0));
+                    }
+                    if unmute {
+                        let _ = self.to.audio.send(audio::Cmd::SessionMute(exe, false));
+                    }
+                }
+                if let Some(w) = &mut st.wish {
+                    w.unmute &= !unmute;
+                }
+                if full {
+                    st.wish = None;
+                }
                 if std::mem::take(&mut st.inner_sought) {
                     self.dirty |= topic::SOUND;
                 }
@@ -2219,6 +2229,7 @@ impl App {
         }
         let _ = self.to.audio.send(audio::Cmd::Watch(false));
         let _ = self.to.inner.send(inner::Cmd::Watch(false));
+        self.st.wish = None;
         self.focus = None;
         self.soft = false;
         self.dirty |= topic::VIEW;
@@ -2707,6 +2718,7 @@ impl App {
         if self.calls && self.to.voice.send(voice::Cmd::End(tell)).is_ok() {
             let _ = told.recv_timeout(Duration::from_secs(1));
         }
+        inner::stop();
         audio::stop_listening();
         keys::stop();
         tray::stop();

@@ -1,5 +1,19 @@
 # Mudanças
 
+## KJH Clean 0.5.81
+
+### Corrigido
+
+- **O volume do Spotify não dá mais saltos.** Antes, mexer no cartão da música podia colocar o Spotify em 100% no volume do Windows, mesmo sem ele ter aceitado o novo valor. Agora o
+  volume do Windows fica como estava. Ele só vai a 100% se você levar o controle até o fim e o Spotify confirmar.
+- **O cartão mostra quando o Spotify ainda não confirmou.** O controle fica mais apagado até o Spotify mostrar o mesmo valor. Com ele minimizado, isso pode durar até a janela abrir. Se o
+  ajuste falhar, o controle volta ao valor de verdade, e o mudo só é desligado depois que o Spotify recebe o novo volume.
+- **Com o cartão fechado, o KJH Clean não procura mais o volume do Spotify.** Antes, ele podia procurar a cada 3 segundos. Fechar o KJH Clean durante a procura também não deixa a janela
+  do Spotify invisível.
+- **A pílula da música não muda mais de largura sozinha.** Com *Mostrar só a letra na pílula* ligado, ela encolhia 80 pontos enquanto a letra carregava ou quando a música não tinha letra. Os
+  botões e os desenhos do som também mudavam a largura em 8 pontos. A largura que você escolher vale em todos os casos.
+- **A ligação com o TeamSpeak termina sempre.** Às vezes, ao desligar a opção, a conexão ficava aberta. Era isso que fazia um teste falhar de vez em quando.
+
 ## KJH Clean 0.5.80
 
 ### Novo
