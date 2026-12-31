@@ -595,7 +595,8 @@ impl App {
 
     /// Whether an island is on a bar that somebody can see.
     fn seen(&self, i: Island) -> bool {
-        self.visible && !self.game && self.screens.iter().any(|s| s.side.shows(i) && self.bar_on(s).islands(s.ctx.other).contains(&i))
+        // During a game the bar is only on the screens where it stays.
+        self.visible && self.screens.iter().any(|s| s.side.shows(i) && self.bar_on(s).islands(s.ctx.other).contains(&i))
     }
     /// Start and stop whatever costs something, depending on what is on show.
     fn demand(&mut self) {
@@ -648,7 +649,7 @@ impl App {
         let running = self.st.timer.as_ref().filter(|t| t.paused.is_none()).map(|t| t.left());
         if let Some(left) = running {
             // Whoever cannot see it only wants to know when it is over.
-            let seen = self.visible && !self.game && self.screens.iter().any(|s| s.side.shows(Island::Pill)) || self.shown.panel.is_some();
+            let seen = self.visible && self.screens.iter().any(|s| s.side.shows(Island::Pill)) || self.shown.panel.is_some();
             self.after(Tick::Second, next_second(left, seen));
         } else if playing && home {
             self.after(Tick::Second, 1000);
@@ -1824,8 +1825,11 @@ impl App {
         }
         let game = self.st.cfg.games.step_aside && !covered.is_empty() && {
             let exe = self.st.wins.iter().find(|w| w.hwnd == front).map(|w| w.exe.to_lowercase()).unwrap_or_default();
-            let known = exe.contains("\\steamapps\\common\\") || self.st.cfg.games.exes.iter().any(|e| exe.ends_with(&e.to_lowercase()));
-            wins::fullscreen(front).is_some() && known || wins::game_running()
+            match self.st.cfg.games.says(&exe) {
+                // It is like a video then.
+                Some(false) => false,
+                said => wins::fullscreen(front).is_some() && (said.is_some() || exe.contains("\\steamapps\\common\\")) || wins::game_running(),
+            }
         };
         let called = if covered.is_empty() { None } else { self.wanted_over() };
         // The game goes on behind the Start menu.
@@ -1843,9 +1847,12 @@ impl App {
             }
             self.dirty |= topic::CLOCK;
         }
-        if was != now || game != held {
+        if game && !self.st.cfg.games.elsewhere {
+            covered = self.screens.iter().map(|s| s.m.id).collect();
+        }
+        if was != now || game != held || game && covered != self.covered {
             for s in &self.screens {
-                s.vanish(game && now != Some(s.m.id));
+                s.vanish(game && covered.contains(&s.m.id) && now != Some(s.m.id));
             }
         }
         if now.is_some() {

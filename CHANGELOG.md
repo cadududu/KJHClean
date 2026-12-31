@@ -1,5 +1,29 @@
 # Mudanças
 
+## KJH Clean 0.5.89
+
+### Novo
+
+- **Jogos por aplicativo.** Em *Configurações → Geral → Jogos*, escolha um programa aberto e diga que ele é um jogo. Para um que foi confundido com jogo, marque *Não é jogo*, e ele passa a
+  ser tratado como um vídeo em tela cheia. *Automático* volta ao reconhecimento de sempre.
+- **Barra nos outros monitores durante o jogo.** A nova opção *Manter a barra nos outros monitores* esconde a barra só na tela do jogo. Nas outras ela continua funcionando, com cliques e
+  medições. Vem desligada.
+
+### Corrigido
+
+- **Barra parada no segundo monitor durante um jogo.** Ela continuava aparecendo lá, mas sem responder a cliques e com os números congelados. Agora ela se esconde em todas as telas, como a
+  opção diz, ou funciona de verdade se você ligar a opção nova.
+
+## KJH Clean 0.5.88
+
+### Melhorado
+
+- **O que está escondido não é mais desenhado.** Com a barra escondida, as mudanças do relógio, da rede, do som e dos ícones da bandeja esperam e são desenhadas de uma vez quando ela volta.
+- **Imagens guardadas com limite.** Ícones, miniaturas, fotos e papéis de parede que não estão mais na tela ocupam no máximo 24 MB. Os que ficaram mais tempo sem uso saem primeiro. Antes só a
+  quantidade era contada, e com muitas miniaturas a memória podia passar de 100 MB.
+- **Ícones da bandeja reaproveitados.** Quando um programa muda o ícone dele, só essa imagem é refeita, e não a de todos.
+- **Ilha que não coube não é medida.** Memória, processador, discos e rede param de ser acompanhados quando a ilha ficou de fora por falta de espaço.
+
 ## KJH Clean 0.5.87
 
 ### Melhorado
