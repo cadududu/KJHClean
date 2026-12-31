@@ -551,6 +551,9 @@ function Abrir($linhas, $visual = "theme = `"dark`"") {
     [Mouse]::Por('Fundo Branco', 0, $tela.Height - 300, $tela.Width, 300); Start-Sleep 1
     Write-Host "agora em $([Mouse]::Lugar('Fundo Branco') -join ',')"
 }
+# O PowerShell que abre essa janela às vezes demora muito mais que o normal para começar.
+$ate = (Get-Date).AddSeconds(60)
+while ((Get-Date) -lt $ate -and [Mouse]::Lugar('Fundo Branco')[2] -le 0 -and -not $fundo.HasExited) { Start-Sleep -Milliseconds 250 }
 Conferir 'o fundo branco aparece' { (Brilho (Quadro ($meio - 50) ($tela.Height - 95) 100 30)) -gt 240 } { "brilho $(Brilho (Quadro ($meio - 50) ($tela.Height - 95) 100 30)), lugar $([Mouse]::Lugar('Fundo Branco') -join ','), em cima $([Mouse]::Em($meio, $tela.Height - 80))" }
 # Sem nada para juntar ao painel rápido, a pílula abre um painel só dela.
 $sozinho = "stash = false`ntodo = false`nnotifications = false`ncalendar = false`n"

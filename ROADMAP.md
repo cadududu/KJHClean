@@ -6,7 +6,7 @@ O que já foi feito e o que vem depois, um bloco de cada vez. O detalhe de cada 
 | --- | --- | --- |
 | 1 | Correções críticas e estabilidade | 0.5.81 |
 | 2 | Posição e comportamento da barra | 0.5.82 a 0.5.86 |
-| 3 | Desempenho | |
+| 3 | Desempenho | em andamento, desde a 0.5.87 |
 | 4 | Controle e personalização | |
 | 5 | Perfis e cópia das preferências | |
 | 6 | Configurações reorganizadas | |
@@ -30,6 +30,13 @@ O que já foi feito e o que vem depois, um bloco de cada vez. O detalhe de cada 
 - [x] Vários monitores: posição, espessura e alinhamento por monitor (0.5.85)
 - [x] Vários monitores: ilhas, widgets, segunda fileira e tamanho por monitor (0.5.86)
 - [ ] Confirmar as configurações por monitor em um PC com duas telas de verdade
+
+## Bloco 3
+
+- [x] Medir só o que está à vista em algum monitor, e parar os segundos com a barra escondida (0.5.87)
+- [ ] Desenho e memória: refazer só o que mudou, e limitar o que fica guardado
+- [ ] Jogos: escolha por aplicativo
+- [ ] Números de antes e depois, com o que não deu para medir anotado
 
 ## Para avaliar depois
 
