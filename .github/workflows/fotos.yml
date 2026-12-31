@@ -14,7 +14,7 @@ jobs:
           '<title>inicio</title><input type=range aria-label="Tempo" max=300 value=50><input type=range aria-label="Ajustar o volume" min=0 max=1 step=0.01 value=0.2 oninput="document.title=`in ${this.value}`" onchange="document.title+=` ch ${this.value}`">' | Set-Content $page
           Start-Process chrome -ArgumentList "--user-data-dir=$env:RUNNER_TEMP\u","--no-first-run","--no-default-browser-check","--window-position=0,0","--window-size=500,400","--app=file:///$($page -replace '\\','/')"
           Start-Process notepad
-          Start-Sleep 6
+          foreach ($i in 1..30) { Start-Sleep 1; if ((Get-Process chrome | ? MainWindowHandle -ne 0) -and (Get-Process notepad | ? MainWindowHandle -ne 0)) { break } }; Start-Sleep 3
           $env:OUTRA = (Get-Process notepad | ? MainWindowHandle -ne 0 | select -First 1).MainWindowHandle; "outra $env:OUTRA"
           $env:JANELA = (Get-Process chrome | ? MainWindowHandle -ne 0 | select -First 1).MainWindowHandle
           cargo test -p smooth-platform --test prova --locked -- --nocapture
