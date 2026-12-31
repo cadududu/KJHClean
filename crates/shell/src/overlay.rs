@@ -52,8 +52,9 @@ const CORNER: f32 = 14.0;
 /// Which island a panel grows out of, if it does.
 pub fn grows_from(w: &What) -> Option<Island> {
     match w {
-        What::Home | What::Music | What::Code | What::Clips | What::Shot => Some(Island::Pill),
-        What::Quick(_) => Some(Island::Status),
+        What::Music | What::Code | What::Clips | What::Shot => Some(Island::Pill),
+        // The clock is there.
+        What::Home | What::Quick(_) => Some(Island::Status),
         _ => None,
     }
 }
@@ -153,6 +154,8 @@ pub struct Overlay {
     thumbs: Thumbs,
     thumbs_at: Option<Instant>,
     strip: Option<Strip>,
+    /// The one of the second row.
+    across: Option<Strip>,
     pub bar: Vec<(Island, Surface)>,
     /// What takes each of them over the edge and back.
     carriers: Vec<(Island, Carrier)>,
@@ -229,6 +232,7 @@ impl Overlay {
             thumbs: Thumbs::new(show),
             thumbs_at: None,
             strip: None,
+            across: None,
             bar: vec![],
             carriers: vec![],
             plates: vec![],
@@ -327,10 +331,16 @@ impl Overlay {
         Ok(())
     }
 
+    /// How many islands are on this screen, and whether all apps are among them.
+    pub fn fits(&self, st: &State) -> (usize, bool) {
+        let mut ctx = self.ctx;
+        let n = layout::islands(st, &self.gfx.shared, &mut ctx, None).len();
+        (n, ctx.apps >= st.shown().len())
+    }
     /// Keep maximised windows off the bar.
     pub fn reserve(&mut self, st: &State, on: bool) {
         if !on {
-            self.strip = None;
+            (self.strip, self.across) = (None, None);
             return;
         }
         let deep = (layout::depth(st, st.cfg.bar.edge) * self.scale).round() as i32;
@@ -341,6 +351,13 @@ impl Overlay {
             Edge::Right => At::Right,
         };
         self.strip.get_or_insert_with(|| Strip::new(self.show, win::STRIP)).set(&self.m, edge, deep);
+        // A window can only have one of them.
+        if layout::has_across(st, self.ctx) {
+            let edge = if edge == At::Bottom { At::Top } else { At::Bottom };
+            self.across.get_or_insert_with(|| Strip::new(self.input, win::STRIP)).set(&self.m, edge, deep);
+        } else {
+            self.across = None;
+        }
     }
     /// The part of the monitor the bar needs, down to the edge: `left, top, right, bottom`.
     pub fn area(&self, st: &State) -> (i32, i32, i32, i32) {
@@ -353,7 +370,7 @@ impl Overlay {
         }
     }
     pub fn forget_strip(&mut self) {
-        self.strip = None;
+        (self.strip, self.across) = (None, None);
     }
 
     /// Bring everything on this screen in line with the state.
@@ -369,7 +386,7 @@ impl Overlay {
         }
         let row: Vec<_> = places.iter().filter(|p| st.cfg.bar.afloat(p.0).is_none()).copied().collect();
         let under = layout::plates(st, self.ctx, &row);
-        if self.alone {
+        if self.alone && st.cfg.bar.spot(Island::Pill).is_none() {
             if let Some(p) = places.iter_mut().find(|p| p.0 == Island::Pill) {
                 if st.cfg.bar.edge.upright() {
                     p.1.y = (layout::MARGIN + (self.ctx.h - layout::MARGIN * 2.0 - p.1.h) * st.cfg.bar.along.share()).round();
@@ -1233,7 +1250,7 @@ impl Overlay {
 impl Drop for Overlay {
     fn drop(&mut self) {
         self.thumbs.clear();
-        self.strip = None;
+        (self.strip, self.across) = (None, None);
         crate::uia::forget(self.input);
         crate::drop::refuse(self.input);
         win::destroy(self.input);

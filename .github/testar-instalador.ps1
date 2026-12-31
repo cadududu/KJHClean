@@ -91,6 +91,50 @@ Start-Process $destino '--quit' -Wait
 Start-Sleep 5
 Conferir 'ao fechar, a barra do Windows volta' ([Barras]::Quantas($true) -ge 1)
 Conferir 'fecha quando pedido' ((Abertos).Count -eq 0)
+
+# Iniciar com o Windows: uma tarefa da própria pessoa abre o programa sem esperar a fila dos outros.
+$inicio = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run'
+$aprovado = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\Run'
+$tarefa = "KJH Clean $([Security.Principal.WindowsIdentity]::GetCurrent().User.Value)"
+function Esperar($nome, [scriptblock]$certo) {
+    $fim = (Get-Date).AddSeconds(20)
+    while (-not (& $certo) -and (Get-Date) -lt $fim) { Start-Sleep -Milliseconds 200 }
+    Conferir $nome (& $certo)
+}
+foreach ($c in $inicio, $aprovado) { if (-not (Test-Path $c)) { New-Item $c -Force | Out-Null } }
+# Como as versões antigas deixavam, e sem direitos de administrador, como na casa das pessoas.
+Set-ItemProperty $inicio 'KJH Clean' "`"$destino`""
+runas.exe /trustlevel:0x20000 "`"$destino`""
+Esperar 'uma pessoa comum consegue criar a tarefa' { Get-ScheduledTask $tarefa -ErrorAction SilentlyContinue }
+Conferir 'a entrada antiga foi trocada' ((Get-ItemProperty $inicio).'KJH Clean' -eq "`"$destino`" --logon")
+$t = Get-ScheduledTask $tarefa
+Conferir 'a tarefa não pede direitos a mais' ("$($t.Principal.RunLevel)" -eq 'Limited' -and "$($t.Principal.LogonType)" -eq 'Interactive')
+Conferir 'abre na bateria, sem prazo e sem ficar para trás' (-not $t.Settings.DisallowStartIfOnBatteries -and $t.Settings.ExecutionTimeLimit -eq 'PT0S' -and $t.Settings.Priority -eq 4)
+Start-Sleep 3
+$antes = (Abertos).Id
+$p = Start-Process $destino '--logon' -PassThru
+Conferir 'quem chega em segundo sai logo' ($p.WaitForExit(5000))
+Conferir 'e o primeiro continua' (-not (Compare-Object $antes (Abertos).Id))
+Start-Process $destino '--quit' -Wait
+Start-Sleep 4
+# Antes de o Explorer ter uma barra, o programa espera por ela.
+Stop-Process -Name explorer -Force
+Start-ScheduledTask $tarefa
+Start-Sleep 4
+if (-not (Get-Process explorer -ErrorAction SilentlyContinue)) { Start-Process explorer.exe }
+Esperar 'a tarefa abre o programa e a barra do Windows some' { (Abertos).Count -ge 1 -and [Barras]::Quantas($false) -ge 1 -and [Barras]::Quantas($true) -eq 0 }
+Start-Process $destino '--quit' -Wait
+Start-Sleep 4
+Conferir 'e volta ao fechar' ((Abertos).Count -eq 0 -and [Barras]::Quantas($true) -ge 1)
+# Desligado no Gerenciador de Tarefas.
+Set-ItemProperty $aprovado 'KJH Clean' ([byte[]](3, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0)) -Type Binary
+Start-ScheduledTask $tarefa
+Start-Sleep 4
+Conferir 'desligado no Gerenciador de Tarefas, não abre' ((Abertos).Count -eq 0)
+Remove-ItemProperty $aprovado 'KJH Clean'
+Remove-ItemProperty $inicio 'KJH Clean'
+Unregister-ScheduledTask $tarefa -Confirm:$false
+
 $falha = "$env:LOCALAPPDATA\KJH Clean\crash.txt"
 if (Test-Path $falha) { Get-Content $falha; throw 'FALHOU: o programa registrou uma falha' }
 Write-Host 'ok: nenhuma falha registrada'

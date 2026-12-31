@@ -31,6 +31,8 @@ pub enum Msg {
     Track(Option<os::media::Track>),
     Levels([f32; os::audio::BANDS]),
     Sound(os::audio::Sound),
+    /// What Spotify's own slider says.
+    Inner(Option<f32>),
     Net(os::net::Net),
     Screens(Vec<os::power::Screen>),
     InUse(os::privacy::InUse),
@@ -614,7 +616,7 @@ fn keep_start(from: &str) -> Option<String> {
 pub fn lyrics(link: &Link, key: String, url: String) {
     let link = link.clone();
     thread("lyrics", move || {
-        let _ = &url; let v = ["Hoje a rua acordou cantando baixinho", "E eu fui atrás do som", "Tem um verso comprido demais para caber aqui, que continua por mais uma linha e vai até o fim", "Depois volta tudo ao normal"]; let found = Some(Lyrics { lines: (0..400).map(|i| (i as f64 * 2.5, v[i % 4].to_string())).collect() });
+        let found = os::web::get_limited(&url, 512 << 10).ok().and_then(|j| lyrics::from_lrclib(&j));
         link.send(Msg::Lyrics(key, found));
     });
 }

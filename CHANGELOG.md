@@ -1,5 +1,55 @@
 # Mudanças
 
+## KJH Clean 0.5.80
+
+### Novo
+
+- **Escolha o que entra em cada pasta da barra.** O lápis na pasta, ou *Escolher os aplicativos* no botão direito, mostra os aplicativos da barra para marcar e desmarcar. No botão
+  direito de um aplicativo, *Criar uma pasta com…* faz uma pasta nova sem precisar arrastar.
+- **Pastas que abrem dentro da barra.** Os aplicativos aparecem ao lado da pasta, e outro clique nela fecha. Se não houver espaço, abre o painel de sempre. Vem desligado: *Configurações
+  → Barra → Abrir pastas dentro da barra*.
+- **Ilhas em cima e embaixo ao mesmo tempo.** Com *Widgets em qualquer lugar da tela* ligado, solte uma ilha na borda oposta à barra e ela entra em uma segunda fileira alinhada. Vale
+  também para a ilha do relógio. As janelas maximizadas param antes dela. O botão direito na ilha também leva para lá e traz de volta.
+
+## KJH Clean 0.5.79
+
+### Melhorado
+
+- **A barra aparece bem antes quando o Windows inicia.** O Windows abre os programas de inicialização um por um, e o KJH Clean podia ficar no fim da fila, atrás de outros mais pesados.
+  Em um PC com 13 programas na lista, ele só começava 22 segundos depois. Agora ele abre assim que a barra do Windows existe, sem esperar os outros.
+- **Vale para quem já usa *Iniciar com o Windows*,** sem mudar nada nas configurações. A troca é feita na primeira vez que esta versão abre, e o efeito aparece no início seguinte do Windows.
+- Para isso, o KJH Clean cria uma tarefa no Agendador de Tarefas, só para o seu usuário e sem direitos de administrador. Desligar a opção, aqui ou no Gerenciador de Tarefas, continua
+  valendo, e desinstalar apaga a tarefa.
+
+## KJH Clean 0.5.78
+
+### Corrigido
+
+- **O cartão da música não fecha mais quando você arrasta o volume do Spotify.** A cada mudança, o Windows trazia a janela do Spotify para a frente, e o cartão fechava no meio.
+- **O volume responde mais rápido**, porque o Windows não troca mais de janela a cada mudança.
+
+## KJH Clean 0.5.77
+
+### Novo
+
+- **Ilhas em qualquer ponto da barra.** Arraste cada ilha para onde quiser, sem ficar agrupada com as outras. As demais não saem do lugar. Puxe a lateral de um widget
+  para deixá-lo maior ou menor. O botão direito devolve a ilha para a fila. Vem desligado; ligue em *Configurações → Barra*.
+- **As Configurações aparecem na dock.** Enquanto estão abertas ou minimizadas, elas têm um ícone próprio. Um clique abre ou minimiza, e o botão direito fecha.
+
+### Mudou
+
+- **Dois menus no lugar de um grande.** Um sino junto das horas mostra quantas notificações há e abre notificações, itens copiados, tarefas e calendário. A rede e o volume
+  abrem só o painel rápido.
+
+## KJH Clean 0.5.76
+
+### Corrigido
+
+- **O volume do cartão da música agora é o mesmo de dentro do Spotify.** Antes, o cartão mexia só no volume do Windows, e os dois mostravam números diferentes. Mudou em um, muda no outro.
+- **Funciona com o Spotify coberto ou minimizado**, depois que a janela dele aparecer na tela uma vez com o KJH Clean aberto. Até lá, o cartão usa o volume do Windows, como antes.
+- Não pede login e não envia nada: o KJH Clean move o controle da janela do Spotify, do mesmo jeito que um leitor de tela faria. Só começa quando você abre o cartão da música com o
+  Spotify tocando.
+
 ## KJH Clean 0.5.75
 
 ### Corrigido

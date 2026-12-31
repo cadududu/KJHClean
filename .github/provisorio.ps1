@@ -118,34 +118,40 @@ function Foto($n) {
 }
 Add-Type -AssemblyName System.Drawing
 Add-Type 'using System; using System.Runtime.InteropServices; public static class A { [DllImport("user32.dll")] public static extern bool SystemParametersInfo(uint a, uint b, IntPtr c, uint d); }'
-$musica = Start-Process powershell -PassThru -NoNewWindow -ArgumentList '-NoProfile', '-Command', "`"[void][Windows.Media.Playback.MediaPlayer, Windows.Media, ContentType = WindowsRuntime]; `$m = New-Object Windows.Media.Playback.MediaPlayer; `$m.CommandManager.IsEnabled = `$false; `$s = `$m.SystemMediaTransportControls; `$s.IsEnabled = `$true; `$s.IsPlayEnabled = `$true; `$s.IsPauseEnabled = `$true; `$u = `$s.DisplayUpdater; `$u.Type = 'Music'; `$u.MusicProperties.Title = 'Musica de Teste'; `$u.MusicProperties.Artist = 'Ninguem'; `$u.Update(); `$s.PlaybackStatus = 'Playing'; [void][Windows.Media.SystemMediaTransportControlsTimelineProperties, Windows.Media, ContentType = WindowsRuntime]; `$l = New-Object Windows.Media.SystemMediaTransportControlsTimelineProperties; `$l.StartTime = [TimeSpan]::Zero; `$l.EndTime = [TimeSpan]::FromSeconds(500); `$l.MaxSeekTime = [TimeSpan]::FromSeconds(500); `$l.Position = [TimeSpan]::FromSeconds(1); `$s.UpdateTimelineProperties(`$l); Start-Sleep 600; `$m.Dispose()`""
 
-[IO.File]::WriteAllText("$env:KJH_HOME\config.toml", "[general]`nwelcomed = true`nlanguage = `"portuguese`"`n[bar]`norder = [`"pill`", `"status`"]`n")
-Start-Sleep 5; Start-Process $Programa; Start-Sleep 7
-ClicarEm '^Musica de Teste'; Start-Sleep 1; Foto 'cartao'
-ClicarEm '^Letras de m'; Start-Sleep 2; Foto 'letras'
-Partes | ForEach-Object { Write-Host "- $($_.Nome)" }
-ClicarEm '^Letras de m'; Start-Sleep 1; Foto 'letras-ligada'
-Start-Process $Programa '--quit' -Wait
-
-[void][A]::SystemParametersInfo(0x1043, 0, [IntPtr]1, 3)
-[IO.File]::WriteAllText("$env:KJH_HOME\config.toml", "[general]`nwelcomed = true`nlanguage = `"portuguese`"`n[bar]`norder = [`"pill`", `"status`"]`n[home]`nlyrics = true`n")
-Start-Process $Programa; Start-Sleep 7
-ClicarEm '^Musica de Teste'; foreach ($k in 1..8) { Foto "com-letra-$k"; Start-Sleep -Milliseconds 700 }
-ClicarEm '^Letras de m'; Start-Sleep 1; Foto 'com-capa'
-ClicarEm '^Letras de m'; Start-Sleep 1; Foto 'com-letra-de-novo'
-Write-Host "letras: $((Get-Content "$env:KJH_HOME\config.toml" -Raw) -match 'lyrics = true')"
-Start-Process $Programa '--quit' -Wait
-
-foreach ($c in @(@('anima', 1, 'true'), @('calmo', 0, 'true'), @('nome', 1, 'false'))) {
-    [void][A]::SystemParametersInfo(0x1043, 0, [IntPtr]$c[1], 3)
-    [IO.File]::WriteAllText("$env:KJH_HOME\config.toml", "[general]`nwelcomed = true`nlanguage = `"portuguese`"`n[bar]`norder = [`"pill`", `"status`"]`n[home]`nlyrics = true`nwords = $($c[2])`n")
-    Start-Process $Programa; Start-Sleep 6
-    Partes | ForEach-Object { Write-Host "- $($_.Nome) $($_.R)" }
-    $r = (Achar '^Musica de Teste').R
-    if (-not $r) { Foto "$($c[0])-sem"; Start-Process $Programa '--quit' -Wait; continue }
-    $b = New-Object Drawing.Bitmap ([int]$r.Width), ([int]$r.Height); $g = [Drawing.Graphics]::FromImage($b); $t = [Diagnostics.Stopwatch]::StartNew()
-    foreach ($k in 0..170) { $g.CopyFromScreen([int]$r.X, [int]$r.Y, 0, 0, $b.Size); $b.Save(("$PWD\fotos\{0}-{1:d5}.png" -f $c[0], $t.ElapsedMilliseconds)); Start-Sleep -Milliseconds 12 }
-    $g.Dispose(); $b.Dispose(); Start-Process $Programa '--quit' -Wait
+Add-Type 'using System; using System.Runtime.InteropServices; public static class W { [DllImport("user32.dll")] public static extern bool SystemParametersInfo(uint a, uint b, ref R c, uint d); [StructLayout(LayoutKind.Sequential)] public struct R { public int l, t, r, b; } public static string Area() { var r = new R(); SystemParametersInfo(0x30, 0, ref r, 0); return r.l + "," + r.t + "," + r.r + "," + r.b; } }'
+function Lista($n) { Write-Host "== $n  area $([W]::Area())"; Partes | ForEach-Object { Write-Host "- $($_.Nome) $($_.R)" } }
+function Dir($nome) { $r = (Achar $nome).R; [Mouse]::Ir([int]($r.X + $r.Width / 2), [int]($r.Y + $r.Height / 2)); Start-Sleep -Milliseconds 300; [Mouse]::Direito(); Start-Sleep 1 }
+function Levar($nome, $x, $y) { $r = (Achar $nome).R; [Mouse]::Ir([int]($r.X + $r.Width / 2), [int]($r.Y + $r.Height / 2)); Start-Sleep -Milliseconds 300; [Mouse]::Apertar($true); [Mouse]::Ir($x, $y); Start-Sleep -Milliseconds 600; Foto "levando-$x-$y"; [Mouse]::Apertar($false); Start-Sleep 2 }
+function Comecar($mais) {
+    [IO.File]::WriteAllText("$env:KJH_HOME\config.toml", "[general]`nwelcomed = true`nlanguage = `"portuguese`"`n[bar]`norder = [`"memory`", `"cpu`", `"pill`", `"status`", `"apps`"]`npins = [`"Microsoft.Windows.Explorer`", `"MSEdge`", `"windows.immersivecontrolpanel_cw5n1h2txyewy!microsoft.windows.immersivecontrolpanel`"]`n$mais")
+    Start-Process $Programa; Start-Sleep 7
 }
-$musica | Stop-Process -Force
+$pasta = "[[bar.folders]]`nid = `"folder:1`"`nname = `"Teste`"`napps = [`"Microsoft.Windows.Explorer`", `"MSEdge`"]`n"
+Comecar "unfold = true`n$pasta"
+Lista 'pasta fechada'; Foto 'pasta-1'
+ClicarEm '^Teste'; Lista 'pasta aberta'; Foto 'pasta-2'
+$fora = (Achar '^Configura').R; $r = (Achar 'Edge').R
+Levar 'Edge' ([int]($fora.Right + 20)) ([int]($r.Y + $r.Height / 2)); Lista 'edge fora'; Foto 'pasta-3'
+Start-Process $Programa '--quit' -Wait
+Comecar "unfold = true`n$pasta"
+ClicarEm '^Teste'; ClicarEm '^Teste'; Lista 'fechada de novo'; Foto 'pasta-4'
+Dir '^Teste'; Foto 'pasta-menu'; ClicarEm '^Escolher os aplicativos'; Lista 'escolher'; Foto 'escolher-1'
+ClicarEm '^Configura'; Foto 'escolher-2'; ClicarEm '^Pronto'; Lista 'escolhido'; Foto 'escolher-3'
+Start-Process $Programa '--quit' -Wait
+Comecar ''
+Dir 'Edge'; Foto 'app-menu'; ClicarEm '^Criar uma pasta'; Foto 'nova-1'; ClicarEm '^Explor|^File Expl'; Foto 'nova-2'; ClicarEm '^Pronto'; Lista 'nova'; Foto 'nova-3'
+Start-Process $Programa '--quit' -Wait
+Comecar "free = true`n"
+Lista 'fileira antes'
+Levar '^Mem' 300 20; Lista 'memoria em cima'; Foto 'cima-1'
+$h = (Partes | Where-Object Nome -match '\d+:\d\d' | Select-Object -First 1); Write-Host "relogio $($h.Nome)"
+Levar ([regex]::Escape($h.Nome)) 700 15; Lista 'relogio em cima'; Foto 'cima-2'
+$n = Start-Process notepad -PassThru -WindowStyle Maximized; Start-Sleep 3; Lista 'maximizada'; Foto 'cima-3'
+$h = (Partes | Where-Object Nome -match '\d+:\d\d' | Select-Object -First 1); ClicarEm ([regex]::Escape($h.Nome)); Start-Sleep 1; Foto 'cima-painel'
+[Mouse]::TeclaNaBarra(27); Start-Sleep 1
+Dir ([regex]::Escape($h.Nome)); Foto 'cima-menu'; ClicarEm '^Colocar de volta|^Voltar|barra$'; Start-Sleep 1; Lista 'volta'; Foto 'cima-4'
+Levar '^Mem' 400 400; Lista 'solta no meio'; Foto 'cima-5'
+Get-Content "$env:KJH_HOME\config.toml" -Raw | Write-Host
+Start-Process $Programa '--quit' -Wait
+$n | Stop-Process -Force -ErrorAction SilentlyContinue

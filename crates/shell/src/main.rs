@@ -70,9 +70,12 @@ fn main() {
                     guard::ended(pid, Duration::from_secs(10));
                 }
             }
-            run(true)
+            run(true, false)
         }
-        "" => run(false),
+        "" => run(false, false),
+        // Task Manager may have switched it off. The task does not know that.
+        install::LOGON if !install::autostart() => {}
+        install::LOGON => run(false, true),
         "--render" => {
             if let Err(e) = render::run(&args[1..]) {
                 eprintln!("{e}");
@@ -102,14 +105,24 @@ fn main() {
     }
 }
 
-fn run(trial: bool) {
+/// `logon`: Windows started it, and not somebody who wants to see something.
+fn run(trial: bool, logon: bool) {
     let since = Instant::now();
     while !guard::alone() {
+        if logon {
+            return;
+        }
         // The other copy may be about to end. Then this one takes its place.
         match win::call(win::Call::Show) {
             Some(pid) if !guard::ended(pid, Duration::from_millis(1500)) => return,
             _ if since.elapsed() > Duration::from_secs(5) => return,
             _ => std::thread::sleep(Duration::from_millis(50)),
+        }
+    }
+    if logon {
+        // It may be here before Explorer, but without a taskbar there is nothing to take the place of.
+        while !taskbar::there() && since.elapsed() < Duration::from_secs(60) {
+            std::thread::sleep(Duration::from_millis(20));
         }
     }
     if !trial {

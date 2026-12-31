@@ -196,6 +196,8 @@ pub enum Slide {
     Volume,
     Brightness(isize),
     App(String),
+    /// The one inside Spotify, whose file this is.
+    Inner(String),
     Seek,
     Tint,
     /// Of the bar.
@@ -225,6 +227,10 @@ pub enum Act {
     Settings,
     /// Put the settings away for a while.
     Tuck,
+    /// The settings as an app on the bar: open them, or minimise them.
+    Own,
+    /// Close them, also when they are minimised.
+    OwnClose,
     App(String),
     Windows(String),
     Launch(String),
@@ -237,6 +243,12 @@ pub enum Act {
     HideApp(String),
     /// Take an app out of its folder.
     Unfold(String),
+    /// Show what is in a folder, on the bar or in a panel.
+    Folder(String),
+    /// Choose what is in a folder, or in a new one that begins with this app.
+    Pick(String),
+    Picked(String),
+    PickDone,
     /// Make single apps of a folder again.
     Dissolve(String),
     RenameFolder(String),
@@ -562,6 +574,8 @@ pub struct State {
     pub active: isize,
     pub attention: HashSet<isize>,
     pub tasks: Vec<Task>,
+    /// Whether the settings are among them, and if so whether they can be seen.
+    pub gear: Option<bool>,
     /// What a dragged app would go into if it were let go now.
     pub merge: Option<String>,
     /// The island whose glass a dragged one would share if it were let go now.
@@ -588,6 +602,8 @@ pub struct State {
     pub cover: Option<(Arc<Pixels>, Rc<Bitmap>, Option<Color>)>,
     pub levels: [f32; os::audio::BANDS],
     pub sound: os::audio::Sound,
+    /// What Spotify's own slider says, while that is known.
+    pub inner: Option<f32>,
     pub net: os::net::Net,
     pub battery: Option<os::power::Battery>,
     pub screens: Vec<os::power::Screen>,
@@ -636,6 +652,12 @@ pub struct State {
     pub trial: bool,
     /// The row of the settings somebody was sent to, by its title.
     pub sought: Option<&'static str>,
+    /// The folder that shows its apps next to itself on the bar.
+    pub unfolded: Option<String>,
+    /// The apps that are chosen for the folder in the panel, while somebody chooses.
+    pub picks: Option<Vec<String>>,
+    /// The island on the pointer.
+    pub held: Option<Island>,
     /// The card of the song shows its words (or its cover), because somebody said so. Until then a song with words shows them.
     pub singing: Option<bool>,
     pub tray: Vec<os::tray::Icon>,
@@ -719,6 +741,7 @@ impl State {
             attention: Default::default(),
             agents: None,
             tasks: vec![],
+            gear: None,
             merge: None,
             fuse: None,
             folder: String::new(),
@@ -738,6 +761,7 @@ impl State {
             cover: None,
             levels: Default::default(),
             sound: Default::default(),
+            inner: None,
             net: Default::default(),
             battery: None,
             screens: vec![],
@@ -770,6 +794,9 @@ impl State {
             controls: false,
             trial: false,
             sought: None,
+            unfolded: None,
+            picks: None,
+            held: None,
             singing: None,
             tray: vec![],
             tray_exes: vec![],
@@ -901,6 +928,13 @@ impl State {
                 || packaged(from, &s.exe)
         })
     }
+    pub fn on_spotify(&self) -> bool {
+        self.track.as_ref().is_some_and(|t| t.app.to_lowercase().contains("spotify"))
+    }
+    /// The volume the player shows in its own window, while that is known.
+    pub fn player_inner(&self) -> Option<f32> {
+        self.inner.filter(|_| self.on_spotify())
+    }
     /// The app the call is in, or its file while the app is not known.
     pub fn caller(&self) -> Option<String> {
         let exe = &self.call.as_ref()?.exe;
@@ -920,6 +954,9 @@ impl State {
         self.call.as_ref().map_or(0, |c| (os::util::now() - c.since).max(0))
     }
     pub fn app_name(&self, id: &str) -> String {
+        if id == smooth_core::tasks::OWN {
+            return format!("{}: {}", smooth_core::APP, smooth_core::i18n::tr("Settings"));
+        }
         if let Some(a) = self.app(id) {
             return a.name.clone();
         }
@@ -932,6 +969,19 @@ impl State {
     pub fn entries(&self) -> Vec<smooth_core::tasks::Entry<'_>> {
         smooth_core::tasks::entries(&self.tasks, &self.cfg.bar.folders)
     }
+    /// The same with the apps of the open folder behind it.
+    pub fn shown(&self) -> Vec<smooth_core::tasks::Entry<'_>> {
+        let mut v = self.entries();
+        let open = self.open_folder().and_then(|f| v.iter().position(|e| e.folder == Some(f)));
+        if let Some(i) = open {
+            let apps: Vec<_> = v[i].tasks.iter().map(|t| smooth_core::tasks::Entry { folder: None, tasks: vec![*t] }).collect();
+            v.splice(i + 1..i + 1, apps);
+        }
+        v
+    }
+    pub fn open_folder(&self) -> Option<&smooth_core::config::Folder> {
+        self.folder(self.unfolded.as_deref().filter(|_| self.cfg.bar.unfold)?)
+    }
     pub fn folder(&self, id: &str) -> Option<&smooth_core::config::Folder> {
         self.cfg.bar.folders.iter().find(|f| f.id == id)
     }
@@ -943,11 +993,6 @@ impl State {
         self.cfg.bar.pins.as_deref().unwrap_or(&self.taskbar_pins)
     }
     /// Others see the screen. Whatever is shown of the user's own things goes through the four below.
-    /// Whether Home is part of the menu of the clock, on a screen this wide.
-    pub fn joined(&self, w: f32) -> bool {
-        let h = &self.cfg.home;
-        (h.stash || h.todo || h.notifications || h.calendar) && w >= crate::views::quick::BOTH + 24.0
-    }
     /// The inboxes of all accounts together, the newest message first.
     pub fn inbox(&self) -> Vec<(&str, &Letter)> {
         let mut v: Vec<_> = self.letters.iter().flat_map(|(a, l)| l.iter().map(move |l| (a.as_str(), l))).collect();
@@ -972,7 +1017,7 @@ impl State {
     }
     /// The programs behind an app on the bar, by their files. A folder has none of its own.
     pub fn programs(&self, id: &str) -> Vec<String> {
-        let entries = self.entries();
+        let entries = self.shown();
         let Some(e) = entries.iter().find(|e| e.folder.is_none() && e.id() == id) else { return vec![] };
         let open = e.tasks.iter().flat_map(|t| &t.windows).filter_map(|h| self.wins.iter().find(|w| w.hwnd == *h)).map(|w| w.exe.clone());
         // One that plays on without a window is known by its shortcut.
@@ -1263,9 +1308,14 @@ mod tests {
         assert_eq!(found(&st), None);
         st.track.as_mut().unwrap().app = "spotify.exe".into();
         assert_eq!(found(&st).as_deref(), Some(desk));
+        // Only Spotify goes by its own slider.
+        assert_eq!(st.player_inner(), None);
+        st.inner = Some(0.3);
+        assert_eq!(st.player_inner(), Some(0.3));
         // A browser goes by a name of its own, and its window tells the file.
         st.sound.sessions.push(ses(r"C:\Apps\chrome.exe"));
         st.track.as_mut().unwrap().app = "Chrome".into();
+        assert_eq!(st.player_inner(), None);
         assert_eq!(found(&st), None);
         st.wins = vec![os::wins::Win { hwnd: 7, exe: r"C:\Apps\chrome.exe".into(), title: String::new(), aumid: "Chrome".into(), pid: 1, minimized: false, monitor: 0 }];
         assert_eq!(found(&st).as_deref(), Some(r"C:\Apps\chrome.exe"));

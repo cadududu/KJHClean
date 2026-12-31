@@ -83,6 +83,27 @@ pub fn fit_apps(count: usize, slot: f32, pad: f32, room: f32) -> usize {
     }
 }
 
+/// Things that would each like to be at a place of their own. Those that would cover each other make room, and all of them
+/// stay on the bar. The one called `first`, if any, moves as little as it can.
+pub fn apart<K: Copy + PartialEq>(mut items: Vec<Placed<K>>, first: Option<K>, width: f32, gap: f32, margin: f32) -> Vec<Placed<K>> {
+    items.sort_by(|a, b| (a.x + a.w / 2.0).total_cmp(&(b.x + b.w / 2.0)));
+    let long = |v: &[Placed<K>]| v.iter().map(|i| i.w + gap).sum::<f32>();
+    // As far to the left and to the right as each of them can go without pushing another one off the bar.
+    let ends: Vec<_> = (0..items.len()).map(|i| (margin + long(&items[..i]), width - margin - items[i].w - long(&items[i + 1..]))).collect();
+    for (i, (least, most)) in items.iter_mut().zip(ends) {
+        i.x = i.x.min(most).max(least);
+    }
+    let at = first.and_then(|k| items.iter().position(|i| i.kind == k)).unwrap_or(0);
+    for n in (0..at).rev() {
+        items[n].x = items[n].x.min(items[n + 1].x - gap - items[n].w);
+    }
+    for n in at + 1..items.len() {
+        items[n].x = items[n].x.max(items[n - 1].x + items[n - 1].w + gap);
+    }
+    items.iter_mut().for_each(|i| i.x = i.x.round());
+    items
+}
+
 /// Where a dragged thing belongs, given the centres of all things in order (its own included).
 /// A neighbour gives way only once the pointer passes its centre.
 pub fn drop_index(centres: &[f32], from: usize, x: f32) -> usize {
@@ -151,6 +172,18 @@ pub fn land(size: (f32, f32), at: (f32, f32), work: Rect) -> Rect {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn things_apart_make_room_for_each_other() {
+        let at = |x: f32, kind| Placed { kind, x, w: 100.0 };
+        let x = |v: Vec<Placed<char>>| v.iter().map(|i| (i.kind, i.x)).collect::<Vec<_>>();
+        // Where nothing is in the way they stay where they are.
+        assert_eq!(x(apart(vec![at(600.0, 'b'), at(200.0, 'a')], None, 1000.0, 10.0, 10.0)), [('a', 200.0), ('b', 600.0)]);
+        assert_eq!(x(apart(vec![at(200.0, 'a'), at(250.0, 'b'), at(700.0, 'c')], None, 1000.0, 10.0, 10.0)), [('a', 200.0), ('b', 310.0), ('c', 700.0)]);
+        assert_eq!(x(apart(vec![at(200.0, 'a'), at(250.0, 'b')], Some('b'), 1000.0, 10.0, 10.0)), [('a', 140.0), ('b', 250.0)]);
+        // At the end of the bar there is room for the others as well.
+        assert_eq!(x(apart(vec![at(890.0, 'a'), at(895.0, 'b')], None, 1000.0, 10.0, 10.0)), [('a', 780.0), ('b', 890.0)]);
+        assert!(apart(Vec::<Placed<char>>::new(), None, 1000.0, 10.0, 10.0).is_empty());
+    }
     #[test]
     fn one_stays_in_the_middle_whatever_is_beside_it() {
         let go = |w: &[f32], mid: usize| {

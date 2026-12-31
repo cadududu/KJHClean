@@ -420,6 +420,16 @@ fn pick(st: &mut State, name: &str) -> Option<Vec<What>> {
             What::Switcher
         }
         "folder" => What::Folder("folder:1".into()),
+        "bar-unfold" => {
+            (st.cfg.bar.unfold, st.unfolded) = (true, Some("folder:1".into()));
+            return Some(vec![]);
+        }
+        "folder-pick" | "folder-new" => {
+            let id = if name == "folder-pick" { "folder:1".to_string() } else { st.tasks[0].id.clone() };
+            st.picks = Some(st.folder(&id).map_or_else(|| vec![id.clone()], |f| f.apps.clone()));
+            st.folder.clone_from(&id);
+            What::Folder(id)
+        }
         "menu-folder" => What::Menu(Menu::Folder("folder:1".into())),
         "windows" => What::Windows("Notes".into()),
         "carried" => What::Carried(61),

@@ -4,25 +4,26 @@ use crate::app::{App, Tick};
 use crate::overlay::{Cargo, Panel, Side, Slot};
 use crate::state::*;
 use crate::surface::{Place, Poke};
-use crate::ui::{Role, Way};
+use crate::ui::{Ctx, Role, Way};
 use crate::uia::Ask;
 use crate::views::topic;
 use crate::win::{self, Button, Ev};
-use smooth_core::config::{Afloat, Along, Island, Spacing, Style, FOLDER, PILL, THICK, ZOOM};
+use smooth_core::config::{Afloat, Along, Island, Spacing, Spot, Style, FOLDER, PILL, SPOT_ZOOM, THICK, ZOOM};
 use smooth_core::dress;
 use smooth_core::edit::{Move, TextBox};
 use smooth_core::i18n::tr;
 use smooth_core::keys::{Combo, Shortcut};
 use smooth_core::layout::drop_index;
+use smooth_core::tasks::OWN;
 use smooth_core::{rect, Rect};
-use smooth_platform::{audio, clipboard, keys, util, wins};
+use smooth_platform::{audio, clipboard, inner, keys, util, wins};
 use std::collections::BTreeMap;
 use std::sync::atomic::Ordering::Relaxed;
 use std::time::{Duration, Instant};
 use windows::Win32::UI::Input::KeyboardAndMouse::*;
 
-/// The islands of the main screen, those of the others, and which are away from the bar.
-type Order = (Vec<Island>, Option<Vec<Island>>, BTreeMap<Island, Afloat>, Vec<(Island, Island)>);
+/// The islands of the main screen, those of the others, which are away from the bar, which are joined, and their own places.
+type Order = (Vec<Island>, Option<Vec<Island>>, BTreeMap<Island, Afloat>, Vec<(Island, Island)>, BTreeMap<Island, Spot>);
 
 /// What the held mouse button is doing. Screens are given by their input window.
 pub enum Grab {
@@ -71,8 +72,10 @@ pub struct Pull {
     width: f32,
     spacing: Spacing,
     small: u8,
-    /// Away from the bar all of it becomes larger or smaller.
+    /// Away from the bar, or in a place of its own there, all of it becomes larger or smaller.
     zoom: Option<f32>,
+    /// Its middle along the bar, if it has a place of its own there, and the screen it is on.
+    spot: Option<(f32, Ctx)>,
 }
 /// How far from its end an island can be pulled by it.
 const EDGE: f32 = 9.0;
@@ -173,6 +176,7 @@ impl App {
                         self.feel(n, slot, place, None);
                         self.hide_tip();
                         self.give_way();
+                        self.stay(n);
                         self.grab = Grab::Width(p);
                         self.pull(p, x);
                     }
@@ -183,6 +187,13 @@ impl App {
                         let place = *place;
                         self.hide_tip();
                         self.feel(n, Slot::Bar(Island::Apps), place, None);
+                        // An open folder closes for it, and an app out of it is on the bar by itself.
+                        if let Some(f) = self.st.unfolded.take() {
+                            self.dirty |= topic::APPS | topic::VIEW;
+                            if self.st.folder_of(&key).is_some_and(|x| x.id == f) {
+                                self.set(|c| c.bar.ungroup(&key));
+                            }
+                        }
                         self.grab = Grab::App(key, h);
                         self.drag_app(n, along);
                     }
@@ -269,6 +280,7 @@ impl App {
                 let across = (y - py).abs() > ISLAND_DRAG && (y - py).abs() > (x - px).abs();
                 if let Some(p) = self.edge(n, Slot::Bar(*i), *px).filter(|_| !across) {
                     if (x - px).abs() > APP_DRAG {
+                        self.stay(n);
                         self.grab = Grab::Width(p);
                         self.pull(p, x);
                     }
@@ -654,10 +666,14 @@ impl App {
             }
             Grab::App(id, _) => self.drop_app(n, &id),
             Grab::Island(i, was) => {
-                self.shown.held = None;
+                (self.shown.held, self.st.held) = (None, None);
                 self.dirty |= topic::VIEW;
                 let onto = self.st.fuse;
                 self.beside(None);
+                // On its way the maximised windows stayed as they were.
+                if self.st.cfg.bar.across(i) != was.2.get(&i).is_some_and(|a| a.across) {
+                    self.reserve();
+                }
                 if let Some(e) = self.screens[n].toward.take() {
                     // This was about the whole bar, so what was joined stays so.
                     self.set(|c| (c.bar.edge, c.bar.joins) = (e, was.3));
@@ -703,7 +719,7 @@ impl App {
                 }
             }
             Grab::Island(_, was) => {
-                self.shown.held = None;
+                (self.shown.held, self.st.held) = (None, None);
                 self.screens.iter_mut().for_each(|s| s.toward = None);
                 self.dirty |= topic::VIEW;
                 self.beside(None);
@@ -729,7 +745,9 @@ impl App {
     /// The edge at `x`, if it is one that can be pulled.
     fn edge(&self, n: usize, slot: Slot, x: f32) -> Option<Pull> {
         let Slot::Bar(what) = slot else { return None };
-        let zoom = self.st.cfg.bar.afloat(what).map(|a| a.zoom);
+        let bar = &self.st.cfg.bar;
+        let spot = bar.apart && bar.afloat(what).is_none();
+        let zoom = bar.afloat(what).map(|a| a.zoom).or_else(|| (spot && !what.fixed()).then(|| bar.spot(what).map_or(1.0, |s| s.zoom)));
         if !matches!(what, Island::Pill | Island::Apps) && what.steps() == 0 && zoom.is_none() {
             return None;
         }
@@ -749,12 +767,31 @@ impl App {
         } else {
             return None;
         };
-        Some(Pull { what, side, x, width: r.w, spacing: self.st.cfg.bar.spacing, small: self.st.cfg.bar.small(what), zoom })
+        Some(Pull {
+            what,
+            side,
+            x,
+            width: r.w,
+            spacing: self.st.cfg.bar.spacing,
+            small: self.st.cfg.bar.small(what),
+            zoom,
+            spot: spot.then(|| (self.st.cfg.bar.edge.along(r.cx(), r.cy()), self.screens[n].ctx)),
+        })
     }
     fn pull(&mut self, p: Pull, x: f32) {
         // In the middle of the screen both ends move, so that the edge stays under the pointer.
-        let both = if self.st.cfg.bar.along == Along::Middle { 2.0 } else { 1.0 };
+        let both = if self.st.cfg.bar.along == Along::Middle || p.spot.is_some() { 2.0 } else { 1.0 };
         let more = (x - p.x) * p.side;
+        let edge = self.st.cfg.bar.edge;
+        if let (Some(was), Some((middle, ctx))) = (p.zoom, p.spot) {
+            let zoom = (was * (p.width + more * 2.0) / p.width).clamp(SPOT_ZOOM.0, SPOT_ZOOM.1);
+            // At the sides of the screen its place goes by how high it is, which is not what is pulled.
+            let at = (!edge.upright()).then(|| crate::layout::share(ctx, edge, middle, p.width * zoom / was));
+            return self.set(|c| {
+                let s = c.bar.spots.entry(p.what).or_default();
+                *s = Spot { at: at.unwrap_or(s.at), zoom };
+            });
+        }
         if let Some(was) = p.zoom {
             // Its middle stays where it is, so both sides move.
             let zoom = (was * (p.width + more * 2.0) / p.width).clamp(ZOOM.0, ZOOM.1);
@@ -783,7 +820,12 @@ impl App {
         } else {
             let w = (p.width + more * both).round().clamp(PILL.0, PILL.1);
             if w != self.st.cfg.bar.pill_width {
-                self.set(|c| c.bar.pill_width = w);
+                self.set(|c| {
+                    c.bar.pill_width = w;
+                    if let Some((middle, ctx)) = p.spot {
+                        c.bar.spots.entry(p.what).or_default().at = crate::layout::share(ctx, edge, middle, w);
+                    }
+                });
             }
         }
     }
@@ -829,6 +871,15 @@ impl App {
                 let _ = self.to.audio.send(audio::Cmd::Session(exe.clone(), v));
                 self.dirty |= topic::SOUND;
             }
+            Slide::Inner(exe) => {
+                self.st.inner = Some(v);
+                let _ = self.to.inner.send(inner::Cmd::Set(v));
+                if self.st.sound.sessions.iter().any(|x| x.exe == *exe && x.muted) {
+                    self.st.sound.sessions.iter_mut().filter(|x| x.exe == *exe).for_each(|x| x.muted = false);
+                    let _ = self.to.audio.send(audio::Cmd::SessionMute(exe.clone(), false));
+                }
+                self.dirty |= topic::SOUND;
+            }
             Slide::Brightness(m) => {
                 for x in self.st.screens.iter_mut().filter(|x| x.monitor == *m) {
                     x.level = v;
@@ -869,10 +920,14 @@ impl App {
         // The others make room.
         let Some(s) = self.screens[n].surface(Slot::Bar(Island::Apps)) else { return };
         let centres: Vec<(String, f32)> = s.page.out.spots.iter().filter_map(|p| Some((p.drag.clone()?, edge.along(p.r.cx() + s.rect.x, p.r.cy() + s.rect.y)))).collect();
+        // Until the bar is painted again it may show other ones, and their places would mean nothing.
+        if !centres.iter().map(|c| c.0.as_str()).eq(self.st.entries().iter().take(centres.len()).map(|e| e.id())) {
+            return;
+        }
         let Some(from) = centres.iter().position(|c| c.0 == id) else { return };
         // Over the middle of another one it may go into a folder with it; only past that they change places.
-        let reach = if id.starts_with(FOLDER) { 0.0 } else { crate::views::bar::slot(&self.st) * 0.3 };
-        let over = centres.iter().find(|c| c.0 != id && (c.1 - x).abs() < reach).map(|c| c.0.clone());
+        let reach = if id.starts_with(FOLDER) || id == OWN { 0.0 } else { crate::views::bar::slot(&self.st) * 0.3 };
+        let over = centres.iter().find(|c| c.0 != id && c.0 != OWN && (c.1 - x).abs() < reach).map(|c| c.0.clone());
         if over != self.over {
             self.cancel(Tick::Merge);
             if over.is_some() {
@@ -933,16 +988,33 @@ impl App {
         self.hide_tip();
         self.give_way();
         let bar = &self.st.cfg.bar;
-        self.grab = Grab::Island(i, (bar.order.clone(), bar.others.clone(), bar.afloat.clone(), bar.joins.clone()));
+        self.grab = Grab::Island(i, (bar.order.clone(), bar.others.clone(), bar.afloat.clone(), bar.joins.clone(), bar.spots.clone()));
         // Pulled off the others, it is on its own again.
-        if bar.joins.iter().any(|j| j.0 == i || j.1 == i) {
+        if !bar.apart && bar.joins.iter().any(|j| j.0 == i || j.1 == i) {
             self.set(|c| c.bar.part(i));
         }
+        self.stay(n);
         self.drag_island(n, i, at);
+    }
+    /// Every island keeps the place it has now, so that the others stay where they are when one of them moves.
+    fn stay(&mut self, n: usize) {
+        if !self.st.cfg.bar.apart {
+            return;
+        }
+        let (edge, s) = (self.st.cfg.bar.edge, &self.screens[n]);
+        let now: Vec<_> = s
+            .bar
+            .iter()
+            .filter(|b| self.st.cfg.bar.afloat(b.0).is_none() && self.st.cfg.bar.spot(b.0).is_none())
+            .map(|b| (b.0, crate::layout::share(s.ctx, edge, edge.along(b.1.rect.cx(), b.1.rect.cy()), edge.along(b.1.rect.w, b.1.rect.h))))
+            .collect();
+        if !now.is_empty() {
+            self.set(|c| c.bar.spots.extend(now.iter().map(|(i, at)| (*i, Spot { at: *at, zoom: 1.0 }))));
+        }
     }
     /// The islands stand as they did before one was picked up.
     fn put_back(&mut self, was: Order) {
-        self.set(|c| (c.bar.order, c.bar.others, c.bar.afloat, c.bar.joins) = was);
+        self.set(|c| (c.bar.order, c.bar.others, c.bar.afloat, c.bar.joins, c.bar.spots) = was);
     }
     /// A dragged island is over the middle of that one, or of none. It takes a moment until they would be joined.
     fn beside(&mut self, i: Option<Island>) {
@@ -961,11 +1033,12 @@ impl App {
     fn drag_island(&mut self, n: usize, i: Island, at: (f32, f32)) {
         let x = self.st.cfg.bar.edge.along(at.0, at.1);
         self.shown.held = Some((i, x));
+        self.st.held = Some(i);
         self.dirty |= topic::VIEW;
         let edge = self.st.cfg.bar.edge;
         // Far from the bar it takes all of it along.
         let ctx = self.screens[n].ctx;
-        let free = self.st.cfg.bar.free && !i.fixed();
+        let free = self.st.cfg.bar.free && i.floats();
         self.screens[n].toward = if free { None } else { crate::layout::toward(&self.st, ctx, edge, at.0, at.1) };
         if crate::layout::away(&self.st, ctx, edge, at.0, at.1) {
             self.beside(None);
@@ -974,9 +1047,10 @@ impl App {
                 let mut was = was.clone();
                 was.3 = self.st.cfg.bar.joins.clone();
                 if free {
-                    // This one alone: it stays where it is let go.
+                    // This one alone: it stays where it is let go, or in the row across from the bar.
+                    let across = crate::layout::across(&self.st, ctx, at.1);
                     let a = was.2.entry(i).or_default();
-                    *a = Afloat { x: at.0 / ctx.w, y: at.1 / ctx.h, zoom: a.zoom };
+                    *a = Afloat { x: at.0 / ctx.w, y: at.1 / ctx.h, zoom: a.zoom, across };
                 }
                 self.put_back(was);
             }
@@ -984,6 +1058,13 @@ impl App {
         }
         if self.st.cfg.bar.afloat(i).is_some() {
             self.set(|c| _ = c.bar.afloat.remove(&i));
+        }
+        if self.st.cfg.bar.apart {
+            // It stays right there, and takes no place in the order.
+            self.beside(None);
+            let w = self.screens[n].island(i).map_or(0.0, |r| edge.along(r.w, r.h));
+            let at = crate::layout::share(ctx, edge, x, w);
+            return self.set(|c| c.bar.spots.entry(i).or_default().at = at);
         }
         let other = self.screens[n].ctx.other;
         let now = self.st.cfg.bar.islands(other).to_vec();
@@ -1551,7 +1632,15 @@ impl App {
                 let Some(e) = entries.get(n) else { return };
                 let (id, folder) = (e.id().to_string(), e.folder.is_some());
                 if folder {
-                    toggle(self, What::Folder(id));
+                    let here = self.here();
+                    if self.st.unfolded.as_ref() == Some(&id) && self.st.cfg.bar.unfold {
+                        self.st.unfolded = None;
+                        self.dirty |= topic::APPS | topic::VIEW;
+                    } else if !self.unfold(&id, here) {
+                        toggle(self, What::Folder(id));
+                    }
+                } else if id == OWN {
+                    self.act(Act::Own, self.keyboard());
                 } else {
                     self.act(if new { Act::NewWindow(id) } else { Act::App(id) }, self.keyboard());
                 }

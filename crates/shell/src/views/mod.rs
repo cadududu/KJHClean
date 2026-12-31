@@ -99,7 +99,7 @@ pub fn topics(w: &What) -> u32 {
     match w {
         What::Island(I::Pill) => PILL | MEDIA | TIMER | NOTES | ICONS | AGENDA | CLOCK | SOUND | LISTS,
         What::Note | What::Count => PILL | NOTES | ICONS,
-        What::Island(I::Status) => CLOCK | SECONDS | NET | SOUND | POWER | WEATHER | PRIVACY | KEYS,
+        What::Island(I::Status) => CLOCK | NOTES | SECONDS | NET | SOUND | POWER | WEATHER | PRIVACY | KEYS,
         What::Island(I::Apps) | What::Widget(I::Apps) => APPS | ICONS,
         What::Island(I::Memory | I::Cpu | I::Disk | I::Network | I::Temperature | I::Rings) => STATS,
         What::Widget(I::Memory | I::Cpu | I::Disk | I::Network | I::Temperature | I::Rings) => STATS | ICONS,
@@ -132,8 +132,7 @@ pub fn topics(w: &What) -> u32 {
         What::Clips => LISTS | ICONS | EDIT | VIEW | CLOCK,
         What::Shot => PILL | LISTS | ICONS | VIEW,
         What::Switcher => VIEW | ICONS | EDIT,
-        // Home may be a part of it.
-        What::Quick(Quick::Main) => SOUND | NET | POWER | TRAY | PRIVACY | topics(&What::Home),
+        What::Quick(Quick::Main) => SOUND | NET | POWER | TRAY | PRIVACY | ICONS | VIEW | EDIT | TIMER,
         What::Quick(_) => SOUND | NET | POWER | TRAY | ICONS | VIEW | EDIT | TIMER,
         What::Weather => WEATHER,
         What::Windows(_) | What::Carried(_) => APPS | ICONS,
@@ -187,7 +186,7 @@ pub fn key(st: &State, w: &What) -> Key {
         // Another notification is another page.
         What::Note => (st.toast.as_ref().map_or(String::new(), |t| format!("n{}{}", t.note.id, t.note.title)), String::new()),
         What::Home => ("home".into(), format!("{:?}", st.tab)),
-        What::Quick(Quick::Main) => ("quick".into(), format!("{:?}", st.tab)),
+        What::Quick(Quick::Main) => ("quick".into(), String::new()),
         // The words of another song begin at their top.
         What::Music => ("music".into(), if music::singing(st) { format!("words{}", st.lyrics_for) } else { String::new() }),
         What::Clips => ("clips".into(), format!("{:?}", st.sort)),
@@ -200,6 +199,7 @@ pub fn key(st: &State, w: &What) -> Key {
         // A message to read is another page than the list.
         What::Widget(I::Mail) => (format!("mail{:?}", st.reading.as_ref().map(|r| (&r.address, r.letter.id))), String::new()),
         What::Widget(I::Safe) => (format!("safe{}{}{:?}", st.safe.exists, st.safe.open.is_some(), st.safe.page), String::new()),
+        What::Folder(id) => (format!("folder{id}{}", st.picks.is_some()), String::new()),
         w => (format!("{w:?}"), String::new()),
     };
     Key { shell, content }
@@ -335,20 +335,22 @@ mod tests {
         assert_eq!(change(&home, &key(&st, &What::Settings(Page::General))), Change::Page);
     }
     #[test]
-    fn home_stands_next_to_quick_settings_where_there_is_room() {
+    fn the_clock_and_quick_settings_fit_on_a_laptop() {
         let look = smooth_platform::util::SystemLook { dark: true, transparency: true, animations: true, h24: true };
         let mut st = State::new(Default::default(), look);
         let ctx = |w| Ctx { apps: 10, monitor: 1, other: false, w, h: 1080.0 };
-        let wide = |st: &State, w| quick::size(st, ctx(w), Quick::Main).0;
-        assert_eq!((wide(&st, 1920.0), wide(&st, 1366.0), wide(&st, 720.0)), (quick::BOTH, quick::BOTH, quick::W));
         // Every look has a height of its own and fits on a laptop.
         for look in smooth_core::config::QuickLook::ALL {
             st.cfg.home.quick = *look;
             let h = quick::size(&st, Ctx { h: 768.0, ..ctx(1366.0) }, Quick::Main).1;
             assert!((400.0..700.0).contains(&h), "{look:?}: {h}");
         }
-        // Nothing to show there.
-        (st.cfg.home.stash, st.cfg.home.todo, st.cfg.home.notifications, st.cfg.home.calendar) = (false, false, false, false);
-        assert_eq!(wide(&st, 1920.0), quick::W);
+        for month in [false, true] {
+            st.month = month;
+            let h = home::size(&st, Ctx { h: 768.0, ..ctx(1366.0) }).1;
+            assert!((400.0..=744.0).contains(&h), "{month}: {h}");
+        }
+        // Both belong to the island where they are opened.
+        assert!([What::Home, What::Quick(Quick::Main)].iter().all(|w| crate::overlay::grows_from(w) == Some(smooth_core::config::Island::Status)));
     }
 }

@@ -12,6 +12,11 @@ pub struct Task {
     pub pinned: bool,
 }
 
+/// The settings of this program among the apps, while they are open or minimised.
+pub const OWN: &str = "own:settings";
+/// They are drawn on the bar's own surface, so this stands for a window that does not exist.
+pub const OWN_WINDOW: isize = -1;
+
 /// One place on the bar: an app, or a folder with those of its apps that are there.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Entry<'a> {

@@ -39,6 +39,10 @@ pub fn explorer_bars() -> Vec<HWND> {
     }
     out
 }
+/// Has Explorer made its taskbar yet?
+pub fn there() -> bool {
+    !explorer_bars().is_empty()
+}
 
 fn data(h: HWND) -> APPBARDATA {
     APPBARDATA { cbSize: size_of::<APPBARDATA>() as u32, hWnd: h, ..Default::default() }
