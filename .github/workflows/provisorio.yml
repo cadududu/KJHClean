@@ -17,17 +17,17 @@ jobs:
       - run: |
           New-Item fotos -ItemType Directory -Force | Out-Null
           $e = 'target\fast\kjh-clean.exe'
-          $env:KJH_SCROLL = '560'
+          & $e --render settings-bar fotos\topo.png lang=pt-BR scale=1.5 | Out-Host
+          $env:KJH_SCROLL = '640'
           & $e --render settings-bar fotos\pt.png lang=pt-BR scale=1.5 | Out-Host
-          & $e --render settings-bar fotos\ru.png lang=ru-RU scale=1.5 light | Out-Host
+          & $e --render settings-bar fotos\lado.png lang=pt-BR scale=1.5 edge=left | Out-Host
+          & $e --render settings-bar fotos\ru.png lang=ru-RU scale=1.5 light edge=left | Out-Host
           $env:KJH_SCROLL = '0'
-          & $e --render menu-mark fotos\menu.png lang=pt-BR scale=1.5 | Out-Host
-          & $e --render bar fotos\m0.png scale=2 narrow=1100 | Out-Host
-          & $e --render bar fotos\m1.png scale=2 narrow=1100 mark=1 | Out-Host
-          & $e --render bar fotos\m2.png scale=2 narrow=1100 mark=2 picture=large | Out-Host
-          & $e --render bar fotos\m3.png scale=2 narrow=1100 mark=3 | Out-Host
-          & $e --render bar fotos\m3s.png scale=2 narrow=1100 mark=3 picture=small light | Out-Host
-          & $e --render bar fotos\m4.png scale=2 narrow=1100 mark=4 | Out-Host
+          & $e --render settings-bar fotos\classica.png lang=pt-BR scale=1.5 style=classic light | Out-Host
+          & $e --render bar fotos\a0.png scale=1 air=0 style=strip | Out-Host
+          & $e --render bar fotos\a8.png scale=1 | Out-Host
+          & $e --render bar fotos\a32.png scale=1 air=32 style=strip | Out-Host
+          & $e --render bar fotos\linha.png scale=1 air=0 style=line focus=16 | Out-Host
           exit 0
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:

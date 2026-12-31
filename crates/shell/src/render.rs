@@ -122,6 +122,9 @@ pub fn run(args: &[String]) -> Result<()> {
             }
         }
         st.cfg.bar.locked = has("locked");
+        if let Some(m) = val("air").and_then(|m| m.parse::<f32>().ok()) {
+            st.cfg.bar.air = m;
+        }
         if let Some(m) = val("mark").and_then(|m| m.parse::<usize>().ok()) {
             st.cfg.bar.mark = smooth_core::config::Mark::ALL[m];
         }
