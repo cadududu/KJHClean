@@ -302,6 +302,11 @@ fn pick(st: &mut State, name: &str) -> Option<Vec<What>> {
             // The player is quieter than the PC.
             let exe = st.track.as_ref().map(|t| t.app.clone()).unwrap_or_default();
             st.sound.sessions.push(smooth_platform::audio::Session { exe, volume: 0.35, muted: false, playing: true });
+            if name != "music-drift" {
+                st.track.as_mut()?.app = "Spotify.exe".into();
+                st.sound.sessions.last_mut()?.exe = "Spotify.exe".into();
+                st.inner = Some(smooth_platform::inner::Level { value: 0.6, sure: name == "music" });
+            }
             What::Music
         }
         "music-plain" => {
