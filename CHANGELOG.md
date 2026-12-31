@@ -1,5 +1,17 @@
 # Mudanças
 
+## KJH Clean 0.5.95
+
+### Novo
+
+- **Distância da borda da tela.** Em *Configurações → Barra* dá para encostar a barra na borda ou afastar até 32 pixels. As janelas maximizadas acompanham.
+  O estilo Clássica fica sempre encostado, e a tela explica isso.
+- **Força e velocidade da ampliação.** Escolha quanto os ícones crescem perto do mouse e com que rapidez.
+
+### Melhorado
+
+- **Reflexo dos ícones.** Com a barra em pé, a opção agora aparece desativada e diz o motivo, em vez de ligar sem efeito.
+
 ## KJH Clean 0.5.94
 
 ### Novo

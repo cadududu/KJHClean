@@ -63,7 +63,7 @@ Falta medir em um PC de verdade:
 - [x] Prioridade das ilhas quando falta espaço, e ilhas que diminuem antes de sair (0.5.91 e 0.5.92)
 - [x] Ilha só durante atividade, e menu com as que não couberam (0.5.93)
 - [x] Ícones e aplicativos: indicadores, tamanho e espaço (0.5.94)
-- [ ] Ícones e aplicativos: força e velocidade da ampliação, distância da borda e reflexo na barra em pé
+- [x] Ícones e aplicativos: força e velocidade da ampliação, distância da borda e reflexo na barra em pé (0.5.95)
 - [ ] Bandeja: fixar, ordenar e limitar
 - [ ] Esconder sozinha: tempos e sensibilidade da borda
 

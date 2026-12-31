@@ -29,7 +29,7 @@ pub fn thick(st: &State) -> f32 {
     st.bar().thick + if st.bar().edge.upright() { 10.0 } else { 0.0 }
 }
 /// The pictures of the apps, and the place one of them takes.
-fn icon(st: &State) -> f32 {
+pub fn icon(st: &State) -> f32 {
     (height(st) * 0.65 * st.bar().picture.factor()).round()
 }
 /// How far the pictures move up to make room for their mirror image, and how much of it is seen.
@@ -1270,7 +1270,7 @@ fn apps(f: &mut Flow, st: &State, ctx: Ctx) {
                 );
                 ui.p.fill(a, round, col);
                 if windows > 1 {
-                    ui.p.stroke(a, round, 1.2, c.faint.alpha(0.6));
+                    ui.p.stroke(a, round, 1.2, c.faint.alpha(0.35));
                 }
             }
             let s = ui.spot(r.center(app, app), &format!("{name}{count}"), round, act);
@@ -1778,7 +1778,7 @@ mod tests {
                     for m in Mark::ALL {
                         for (on, windows) in [(false, 1), (true, 1), (false, 5), (true, 5)] {
                             let p = pieces(*m, on, windows);
-                            assert!(p.iter().sum::<f32>() + 3.0 < icon(&st), "{m:?}");
+                            assert!(p.iter().sum::<f32>() + 3.0 * p.len().saturating_sub(1) as f32 <= icon(&st), "{m:?}");
                         }
                     }
                 }

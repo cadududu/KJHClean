@@ -15,16 +15,17 @@ const RIM: f32 = 4.0;
 
 /// Between the pill and the edge of the screen.
 fn air(st: &State) -> f32 {
-    if st.bar().style == Style::Classic {
-        2.0
-    } else {
-        MARGIN
+    match st.bar().style {
+        Style::Classic => 2.0,
+        // The line needs its place at the edge.
+        Style::Line => st.bar().air.max(6.0),
+        _ => st.bar().air,
     }
 }
 /// How much of the screen the bar takes, from the edge.
 pub fn depth(st: &State, edge: Edge) -> f32 {
     let thick = st.bar().thick + if edge.upright() { 10.0 } else { 0.0 };
-    thick + if st.bar().style == Style::Classic { air(st) * 2.0 } else { MARGIN * 2.0 - 4.0 }
+    thick + if st.bar().style == Style::Classic { air(st) * 2.0 } else { air(st) + MARGIN / 2.0 }
 }
 /// How far into the screen the islands of a row reach that were made larger, or `None` if there are none. One that only
 /// comes at times counts always, so that the maximised windows stay as they are.
@@ -87,7 +88,7 @@ pub fn plates(st: &State, ctx: Ctx, all: &[(Island, Rect)]) -> Vec<Rect> {
                 }
                 open = true;
             }
-            runs.into_iter().map(|(from, to, t)| across(from, to - from, t, MARGIN + (bar::thick(st) - t) / 2.0)).collect()
+            runs.into_iter().map(|(from, to, t)| across(from, to - from, t, air(st) + (bar::thick(st) - t) / 2.0)).collect()
         }
         // A little over the edges, so that its rim is only seen where the screen goes on.
         Style::Classic => vec![across(-1.0, edge.along(ctx.w, ctx.h) + 2.0, deep + 1.0, -1.0)],
@@ -103,7 +104,7 @@ pub fn plates(st: &State, ctx: Ctx, all: &[(Island, Rect)]) -> Vec<Rect> {
                     _ => groups.push((from, to)),
                 }
             }
-            groups.into_iter().map(|(from, to)| across(from - RIM, to - from + RIM * 2.0, bar::thick(st), MARGIN)).collect()
+            groups.into_iter().map(|(from, to)| across(from - RIM, to - from + RIM * 2.0, bar::thick(st), air(st))).collect()
         }
     }
 }
@@ -803,6 +804,41 @@ mod tests {
         ] {
             assert_eq!(toward(&st, ctx, now, x, y), to, "from {now:?} to {x}, {y}");
         }
+    }
+    #[test]
+    fn the_bar_keeps_its_distance_from_the_edge() {
+        let sh = shared();
+        for edge in [Edge::Bottom, Edge::Top, Edge::Left, Edge::Right] {
+            for style in Style::ALL {
+                for far in [0.0, 8.0, 32.0] {
+                    let (mut ctx, mut st) = screen(1920.0, 1080.0);
+                    (st.cfg.bar.edge, st.cfg.bar.style, st.cfg.bar.air) = (edge, *style, far);
+                    let v = islands(&st, &sh, &mut ctx, None);
+                    let off = |r: Rect| match edge {
+                        Edge::Bottom => ctx.h - r.bottom(),
+                        Edge::Top => r.y,
+                        Edge::Left => r.x,
+                        Edge::Right => ctx.w - r.right(),
+                    };
+                    let deep = |r: Rect| off(r) + if edge.upright() { r.w } else { r.h };
+                    let here = format!("{edge:?} {style:?} {far}");
+                    let least = v.iter().map(|i| off(i.1)).fold(f32::MAX, f32::min);
+                    match style {
+                        Style::Classic => assert!((0.0..=5.0).contains(&least), "{here}: {least}"),
+                        Style::Line => assert!(least >= far.max(6.0) - 0.5 && least <= far.max(6.0) + 5.0, "{here}: {least}"),
+                        _ => assert!(least >= far - 0.5 && least <= far + 5.0, "{here}: {least}"),
+                    }
+                    // Maximised windows end before it.
+                    let (kept, _) = rows(&st, false);
+                    assert!(v.iter().all(|i| deep(i.1) <= kept) && kept < 110.0, "{here}: {kept}");
+                    for p in plates(&st, ctx, &v) {
+                        assert!(deep(p) <= kept + 0.1, "{here}: {p:?} in {kept}");
+                    }
+                }
+            }
+        }
+        let (_, st) = screen(1920.0, 1080.0);
+        assert_eq!(depth(&st, Edge::Bottom), 58.0, "as it was before there was a choice");
     }
     #[test]
     fn start_opens_next_to_its_button() {

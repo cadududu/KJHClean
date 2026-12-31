@@ -11,7 +11,7 @@ use smooth_compose::parts::{Frame, Lens};
 use smooth_compose::play::{Away, Carrier, Held, Touch};
 use smooth_compose::{Backdrop, Bend, Bitmap, Finish, Gfx, Glass, GlassStyle, Layer, Shape, Thumbs};
 use smooth_core::color::{rgb, Color};
-use smooth_core::config::{Edge, Glass as Look, Island, Shadow, Style};
+use smooth_core::config::{Edge, Glass as Look, Island, MotionSpeed, Shadow, Style};
 use smooth_core::{rect, Rect};
 use smooth_motion::{Motion, Spring};
 use smooth_platform::taskbar::{At, Strip};
@@ -516,7 +516,13 @@ impl Overlay {
                 w if in_the_middle(w) => layout::middle(cx.ctx, s),
                 What::Menu(_) => layout::at(st, cx.ctx, p.from.x, p.from.y, s),
                 // Magnified apps reach above the bar.
-                What::Tip(_) => layout::above(st, cx.ctx, p.from, s, if apps.is_some_and(|a| a.contains(p.from.cx(), p.from.cy())) { 19.0 } else { 9.0 }),
+                What::Tip(_) => layout::above(
+                    st,
+                    cx.ctx,
+                    p.from,
+                    s,
+                    if apps.is_some_and(|a| a.contains(p.from.cx(), p.from.cy())) { 9.0 + (views::bar::icon(st) * (st.bar().growth.factor() - 1.0)).round() } else { 9.0 },
+                ),
                 _ => layout::above(st, cx.ctx, p.from, s, 10.0),
             }
         };
@@ -1006,11 +1012,16 @@ impl Overlay {
     }
 
     /// The pointer is over the apps, at that place along the bar, or no longer there.
-    pub fn magnify(&self, edge: Edge, x: Option<f32>, motion: Motion) {
+    pub fn magnify(&self, edge: Edge, x: Option<f32>, speed: MotionSpeed, motion: Motion) {
         if let Some(x) = x {
             self.lens_to(edge, x);
         }
-        let _ = self.lens.strength(x.is_some() as u8 as f32, motion.popover());
+        let time = motion.popover().mul_f32(match speed {
+            MotionSpeed::Relaxed => 2.2,
+            MotionSpeed::Normal => 1.0,
+            MotionSpeed::Snappy => 0.45,
+        });
+        let _ = self.lens.strength(x.is_some() as u8 as f32, time);
     }
     pub fn lens_to(&self, edge: Edge, x: f32) {
         let start = self.island(Island::Apps).map_or(0.0, |r| edge.along(r.x, r.y));
