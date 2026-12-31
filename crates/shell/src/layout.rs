@@ -543,7 +543,7 @@ mod tests {
         use smooth_core::config::Rank;
         assert!(Island::ALL.len() <= 32, "there are two bits for each");
         let sh = shared();
-        let extra = [Island::Memory, Island::Cpu, Island::Network, Island::Disk];
+        let extra = [Island::Memory, Island::Cpu, Island::Network, Island::Rings, Island::Github, Island::Clocks, Island::Disk];
         let (mut squeezed, mut gone) = (false, false);
         for w in (640..2200).rev().step_by(40) {
             let (mut ctx, mut st) = screen(w as f32, 1080.0);
@@ -555,7 +555,7 @@ mod tests {
             let there = |i| v.iter().any(|x| x.0 == i);
             let left = extra.iter().filter(|i| there(**i)).count();
             squeezed |= left == extra.len() && ctx.small(&st, Island::Disk) == 2;
-            gone |= left == 1;
+            gone |= left > 0 && left < extra.len() - 1;
             assert!(there(Island::Memory) || left == 0, "{w}");
             assert!(!there(Island::Disk) || left == extra.len(), "{w}");
             for (i, r) in &v {
