@@ -113,6 +113,9 @@ pub fn run(args: &[String]) -> Result<()> {
             st.displays = vec![m(0, 2560, 1440), m(1, 1920, 1080)];
             st.display = 1;
             st.cfg.bar.own("s1", has("own"));
+            if has("own") {
+                st.cfg.bar.move_to("s1", Edge::Left);
+            }
         }
         if has("hides") {
             st.cfg.bar.hide = smooth_core::config::Hide::Always;
