@@ -10,6 +10,7 @@ public static class W {
   [DllImport("user32.dll", CharSet=CharSet.Unicode)] static extern int GetClassName(IntPtr h, StringBuilder s, int n);
   [DllImport("user32.dll")] public static extern bool IsWindowVisible(IntPtr h);
   [DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr h, int c);
+  [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
   [DllImport("user32.dll")] public static extern bool IsIconic(IntPtr h);
   [DllImport("oleacc.dll")] static extern int AccessibleObjectFromWindow(IntPtr h, uint id, ref Guid g, [MarshalAs(UnmanagedType.IUnknown)] out object o);
   [DllImport("oleacc.dll")] static extern int AccessibleChildren(IAccessible a, int s, int n, [Out, MarshalAs(UnmanagedType.LPArray, SizeParamIndex=2)] object[] c, out int got);
@@ -60,7 +61,10 @@ function Uia($label) {
     foreach ($q in $s) { $v = $q.GetCurrentPattern($rv).Current; "    '$($q.Current.Name)' valor=$($v.Value) min=$($v.Minimum) max=$($v.Maximum)" }
   } catch { "UIA ${label} ${x}: erro $($_.Exception.Message)" } }
 }
-Uia 'antes'
+function Look($label) { "${label}: na frente=$([W]::GetForegroundWindow() -eq $h) minimizada=$([W]::IsIconic($h)) interna visivel=$(@([W]::Kids($h) | Where-Object { [W]::Cls($_) -eq 'Chrome_RenderWidgetHostHWND' } | ForEach-Object { [W]::IsWindowVisible($_) }) -join ',')" }
+Look 'como estava'; Uia 'escondida'
+[void][W]::ShowWindow($h, 6); Start-Sleep 1; [void][W]::ShowWindow($h, 9); Start-Sleep 2
+$kids = [W]::Kids($h); Look 'trazida para a frente'; Uia 'antes'
 $web = @($kids | Where-Object { [W]::Cls($_) -eq 'Chrome_RenderWidgetHostHWND' }); if (-not $web) { $web = @($h) }
 $acc = @()
 foreach ($x in $web) { $a = [W]::Acc($x); if ($a) { "acordar ${x}: nome='$([W]::Name($a))' $([W]::Wake($a))"; $acc += $a } else { "acordar ${x}: nada" } }
@@ -71,7 +75,7 @@ foreach ($try in 1..5) {
   "MSAA ${try}: elementos=$n deslizantes=$($sl.Count) em $($t.ElapsedMilliseconds) ms"; if ($sl.Count) { break }
 }
 $sl | ForEach-Object { "    '$([W]::Name($_))' valor='$([W]::Val($_))'" }
-Uia 'depois'
+Look 'fim da leitura'; Uia 'depois'
 if (-not $Set) { exit }
 function Vol {
   $r = @(); foreach ($x in $web) { try { $r += @($ae::FromHandle($x).FindAll('Descendants', $isSlider) | Where-Object { $_.Current.Name -match 'volume' }) } catch { } }

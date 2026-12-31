@@ -12,6 +12,6 @@ jobs:
         run: |
           $page = "$env:RUNNER_TEMP\p.html"
           '<title>inicio</title><input type=range aria-label="Song progress" max=300 value=50><input type=range aria-label="Change volume" min=0 max=1 step=0.01 value=0.2 oninput="document.title=`in ${this.value}`" onchange="document.title+=` ch ${this.value}`">' | Set-Content $page
-          Start-Process chrome -ArgumentList "--user-data-dir=$env:RUNNER_TEMP\u","--no-first-run","--disable-features=UiaProvider","--no-default-browser-check","--app=file:///$($page -replace '\\','/')"
-          Start-Sleep 5
+          Start-Process chrome -WindowStyle Minimized -ArgumentList "--user-data-dir=$env:RUNNER_TEMP\u","--no-first-run","--start-minimized","--disable-features=UiaProvider","--no-default-browser-check","--app=file:///$($page -replace '\\','/')"
+          Start-Sleep 5; Add-Type -Name M -Namespace X -MemberDefinition '[DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr h, int c);'; Get-Process chrome | ? MainWindowHandle -ne 0 | % { [void][X.M]::ShowWindow($_.MainWindowHandle, 6) }; Start-Sleep 3
           .github/provisorio.ps1 -Exe chrome -Set -Minimize
