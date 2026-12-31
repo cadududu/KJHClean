@@ -135,9 +135,11 @@ impl Unseen {
             SetWindowLongPtrW(top, GWL_EXSTYLE, style | WS_EX_LAYERED.0 as isize);
             // Never without this: it would be in plain sight.
             SetLayeredWindowAttributes(top, COLORREF(0), 0, LWA_ALPHA).ok()?;
-            if !me.visible || IsIconic(top).as_bool() {
-                let _ = ShowWindow(top, SW_SHOWNOACTIVATE);
+            // A window that was covered goes on taking itself for covered, but not one that was minimized.
+            if !IsIconic(top).as_bool() {
+                let _ = ShowWindow(top, SW_SHOWMINNOACTIVE);
             }
+            let _ = ShowWindow(top, SW_SHOWNOACTIVATE);
             let _ = SetWindowPos(top, Some(HWND_TOPMOST), 0, 0, 0, 0, STILL);
             Some(me)
         }

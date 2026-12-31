@@ -5,7 +5,7 @@ jobs:
   prova:
     runs-on: windows-latest
     timeout-minutes: 8
-    strategy: { fail-fast: false, matrix: { estado: [minimizada, coberta, maximizada, bandeja] } }
+    strategy: { fail-fast: false, matrix: { estado: [minimizada, coberta, coberta-maximizada, bandeja] } }
     steps:
       - uses: actions/checkout@v4
       - shell: powershell

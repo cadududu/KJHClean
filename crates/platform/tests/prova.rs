@@ -20,12 +20,12 @@ fn inner_in_the_background() {
     let show = |h, c| unsafe {
         let _ = ShowWindow(h, c);
     };
-    if how == "maximizada" {
+    if how.ends_with("maximizada") {
         show(page, SW_MAXIMIZE);
         wait(800);
     }
     match how.as_str() {
-        "coberta" => {}
+        "coberta" | "coberta-maximizada" => {}
         "bandeja" => show(page, SW_HIDE),
         _ => show(page, SW_MINIMIZE),
     }
