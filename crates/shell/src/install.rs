@@ -218,6 +218,9 @@ pub fn uninstall() -> Done {
     let _ = claude_undo();
     set_autostart(false)?;
     // Not left to a thread: this process is about to end.
+    unsafe {
+        let _ = CoInitializeEx(None, COINIT_APARTMENTTHREADED);
+    }
     let _ = logon::clear();
     at_once(false)?;
     let _ = std::fs::remove_file(shortcut());
