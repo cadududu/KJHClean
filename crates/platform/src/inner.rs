@@ -4,7 +4,7 @@
 use crate::util::process_path;
 use crate::Post;
 use std::sync::mpsc::{channel, RecvTimeoutError, Sender};
-use std::time::{Duration, Instant};
+use std::time::Duration;
 use windows::core::*;
 use windows::Win32::Foundation::{HWND, LPARAM};
 use windows::Win32::System::Com::*;
@@ -23,8 +23,32 @@ pub const SPOTIFY: &str = "Spotify.exe";
 const EVERY: Duration = Duration::from_millis(900);
 /// While it has not been found and nobody is looking: it can only be found while the window is on the screen.
 const SEEK: Duration = Duration::from_secs(3);
-/// What was just set takes a moment to be told back.
-const SETTLE: Duration = Duration::from_millis(700);
+
+/// Covered or minimized, the window does what it is asked but keeps telling an older value, so that what was asked
+/// counts until something else is told.
+#[derive(Default)]
+struct Told {
+    value: Option<f32>,
+    /// What it told last.
+    last: Option<f32>,
+    /// Asked for since then.
+    asked: Vec<f32>,
+}
+impl Told {
+    fn ask(&mut self, v: f32) {
+        self.value = Some(v);
+        self.asked.push(v);
+    }
+    fn tell(&mut self, v: f32) {
+        let is = |o: &f32| (o - v).abs() < 0.002;
+        let done = self.asked.last().is_none_or(is);
+        if done || !(self.last.as_ref().is_some_and(is) || self.asked.iter().any(is)) {
+            self.asked.clear();
+            self.value = Some(v);
+        }
+        self.last = Some(v);
+    }
+}
 
 struct Found {
     page: HWND,
@@ -90,10 +114,8 @@ pub fn start(exe: &'static str, post: Post<Option<f32>>) -> Sender<Cmd> {
     crate::util::thread("inner volume", move || {
         let mut ui: Option<IUIAutomation> = None;
         let mut found: Option<Found> = None;
-        let mut value: Option<f32> = None;
+        let mut told = Told::default();
         let (mut watch, mut wanted) = (false, false);
-        // Not to be asked before.
-        let mut settled = Instant::now();
         loop {
             let next = if watch {
                 rx.recv_timeout(EVERY)
@@ -133,30 +155,48 @@ pub fn start(exe: &'static str, post: Post<Option<f32>>) -> Sender<Cmd> {
                     found = all.into_iter().flat_map(pages).filter(|p| drawn(*p)).find_map(|page| slider(ui, page).ok().flatten().map(|slider| Found { page, slider }));
                 }
             }
-            let before = value;
-            match (&found, set) {
-                (Some(f), Some(v)) => {
-                    if unsafe { f.slider.SetValue(v as f64) }.is_ok() {
-                        value = Some(v);
-                        settled = Instant::now() + SETTLE;
-                    } else {
-                        found = None;
-                    }
+            let before = told.value;
+            if let Some(f) = &found {
+                let done = match set {
+                    Some(v) => unsafe { f.slider.SetValue(v as f64) }.map(|_| told.ask(v)),
+                    None => unsafe { f.slider.CurrentValue() }.map(|v| told.tell(v as f32)),
+                };
+                if done.is_err() {
+                    found = None;
                 }
-                (Some(f), None) if !drawn(f.page) => settled = Instant::now() + SETTLE,
-                (Some(f), None) if value.is_none() || Instant::now() >= settled => match unsafe { f.slider.CurrentValue() } {
-                    Ok(v) => value = Some(v as f32),
-                    Err(_) => found = None,
-                },
-                _ => {}
             }
             if found.is_none() {
-                value = None;
+                told = Told::default();
             }
-            if value != before {
-                post(value);
+            if told.value != before {
+                post(told.value);
             }
         }
     });
     tx
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn an_older_value_does_not_move_the_slider_back() {
+        let mut t = Told::default();
+        t.tell(0.4);
+        assert_eq!(t.value, Some(0.4));
+        t.ask(0.5);
+        t.ask(0.6);
+        // It is one step behind, or two.
+        t.tell(0.4);
+        t.tell(0.5);
+        t.tell(0.5);
+        assert_eq!(t.value, Some(0.6));
+        t.tell(0.6);
+        // Changed in the window itself, also back to what it was.
+        t.tell(0.4);
+        assert_eq!(t.value, Some(0.4));
+        t.ask(0.7);
+        t.tell(0.1);
+        assert_eq!(t.value, Some(0.1));
+    }
 }

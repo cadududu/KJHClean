@@ -4,7 +4,7 @@ use std::time::Duration;
 use windows::Win32::Foundation::HWND;
 use windows::Win32::UI::WindowsAndMessaging::*;
 #[test]
-fn the_slider_of_the_page() {
+fn inner_the_slider_of_the_page() {
     let h: isize = std::env::var("JANELA").unwrap().trim().parse().unwrap();
     let h = move || HWND(h as _);
     let title = || {
@@ -52,6 +52,14 @@ fn the_slider_of_the_page() {
     println!("minimizada: {all:?} {}", title());
     assert_eq!(all, [Some(0.7)]);
     assert!(title().ends_with("ch 0.7"));
+    for x in [0.5f32, 0.6, 0.65] {
+        to.send(Cmd::Set(x)).unwrap();
+        std::thread::sleep(Duration::from_millis(2500));
+    }
+    let all: Vec<_> = rx.try_iter().collect();
+    println!("minimizada, tres vezes: {all:?} {}", title());
+    assert_eq!(all, [Some(0.5), Some(0.6), Some(0.65)]);
+    assert!(title().ends_with("ch 0.65"));
     show(SW_RESTORE);
     std::thread::sleep(Duration::from_secs(4));
     let all: Vec<_> = rx.try_iter().collect();
