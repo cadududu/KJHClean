@@ -123,7 +123,8 @@ pub fn run(args: &[String]) -> Result<()> {
         }
         st.cfg.bar.locked = has("locked");
         if has("chosen") {
-            st.pieces.chosen = Some(Island::Memory);
+            st.cfg.bar.order.push(Island::Timer);
+            st.pieces.chosen = Some(Island::Timer);
         }
         if has("hides") {
             st.cfg.bar.hide = smooth_core::config::Hide::Always;
@@ -494,6 +495,7 @@ fn pick(st: &mut State, name: &str) -> Option<Vec<What>> {
         "menu" => What::Menu(Menu::App("Notes".into())),
         "menu-language" => What::Menu(Menu::Language),
         "menu-style" => What::Menu(Menu::Style),
+        "menu-crowd" => What::Menu(Menu::Crowd(1 << Island::Memory as u32 | 1 << Island::Github as u32 | 1 << Island::Tray as u32)),
         "menu-games" => What::Menu(Menu::Games),
         "menu-glass" => What::Menu(Menu::Glass),
         "menu-start" => What::Menu(Menu::StartApp("Notes".into())),

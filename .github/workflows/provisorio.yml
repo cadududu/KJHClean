@@ -18,10 +18,9 @@ jobs:
           New-Item fotos -ItemType Directory -Force | Out-Null
           $e = 'target\fast\kjh-clean.exe'
           & $e --render settings-islands fotos\pt.png lang=pt-BR scale=1.5 chosen | Out-Host
-          & $e --render settings-islands fotos\fr.png lang=fr-FR scale=1.5 light chosen | Out-Host
-          & $e --render settings-islands fotos\ru.png lang=ru-RU scale=1.5 chosen | Out-Host
-          & $e --render bar fotos\barra.png lang=pt-BR scale=1 | Out-Host
-          & $e --render bar fotos\barra-estreita.png lang=pt-BR scale=1 narrow=1200 | Out-Host
+          & $e --render settings-islands fotos\ru.png lang=ru-RU scale=1.5 chosen light | Out-Host
+          & $e --render bar fotos\estreita.png lang=pt-BR scale=1.5 narrow=980 | Out-Host
+          & $e --render menu-crowd fotos\menu.png lang=pt-BR scale=1.5 | Out-Host
           exit 0
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
@@ -35,4 +34,4 @@ jobs:
         with:
           persist-credentials: false
       - run: rustup update stable --no-self-update && rustup default stable
-      - run: cargo test -p smooth-shell --locked layout
+      - run: cargo test --workspace --locked
