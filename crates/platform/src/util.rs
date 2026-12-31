@@ -392,12 +392,24 @@ pub mod session {
     use windows::Win32::System::Shutdown::*;
     use windows::Win32::System::Threading::*;
 
+    /// When the user asked for the end of the session here.
+    static ASKED: std::sync::atomic::AtomicI64 = std::sync::atomic::AtomicI64::new(0);
+    fn asked() {
+        ASKED.store(super::now(), std::sync::atomic::Ordering::SeqCst);
+    }
+    /// Is Windows itself ending, and not only a program that wants others closed?
+    pub fn ending() -> bool {
+        use windows::Win32::UI::WindowsAndMessaging::{GetSystemMetrics, SM_SHUTTINGDOWN};
+        unsafe { GetSystemMetrics(SM_SHUTTINGDOWN) != 0 || super::now() - ASKED.load(std::sync::atomic::Ordering::SeqCst) < 120 }
+    }
+
     pub fn lock() {
         unsafe {
             let _ = LockWorkStation();
         }
     }
     pub fn sign_out() {
+        asked();
         unsafe {
             let _ = ExitWindowsEx(EWX_LOGOFF, SHTDN_REASON_FLAG_PLANNED);
         }
@@ -420,12 +432,14 @@ pub mod session {
         std::thread::spawn(|| unsafe { SetSuspendState(false, false, false) });
     }
     pub fn restart() {
+        asked();
         let _ = allow();
         unsafe {
             let _ = ExitWindowsEx(EWX_REBOOT | EWX_RESTARTAPPS, SHTDN_REASON_FLAG_PLANNED);
         }
     }
     pub fn shut_down() {
+        asked();
         let _ = allow();
         unsafe {
             let _ = ExitWindowsEx(EWX_POWEROFF | EWX_HYBRID_SHUTDOWN, SHTDN_REASON_FLAG_PLANNED);

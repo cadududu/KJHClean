@@ -51,6 +51,17 @@ public static class Barra {
     SendMessageTimeoutW(h, 0x11, IntPtr.Zero, IntPtr.Zero, 0, 5000, out r);
     SendMessageTimeoutW(h, 0x16, (IntPtr)1, IntPtr.Zero, 0, 5000, out r);
   }
+  // Por quantos milésimos de segundo se vê alguma barra do Explorer.
+  static volatile bool fim; static System.Threading.Thread olho; static long visto;
+  public static void Olhar() {
+    fim = false; visto = 0;
+    olho = new System.Threading.Thread(() => {
+      var c = System.Diagnostics.Stopwatch.StartNew(); long antes = 0;
+      while (!fim) { bool v = Ver() == 1; long t = c.ElapsedMilliseconds; if (v) visto += t - antes; antes = t; System.Threading.Thread.Sleep(1); }
+    });
+    olho.Start();
+  }
+  public static long Visto() { fim = true; olho.Join(); return visto; }
   public static long Estado() { var d = new D(); d.size = Marshal.SizeOf(d); return (long)SHAppBarMessage(4, ref d); }
 }
 '@
@@ -201,6 +212,26 @@ Conferir 'o Explorer voltou' { [Barra]::Ver() -ge 0 } 60
 Write-Host "::notice::Início limpo: com o Explorer novo, estado $([Barra]::Estado()) (1 = se esconde sozinha)"
 $p = Abrir
 Conferir 'a barra antiga some no início limpo' { (Escondida) -and ([Barra]::Estado() -band 1) }
+Start-Process $Programa '--quit' -Wait
+Conferir 'e volta como era ao fechar' { Voltou }
+# Como o Windows abre o programa: ele já está lá quando o Explorer faz a barra, e ninguém deve vê-la.
+$p = Abrir
+Conferir 'escondida de novo' { Escondida }
+Start-Sleep 3
+[Barra]::Desligar()
+Start-Sleep 3
+Get-Process kjh-clean | Stop-Process -Force
+Stop-Process -Name explorer -Force
+$p = Abrir '--logon'
+[Barra]::Olhar()
+Start-Sleep 2
+if (-not (Get-Process explorer -ErrorAction SilentlyContinue)) { Start-Process explorer.exe }
+Conferir 'ao entrar no Windows, a barra antiga some' { (Escondida) -and ([Barra]::Estado() -band 1) } 60
+Start-Sleep 8
+$visto = [Barra]::Visto()
+Write-Host "::notice::Ao entrar no Windows, a barra antiga ficou $visto ms à vista"
+Conferir 'e quase não se vê antes disso' { $visto -lt 150 } 1
+Conferir 'e continua escondida' { -not $p.HasExited -and (Escondida) }
 Start-Process $Programa '--quit' -Wait
 Conferir 'e volta como era ao fechar' { Voltou }
 Remove-ItemProperty $inicio 'KJH Clean'

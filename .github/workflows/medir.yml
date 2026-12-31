@@ -1,0 +1,26 @@
+name: medir provisório
+on:
+  push:
+    branches: [claude/project-thread-pumjvw]
+permissions:
+  contents: read
+jobs:
+  barra:
+    runs-on: windows-latest
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        codigo: [antes, depois]
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - if: matrix.codigo == 'antes'
+        run: git checkout 1dd1a5a084c1a2dc30c4617d9f535eb77bf9d4ab -- crates
+      - run: rustup update stable --no-self-update && rustup default stable
+      - run: cargo build --profile fast -p smooth-shell
+      - run: ./.github/testar-barra.ps1 target/fast/kjh-clean.exe
+      - if: ${{ !cancelled() && matrix.codigo == 'depois' }}
+        run: ./.github/testar-instalador.ps1 target/fast/kjh-clean.exe

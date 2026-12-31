@@ -233,8 +233,10 @@ unsafe extern "system" fn proc(h: HWND, m: u32, w: WPARAM, l: LPARAM) -> LRESULT
                 return LRESULT(1);
             }
             WM_ENDSESSION if w.0 != 0 => {
-                // An installer that wants our files sends this too, but then the session goes on.
-                if CLEAN_START.load(SeqCst) && l.0 as u32 & ENDSESSION_CLOSEAPP == 0 && crate::install::autostart() {
+                // An installer that wants our files sends this too, but then the session goes on. A restart that is to
+                // open the programs again may look the same, so ask whether Windows itself is ending.
+                let ending = l.0 as u32 & ENDSESSION_CLOSEAPP == 0 || smooth_platform::util::session::ending();
+                if CLEAN_START.load(SeqCst) && ending && crate::install::autostart() {
                     smooth_platform::taskbar::leave_hidden();
                 }
                 smooth_platform::taskbar::give_back(std::time::Duration::from_secs(2));
