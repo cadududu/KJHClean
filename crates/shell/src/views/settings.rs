@@ -751,6 +751,7 @@ impl List<'_, '_, '_> {
             Menu::Language => Language::ALL.iter().map(|l| language_name(*l)).collect(),
             Menu::Style => Style::ALL.iter().map(|s| style_name(*s)).collect(),
             Menu::Glass => Glass::ALL.iter().map(|g| glass_name(*g)).collect(),
+            Menu::Mark => Mark::ALL.iter().map(|m| mark_name(*m)).collect(),
             _ => vec![now],
         };
         if !self.wanted(title, sub, &all) {
@@ -961,6 +962,15 @@ pub fn style_name(s: Style) -> &'static str {
         Style::Bare => tr("No background"),
         Style::Classic => tr("Classic"),
         Style::Line => tr("Line"),
+    }
+}
+pub fn mark_name(m: Mark) -> &'static str {
+    match m {
+        Mark::Grow => tr("Growing line"),
+        Mark::Dot => tr("Dot"),
+        Mark::Short => tr("Short line"),
+        Mark::Ground => tr("Highlighted background"),
+        Mark::Off => tr("Off"),
     }
 }
 pub fn glass_name(g: Glass) -> &'static str {
@@ -1347,6 +1357,13 @@ fn rows(l: &mut List, p: Page, part: Facet) {
             }
             l.screens();
             l.section(tr("Apps"));
+            l.pick(tr("Size of the icons"), "", picks!(cfg.bar.picture, bar.picture; tr("Small") => Size::Small, tr("Normal") => Size::Normal, tr("Large") => Size::Large));
+            l.pick(
+                tr("Space between apps"),
+                "",
+                picks!(Some(cfg.bar.between_apps()), bar.app_spacing; tr("Compact") => Some(Spacing::Compact), tr("Normal") => Some(Spacing::Normal), tr("Wide") => Some(Spacing::Wide)),
+            );
+            l.choice(tr("Mark of open apps"), tr("When off, only an app that calls for you is marked"), mark_name(cfg.bar.mark), Menu::Mark);
             l.toggle(tr("Magnify icons"), "", cfg.bar.magnify, |c| c.bar.magnify ^= true);
             l.toggle(tr("Open folders inside the bar"), tr("The apps appear next to the folder. Without room for them, the panel opens"), cfg.bar.unfold, |c| c.bar.unfold ^= true);
             l.toggle(tr("Reflection of the icons"), tr("Each icon mirrored under itself, on a bar at the top or bottom"), cfg.bar.reflect, |c| c.bar.reflect ^= true);
@@ -1356,7 +1373,11 @@ fn rows(l: &mut List, p: Page, part: Facet) {
                 l.button(&st.app_name(id), tr("Hidden from the bar"), tr("Show again"), Act::Set(Rc::new(move |c| c.bar.hidden_apps.retain(|x| *x != k))));
             }
             l.more(|l| {
-                l.pick(tr("Spacing"), "", picks!(cfg.bar.spacing, bar.spacing; tr("Compact") => Spacing::Compact, tr("Normal") => Spacing::Normal, tr("Wide") => Spacing::Wide));
+                l.pick(
+                    tr("Spacing"),
+                    if cfg.bar.app_spacing.is_some() { tr("Between the islands") } else { tr("Between the islands and between the apps") },
+                    picks!(cfg.bar.spacing, bar.spacing; tr("Compact") => Spacing::Compact, tr("Normal") => Spacing::Normal, tr("Wide") => Spacing::Wide),
+                );
                 l.toggle(tr("On every screen"), "", cfg.bar.all_screens, |c| c.bar.all_screens ^= true);
                 let (space, corner) = (tr("Keep space for the bar"), tr("Show the desktop from the corner"));
                 match st.unreserved(cfg.bar.hide) {

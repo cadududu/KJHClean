@@ -789,7 +789,7 @@ impl App {
             x,
             width: r.w,
             on: self.screens[n].m.id,
-            spacing: bar.spacing,
+            spacing: bar.between_apps(),
             small: bar.small(what),
             zoom,
             spot: spot.then(|| (bar.edge.along(r.cx(), r.cy()), self.screens[n].ctx)),
@@ -826,8 +826,8 @@ impl App {
         }
         if p.what == Island::Apps {
             let s = p.spacing.step((more / PULL_STEP).round() as i32);
-            if s != self.st.cfg.bar.spacing {
-                self.set(|c| c.bar.spacing = s);
+            if s != self.st.cfg.bar.between_apps() {
+                self.set(|c| c.bar.app_spacing = Some(s));
             }
         } else if p.what != Island::Pill {
             let n = (p.small as i32 - (more / PULL_STEP).round() as i32).clamp(0, p.what.steps() as i32) as u8;

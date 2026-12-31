@@ -6,7 +6,7 @@ use smooth_compose::parts::{Look, Word};
 use smooth_compose::Align;
 use smooth_core::agents::Phase;
 use smooth_core::color::{Color, Palette};
-use smooth_core::config::{Ai, City, Count, Detail, Detailed, Edge, Gauges, Island, Part};
+use smooth_core::config::{Ai, City, Count, Detail, Detailed, Edge, Gauges, Island, Mark, Part};
 use smooth_core::date::{countdown, minutes, span, Date};
 use smooth_core::downloads::Download;
 use smooth_core::gadgets::{Charge, Gadget};
@@ -30,7 +30,7 @@ pub fn thick(st: &State) -> f32 {
 }
 /// The pictures of the apps, and the place one of them takes.
 fn icon(st: &State) -> f32 {
-    (height(st) * 0.65).round()
+    (height(st) * 0.65 * st.bar().picture.factor()).round()
 }
 /// How far the pictures move up to make room for their mirror image, and how much of it is seen.
 fn mirror(st: &State) -> (f32, f32) {
@@ -42,7 +42,7 @@ fn mirror(st: &State) -> (f32, f32) {
     (up, (free + up) / icon(st))
 }
 pub fn slot(st: &State) -> f32 {
-    st.bar().spacing.slot() + icon(st) - 26.0
+    st.bar().between_apps().slot() + icon(st) - 26.0
 }
 /// Two lines of words in the middle of the pill.
 fn lines(r: Rect) -> (Rect, Rect) {
@@ -1192,6 +1192,18 @@ fn in_front(st: &State, e: &Entry) -> bool {
         _ => e.tasks.iter().any(|t| t.windows.contains(&st.active)),
     }
 }
+/// How long the pieces of the mark under an open app are.
+fn pieces(mark: Mark, on: bool, windows: usize) -> &'static [f32] {
+    match (mark, windows > 1) {
+        (Mark::Ground | Mark::Off, _) => &[],
+        (Mark::Grow, _) if on => &[16.0],
+        (Mark::Grow, true) => &[9.0],
+        (Mark::Grow | Mark::Dot, false) => &[4.0],
+        (Mark::Dot, true) => &[4.0, 4.0],
+        (Mark::Short, false) => &[10.0],
+        (Mark::Short, true) => &[7.0, 7.0],
+    }
+}
 /// Before the first and after the last app.
 const END: f32 = 5.0;
 /// The place of Start in the island of the apps.
@@ -1244,6 +1256,23 @@ fn apps(f: &mut Flow, st: &State, ctx: Ctx) {
                 // Let go here and they share a folder.
                 ui.p.fill(r.center(slot - 2.0, high - 4.0), round + 1.0, c.accent.alpha(0.4));
             }
+            let mark = st.bar().mark;
+            if windows > 0 && !open && mark == Mark::Ground {
+                let (a, col) = (
+                    r.center(app, app),
+                    if alert {
+                        c.warn.alpha(0.4)
+                    } else if on {
+                        c.accent.alpha(0.36)
+                    } else {
+                        c.track
+                    },
+                );
+                ui.p.fill(a, round, col);
+                if windows > 1 {
+                    ui.p.stroke(a, round, 1.2, c.faint.alpha(0.6));
+                }
+            }
             let s = ui.spot(r.center(app, app), &format!("{name}{count}"), round, act);
             s.alt = menu;
             s.tip = Some(name);
@@ -1252,13 +1281,8 @@ fn apps(f: &mut Flow, st: &State, ctx: Ctx) {
             let icon = rect(r.cx() - icon / 2.0, r.cy() - icon / 2.0 - 1.0 - up, icon, icon);
             ui.out.sprites.push(Sprite { key: e.id().into(), r: icon, draw: drawn(st, e), magnify: true, mirror });
             if windows > 0 && !open {
-                let w = if on {
-                    16.0
-                } else if windows > 1 {
-                    9.0
-                } else {
-                    4.0
-                };
+                // Switched off, it still tells who calls.
+                let all = pieces(if mark == Mark::Off && alert { Mark::Grow } else { mark }, on, windows);
                 let col = if alert {
                     c.warn
                 } else if on {
@@ -1267,12 +1291,17 @@ fn apps(f: &mut Flow, st: &State, ctx: Ctx) {
                     c.faint
                 };
                 // Towards the edge of the screen, like the light under a taskbar button.
-                let r = match edge {
-                    Edge::Left if down => rect(2.6, r.cy() - w / 2.0 - 1.0, 3.4, w),
-                    Edge::Right if down => rect(r.w - 6.0, r.cy() - w / 2.0 - 1.0, 3.4, w),
-                    _ => rect(r.cx() - w / 2.0, r.bottom() - 6.0, w, 3.4),
-                };
-                ui.out.sprites.push(Sprite { key: format!("dot:{}", e.id()), r, draw: Drawn::Dot(col), magnify: false, mirror: 0.0 });
+                let long = all.iter().sum::<f32>() + 3.0 * all.len().saturating_sub(1) as f32;
+                for (k, w) in all.iter().enumerate() {
+                    let at = k as f32 * (w + 3.0) - long / 2.0;
+                    let r = match edge {
+                        Edge::Left if down => rect(2.6, r.cy() + at - 1.0, 3.4, *w),
+                        Edge::Right if down => rect(r.w - 6.0, r.cy() + at - 1.0, 3.4, *w),
+                        _ => rect(r.cx() + at, r.bottom() - 6.0, *w, 3.4),
+                    };
+                    let key = if k == 0 { format!("dot:{}", e.id()) } else { format!("dot{k}:{}", e.id()) };
+                    ui.out.sprites.push(Sprite { key, r, draw: Drawn::Dot(col), magnify: false, mirror: 0.0 });
+                }
             }
         });
     }
@@ -1731,6 +1760,30 @@ mod tests {
         }
         st.cfg.bar.edge = Edge::Left;
         assert_eq!(mirror(&st), (0.0, 0.0));
+    }
+    #[test]
+    fn pictures_and_marks_have_room() {
+        use smooth_core::config::{Size, Spacing};
+        let look = smooth_platform::util::SystemLook { dark: true, transparency: true, animations: true, h24: true };
+        let mut st = State::new(Default::default(), look);
+        // As it was before there was a choice.
+        assert_eq!((icon(&st), slot(&st)), (26.0, 42.0));
+        for thick in [40.0, 46.0, 64.0] {
+            st.cfg.bar.thick = thick;
+            for size in [Size::Small, Size::Normal, Size::Large] {
+                st.cfg.bar.picture = size;
+                for space in [Spacing::Compact, Spacing::Normal, Spacing::Wide] {
+                    st.cfg.bar.app_spacing = Some(space);
+                    assert!(icon(&st) + 6.0 <= height(&st).min(slot(&st)), "{thick} {size:?} {space:?}");
+                    for m in Mark::ALL {
+                        for (on, windows) in [(false, 1), (true, 1), (false, 5), (true, 5)] {
+                            let p = pieces(*m, on, windows);
+                            assert!(p.iter().sum::<f32>() + 3.0 < icon(&st), "{m:?}");
+                        }
+                    }
+                }
+            }
+        }
     }
     #[test]
     fn a_click_on_the_song_opens_what_was_chosen() {
