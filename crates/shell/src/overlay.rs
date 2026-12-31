@@ -343,7 +343,8 @@ impl Overlay {
             (self.strip, self.across) = (None, None);
             return;
         }
-        let deep = (layout::depth(st, st.cfg.bar.edge) * self.scale).round() as i32;
+        let (deep, second) = layout::rows(st, self.ctx.other);
+        let deep = (deep * self.scale).round() as i32;
         let edge = match st.cfg.bar.edge {
             Edge::Bottom => At::Bottom,
             Edge::Top => At::Top,
@@ -352,17 +353,23 @@ impl Overlay {
         };
         self.strip.get_or_insert_with(|| Strip::new(self.show, win::STRIP)).set(&self.m, edge, deep);
         // A window can only have one of them.
-        if layout::has_across(st, self.ctx) {
+        if let Some(deep) = second.map(|d| (d * self.scale).round() as i32) {
             let edge = if edge == At::Bottom { At::Top } else { At::Bottom };
             self.across.get_or_insert_with(|| Strip::new(self.input, win::STRIP)).set(&self.m, edge, deep);
         } else {
             self.across = None;
         }
     }
-    /// The part of the monitor the bar needs, down to the edge: `left, top, right, bottom`.
-    pub fn area(&self, st: &State) -> (i32, i32, i32, i32) {
-        let (m, h) = (&self.m, (layout::reach(st) * self.scale).round() as i32);
-        match st.cfg.bar.edge {
+    /// The parts of the monitor the bar and the row across from it need, down to the edge: `left, top, right, bottom`.
+    pub fn areas(&self, st: &State) -> impl Iterator<Item = (i32, i32, i32, i32)> {
+        let (bar, second) = layout::seen(st, self.ctx.other);
+        let edge = st.cfg.bar.edge;
+        let over = if edge == Edge::Bottom { Edge::Top } else { Edge::Bottom };
+        [Some(self.area(edge, bar)), second.map(|d| self.area(over, d))].into_iter().flatten()
+    }
+    fn area(&self, edge: Edge, deep: f32) -> (i32, i32, i32, i32) {
+        let (m, h) = (&self.m, (deep * self.scale).round() as i32);
+        match edge {
             Edge::Bottom => (m.x, m.y + m.h - h, m.x + m.w, m.y + m.h),
             Edge::Top => (m.x, m.y, m.x + m.w, m.y + h),
             Edge::Left => (m.x, m.y, m.x + h, m.y + m.h),
@@ -671,7 +678,7 @@ impl Overlay {
     }
     /// So many pixels take the bar off the screen.
     fn beyond(&self, st: &State) -> f32 {
-        let far = (layout::depth(st, st.cfg.bar.edge) + 18.0).max(76.0) * self.scale;
+        let far = (layout::rows(st, self.ctx.other).0 + 18.0).max(76.0) * self.scale;
         if matches!(st.cfg.bar.edge, Edge::Bottom | Edge::Right) {
             far
         } else {
@@ -824,6 +831,11 @@ impl Overlay {
                 Edge::Left => (0, 0, strip, h, 0),
                 Edge::Right => (w - strip, 0, w, h, 0),
             });
+            // Across from it only where its islands are: a title bar and its buttons may be next to them.
+            for r in self.over_there(st) {
+                let (a, b) = ((r.x * k) as i32, (r.right() * k) as i32);
+                v.push(if st.cfg.bar.edge == Edge::Bottom { (a, 0, b, strip, 0) } else { (a, h - strip, b, h, 0) });
+            }
         }
         for p in self.plates.iter().filter(|_| self.side == Side::Here) {
             let r = px(p.rect, k);
@@ -851,6 +863,10 @@ impl Overlay {
         }
     }
 
+    /// The islands of the row across from the bar, whether they are shown or not.
+    pub fn over_there<'a>(&'a self, st: &'a State) -> impl Iterator<Item = Rect> + 'a {
+        self.bar.iter().filter(|b| matches!(b.1.what, What::Island(i) if st.cfg.bar.across(i))).map(|b| b.1.rect)
+    }
     /// An island in its row, and not a panel or one that was left somewhere else.
     fn docked(&self, st: &State, s: &Surface) -> bool {
         matches!(s.what, What::Island(i) if st.cfg.bar.afloat(i).is_none())

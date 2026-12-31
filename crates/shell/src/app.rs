@@ -230,6 +230,8 @@ pub struct App {
     /// Screens covered by something that is full screen, and those where a window reaches the bar.
     pub covered: Vec<isize>,
     reached: Vec<isize>,
+    /// The room the rows had when it was last kept free, on the main screen and on the others.
+    kept: [(f32, Option<f32>); 2],
     /// The screen where the pointer called the bar back.
     pub revealed: Option<isize>,
     /// Shown over something full screen because the Start menu of Windows is open there, and when it last was.
@@ -350,6 +352,7 @@ impl App {
             active: false,
             covered: vec![],
             reached: vec![],
+            kept: Default::default(),
             revealed: None,
             called: None,
             game: false,
@@ -1690,6 +1693,16 @@ impl App {
         for s in &mut self.screens {
             s.reserve(&self.st, on);
         }
+        self.kept = self.rows();
+    }
+    fn rows(&self) -> [(f32, Option<f32>); 2] {
+        [false, true].map(|other| crate::layout::rows(&self.st, other))
+    }
+    /// The same, if a row needs more or less than it did.
+    pub fn reserve_again(&mut self) {
+        if self.kept != self.rows() {
+            self.reserve();
+        }
     }
 
     pub fn refresh_apps(&mut self) {
@@ -1778,7 +1791,7 @@ impl App {
         let mut covered: Vec<isize> = vec![];
         self.reached.clear();
         for s in &self.screens {
-            let reaches = |w: &wins::Win| !w.minimized && wins::reaches(w.hwnd, s.m.id, s.area(&self.st));
+            let reaches = |w: &wins::Win| !w.minimized && s.areas(&self.st).any(|a| wins::reaches(w.hwnd, s.m.id, a));
             if self.st.cfg.bar.hide == Hide::Covered && self.st.wins.iter().any(reaches) {
                 self.reached.push(s.m.id);
             }
@@ -1922,11 +1935,18 @@ impl App {
         let (x, y) = self.pointer();
         (util::monitor_at(x, y) == s.m.id).then(|| s.point(x - s.m.x, y - s.m.y)).map(|(x, y)| self.st.cfg.bar.edge.along(x, y))
     }
+    /// Whether the pointer is that close to the bar, or to an island of the row across from it.
+    fn by_a_row(&self, s: &Overlay, far: impl Fn(f32) -> f32) -> bool {
+        let Some(d) = self.depth(s) else { return false };
+        let (bar, second) = crate::layout::rows(&self.st, s.ctx.other);
+        let x = s.point(self.pointer().0 - s.m.x, 0).0;
+        (d as f32) < far(bar) || second.is_some_and(|deep| ((s.m.h - 1 - d) as f32) < far(deep)) && s.over_there(&self.st).any(|r| x > r.x - 12.0 && x < r.right() + 12.0)
+    }
     pub fn at_edge(&self, s: &Overlay) -> bool {
-        self.depth(s).is_some_and(|d| (d as f32) <= (6.0 * s.scale).max(4.0))
+        self.by_a_row(s, |_| (6.0 * s.scale).max(4.0) + 1.0)
     }
     fn near(&self, s: &Overlay) -> bool {
-        self.depth(s).is_some_and(|d| (d as f32) < (crate::layout::depth(&self.st, self.st.cfg.bar.edge) + 22.0).max(80.0) * s.scale)
+        self.by_a_row(s, |deep| (deep + 22.0).max(80.0) * s.scale)
     }
 
     fn power(&mut self) {
@@ -2581,15 +2601,11 @@ impl App {
         }
         if (was.bar.style, was.bar.thick) != (now.bar.style, now.bar.thick) {
             self.dirty = topic::ALL;
-            // While it is being pulled, other windows wait for the end.
-            if !matches!(self.grab, crate::input::Grab::Slide(Slide::Thick, ..)) {
-                self.reserve();
-            }
         }
-        // A second row across from the bar came or went.
-        let row = |c: &Config| [false, true].map(|o| c.bar.islands(o).iter().any(|i| c.bar.across(*i)));
-        if row(&was) != row(&now) && !matches!(self.grab, crate::input::Grab::Island(..)) {
-            self.reserve();
+        // While something is being pulled, other windows wait for the end.
+        use crate::input::Grab;
+        if !matches!(self.grab, Grab::Slide(Slide::Thick, ..) | Grab::Island(..) | Grab::Width(..)) {
+            self.reserve_again();
         }
         let g = |c: &Config| {
             let g = &c.general;

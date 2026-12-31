@@ -24,9 +24,10 @@ O que já foi feito e o que vem depois, um bloco de cada vez. O detalhe de cada 
 
 - [x] Alinhamento com quatro opções claras, sem perder a escolha anterior (0.5.82)
 - [x] Reserva de espaço: opção visível e explicada quando não pode ser usada (0.5.82)
-- [ ] Segunda fileira: espaço pelo tamanho real dos widgets, e aviso de janelas nas duas bordas
+- [x] Segunda fileira: espaço pelo tamanho real dos widgets, e aviso de janelas nas duas bordas (0.5.83)
 - [ ] Vários monitores: menu de juntar ilhas no monitor certo e, aos poucos, configurações por monitor
 
 ## Para avaliar depois
 
+- Esconder cada fileira de ilhas em separado. Hoje as duas somem e voltam juntas.
 - A roda do mouse sobre a pílula muda o volume do Spotify no Windows, e não o de dentro dele.

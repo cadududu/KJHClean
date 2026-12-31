@@ -671,9 +671,7 @@ impl App {
                 let onto = self.st.fuse;
                 self.beside(None);
                 // On its way the maximised windows stayed as they were.
-                if self.st.cfg.bar.across(i) != was.2.get(&i).is_some_and(|a| a.across) {
-                    self.reserve();
-                }
+                self.reserve_again();
                 if let Some(e) = self.screens[n].toward.take() {
                     // This was about the whole bar, so what was joined stays so.
                     self.set(|c| (c.bar.edge, c.bar.joins) = (e, was.3));
@@ -688,6 +686,8 @@ impl App {
             }
             Grab::Pin(id) => self.drop_pin(n, &id),
             Grab::Window => self.drop_window(),
+            // It is as large as it is going to be.
+            Grab::Width(..) => self.reserve_again(),
             // On its way nobody was told where it is; screen readers have to know now.
             Grab::Sheet(..) => self.dirty |= topic::VIEW,
             _ => {}
@@ -738,7 +738,8 @@ impl App {
                 self.dirty |= topic::VIEW;
             }
             Grab::Sheet(..) => self.dirty |= topic::VIEW,
-            Grab::Text(..) | Grab::Edge(..) | Grab::Width(..) => {}
+            Grab::Width(..) => self.reserve_again(),
+            Grab::Text(..) | Grab::Edge(..) => {}
         }
     }
 
@@ -904,7 +905,7 @@ impl App {
         }
         // So do the maximised windows.
         if *s == Slide::Thick {
-            self.reserve();
+            self.reserve_again();
         }
     }
 
