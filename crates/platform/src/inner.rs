@@ -53,7 +53,7 @@ impl Told {
 /// How long a window that is not on the screen may take to draw its page.
 const DRAWING: Duration = Duration::from_millis(2500);
 /// How often that is tried each time the card opens.
-const TRIES: u32 = 2;
+const TRIES: u32 = 3;
 
 struct Found {
     page: HWND,
@@ -204,7 +204,8 @@ fn slider(ui: &IUIAutomation, page: HWND) -> Result<Option<IUIAutomationRangeVal
     }
 }
 
-/// Runs until the sender is dropped. Does nothing before the first `Watch(true)`. `None` means that it is not known.
+/// Runs until the sender is dropped. Does nothing before the first `Watch(true)`. `None` means that it is not known,
+/// and is also told when a search has come to nothing.
 pub fn start(exe: &'static str, post: Post<Option<f32>>) -> Sender<Cmd> {
     let (tx, rx) = channel();
     crate::util::thread("inner volume", move || {
@@ -213,6 +214,7 @@ pub fn start(exe: &'static str, post: Post<Option<f32>>) -> Sender<Cmd> {
         let mut told = Told::default();
         let (mut watch, mut wanted) = (false, false);
         let mut tries = 0;
+        let mut said = false;
         loop {
             let next = if watch {
                 rx.recv_timeout(EVERY)
@@ -225,7 +227,7 @@ pub fn start(exe: &'static str, post: Post<Option<f32>>) -> Sender<Cmd> {
             let mut take = |c: Cmd| match c {
                 Cmd::Watch(w) => {
                     if w && !watch {
-                        tries = TRIES;
+                        (tries, said) = (TRIES, false);
                     }
                     (watch, wanted) = (w, wanted || w);
                 }
@@ -255,13 +257,16 @@ pub fn start(exe: &'static str, post: Post<Option<f32>>) -> Sender<Cmd> {
                 if let Some(ui) = &ui {
                     found = all.iter().find_map(|top| look(ui, *top));
                     // One that is on the screen wakes up by itself.
-                    if found.is_none() && watch && tries > 0 && !all.iter().any(|top| on_screen(*top)) {
+                    if found.is_none() && watch && tries > 0 {
                         tries -= 1;
-                        found = all.iter().find_map(|top| peek(ui, *top));
+                        if !all.iter().any(|top| on_screen(*top)) {
+                            found = all.iter().find_map(|top| peek(ui, *top));
+                        }
                     }
                 }
             }
             let before = told.value;
+            let mut gave_up = false;
             if let Some(f) = &found {
                 let done = match set {
                     Some(v) => unsafe { f.slider.SetValue(v as f64) }.map(|_| told.ask(v)),
@@ -274,7 +279,10 @@ pub fn start(exe: &'static str, post: Post<Option<f32>>) -> Sender<Cmd> {
             if found.is_none() {
                 told = Told::default();
             }
-            if told.value != before {
+            if found.is_none() && watch && tries == 0 && !said {
+                (gave_up, said) = (true, true);
+            }
+            if told.value != before || gave_up {
                 post(told.value);
             }
         }
