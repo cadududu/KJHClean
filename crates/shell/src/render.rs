@@ -103,6 +103,14 @@ pub fn run(args: &[String]) -> Result<()> {
         if let Some(m) = val("focus").and_then(|m| m.parse::<u64>().ok()) {
             st.timer = Some(Timer { total: 1500, ends: Instant::now() + Duration::from_secs(1500 - (m * 60).min(1500)), paused: None, focus: true });
         }
+        match val("along") {
+            Some("dock") => st.cfg.bar.along = smooth_core::config::Along::Dock,
+            Some("left") => st.cfg.bar.along = smooth_core::config::Along::Left,
+            _ => {}
+        }
+        if has("hides") {
+            st.cfg.bar.hide = smooth_core::config::Hide::Always;
+        }
         if has("controls") {
             st.controls = true;
             (st.code, st.timer) = (None, None);
