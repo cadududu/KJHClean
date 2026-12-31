@@ -261,6 +261,8 @@ fn adrift(st: &State, sh: &Shared, ctx: Ctx, i: Island, a: Afloat) -> Rect {
 /// Places in units of the interface, on a screen of `w`×`h` such units. Fills in `ctx.apps`.
 /// `grown`: an island that has turned into a panel of that size; the others make room for it.
 pub fn islands(st: &State, sh: &Shared, ctx: &mut Ctx, grown: Option<(Island, (f32, f32))>) -> Vec<(Island, Rect)> {
+    // Everybody begins at full size, whatever it was the last time.
+    ctx.tight = 0;
     let order = st.bar().islands(ctx.other);
     let (gap, slot) = (st.bar().spacing.gap(), bar::slot(st));
     let edge = st.bar().edge;
@@ -276,7 +278,6 @@ pub fn islands(st: &State, sh: &Shared, ctx: &mut Ctx, grown: Option<(Island, (f
     // The apps take what the others leave.
     let apps = order.contains(&Island::Apps);
     let n = if apps { st.shown().len() } else { 0 };
-    ctx.tight = 0;
     let fit = |items: &mut Vec<Item<Island>>, ctx: &mut Ctx| loop {
         let others: f32 = items.iter().filter(|i| i.kind != Island::Apps).map(|i| i.w + gap).sum();
         let (least, room) = (if apps { 10.0 + slot } else { 0.0 }, len - MARGIN * 2.0 - others);
@@ -552,6 +553,8 @@ mod tests {
             st.cfg.bar.ranks = [(Island::Memory, Rank::Essential), (Island::Disk, Rank::Low)].into();
             st.each_bar();
             let v = islands(&st, &sh, &mut ctx, None);
+            let tight = ctx.tight;
+            assert_eq!((islands(&st, &sh, &mut ctx, None), ctx.tight), (v.clone(), tight), "the same again on {w}");
             let there = |i| v.iter().any(|x| x.0 == i);
             let left = extra.iter().filter(|i| there(**i)).count();
             squeezed |= left == extra.len() && ctx.small(&st, Island::Disk) == 2;

@@ -1,5 +1,12 @@
 # Mudanças
 
+## KJH Clean 0.5.92
+
+### Corrigido
+
+- **Ilhas compactas que ficavam trocando de tamanho.** Na 0.5.91, com pouco espaço na barra, uma ilha que tinha diminuído podia voltar ao tamanho cheio sem caber e ser cortada, e diminuir de
+  novo na atualização seguinte. Agora o tamanho fica estável.
+
 ## KJH Clean 0.5.91
 
 ### Novo
