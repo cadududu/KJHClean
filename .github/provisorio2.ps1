@@ -37,7 +37,7 @@ function Try-Hidden($label) {
   Start-Sleep -Milliseconds 400
   [void][V]::SetWindowLongPtr($h, -20, $ex)
   "${label}: camada=$ok achado=$([bool]$found) em $ms ms, pagina visivel=$vis, foco igual=$front, minimizada no fim=$([V]::IsIconic($h)) estilo igual=$([V]::GetWindowLongPtr($h, -20) -eq $ex)"
-  if ($found) { $found.SetValue(0.6); Start-Sleep 1; "${label}: titulo depois de mudar='$((Get-Process $Exe | Where-Object { $_.MainWindowHandle -eq $h }).MainWindowTitle)' foco igual=$([V]::GetForegroundWindow() -eq $f)" }
+  if ($found) { $old = $found.Current.Value; $new = if ($old -gt 0.5) { $old - 0.1 } else { $old + 0.1 }; $found.SetValue($new); Start-Sleep 1; "${label}: valor antes=$old pedido=$new"; $found.SetValue($old); Start-Sleep 1; "${label}: titulo depois de mudar='$((Get-Process $Exe | Where-Object { $_.MainWindowHandle -eq $h }).MainWindowTitle)' foco igual=$([V]::GetForegroundWindow() -eq $f)" }
 }
 [void][V]::ShowWindow($h, 7); Start-Sleep 1
 Try-Hidden 'nunca vista'
