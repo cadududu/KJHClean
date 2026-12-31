@@ -121,6 +121,7 @@ pub fn run(args: &[String]) -> Result<()> {
                 (st.pieces.other, st.pieces.screen) = (true, "s1".into());
             }
         }
+        st.cfg.bar.locked = has("locked");
         if has("hides") {
             st.cfg.bar.hide = smooth_core::config::Hide::Always;
         }
@@ -456,6 +457,7 @@ fn pick(st: &mut State, name: &str) -> Option<Vec<What>> {
             st.folder.clone_from(&id);
             What::Folder(id)
         }
+        "menu-bar" => What::Menu(Menu::Bar(Some(smooth_core::config::Island::Status), false)),
         "menu-folder" => What::Menu(Menu::Folder("folder:1".into())),
         "windows" => What::Windows("Notes".into()),
         "carried" => What::Carried(61),

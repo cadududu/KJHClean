@@ -4,16 +4,34 @@ on:
     branches: [claude/project-thread-ht7a06]
 permissions:
   contents: read
-  actions: read
 jobs:
-  numeros:
+  fotos:
     runs-on: windows-latest
-    timeout-minutes: 40
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
         with:
           persist-credentials: false
-      - run: gh run download 53002687337 --repo $env:GITHUB_REPOSITORY --name kjh-clean-x64 --dir antes; gh run download 53017589842 --repo $env:GITHUB_REPOSITORY --name kjh-clean-x64 --dir depois
-        env:
-          GH_TOKEN: ${{ github.token }}
-      - run: ./.github/provisorio-gasto.ps1
+      - run: rustup update stable --no-self-update && rustup default stable
+      - run: cargo build --profile fast --locked -p smooth-shell
+      - run: |
+          New-Item fotos -ItemType Directory -Force | Out-Null
+          $e = 'target\fast\kjh-clean.exe'
+          & $e --render settings-bar fotos\pt.png lang=pt-BR scale=1.5 | Out-Host
+          & $e --render settings-bar fotos\fr.png lang=fr-FR scale=1.5 light | Out-Host
+          & $e --render menu-bar fotos\menu.png lang=pt-BR scale=1.5 | Out-Host
+          & $e --render menu-bar fotos\menu-preso.png lang=pt-BR scale=1.5 locked | Out-Host
+          exit 0
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: fotos
+          path: fotos
+  testes:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+        with:
+          persist-credentials: false
+      - run: rustup update stable --no-self-update && rustup default stable
+      - run: cargo test --workspace --locked
