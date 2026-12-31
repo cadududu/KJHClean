@@ -225,6 +225,10 @@ pub enum Act {
     Settings,
     /// Put the settings away for a while.
     Tuck,
+    /// The settings as an app on the bar: open them, or minimise them.
+    Own,
+    /// Close them, also when they are minimised.
+    OwnClose,
     App(String),
     Windows(String),
     Launch(String),
@@ -562,6 +566,8 @@ pub struct State {
     pub active: isize,
     pub attention: HashSet<isize>,
     pub tasks: Vec<Task>,
+    /// Whether the settings are among them, and if so whether they can be seen.
+    pub gear: Option<bool>,
     /// What a dragged app would go into if it were let go now.
     pub merge: Option<String>,
     /// The island whose glass a dragged one would share if it were let go now.
@@ -719,6 +725,7 @@ impl State {
             attention: Default::default(),
             agents: None,
             tasks: vec![],
+            gear: None,
             merge: None,
             fuse: None,
             folder: String::new(),
@@ -920,6 +927,9 @@ impl State {
         self.call.as_ref().map_or(0, |c| (os::util::now() - c.since).max(0))
     }
     pub fn app_name(&self, id: &str) -> String {
+        if id == smooth_core::tasks::OWN {
+            return format!("{}: {}", smooth_core::APP, smooth_core::i18n::tr("Settings"));
+        }
         if let Some(a) = self.app(id) {
             return a.name.clone();
         }
@@ -943,11 +953,6 @@ impl State {
         self.cfg.bar.pins.as_deref().unwrap_or(&self.taskbar_pins)
     }
     /// Others see the screen. Whatever is shown of the user's own things goes through the four below.
-    /// Whether Home is part of the menu of the clock, on a screen this wide.
-    pub fn joined(&self, w: f32) -> bool {
-        let h = &self.cfg.home;
-        (h.stash || h.todo || h.notifications || h.calendar) && w >= crate::views::quick::BOTH + 24.0
-    }
     /// The inboxes of all accounts together, the newest message first.
     pub fn inbox(&self) -> Vec<(&str, &Letter)> {
         let mut v: Vec<_> = self.letters.iter().flat_map(|(a, l)| l.iter().map(move |l| (a.as_str(), l))).collect();

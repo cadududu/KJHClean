@@ -1128,6 +1128,12 @@ fn rows(l: &mut List, p: Page, part: Facet) {
             l.toggle(tr("Keep the dock in the middle"), tr("The other islands no longer push the apps aside"), docked, |c| {
                 c.bar.along = if c.bar.along == Along::Dock { Along::Middle } else { Along::Dock }
             });
+            l.toggle(tr("Islands anywhere along the bar"), tr("Drag each one to where you want it, away from the others. Pull the side of a widget to change its size"), cfg.bar.apart, |c| {
+                c.bar.apart ^= true
+            });
+            if cfg.bar.apart && !cfg.bar.spots.is_empty() {
+                l.button(tr("Islands with a place of their own"), "", tr("Put back"), Act::Set(Rc::new(|c| c.bar.spots.clear())));
+            }
             l.toggle(tr("Widgets anywhere on the screen"), tr("Drag one off the bar and leave it there. Pull its side to make it larger"), cfg.bar.free, |c| c.bar.free ^= true);
             if cfg.bar.free && !cfg.bar.afloat.is_empty() {
                 l.button(tr("Widgets away from the bar"), "", tr("Put back"), Act::Set(Rc::new(|c| c.bar.afloat.clear())));

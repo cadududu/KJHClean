@@ -5,7 +5,7 @@ use crate::views::{bar, note};
 use smooth_compose::painter::Shared;
 use smooth_compose::Finish;
 use smooth_core::config::{Afloat, Along, Edge, Glass, Island, Style};
-use smooth_core::layout::{balance, fit_apps, grow, row, Item, Placed};
+use smooth_core::layout::{apart, balance, fit_apps, grow, row, Item, Placed};
 use smooth_core::{rect, Rect};
 use std::cmp::Ordering;
 
@@ -162,11 +162,23 @@ pub fn toward(st: &State, ctx: Ctx, now: Edge, x: f32, y: f32) -> Option<Edge> {
 /// How much larger than usual something is drawn.
 pub fn zoom(st: &State, w: &What) -> f32 {
     match w {
-        What::Island(i) => st.cfg.bar.afloat(*i).map_or(1.0, |a| a.zoom),
+        What::Island(i) => match st.cfg.bar.afloat(*i) {
+            Some(a) => a.zoom,
+            None => st.cfg.bar.spot(*i).map_or(1.0, |s| s.zoom),
+        },
         _ => 1.0,
     }
 }
 /// The place of an island that is not in the row, clear of the bar and of the edges of the screen.
+/// How much of the free room of the bar is before something of that size with its middle there.
+pub fn share(ctx: Ctx, edge: Edge, middle: f32, w: f32) -> f32 {
+    let room = edge.along(ctx.w, ctx.h) - MARGIN * 2.0 - w;
+    if room > 0.0 {
+        ((middle - w / 2.0 - MARGIN) / room).clamp(0.0, 1.0)
+    } else {
+        0.5
+    }
+}
 fn adrift(st: &State, sh: &Shared, ctx: Ctx, i: Island, a: Afloat) -> Rect {
     let (w, h) = bar::size(st, sh, ctx, i);
     let (w, h) = (w * a.zoom, h * a.zoom);
@@ -188,7 +200,7 @@ pub fn islands(st: &State, sh: &Shared, ctx: &mut Ctx, grown: Option<(Island, (f
     let mut items: Vec<_> = order
         .iter()
         .filter(|i| bar::present(st, **i) && st.cfg.bar.afloat(**i).is_none())
-        .map(|i| Item { kind: *i, w: if *i == Island::Apps { 0.0 } else { long(bar::size(st, sh, *ctx, *i)) } })
+        .map(|i| Item { kind: *i, w: if *i == Island::Apps { 0.0 } else { long(bar::size(st, sh, *ctx, *i)) * zoom(st, &What::Island(*i)) } })
         .collect();
     // The apps take what the others leave.
     let apps = order.contains(&Island::Apps);
@@ -223,6 +235,17 @@ pub fn islands(st: &State, sh: &Shared, ctx: &mut Ctx, grown: Option<(Island, (f
         balance(&mut items, heart, len, gap, MARGIN);
     }
     let mut placed = around(&items).unwrap_or_else(|| row(&items, len, gap, st.cfg.bar.along.share(), MARGIN));
+    // Those with a place of their own go there. The others keep the one they have in the row, if there is room.
+    let own = |placed: Vec<Placed<Island>>, first| {
+        let at = |p: Placed<Island>| match st.cfg.bar.spot(p.kind) {
+            Some(s) if first != Some(p.kind) => Placed { x: MARGIN + s.at * (len - MARGIN * 2.0 - p.w), ..p },
+            _ => p,
+        };
+        apart(placed.into_iter().map(at).collect(), first, len, gap, MARGIN)
+    };
+    if st.cfg.bar.apart {
+        placed = own(placed, None);
+    }
     if let Some((was, s)) = grown.and_then(|(i, s)| Some((*placed.iter().find(|p| p.kind == i)?, s))) {
         // Next to a panel there is less room, so some of the apps go behind the button for more of them.
         for i in items.iter_mut().filter(|i| i.kind == was.kind) {
@@ -242,7 +265,13 @@ pub fn islands(st: &State, sh: &Shared, ctx: &mut Ctx, grown: Option<(Island, (f
             let at = |v: &[Placed<Island>]| v.iter().find(|i| i.kind == heart).map(|i| i.x + i.w / 2.0);
             p.len() == items.len() && at(p).is_some_and(|x| (x - len / 2.0).abs() <= 1.0)
         });
-        placed = still.unwrap_or_else(|| grow(&items, was, hold, len, gap, MARGIN));
+        placed = if st.cfg.bar.apart {
+            // The panel over the middle of its island, and only what it would cover goes aside.
+            let there = |i: &Item<Island>| placed.iter().find(|p| p.kind == i.kind).map(|p| Placed { x: p.x + (p.w - i.w) / 2.0, w: i.w, ..*p });
+            own(items.iter().filter_map(there).collect(), Some(was.kind))
+        } else {
+            still.unwrap_or_else(|| grow(&items, was, hold, len, gap, MARGIN))
+        };
     }
     let (thick, air) = (bar::thick(st), air(st));
     let c = *ctx;
@@ -251,7 +280,7 @@ pub fn islands(st: &State, sh: &Shared, ctx: &mut Ctx, grown: Option<(Island, (f
         let place = |p: Placed<Island>| {
             let w = match grown {
                 Some((i, s)) if i == p.kind => s.0,
-                _ => bar::size(st, sh, *ctx, p.kind).0,
+                _ => bar::size(st, sh, *ctx, p.kind).0 * zoom(st, &What::Island(p.kind)),
             };
             // The islands stand on one line, and what is wider than they are reaches into the screen.
             let in_line = air + (thick - w.min(thick)) / 2.0;
@@ -262,11 +291,13 @@ pub fn islands(st: &State, sh: &Shared, ctx: &mut Ctx, grown: Option<(Island, (f
     let bottom = edge == Edge::Bottom;
     let line = if bottom { ctx.h - air - thick / 2.0 } else { air + thick / 2.0 };
     let place = |p: Placed<Island>| {
-        let rest = if p.kind == Island::Pill { thick } else { bar::height(st) };
+        let zoom = zoom(st, &What::Island(p.kind));
+        // One that was made larger reaches into the screen.
+        let rest = if p.kind == Island::Pill { thick } else { bar::height(st) * zoom.min(1.0) };
         let h = match grown {
             Some((i, s)) if i == p.kind => s.1,
             _ if p.kind == Island::Pill => bar::size(st, sh, *ctx, Island::Pill).1,
-            _ => bar::height(st),
+            _ => bar::height(st) * zoom,
         };
         // Panels grow away from the edge.
         (p.kind, rect(p.x, if bottom { line + rest / 2.0 - h } else { line - rest / 2.0 }, p.w, h))
@@ -893,6 +924,45 @@ mod tests {
                 st.cfg.bar.order = vec![Island::Memory, Island::Status, Island::Pill, Island::Apps];
                 let v = islands(&st, &sh, &mut ctx, Some(grown));
                 assert!(v.len() == 4 && v.iter().all(|(_, r)| r.x >= 0.0 && r.right() <= w && r.y >= 0.0 && r.bottom() <= h), "{v:?}");
+            }
+        }
+    }
+    #[test]
+    fn islands_keep_a_place_of_their_own_on_the_bar() {
+        use smooth_core::config::Spot;
+        let sh = shared();
+        for edge in [Edge::Bottom, Edge::Top, Edge::Left, Edge::Right] {
+            let (w, h) = if edge.upright() { (1080.0, 1920.0) } else { (1920.0, 1080.0) };
+            let (mut ctx, mut st) = screen(w, h);
+            st.cfg.bar.edge = edge;
+            st.cfg.bar.order = vec![Island::Memory, Island::Status, Island::Pill, Island::Apps];
+            let from = |r: Rect| edge.along(r.x, r.y);
+            let to = |r: Rect| edge.along(r.right(), r.bottom());
+            let len = edge.along(w, h);
+            let row = islands(&st, &sh, &mut ctx, None);
+            st.cfg.bar.spots = [(Island::Apps, Spot { at: 0.0, zoom: 1.0 }), (Island::Memory, Spot { at: 1.0, zoom: 1.5 })].into();
+            assert_eq!(islands(&st, &sh, &mut ctx, None), row, "only when it is switched on");
+            st.cfg.bar.apart = true;
+            let v = islands(&st, &sh, &mut ctx, None);
+            let here = format!("{edge:?}: {v:?}");
+            let r = |v: &[(Island, Rect)], i| v.iter().find(|p| p.0 == i).unwrap().1;
+            assert_eq!((v.len(), v[0].0, v[3].0), (4, Island::Apps, Island::Memory), "{here}");
+            assert!((from(r(&v, Island::Apps)) - MARGIN).abs() <= 1.0 && (to(r(&v, Island::Memory)) - len + MARGIN).abs() <= 1.0, "{here}");
+            assert!((r(&v, Island::Memory).w - r(&row, Island::Memory).w * 1.5).abs() < 0.1, "{here}");
+            assert!(v.iter().all(|(_, r)| r.x >= 0.0 && r.right() <= w && r.y >= 0.0 && r.bottom() <= h), "{here}");
+            // Its share leads back to where it is.
+            let m = r(&v, Island::Status);
+            let at = share(ctx, edge, edge.along(m.cx(), m.cy()), to(m) - from(m));
+            st.cfg.bar.spots.insert(Island::Status, Spot { at, zoom: 1.0 });
+            assert!((from(r(&islands(&st, &sh, &mut ctx, None), Island::Status)) - from(m)).abs() <= 1.0, "{here}");
+            // All in one place, with and without a panel: none of them covers another one.
+            for i in [Island::Memory, Island::Status, Island::Pill, Island::Apps] {
+                st.cfg.bar.spots.insert(i, Spot { at: 0.9, zoom: 1.0 });
+            }
+            for grown in [None, Some((Island::Status, (384.0, 500.0))), Some((Island::Pill, (456.0, 600.0)))] {
+                let v = islands(&st, &sh, &mut ctx, grown);
+                assert_eq!(v.len(), 4, "{edge:?} {grown:?}: {v:?}");
+                assert!(v.windows(2).all(|p| to(p[0].1) + 1.0 <= from(p[1].1)) && from(v[0].1) >= 0.0 && to(v[3].1) <= len, "{edge:?} {grown:?}: {v:?}");
             }
         }
     }

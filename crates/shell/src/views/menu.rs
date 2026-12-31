@@ -35,6 +35,10 @@ fn items(st: &State, m: &Menu) -> Vec<Option<Item>> {
     let i = |glyph, label: &str, act| Some(Item { glyph, label: label.into(), act, bad: false });
     let bad = |glyph, label: &str, act| Some(Item { glyph, label: label.into(), act, bad: true });
     match m {
+        Menu::App(id) if id == smooth_core::tasks::OWN => {
+            let first = if st.gear == Some(true) { i(g::MINIMIZE, tr("Minimize"), Act::Tuck) } else { i(g::WINDOW, tr("Open"), Act::Settings) };
+            vec![first, None, i(g::CLOSE, tr("Close"), Act::OwnClose)]
+        }
         Menu::App(id) => {
             let t = st.tasks.iter().find(|t| t.id == *id);
             let open = t.is_some_and(|t| !t.windows.is_empty());
@@ -115,7 +119,7 @@ fn items(st: &State, m: &Menu) -> Vec<Option<Item>> {
             if !st.notes.is_empty() {
                 v.extend([i(g::BELL, tr("Clear all notifications"), Act::NotesClear), None]);
             }
-            if let Some(x) = of.filter(|x| st.cfg.bar.style == smooth_core::config::Style::Islands && st.cfg.bar.afloat(*x).is_none()) {
+            if let Some(x) = of.filter(|x| st.cfg.bar.style == smooth_core::config::Style::Islands && !st.cfg.bar.apart && st.cfg.bar.afloat(*x).is_none()) {
                 // What dragging one onto the other does, for those who do not drag.
                 let row: Vec<_> = st.cfg.bar.islands(false).iter().copied().filter(|i| super::bar::present(st, *i) && st.cfg.bar.afloat(*i).is_none()).collect();
                 let at = row.iter().position(|i| *i == x);
@@ -130,6 +134,9 @@ fn items(st: &State, m: &Menu) -> Vec<Option<Item>> {
                 if at.is_some() {
                     v.push(None);
                 }
+            }
+            if let Some(x) = of.filter(|x| st.cfg.bar.spot(*x).is_some() && st.cfg.bar.afloat(*x).is_none()) {
+                v.push(i(g::UNDO, tr("Put back in the row"), Act::Set(Rc::new(move |c| _ = c.bar.spots.remove(&x)))));
             }
             if let Some(x) = of.filter(|x| !x.fixed()) {
                 if st.cfg.bar.afloat(x).is_some() {
