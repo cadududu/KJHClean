@@ -490,7 +490,8 @@ impl App {
 
     /// The next second of a clock that somebody can see.
     fn count(&mut self) {
-        if self.st.cfg.general.seconds && self.visible && !self.waiting(Tick::Clock) && self.screens.iter().any(|s| !self.covered.contains(&s.m.id)) {
+        let seen = self.visible && self.screens.iter().any(|s| s.side.shows(Island::Status) && !self.covered.contains(&s.m.id));
+        if self.st.cfg.general.seconds && seen && !self.waiting(Tick::Clock) {
             let into = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.subsec_millis()) as u64;
             self.after(Tick::Clock, 1000 - into + 5);
         }
@@ -566,7 +567,7 @@ impl App {
             self.cancel(Tick::Downloads);
             self.to.downloads = None;
             self.st.downloads.clear();
-        } else if !open && (!self.visible || self.game) {
+        } else if !open && !self.seen(Island::Downloads) {
             self.cancel(Tick::Downloads);
         } else if !self.waiting(Tick::Downloads) {
             let ms = match (self.to.downloads.is_some(), self.st.downloads.is_empty()) {
@@ -579,15 +580,18 @@ impl App {
         }
     }
 
+    /// Whether an island is on a bar that somebody can see.
+    fn seen(&self, i: Island) -> bool {
+        self.visible && !self.game && self.screens.iter().any(|s| s.side.shows(i) && self.bar_on(s).islands(s.ctx.other).contains(&i))
+    }
     /// Start and stop whatever costs something, depending on what is on show.
     fn demand(&mut self) {
-        let bar = self.visible && !self.game && self.screens.iter().any(|s| s.side == Side::Here);
         let widget = match self.shown.panel.as_ref().map(|p| &p.what) {
             Some(What::Widget(i)) => Some(*i),
             _ => None,
         };
         let measured = |i: &Island| matches!(i, Island::Memory | Island::Cpu | Island::Disk | Island::Network | Island::Rings);
-        let stats = widget.is_some_and(|i| measured(&i)) || bar && Island::ALL.iter().any(|i| measured(i) && self.st.has(*i));
+        let stats = widget.is_some_and(|i| measured(&i)) || Island::ALL.iter().any(|i| measured(i) && self.seen(*i));
         if stats && !self.waiting(Tick::Stats) {
             // Real numbers as soon as possible: the processor's load needs two looks.
             self.after(
@@ -617,9 +621,9 @@ impl App {
             self.stop_reading();
         }
         // The rings only need to know how warm it is when they say so, or when they are looked at.
-        let warm = widget == Some(Island::Rings) || bar && self.st.has(Island::Rings) && self.st.cfg.bar.rings == Gauges::Heat;
+        let warm = widget == Some(Island::Rings) || self.seen(Island::Rings) && self.st.cfg.bar.rings == Gauges::Heat;
         for (i, t, also) in [(Island::Temperature, Tick::Heat, warm), (Island::Devices, Tick::Gadgets, false)] {
-            if !also && widget != Some(i) && !(bar && self.st.has(i)) {
+            if !also && widget != Some(i) && !self.seen(i) {
                 self.cancel(t);
             } else if !self.waiting(t) {
                 self.after(t, 0);
@@ -630,8 +634,9 @@ impl App {
         let playing = self.st.track.as_ref().is_some_and(|t| t.playing);
         let running = self.st.timer.as_ref().filter(|t| t.paused.is_none()).map(|t| t.left());
         if let Some(left) = running {
-            let ms = left.subsec_millis() as u64 + 2;
-            self.after(Tick::Second, if ms > 990 || left.is_zero() { 1 } else { ms });
+            // Whoever cannot see it only wants to know when it is over.
+            let seen = self.visible && !self.game && self.screens.iter().any(|s| s.side.shows(Island::Pill)) || self.shown.panel.is_some();
+            self.after(Tick::Second, next_second(left, seen));
         } else if playing && home {
             self.after(Tick::Second, 1000);
         }
@@ -644,7 +649,7 @@ impl App {
             self.teamspeak = self.st.cfg.bar.teamspeak;
             let _ = self.to.voice.send(voice::Cmd::Inside(self.teamspeak));
         }
-        if bar && self.st.call.is_some() {
+        if self.st.call.is_some() && self.seen(Island::Call) {
             if !self.waiting(Tick::Talk) {
                 let into = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.subsec_millis()) as u64;
                 self.after(Tick::Talk, 1000 - into + 5);
@@ -1902,6 +1907,8 @@ impl App {
             });
             if s.side != side {
                 let from = self.along(&self.screens[n]);
+                // Nobody counted the seconds while it was away.
+                self.st.now = util::local_now();
                 self.screens[n].step_aside(&self.st, self.motion, side, from);
                 self.dirty |= topic::CLOCK;
             }
@@ -2782,4 +2789,25 @@ pub fn start(run: Run) -> Result<()> {
     unsafe { windows::Win32::System::Ole::OleInitialize(None)? };
     App::new(run)?.main_loop();
     Ok(())
+}
+
+/// How long until a running timer has to be looked at again.
+fn next_second(left: Duration, seen: bool) -> u64 {
+    let ms = if seen { left.subsec_millis() as u64 } else { left.as_millis() as u64 } + 2;
+    if left.is_zero() || seen && ms > 990 {
+        1
+    } else {
+        ms
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn a_timer_nobody_sees_only_ends() {
+        let ms = Duration::from_millis;
+        assert_eq!([ms(61_400), ms(61_995), ms(0)].map(|t| next_second(t, true)), [402, 1, 1]);
+        assert_eq!([ms(61_400), ms(300), ms(0)].map(|t| next_second(t, false)), [61_402, 302, 1]);
+    }
 }

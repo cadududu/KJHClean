@@ -1,5 +1,13 @@
 # Mudanças
 
+## KJH Clean 0.5.87
+
+### Melhorado
+
+- **Só é medido o que está à vista.** Memória, processador, discos, rede, temperatura, aparelhos, downloads e o tempo da chamada só são acompanhados se a ilha está em uma barra que aparece
+  agora. Antes, bastava a barra aparecer em um monitor para tudo ser medido, mesmo que a ilha estivesse só na tela escondida. Os downloads eram procurados até com a barra escondida.
+- **Com a barra escondida, os segundos param.** O relógio com segundos e o timer não acordam mais o programa a cada segundo quando ninguém os vê. O timer continua avisando na hora certa.
+
 ## KJH Clean 0.5.86
 
 ### Novo
