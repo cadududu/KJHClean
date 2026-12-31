@@ -4,13 +4,13 @@ param([string]$Exe = 'Spotify')
 Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes
 Add-Type @'
 using System; using System.Text; using System.Diagnostics; using System.Threading; using System.Runtime.InteropServices;
-[ComImport, Guid("A95664D2-9614-4F35-A746-DE8DB63617E6"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)] interface IEn { int Enum(int f, int m, out IntPtr c); int Def(int f, int r, out IDev d); }
-[ComImport, Guid("D666063F-1587-4E43-81F1-B948E807363F"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)] interface IDev { int Activate(ref Guid i, int c, IntPtr p, [MarshalAs(UnmanagedType.IUnknown)] out object o); }
-[ComImport, Guid("77AA99A0-1BD6-484F-8BC7-2C654C9A9B6F"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)] interface IMan { int A(); int B(); int Sessions(out ISes s); }
-[ComImport, Guid("E2F5BB11-0570-40CA-ACDD-3AA01277DEE8"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)] interface ISes { int Count(out int n); int Get(int i, [MarshalAs(UnmanagedType.IUnknown)] out object s); }
-[ComImport, Guid("bfb7ff88-7239-4fc9-8fa2-07c950be9c6d"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)] interface ICon { int State(out int s); int b(); int c(); int d(); int e(); int f(); int g(); int h(); int i(); int j(); int k(); int Pid(out uint p); }
-[ComImport, Guid("C02216F6-8C67-4B5B-9D00-D008E73E0064"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)] interface IMet { int Peak(out float p); }
-[ComImport, Guid("87CE5498-68D6-44E5-9215-6DA47EF883D8"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)] interface IVol { int Set(float v, ref Guid g); int Get(out float v); int SetMute(bool m, ref Guid g); int GetMute(out bool m); }
+[ComImport, Guid("A95664D2-9614-4F35-A746-DE8DB63617E6"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)] interface IEn { [PreserveSig] int Enum(int f, int m, out IntPtr c);  [PreserveSig] int Def(int f, int r, out IDev d); }
+[ComImport, Guid("D666063F-1587-4E43-81F1-B948E807363F"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)] interface IDev { [PreserveSig] int Activate(ref Guid i, int c, IntPtr p, [MarshalAs(UnmanagedType.IUnknown)] out object o); }
+[ComImport, Guid("77AA99A0-1BD6-484F-8BC7-2C654C9A9B6F"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)] interface IMan { [PreserveSig] int A();  [PreserveSig] int B();  [PreserveSig] int Sessions(out ISes s); }
+[ComImport, Guid("E2F5BB11-0570-40CA-ACDD-3AA01277DEE8"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)] interface ISes { [PreserveSig] int Count(out int n);  [PreserveSig] int Get(int i, [MarshalAs(UnmanagedType.IUnknown)] out object s); }
+[ComImport, Guid("bfb7ff88-7239-4fc9-8fa2-07c950be9c6d"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)] interface ICon { [PreserveSig] int State(out int s);  [PreserveSig] int b();  [PreserveSig] int c();  [PreserveSig] int d();  [PreserveSig] int e();  [PreserveSig] int f();  [PreserveSig] int g();  [PreserveSig] int h();  [PreserveSig] int i();  [PreserveSig] int j();  [PreserveSig] int k();  [PreserveSig] int Pid(out uint p); }
+[ComImport, Guid("C02216F6-8C67-4B5B-9D00-D008E73E0064"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)] interface IMet { [PreserveSig] int Peak(out float p); }
+[ComImport, Guid("87CE5498-68D6-44E5-9215-6DA47EF883D8"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)] interface IVol { [PreserveSig] int Set(float v, ref Guid g);  [PreserveSig] int Get(out float v);  [PreserveSig] int SetMute(bool m, ref Guid g);  [PreserveSig] int GetMute(out bool m); }
 [ComImport, Guid("BCDE0395-E52F-467C-8E3D-C4579291692E")] class En { }
 public static class W {
   delegate bool E(IntPtr h, IntPtr l);
