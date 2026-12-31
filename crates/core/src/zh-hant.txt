@@ -927,5 +927,5 @@ Open folders inside the bar = 在工作列內開啟資料夾
 The apps appear next to the folder. Without room for them, the panel opens = 應用程式會顯示在資料夾旁邊。空間不足時會開啟面板
 Each screen = 每個螢幕
 Screen {} = 螢幕 {}
-Its own way of hiding = 此螢幕單獨設定
+This screen is different = 此螢幕單獨設定
 Do the same on every screen = 在所有螢幕上相同

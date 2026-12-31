@@ -927,5 +927,5 @@ Open folders inside the bar = Ouvrir les dossiers dans la barre
 The apps appear next to the folder. Without room for them, the panel opens = Les applications apparaissent à côté du dossier. Sans place pour elles, le panneau s’ouvre
 Each screen = Chaque écran
 Screen {} = Écran {}
-Its own way of hiding = Comportement propre à cet écran
+This screen is different = Réglages propres à cet écran
 Do the same on every screen = Faire pareil sur tous les écrans

@@ -18,15 +18,15 @@ use smooth_platform::media::Cmd;
 
 /// How high the islands are.
 pub fn height(st: &State) -> f32 {
-    st.cfg.bar.thick - 6.0
+    st.bar().thick - 6.0
 }
 /// How wide the islands are where the bar stands at the side.
 pub fn width(st: &State) -> f32 {
-    st.cfg.bar.thick + 6.0
+    st.bar().thick + 6.0
 }
 /// The pill across the bar, which is as much as the bar takes itself.
 pub fn thick(st: &State) -> f32 {
-    st.cfg.bar.thick + if st.cfg.bar.edge.upright() { 10.0 } else { 0.0 }
+    st.bar().thick + if st.bar().edge.upright() { 10.0 } else { 0.0 }
 }
 /// The pictures of the apps, and the place one of them takes.
 fn icon(st: &State) -> f32 {
@@ -34,7 +34,7 @@ fn icon(st: &State) -> f32 {
 }
 /// How far the pictures move up to make room for their mirror image, and how much of it is seen.
 fn mirror(st: &State) -> (f32, f32) {
-    if !st.cfg.bar.reflect || st.cfg.bar.edge.upright() {
+    if !st.bar().reflect || st.bar().edge.upright() {
         return (0.0, 0.0);
     }
     let free = (height(st) - icon(st)) / 2.0;
@@ -42,7 +42,7 @@ fn mirror(st: &State) -> (f32, f32) {
     (up, (free + up) / icon(st))
 }
 pub fn slot(st: &State) -> f32 {
-    st.cfg.bar.spacing.slot() + icon(st) - 26.0
+    st.bar().spacing.slot() + icon(st) - 26.0
 }
 /// Two lines of words in the middle of the pill.
 fn lines(r: Rect) -> (Rect, Rect) {
@@ -191,7 +191,7 @@ impl<'a, 'p> Flow<'_, 'a, 'p> {
 
 /// Is it drawn from top to bottom? What the pill has to say in words lies down and reaches into the screen.
 fn down(st: &State, i: Island) -> bool {
-    st.cfg.bar.edge.upright() && (i != Island::Pill || matches!(st.pill(), Pill::Idle | Pill::Media | Pill::Timer | Pill::Volume))
+    st.bar().edge.upright() && (i != Island::Pill || matches!(st.pill(), Pill::Idle | Pill::Media | Pill::Timer | Pill::Volume))
 }
 pub fn size(st: &State, sh: &Shared, ctx: Ctx, i: Island) -> (f32, f32) {
     if down(st, i) {
@@ -201,7 +201,7 @@ pub fn size(st: &State, sh: &Shared, ctx: Ctx, i: Island) -> (f32, f32) {
         return (h, f.x.ceil());
     }
     // The pill stands out a little.
-    let h = if i == Island::Pill { st.cfg.bar.thick } else { height(st) };
+    let h = if i == Island::Pill { st.bar().thick } else { height(st) };
     let mut f = Flow { ui: None, sh, c: st.pal, x: 0.0, h, down: false };
     island(&mut f, st, ctx, i);
     (f.x.ceil(), h)
@@ -220,7 +220,7 @@ pub fn draw(ui: &mut Ui, i: Island) {
         s.take = st.shot.map(|s| s.id).filter(|_| i == Island::Pill && st.pill() == Pill::Shot);
         // Without words on it, it says them when pointed at.
         s.tip = (i == Island::Ai && st.cfg.ai.detail == Detail::Rings).then(|| s.detail.clone());
-        let small = !matches!(i, Island::Pill | Island::Apps) && st.cfg.bar.small(i) > 0;
+        let small = !matches!(i, Island::Pill | Island::Apps) && st.bar().small(i) > 0;
         // At the side there is no room for much more than numbers.
         if down && i != Island::Pill || small {
             s.tip = Some([&s.label, &s.detail].into_iter().filter(|t| !t.is_empty()).cloned().collect::<Vec<_>>().join(": "));
@@ -249,7 +249,7 @@ fn detail(st: &State, i: Island) -> String {
         Island::Safe => if st.safe.open.is_some() { tr("Open") } else { tr("Locked") }.into(),
         Island::Mail => plural(st.unread_mail() as u64, "unread message", "unread messages"),
         Island::Todo => plural(st.todos.iter().filter(|t| !t.done).count() as u64, "task", "tasks"),
-        Island::Clocks => st.cfg.bar.clocks.iter().filter_map(|k| Some(format!("{}: {}", tr(k.zone().0), st.clock(minutes(there(st, *k)?))))).collect::<Vec<_>>().join(", "),
+        Island::Clocks => st.bar().clocks.iter().filter_map(|k| Some(format!("{}: {}", tr(k.zone().0), st.clock(minutes(there(st, *k)?))))).collect::<Vec<_>>().join(", "),
         Island::Battery => st.battery.as_ref().map_or(String::new(), |b| format!("{}%", b.percent)),
         Island::Volume => percent(st.sound.volume),
         Island::Call => st.caller().map_or(String::new(), |a| format!("{}, {}", st.app_name(&a), countdown(st.talked()))),
@@ -458,7 +458,7 @@ pub struct Gauge<'a> {
 impl Gauge<'_> {
     /// What the ring shows, and in words: how warm it is where that was chosen and is known, or else how busy.
     pub fn says(&self, st: &State) -> (f32, String) {
-        match self.heat.filter(|_| st.cfg.bar.rings == Gauges::Heat) {
+        match self.heat.filter(|_| st.bar().rings == Gauges::Heat) {
             Some(p) => (p.load(), degrees(st, p.celsius)),
             None => (self.load.unwrap_or(0.0), self.load.map_or("–".into(), percent)),
         }
@@ -543,7 +543,7 @@ fn weather(f: &mut Flow, st: &State) {
         f.gap(6.0);
         return f.text(if st.cfg.weather.town.is_none() { tr("Choose your town") } else { "…" }, 12.5, 400, c.dim);
     };
-    let small = !f.down && st.cfg.bar.small(Island::Weather) > 0;
+    let small = !f.down && st.bar().small(Island::Weather) > 0;
     let full = st.cfg.weather.detail == Detailed::Full;
     sky_icon(f, w, if full { 19.0 } else { 15.0 });
     f.gap(if f.down { 2.0 } else { 6.0 });
@@ -615,7 +615,7 @@ fn island(f: &mut Flow, st: &State, ctx: Ctx, i: Island) {
     let c = f.c;
     let day = Date::of(st.now);
     // At the sides there is little enough already.
-    let small = if f.down { 0 } else { st.cfg.bar.small(i) };
+    let small = if f.down { 0 } else { st.bar().small(i) };
     match i {
         Island::Pill => return pill(f, st),
         Island::Apps => return apps(f, st, ctx),
@@ -639,7 +639,7 @@ fn island(f: &mut Flow, st: &State, ctx: Ctx, i: Island) {
                 }
             };
             // Once is enough.
-            if let Some(w) = st.weather.as_ref().filter(|_| small < 2 && !st.cfg.bar.islands(ctx.other).contains(&Island::Weather)) {
+            if let Some(w) = st.weather.as_ref().filter(|_| small < 2 && !st.bar().islands(ctx.other).contains(&Island::Weather)) {
                 chunk(f, tr("Weather"), degrees(st, w.temp), Act::Toggle(What::Weather), &mut |f| {
                     sky_icon(f, w, 14.0);
                     f.gap(5.0);
@@ -998,11 +998,11 @@ fn island(f: &mut Flow, st: &State, ctx: Ctx, i: Island) {
         }
         Island::Clocks => {
             f.icon(g::GLOBE, 15.0, c.dim);
-            if st.cfg.bar.clocks.is_empty() && !f.down {
+            if st.bar().clocks.is_empty() && !f.down {
                 f.gap(8.0);
                 f.text(tr("World clock"), 12.5, 400, c.dim);
             }
-            for (k, t) in st.cfg.bar.clocks.iter().filter_map(|k| Some((*k, there(st, *k)?))) {
+            for (k, t) in st.bar().clocks.iter().filter_map(|k| Some((*k, there(st, *k)?))) {
                 f.gap(9.0);
                 if small == 0 {
                     f.text(tr(k.zone().0), 12.5, 400, c.dim);
@@ -1131,14 +1131,14 @@ pub fn portrait(st: &State, id: &str) -> Drawn {
     if id == OWN {
         return Drawn::Gear;
     }
-    match st.icon(st.cfg.bar.icons.get(id).map_or(id, |s| s)) {
+    match st.icon(st.bar().icons.get(id).map_or(id, |s| s)) {
         Some(b) => Drawn::Icon(b, 1.0),
         None => Drawn::Letter(st.app_name(id)),
     }
 }
 /// The picture on the button of Start: ours, the one of Windows or one of the user's own.
 fn start(st: &State) -> Drawn {
-    match st.cfg.bar.icons.get(START).map(|s| s.as_str()) {
+    match st.bar().icons.get(START).map(|s| s.as_str()) {
         Some(PANES) => Drawn::Panes,
         // Until it is there, or if it is gone, there is still a button to press.
         Some(own) => st.icon(own).map_or(Drawn::Mark, |b| Drawn::Icon(b, 1.0)),
@@ -1178,7 +1178,7 @@ fn in_front(st: &State, e: &Entry) -> bool {
 const END: f32 = 5.0;
 /// The place of Start in the island of the apps.
 pub fn start_place(st: &State, apps: Rect) -> Rect {
-    if st.cfg.bar.edge.upright() {
+    if st.bar().edge.upright() {
         rect(apps.x, apps.y + END, apps.w, slot(st))
     } else {
         rect(apps.x + END, apps.y, slot(st), apps.h)
@@ -1194,7 +1194,7 @@ pub fn front(st: &State, ctx: Ctx) -> Option<f32> {
 fn apps(f: &mut Flow, st: &State, ctx: Ctx) {
     let c = f.c;
     let (slot, icon, high, round) = (slot(st), icon(st), height(st), st.cfg.look.corners.bar(11.0));
-    let (edge, down) = (st.cfg.bar.edge, f.down);
+    let (edge, down) = (st.bar().edge, f.down);
     let (up, mirror) = mirror(st);
     // As large as a picture and a little more, so that there is empty bar between them.
     let app = icon + 6.0;
@@ -1302,7 +1302,7 @@ pub fn music_color(st: &State) -> Color {
 pub fn shot_place(st: &State) -> Option<Rect> {
     let p = st.stash.get(st.shot?.id)?.picture?;
     let w = (SHOT_H * p.w as f32 / p.h.max(1) as f32).clamp(SHOT_H, 64.0).round();
-    Some(rect(SHOT_GAP, (st.cfg.bar.thick - SHOT_H) / 2.0, w, SHOT_H))
+    Some(rect(SHOT_GAP, (st.bar().thick - SHOT_H) / 2.0, w, SHOT_H))
 }
 
 const MUSIC_KEY: f32 = 30.0;
@@ -1403,7 +1403,7 @@ fn pill(f: &mut Flow, st: &State) {
             let words = greeting(st);
             // Made wider by hand, it stays in the middle.
             let own = 55.0 + f.sh.measure(&words, 13.5, 600, None).0;
-            let more = ((st.cfg.bar.pill_width - own) / 2.0).max(0.0).floor();
+            let more = ((st.bar().pill_width - own) / 2.0).max(0.0).floor();
             f.gap(18.0 + more);
             f.add(8.0, |ui, r| ui.p.circle(r.cx(), r.cy(), 3.5, c.accent));
             f.gap(9.0);
@@ -1451,7 +1451,7 @@ fn pill(f: &mut Flow, st: &State) {
             // Always the same, whatever is sung or played, so that the bar does not jump about: also while the words
             // of a song are on their way, and when it has none.
             let own = if st.cfg.home.words && st.cfg.home.lyrics { WORDS } else { NAME };
-            let all = if st.cfg.bar.pill_width > 0.0 { st.cfg.bar.pill_width } else { own + MUSIC_REST };
+            let all = if st.bar().pill_width > 0.0 { st.bar().pill_width } else { own + MUSIC_REST };
             let mut keys = music_keys(t);
             let (look, wave) = dance(st);
             // The buttons take their room from the words, so that the pill stays as it is under the pointer.

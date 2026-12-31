@@ -531,6 +531,9 @@ pub struct Bar {
 pub struct Own {
     pub hide: Option<Hide>,
     pub reserve_space: Option<bool>,
+    pub edge: Option<Edge>,
+    pub along: Option<Along>,
+    pub thick: Option<f32>,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -879,7 +882,8 @@ impl Bar {
     /// Let a screen have settings of its own, which are the same at first, or take them away.
     pub fn own(&mut self, screen: &str, on: bool) {
         if on {
-            let own = Own { hide: Some(self.hide_on(screen)), reserve_space: Some(self.reserve_on(screen)) };
+            let b = self.on(screen);
+            let own = Own { hide: Some(b.hide), reserve_space: Some(b.reserve_space), edge: Some(b.edge), along: Some(b.along), thick: Some(b.thick) };
             self.screens.insert(screen.into(), own);
         } else {
             self.screens.remove(screen);
@@ -887,8 +891,30 @@ impl Bar {
     }
     /// Do on every screen what is done on this one.
     pub fn spread(&mut self, screen: &str) {
-        (self.hide, self.reserve_space) = (self.hide_on(screen), self.reserve_on(screen));
+        *self = self.on(screen);
         self.screens.clear();
+    }
+    /// The bar as it is on that screen.
+    pub fn on(&self, screen: &str) -> Bar {
+        let mut b = self.clone();
+        if let Some(o) = self.screens.get(screen) {
+            b.hide = o.hide.unwrap_or(b.hide);
+            b.reserve_space = o.reserve_space.unwrap_or(b.reserve_space);
+            b.edge = o.edge.unwrap_or(b.edge);
+            b.along = o.along.unwrap_or(b.along);
+            b.thick = o.thick.unwrap_or(b.thick);
+        }
+        b
+    }
+    pub fn edge_on(&self, screen: &str) -> Edge {
+        self.screens.get(screen).and_then(|s| s.edge).unwrap_or(self.edge)
+    }
+    /// Move the bar to another side of the screen: of this one alone if it has settings of its own.
+    pub fn move_to(&mut self, screen: &str, edge: Edge) {
+        match self.screens.get_mut(screen) {
+            Some(own) => own.edge = Some(edge),
+            None => self.edge = edge,
+        }
     }
     /// Whether an island can be taken off the bar, of the main screen or of the others.
     pub fn loose(&self, i: Island, other: bool) -> bool {
@@ -1043,6 +1069,9 @@ impl Config {
                 }
             }
         }
+        for s in self.bar.screens.values_mut() {
+            s.thick = s.thick.filter(|t| t.is_finite()).map(|t| t.round().clamp(THICK.0, THICK.2));
+        }
         self.bar.screens.retain(|k, s| !k.is_empty() && *s != Own::default());
         let w = self.bar.pill_width;
         self.bar.pill_width = if w.is_finite() && w > 0.0 { w.clamp(PILL.0, PILL.1) } else { 0.0 };
@@ -1115,6 +1144,15 @@ mod tests {
         // Files from before know nothing about it, and what is broken in one does no harm.
         assert!(Config::parse("[bar]\nhide = \"covered\"\n").bar.screens.is_empty());
         assert!(Config::parse("[bar]\nthick = 50.0\n[bar.screens.a]\n").bar.screens.is_empty());
+        // Dragging the bar away moves it on that screen alone, if it has its own settings.
+        let mut d = c.clone();
+        d.bar.move_to(one, Edge::Left);
+        d.bar.screens.get_mut(two).unwrap().thick = Some(900.0);
+        d.repair();
+        assert_eq!([one, two, "new"].map(|k| d.bar.on(k).edge), [Edge::Left, Edge::Bottom, Edge::Bottom]);
+        assert_eq!([one, two, "new"].map(|k| d.bar.on(k).thick), [THICK.1, THICK.2, THICK.1]);
+        d.bar.move_to("new", Edge::Top);
+        assert_eq!([one, "new"].map(|k| d.bar.edge_on(k)), [Edge::Left, Edge::Top]);
         c.bar.own(one, false);
         assert_eq!(c.bar.hide_on(one), Hide::Covered);
         c.bar.spread(two);

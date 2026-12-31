@@ -927,5 +927,5 @@ Open folders inside the bar = Abrir pastas dentro da barra
 The apps appear next to the folder. Without room for them, the panel opens = Os aplicativos aparecem ao lado da pasta. Sem espaço para eles, abre o painel
 Each screen = Cada monitor
 Screen {} = Monitor {}
-Its own way of hiding = Este monitor se comporta diferente
+This screen is different = Este monitor é diferente
 Do the same on every screen = Fazer igual em todos os monitores
