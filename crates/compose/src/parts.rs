@@ -492,13 +492,15 @@ impl Verse {
                 kids.InsertAtBottom(&g.visual)?;
                 let on = Some(Spring::new(11.0, 1.0));
                 let air = AIR * scale * (grown - 1.0);
-                for (v, from, to, size) in [(&g.visual, (ox, oy), (x - air, y), (1.0, grown)), (&l.visual, (ox + air / grown, oy), (x, y), (1.0 / grown, 1.0))] {
+                // Words stand in the middle of their rows, and those are not always as high.
+                let (up, down) = ((w.r.cy() - o.r.h * grown / 2.0) * scale, (o.r.cy() - w.r.h / grown / 2.0) * scale);
+                for (v, from, to, size) in [(&g.visual, (ox, oy), (x - air, up), (1.0, grown)), (&l.visual, (ox + air / grown, down), (x, y), (1.0 / grown, 1.0))] {
                     go(v, h!("Offset.X"), Some(from.0), to.0, on, Duration::ZERO)?;
                     go(v, h!("Offset.Y"), Some(from.1), to.1, on, Duration::ZERO)?;
                     zoom(v, Some(size.0), size.1, on, Duration::ZERO)?;
                 }
-                fade(&l.visual, Some(0.0), 1.0, ms(300), Duration::ZERO)?;
-                fade(&g.visual, Some(1.0), 0.0, ms(260), ms(120))?;
+                fade(&l.visual, Some(0.0), 1.0, ms(240), Duration::ZERO)?;
+                fade(&g.visual, Some(1.0), 0.0, ms(200), ms(90))?;
                 layers.push(g);
             } else if !still {
                 let after = ms(if w.late {
