@@ -16,6 +16,7 @@ pub mod image;
 pub mod inner;
 pub mod keys;
 mod logitech;
+pub mod logon;
 pub mod mail;
 pub mod media;
 pub mod net;

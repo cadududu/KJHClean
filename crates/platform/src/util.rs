@@ -343,6 +343,16 @@ pub fn thread(name: &str, f: impl FnOnce() + Send + 'static) {
         eprintln!("cannot start a thread: {e}");
     }
 }
+/// Right after signing in, not every part of Windows is there yet. Ask again for a while.
+pub fn patiently<T>(f: impl Fn() -> Result<T>) -> Result<T> {
+    for _ in 0..30 {
+        if let Ok(v) = f() {
+            return Ok(v);
+        }
+        std::thread::sleep(std::time::Duration::from_secs(1));
+    }
+    f()
+}
 
 pub fn process_path(pid: u32) -> Option<String> {
     unsafe {

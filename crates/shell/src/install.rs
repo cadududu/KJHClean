@@ -5,7 +5,7 @@ use crate::win::{call, Call};
 use smooth_core::i18n::tr;
 use smooth_core::store::{read_limited, write_atomic};
 use smooth_core::APP;
-use smooth_platform::{apps, taskbar, util};
+use smooth_platform::{apps, logon, taskbar, util};
 use std::io::Read;
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -41,11 +41,24 @@ pub fn autostart() -> bool {
 pub fn set_autostart(on: bool) -> Done {
     util::reg_delete(HKEY_CURRENT_USER, APPROVED, APP);
     if on {
-        util::reg_set_text(HKEY_CURRENT_USER, RUN, APP, &format!("\"{}\"", exe().display()))
+        util::reg_set_text(HKEY_CURRENT_USER, RUN, APP, &at_logon(&exe()))?;
+        util::thread("logon", early);
     } else {
         util::reg_delete(HKEY_CURRENT_USER, RUN, APP);
-        Ok(())
+        util::thread("logon", || {
+            let _ = logon::clear();
+        });
     }
+    Ok(())
+}
+/// How Windows starts it. Whoever comes second then leaves without a word.
+pub const LOGON: &str = "--logon";
+fn at_logon(exe: &Path) -> String {
+    format!("\"{}\" {LOGON}", exe.display())
+}
+/// Ahead of the queue. Where that is not allowed, the entry under `Run` still does it, only later.
+fn early() {
+    let _ = logon::set(&exe().to_string_lossy(), LOGON);
 }
 
 /// Explorer lets the programs that start with Windows wait. With these it does not.
@@ -163,7 +176,7 @@ fn register(from: &Path, to: &Path) -> Done {
     if from != to {
         // From now on Windows starts the installed copy, not the downloaded one.
         if util::reg_text(HKEY_CURRENT_USER, RUN, APP).is_some() {
-            util::reg_set_text(HKEY_CURRENT_USER, RUN, APP, &format!("\"{path}\""))?;
+            util::reg_set_text(HKEY_CURRENT_USER, RUN, APP, &at_logon(to))?;
         }
         // Not in the folder of the download, which could then not be moved.
         Command::new(to).current_dir(home()).spawn().map_err(wrong)?;
@@ -184,6 +197,12 @@ pub fn refresh() {
     let size = to.metadata().map(|m| m.len() / 1024).unwrap_or(0) as u32;
     let _ = util::reg_set_text(HKEY_CURRENT_USER, REMOVE, "DisplayVersion", env!("CARGO_PKG_VERSION"));
     let _ = util::reg_set_u32(HKEY_CURRENT_USER, REMOVE, "EstimatedSize", size);
+    // Versions up to 0.5.78 only stood in the queue.
+    if autostart() {
+        let _ = util::reg_set_text(HKEY_CURRENT_USER, RUN, APP, &at_logon(&to));
+        // The bar is not on screen yet, and does not wait for this.
+        util::thread("logon", early);
+    }
 }
 
 /// Undo all of it. Settings and lists are deleted only when the user says so.
@@ -198,6 +217,8 @@ pub fn uninstall() -> Done {
     taskbar::restore();
     let _ = claude_undo();
     set_autostart(false)?;
+    // Not left to a thread: this process is about to end.
+    let _ = logon::clear();
     at_once(false)?;
     let _ = std::fs::remove_file(shortcut());
     smooth_platform::mail::vault::clear();
