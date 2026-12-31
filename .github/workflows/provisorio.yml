@@ -4,6 +4,7 @@ on:
     branches: [claude/project-thread-ht7a06]
 permissions:
   contents: read
+  actions: read
 jobs:
   fotos:
     runs-on: windows-latest
@@ -14,19 +15,10 @@ jobs:
           persist-credentials: false
       - run: rustup update stable --no-self-update && rustup default stable
       - run: cargo build --profile fast --locked -p smooth-shell
-      - run: |
-          New-Item fotos -ItemType Directory -Force | Out-Null
-          $e = 'target\fast\kjh-clean.exe'
-          $env:KJH_SCROLL = '640'
-          & $e --render settings-bar fotos\dois.png lang=pt-BR scale=1.5 two own | Out-Host
-          & $e --render settings-bar fotos\fr.png lang=fr-FR scale=1.5 two own light | Out-Host
-          $env:KJH_SCROLL = '0'
-          & $e --render islands fotos\ilhas.png lang=pt-BR scale=1.5 two own | Out-Host
-          exit 0
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
-        with:
-          name: fotos
-          path: fotos
+      - run: gh run download 53002687337 --repo $env:GITHUB_REPOSITORY --name kjh-clean-x64 --dir antes
+        env:
+          GH_TOKEN: ${{ github.token }}
+      - run: New-Item depois -ItemType Directory | Out-Null; Copy-Item target\fast\kjh-clean.exe depois; ./.github/provisorio-gasto.ps1
   testes:
     runs-on: windows-latest
     timeout-minutes: 30
