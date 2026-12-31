@@ -5,32 +5,11 @@ on:
 permissions:
   contents: read
 jobs:
-  fotos:
+  prova:
     runs-on: windows-latest
-    timeout-minutes: 30
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
         with:
           persist-credentials: false
-      - run: rustup update stable --no-self-update && rustup default stable
-      - run: cargo build --profile fast --locked -p smooth-shell
-      - run: |
-          New-Item fotos -ItemType Directory -Force | Out-Null
-          $e = 'target\fast\kjh-clean.exe'
-          foreach ($d in 'music', 'music-full', 'bar', 'bar-lyrics') { & $e --render $d "fotos\$d.png" lang=pt-BR scale=1.5 | Out-Host }
-          & $e --render bar fotos\bar-controls.png lang=pt-BR scale=1.5 controls | Out-Host
-          & $e --render bar fotos\bar-170.png lang=pt-BR scale=1.5 controls pill=170 | Out-Host
-          exit 0
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
-        with:
-          name: fotos
-          path: fotos
-  testes:
-    runs-on: windows-latest
-    timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
-        with:
-          persist-credentials: false
-      - run: rustup update stable --no-self-update && rustup default stable
-      - run: cargo test --workspace --locked
+      - run: cargo test -p smooth-platform --locked --test provisorio -- --nocapture
