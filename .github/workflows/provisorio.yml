@@ -17,8 +17,17 @@ jobs:
       - run: |
           New-Item fotos -ItemType Directory -Force | Out-Null
           $e = 'target\fast\kjh-clean.exe'
-          & $e --render bar fotos\larga.png lang=pt-BR scale=1.5 narrow=1000 | Out-Host
-          & $e --render bar fotos\estreita.png lang=pt-BR scale=1.5 narrow=700 | Out-Host
+          $env:KJH_SCROLL = '560'
+          & $e --render settings-bar fotos\pt.png lang=pt-BR scale=1.5 | Out-Host
+          & $e --render settings-bar fotos\ru.png lang=ru-RU scale=1.5 light | Out-Host
+          $env:KJH_SCROLL = '0'
+          & $e --render menu-mark fotos\menu.png lang=pt-BR scale=1.5 | Out-Host
+          & $e --render bar fotos\m0.png scale=2 narrow=1100 | Out-Host
+          & $e --render bar fotos\m1.png scale=2 narrow=1100 mark=1 | Out-Host
+          & $e --render bar fotos\m2.png scale=2 narrow=1100 mark=2 picture=large | Out-Host
+          & $e --render bar fotos\m3.png scale=2 narrow=1100 mark=3 | Out-Host
+          & $e --render bar fotos\m3s.png scale=2 narrow=1100 mark=3 picture=small light | Out-Host
+          & $e --render bar fotos\m4.png scale=2 narrow=1100 mark=4 | Out-Host
           exit 0
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:

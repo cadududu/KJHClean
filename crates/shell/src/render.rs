@@ -122,6 +122,14 @@ pub fn run(args: &[String]) -> Result<()> {
             }
         }
         st.cfg.bar.locked = has("locked");
+        if let Some(m) = val("mark").and_then(|m| m.parse::<usize>().ok()) {
+            st.cfg.bar.mark = smooth_core::config::Mark::ALL[m];
+        }
+        match val("picture") {
+            Some("small") => st.cfg.bar.picture = smooth_core::config::Size::Small,
+            Some("large") => st.cfg.bar.picture = smooth_core::config::Size::Large,
+            _ => {}
+        }
         if has("chosen") {
             st.cfg.bar.order.push(Island::Timer);
             st.pieces.chosen = Some(Island::Timer);
@@ -497,6 +505,7 @@ fn pick(st: &mut State, name: &str) -> Option<Vec<What>> {
         "menu-style" => What::Menu(Menu::Style),
         "menu-crowd" => What::Menu(Menu::Crowd(1 << Island::Memory as u32 | 1 << Island::Github as u32 | 1 << Island::Tray as u32)),
         "menu-games" => What::Menu(Menu::Games),
+        "menu-mark" => What::Menu(Menu::Mark),
         "menu-glass" => What::Menu(Menu::Glass),
         "menu-start" => What::Menu(Menu::StartApp("Notes".into())),
         "menu-uninstall" => What::Menu(Menu::Uninstall("Notes".into())),
