@@ -1,5 +1,17 @@
 # Mudanças
 
+## KJH Clean 0.5.84
+
+### Novo
+
+- **Cada monitor pode esconder a barra do seu jeito.** Com mais de um monitor, *Configurações → Barra* mostra a parte *Cada monitor*. Escolha a tela e decida se a barra se esconde nela e
+  se guarda espaço. Tudo vem desligado: sem mexer ali, todos os monitores continuam iguais. Um botão copia a escolha para todos.
+- **O monitor é lembrado depois de desconectado.** A escolha volta quando ele é ligado de novo na mesma entrada do computador.
+
+### Corrigido
+
+- **O menu de juntar ilhas usa a ordem do monitor clicado.** Com ilhas diferentes nos outros monitores, ele oferecia as vizinhas do monitor principal.
+
 ## KJH Clean 0.5.83
 
 ### Melhorado

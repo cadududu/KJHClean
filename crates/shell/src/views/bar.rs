@@ -215,7 +215,7 @@ pub fn draw(ui: &mut Ui, i: Island) {
         // Its rim is left out, but no more than that: it is also where the island is pulled by.
         let rim = 3.0;
         let s = ui.spot(a.inset(rim, rim), &whole.0, (super::radius(st, &What::Island(i), a) - rim).max(0.0), whole.1);
-        s.alt = Act::Open(What::Menu(Menu::Bar(Some(i))));
+        s.alt = Act::Open(What::Menu(Menu::Bar(Some(i), ctx.other)));
         s.detail = detail(st, i);
         s.take = st.shot.map(|s| s.id).filter(|_| i == Island::Pill && st.pill() == Pill::Shot);
         // Without words on it, it says them when pointed at.
@@ -634,7 +634,7 @@ fn island(f: &mut Flow, st: &State, ctx: Ctx, i: Island) {
                 let r = if f.down { r.inset(2.0, side) } else { r.inset(side, 2.0) };
                 if let Some(ui) = &mut f.ui {
                     let s = ui.spot(r, label, st.cfg.look.corners.bar(14.0), act);
-                    s.alt = Act::Open(What::Menu(Menu::Bar(Some(Island::Status))));
+                    s.alt = Act::Open(What::Menu(Menu::Bar(Some(Island::Status), ctx.other)));
                     s.detail = detail;
                 }
             };

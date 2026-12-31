@@ -855,6 +855,52 @@ impl List<'_, '_, '_> {
             spot.detail = label;
         }
     }
+    /// What each screen does in its own way, where there is more than one.
+    fn screens(&mut self) {
+        let (st, all) = (self.ui.st, &self.ui.st.displays);
+        let n = st.display.min(all.len().saturating_sub(1));
+        let Some(m) = all.get(n).filter(|_| all.len() > 1) else { return };
+        let (bar, key) = (&st.cfg.bar, &m.key);
+        self.section(tr("Each screen"));
+        if self.find.is_none() {
+            let r = self.a.cut_top(42.0).inset(0.0, 3.0);
+            if !self.dry {
+                let name = |k: usize| if all[k].primary { tr("Main screen").into() } else { tr("Screen {}").replace("{}", &(k + 1).to_string()) };
+                let v: Vec<_> = (0..all.len()).map(|k| (name(k), k == n, Act::Display(k))).collect();
+                self.ui.segments(r, &v);
+            }
+        }
+        let set = |f: fn(&mut smooth_core::config::Bar, &str)| {
+            let k = key.clone();
+            move |c: &mut Config| f(&mut c.bar, &k)
+        };
+        let own = bar.screens.contains_key(key);
+        let size = format!("{} × {}", m.w, m.h);
+        if !own {
+            return self.toggle(tr("Its own way of hiding"), &size, false, set(|b, k| b.own(k, true)));
+        }
+        self.toggle(tr("Its own way of hiding"), &size, true, set(|b, k| b.own(k, false)));
+        let hide = bar.hide_on(key);
+        let of = |label, h: Hide| {
+            let k = key.clone();
+            (label, hide == h, Rc::new(move |c: &mut Config| _ = c.bar.screens.entry(k.clone()).or_default().hide.replace(h)) as Change)
+        };
+        self.pick(tr("Hide by itself"), "", &[of(tr("Never"), Hide::Never), of(tr("When in the way"), Hide::Covered), of(tr("Always"), Hide::Always)]);
+        let space = tr("Keep space for the bar");
+        match st.unreserved(hide) {
+            Some(why) => self.barred(space, tr(why)),
+            None => self.toggle(
+                space,
+                tr("Maximised windows end above it"),
+                bar.reserve_on(key),
+                set(|b, k| {
+                    let on = !b.reserve_on(k);
+                    b.screens.entry(k.into()).or_default().reserve_space = Some(on);
+                }),
+            ),
+        }
+        self.button(tr("Do the same on every screen"), "", tr("Copy"), Act::Set(Rc::new(set(|b, k| b.spread(k)))));
+    }
     fn note(&mut self, s: &str) {
         if self.find.is_some() {
             return;
@@ -1231,6 +1277,7 @@ fn rows(l: &mut List, p: Page, part: Facet) {
                 Hide::Covered => l.note(tr("The bar leaves while a window reaches it. The pill still comes out for notifications, codes and the volume.")),
                 Hide::Always => l.note(tr("The pill still comes out for notifications, codes and the volume.")),
             }
+            l.screens();
             l.section(tr("Apps"));
             l.toggle(tr("Magnify icons"), "", cfg.bar.magnify, |c| c.bar.magnify ^= true);
             l.toggle(tr("Open folders inside the bar"), tr("The apps appear next to the folder. Without room for them, the panel opens"), cfg.bar.unfold, |c| c.bar.unfold ^= true);
@@ -1244,11 +1291,11 @@ fn rows(l: &mut List, p: Page, part: Facet) {
                 l.pick(tr("Spacing"), "", picks!(cfg.bar.spacing, bar.spacing; tr("Compact") => Spacing::Compact, tr("Normal") => Spacing::Normal, tr("Wide") => Spacing::Wide));
                 l.toggle(tr("On every screen"), "", cfg.bar.all_screens, |c| c.bar.all_screens ^= true);
                 let (space, corner) = (tr("Keep space for the bar"), tr("Show the desktop from the corner"));
-                match st.unreserved() {
+                match st.unreserved(cfg.bar.hide) {
                     Some(why) => l.barred(space, tr(why)),
                     None => l.toggle(space, tr("Maximised windows end above it"), cfg.bar.reserve_space, |c| c.bar.reserve_space ^= true),
                 }
-                if st.unreserved().is_some() || !cfg.bar.reserve_space {
+                if st.unreserved(cfg.bar.hide).is_some() || !cfg.bar.reserve_space {
                     l.barred(corner, tr("Only with space kept for the bar"));
                 } else {
                     l.toggle(corner, tr("Click the very end of the bar"), cfg.bar.corner, |c| c.bar.corner ^= true);

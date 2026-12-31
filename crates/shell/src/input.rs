@@ -529,7 +529,7 @@ impl App {
                 self.close(true);
             } else if self.screens[n].on_plate(x, y) {
                 match button {
-                    Button::Right => self.open_menu(What::Menu(Menu::Bar(None)), self.screens[n].m.id, x, y),
+                    Button::Right => self.open_menu(What::Menu(Menu::Bar(None, self.screens[n].ctx.other)), self.screens[n].m.id, x, y),
                     _ => self.give_way(),
                 }
             }
@@ -547,7 +547,7 @@ impl App {
             // On an empty part of the bar the right button still means the bar's menu.
             if self.is_island(n, slot) && button == Button::Right {
                 let of = if let Slot::Bar(i) = slot { Some(i) } else { None };
-                self.open_menu(What::Menu(Menu::Bar(of)), self.screens[n].m.id, x, y);
+                self.open_menu(What::Menu(Menu::Bar(of, self.screens[n].ctx.other)), self.screens[n].m.id, x, y);
             } else {
                 self.set_field(self.home_field());
                 if let (Slot::Bar(i), Button::Left, true) = (slot, button, self.is_island(n, slot)) {
@@ -642,7 +642,7 @@ impl App {
                             self.dirty |= topic::SEARCH;
                         }
                         let act = match (&spot.alt, slot) {
-                            (Act::None, _) if self.is_island(n, slot) => Act::Open(What::Menu(Menu::Bar(if let Slot::Bar(i) = slot { Some(i) } else { None }))),
+                            (Act::None, _) if self.is_island(n, slot) => Act::Open(What::Menu(Menu::Bar(if let Slot::Bar(i) = slot { Some(i) } else { None }, self.screens[n].ctx.other))),
                             // Straight to the menu of the program itself.
                             (Act::Open(What::Menu(Menu::Tray(k))), _) if win::held(VK_SHIFT) => Act::TrayMore(*k),
                             _ => spot.alt,

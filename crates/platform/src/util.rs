@@ -229,12 +229,26 @@ pub fn system_look() -> SystemLook {
 pub struct Monitor {
     pub id: isize,
     pub name: String,
+    /// The same after it was unplugged, at the same port, which neither of the others promises.
+    pub key: String,
     pub x: i32,
     pub y: i32,
     pub w: i32,
     pub h: i32,
     pub scale: f32,
     pub primary: bool,
+}
+/// The maker, the model and the port of a screen, or the name of the port if there is nothing better.
+fn lasting(device: &[u16; 32]) -> String {
+    let mut d = DISPLAY_DEVICEW { cb: size_of::<DISPLAY_DEVICEW>() as u32, ..Default::default() };
+    // 1: the whole path, which looks like `\\?\DISPLAY#GSM5B09#5&1a2b&0&UID4353#{...}`.
+    let found = unsafe { EnumDisplayDevicesW(PCWSTR(device.as_ptr()), 0, &mut d, 1).as_bool() };
+    short(&text(&d.DeviceID)).filter(|_| found).unwrap_or_else(|| text(device))
+}
+fn short(path: &str) -> Option<String> {
+    let s = path.split_once("DISPLAY#")?.1;
+    let s = s.split("#{").next()?;
+    (!s.is_empty()).then(|| s.into())
 }
 pub fn monitors() -> Vec<Monitor> {
     unsafe extern "system" fn add(m: HMONITOR, _: HDC, _: *mut RECT, l: LPARAM) -> BOOL {
@@ -249,6 +263,7 @@ pub fn monitors() -> Vec<Monitor> {
                 out.push(Monitor {
                     id: m.0 as isize,
                     name: text(&i.szDevice),
+                    key: lasting(&i.szDevice),
                     x: r.left,
                     y: r.top,
                     w: r.right - r.left,
@@ -454,5 +469,17 @@ pub fn give_back() {
     let how = HEAP_OPTIMIZE_RESOURCES_INFORMATION { Version: HEAP_OPTIMIZE_RESOURCES_CURRENT_VERSION, Flags: 0 };
     unsafe {
         let _ = HeapSetInformation(None, HeapOptimizeResources, Some(&how as *const _ as _), size_of_val(&how));
+    }
+}
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn a_screen_keeps_its_name() {
+        assert_eq!(short(r"\\?\DISPLAY#GSM5B09#5&1a2b&0&UID4353#{e6f07b5f-ee97-4a90-b076-33f57bf4eaa7}").as_deref(), Some("GSM5B09#5&1a2b&0&UID4353"));
+        assert_eq!((short(""), short("DISPLAY#")), (None, None));
+        let all = monitors();
+        assert!(all.iter().all(|m| !m.key.is_empty()));
+        assert_eq!(all, monitors());
     }
 }
