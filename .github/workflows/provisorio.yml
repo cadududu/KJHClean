@@ -17,10 +17,8 @@ jobs:
       - run: |
           New-Item fotos -ItemType Directory -Force | Out-Null
           $e = 'target\fast\kjh-clean.exe'
-          & $e --render settings-islands fotos\pt.png lang=pt-BR scale=1.5 chosen | Out-Host
-          & $e --render settings-islands fotos\ru.png lang=ru-RU scale=1.5 chosen light | Out-Host
-          & $e --render bar fotos\estreita.png lang=pt-BR scale=1.5 narrow=980 | Out-Host
-          & $e --render menu-crowd fotos\menu.png lang=pt-BR scale=1.5 | Out-Host
+          & $e --render bar fotos\larga.png lang=pt-BR scale=1.5 narrow=1000 | Out-Host
+          & $e --render bar fotos\estreita.png lang=pt-BR scale=1.5 narrow=700 | Out-Host
           exit 0
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:

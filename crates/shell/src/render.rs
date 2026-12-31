@@ -790,7 +790,7 @@ fn line(p: &mut Painter, st: &State, ctx: Ctx, all: &[(Island, Rect)], off: (f32
 }
 fn paint(gfx: &Rc<Gfx>, st: &State, list: &[What], scale: f32) -> Result<(u32, u32, Vec<u8>)> {
     let sh = &gfx.shared;
-    let mut ctx = Ctx { apps: 10, monitor: 1, other: false, tight: 0, left: 0, w: 1920.0, h: 1080.0 };
+    let mut ctx = Ctx { apps: 10, monitor: 1, other: false, tight: 0, left: 0, w: std::env::args().find_map(|a| a.strip_prefix("narrow=")?.parse().ok()).unwrap_or(1920.0), h: 1080.0 };
     const GAP: f32 = 28.0;
     let many = list.len() > 1;
     let sizes: Vec<(f32, f32)> = list.iter().map(|x| views::size(st, sh, ctx, x)).collect();
@@ -800,7 +800,7 @@ fn paint(gfx: &Rc<Gfx>, st: &State, list: &[What], scale: f32) -> Result<(u32, u
             (w.max(1600.0), sizes.iter().fold(0.0, |a: f32, s| a.max(s.1)) + 160.0)
         }
         None if st.cfg.bar.edge.upright() => (190.0, ctx.h),
-        None => (1920.0, 130.0),
+        None => (ctx.w, 130.0),
         Some(x) => {
             let s = views::size(st, sh, ctx, x);
             (s.0 + 80.0, s.1 + 80.0)
