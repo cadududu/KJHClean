@@ -5,7 +5,7 @@ use std::sync::mpsc::channel;
 use std::time::{Duration, Instant};
 static N: AtomicU32 = AtomicU32::new(0);
 static BAD: AtomicU32 = AtomicU32::new(0);
-fn once(how: Shutdown, news: bool) {
+fn once(both: bool, holds: bool, news: bool) {
     let l = TcpListener::bind((Ipv4Addr::LOCALHOST, 0)).unwrap();
     let a = l.local_addr().unwrap();
     let server = std::thread::spawn(move || {
@@ -15,7 +15,7 @@ fn once(how: Shutdown, news: bool) {
         let mut got = 0;
         loop {
             match s.read(&mut b) {
-                Ok(0) => return format!("end after {got}"),
+                Ok(0) => { if holds { std::thread::sleep(Duration::from_millis(1500)); } return format!("end after {got}") }
                 Ok(n) => { got += n; if news && got == 5 { let _ = s.write_all(b"news"); } }
                 Err(e) => return format!("{:?} after {got}", e.kind()),
             }
@@ -35,21 +35,21 @@ fn once(how: Shutdown, news: bool) {
     (&copy).write_all(b"hello").unwrap();
     if news { let _ = hear.recv_timeout(Duration::from_secs(1)); }
     (&copy).write_all(b"again").unwrap();
-    let r = copy.shutdown(how);
+    let r = copy.shutdown(Shutdown::Write).and_then(|_| if both { copy.shutdown(Shutdown::Read) } else { Ok(()) });
     drop(copy);
-    let reader = rx.recv_timeout(Duration::from_secs(3));
+    let reader = rx.recv_timeout(Duration::from_secs(1));
     let end = server.join().unwrap();
     N.fetch_add(1, Relaxed);
     if r.is_err() || !end.starts_with("end") || reader != Ok("Ok(0)".to_string()) {
-        if BAD.fetch_add(1, Relaxed) < 25 { println!("{how:?} news={news}: shutdown={r:?} server={end} reader={reader:?}"); }
+        if BAD.fetch_add(1, Relaxed) < 4 { println!("write+read={both} holds={holds} news={news}: shutdown={r:?} server={end} reader={reader:?}"); }
     }
 }
 #[test]
 fn stress() {
-    for (how, news) in [(Shutdown::Both, true), (Shutdown::Both, false), (Shutdown::Write, true)] {
+    for (both, holds, news) in [(false, false, true), (true, false, true), (true, false, false), (true, true, true)] {
         (N.store(0, Relaxed), BAD.store(0, Relaxed));
         let t = Instant::now();
-        std::thread::scope(|s| { for _ in 0..12 { s.spawn(|| while t.elapsed() < Duration::from_secs(40) { once(how, news) }); } });
-        println!("== {how:?} news={news}: {} runs, {} odd", N.load(Relaxed), BAD.load(Relaxed));
+        std::thread::scope(|s| { for _ in 0..12 { s.spawn(|| while t.elapsed() < Duration::from_secs(20) { once(both, holds, news) }); } });
+        println!("== write+read={both} holds={holds} news={news}: {} runs, {} odd", N.load(Relaxed), BAD.load(Relaxed));
     }
 }
