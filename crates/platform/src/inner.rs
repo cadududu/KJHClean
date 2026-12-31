@@ -6,7 +6,7 @@ use crate::Post;
 use std::sync::mpsc::{channel, RecvTimeoutError, Sender};
 use std::time::{Duration, Instant};
 use windows::core::*;
-use windows::Win32::Foundation::{COLORREF, HWND, LPARAM};
+use windows::Win32::Foundation::{COLORREF, HWND, LPARAM, POINT, RECT};
 use windows::Win32::System::Com::*;
 use windows::Win32::System::Variant::VARIANT;
 use windows::Win32::UI::Accessibility::*;
@@ -97,6 +97,21 @@ fn pages(top: HWND) -> Vec<HWND> {
 /// Covered or minimized, the page is not drawn, and what it tells is old.
 fn drawn(page: HWND) -> bool {
     unsafe { IsWindowVisible(page) }.as_bool()
+}
+/// Whether any of it can be seen, going by a few points.
+fn on_screen(top: HWND) -> bool {
+    unsafe {
+        let mut r = RECT::default();
+        if !IsWindowVisible(top).as_bool() || IsIconic(top).as_bool() || GetWindowRect(top, &mut r).is_err() {
+            return false;
+        }
+        const N: i32 = 8;
+        (0..N * N).any(|i| {
+            let at = |from: i32, to: i32, n: i32| from + (to - from) * (2 * n + 1) / (2 * N);
+            let h = WindowFromPoint(POINT { x: at(r.left, r.right, i % N), y: at(r.top, r.bottom, i / N) });
+            GetAncestor(h, GA_ROOT) == top
+        })
+    }
 }
 /// A window that is drawn without being seen: fully transparent, without the keyboard, and back as it was in the end.
 struct Unseen {
@@ -237,8 +252,8 @@ pub fn start(exe: &'static str, post: Post<Option<f32>>) -> Sender<Cmd> {
                 }
                 if let Some(ui) = &ui {
                     found = all.iter().find_map(|top| look(ui, *top));
-                    // Only when there is nothing on the screen to wait for, and somebody wants to know.
-                    if found.is_none() && watch && tries > 0 && !all.iter().any(|top| pages(*top).into_iter().any(drawn)) {
+                    // One that is on the screen wakes up by itself.
+                    if found.is_none() && watch && tries > 0 && !all.iter().any(|top| on_screen(*top)) {
                         tries -= 1;
                         found = all.iter().find_map(|top| peek(ui, *top));
                     }
