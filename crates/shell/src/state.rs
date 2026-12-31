@@ -196,6 +196,8 @@ pub enum Slide {
     Volume,
     Brightness(isize),
     App(String),
+    /// The one inside Spotify, whose file this is.
+    Inner(String),
     Seek,
     Tint,
     /// Of the bar.
@@ -594,6 +596,8 @@ pub struct State {
     pub cover: Option<(Arc<Pixels>, Rc<Bitmap>, Option<Color>)>,
     pub levels: [f32; os::audio::BANDS],
     pub sound: os::audio::Sound,
+    /// What Spotify's own slider says, while that is known.
+    pub inner: Option<f32>,
     pub net: os::net::Net,
     pub battery: Option<os::power::Battery>,
     pub screens: Vec<os::power::Screen>,
@@ -745,6 +749,7 @@ impl State {
             cover: None,
             levels: Default::default(),
             sound: Default::default(),
+            inner: None,
             net: Default::default(),
             battery: None,
             screens: vec![],
@@ -907,6 +912,13 @@ impl State {
                 || self.wins.iter().any(|w| w.aumid == *from && is(&w.exe))
                 || packaged(from, &s.exe)
         })
+    }
+    pub fn on_spotify(&self) -> bool {
+        self.track.as_ref().is_some_and(|t| t.app.to_lowercase().contains("spotify"))
+    }
+    /// The volume the player shows in its own window, while that is known.
+    pub fn player_inner(&self) -> Option<f32> {
+        self.inner.filter(|_| self.on_spotify())
     }
     /// The app the call is in, or its file while the app is not known.
     pub fn caller(&self) -> Option<String> {
@@ -1268,9 +1280,14 @@ mod tests {
         assert_eq!(found(&st), None);
         st.track.as_mut().unwrap().app = "spotify.exe".into();
         assert_eq!(found(&st).as_deref(), Some(desk));
+        // Only Spotify goes by its own slider.
+        assert_eq!(st.player_inner(), None);
+        st.inner = Some(0.3);
+        assert_eq!(st.player_inner(), Some(0.3));
         // A browser goes by a name of its own, and its window tells the file.
         st.sound.sessions.push(ses(r"C:\Apps\chrome.exe"));
         st.track.as_mut().unwrap().app = "Chrome".into();
+        assert_eq!(st.player_inner(), None);
         assert_eq!(found(&st), None);
         st.wins = vec![os::wins::Win { hwnd: 7, exe: r"C:\Apps\chrome.exe".into(), title: String::new(), aumid: "Chrome".into(), pid: 1, minimized: false, monitor: 0 }];
         assert_eq!(found(&st).as_deref(), Some(r"C:\Apps\chrome.exe"));

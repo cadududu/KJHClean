@@ -64,7 +64,7 @@ Tudo nesta lista foi feito aqui e não existia na versão do Smooth de onde part
 - **Letra da música na barra**, no instante em que é cantada e com a cor da capa. Se quiser, só a letra: o verso de agora e o próximo, no lugar do nome da música.
 - **Botões da música na barra**: pare o mouse nela para voltar, pausar ou pular.
 - **Cartão da música**: clique na música da barra para ver a capa grande, a posição, os botões e o volume, que muda só o som do
-  player. Em *Configurações → Pílula e painel* dá para usar a capa como fundo do cartão inteiro, parada ou em movimento.
+  player. No Spotify, é o mesmo volume de dentro dele. Em *Configurações → Pílula e painel* dá para usar a capa como fundo do cartão inteiro, parada ou em movimento.
 - **Só música na pílula**: vídeos do navegador, como Netflix e YouTube, ficam de fora. Em *Configurações → Pílula e painel*, escolha *Música*, *Spotify* ou
   *Tudo*.
 - **Volume de um aplicativo só**: gire a roda do mouse sobre ele na barra. Vem desligado; ligue em *Configurações → Barra*.

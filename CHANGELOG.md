@@ -1,6 +1,6 @@
 # Mudanças
 
-## KJH Clean 0.5.76
+## KJH Clean 0.5.77
 
 ### Novo
 
@@ -12,6 +12,15 @@
 
 - **Dois menus no lugar de um grande.** Um sino junto das horas mostra quantas notificações há e abre notificações, itens copiados, tarefas e calendário. A rede e o volume
   abrem só o painel rápido.
+
+## KJH Clean 0.5.76
+
+### Corrigido
+
+- **O volume do cartão da música agora é o mesmo de dentro do Spotify.** Antes, o cartão mexia só no volume do Windows, e os dois mostravam números diferentes. Mudou em um, muda no outro.
+- **Funciona com o Spotify coberto ou minimizado**, depois que a janela dele aparecer na tela uma vez com o KJH Clean aberto. Até lá, o cartão usa o volume do Windows, como antes.
+- Não pede login e não envia nada: o KJH Clean move o controle da janela do Spotify, do mesmo jeito que um leitor de tela faria. Só começa quando você abre o cartão da música com o
+  Spotify tocando.
 
 ## KJH Clean 0.5.75
 

@@ -13,6 +13,7 @@ pub mod gadgets;
 pub mod heat;
 mod hid;
 pub mod image;
+pub mod inner;
 pub mod keys;
 mod logitech;
 pub mod mail;

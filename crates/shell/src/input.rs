@@ -16,7 +16,7 @@ use smooth_core::keys::{Combo, Shortcut};
 use smooth_core::layout::drop_index;
 use smooth_core::tasks::OWN;
 use smooth_core::{rect, Rect};
-use smooth_platform::{audio, clipboard, keys, util, wins};
+use smooth_platform::{audio, clipboard, inner, keys, util, wins};
 use std::collections::BTreeMap;
 use std::sync::atomic::Ordering::Relaxed;
 use std::time::{Duration, Instant};
@@ -858,6 +858,15 @@ impl App {
                     (x.volume, x.muted) = (v, false);
                 }
                 let _ = self.to.audio.send(audio::Cmd::Session(exe.clone(), v));
+                self.dirty |= topic::SOUND;
+            }
+            Slide::Inner(exe) => {
+                self.st.inner = Some(v);
+                let _ = self.to.inner.send(inner::Cmd::Set(v));
+                if self.st.sound.sessions.iter().any(|x| x.exe == *exe && x.muted) {
+                    self.st.sound.sessions.iter_mut().filter(|x| x.exe == *exe).for_each(|x| x.muted = false);
+                    let _ = self.to.audio.send(audio::Cmd::SessionMute(exe.clone(), false));
+                }
                 self.dirty |= topic::SOUND;
             }
             Slide::Brightness(m) => {
