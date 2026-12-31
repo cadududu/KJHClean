@@ -19,6 +19,8 @@
 
 - **A barra antiga do Windows não deve mais aparecer ao entrar.** Com *Iniciar sem a barra antiga* ligado, reiniciar pelo botão do KJH Clean podia trazê-la de volta no início seguinte.
   Agora cada barra do Windows também é escondida assim que surge, em todas as telas.
+- **O volume do Spotify funciona com ele só em segundo plano.** Minimizado, coberto ou escondido perto do relógio, o cartão da música acha o volume de dentro do Spotify sem mostrar a
+  janela e sem tirar você do que está fazendo.
 
 ## KJH Clean 0.5.79
 

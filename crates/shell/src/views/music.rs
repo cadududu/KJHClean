@@ -180,7 +180,7 @@ pub fn draw(ui: &mut Ui) {
     sound.cut_left(8.0);
     let sound = sound.center(sound.w, 18.0);
     // Only the player gets louder or quieter; the rest of the PC stays as it is.
-    if let Some(s) = st.player_sound() {
+    if let Some(s) = st.player_sound().filter(|_| !(st.inner_sought && st.on_spotify())) {
         // Spotify's own slider when it is known, so that both show the same.
         let (volume, slide) = match st.player_inner() {
             Some(v) => (v, Slide::Inner(s.exe.clone())),
