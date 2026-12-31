@@ -648,6 +648,11 @@ impl List<'_, '_, '_> {
                 let mut q = r.inset(6.0, 6.0);
                 let picture = q.cut_top(46.0);
                 self.ui.p.fill(picture, 10.0, c.solid);
+                if a.share() == 0.5 {
+                    // The middle of the screen, to see what stands there.
+                    let m = if edge.upright() { rect(picture.x + 4.0, picture.cy() - 0.5, picture.w - 8.0, 1.0) } else { rect(picture.cx() - 0.5, picture.y + 4.0, 1.0, picture.h - 8.0) };
+                    self.ui.p.fill(m, 0.0, c.track);
+                }
                 for (r, apps) in gathered(picture.inset(6.0, 6.0), a, edge) {
                     self.ui.p.fill(r, 2.5, if apps { c.accent } else { c.dim });
                 }
@@ -958,7 +963,7 @@ fn gathered(r: Rect, a: Along, edge: Edge) -> [(Rect, bool); 3] {
     const THICK: f32 = 5.0;
     let len = if edge.upright() { r.h } else { r.w };
     // More on one side of the apps than on the other, or both centres would look the same.
-    let (long, gap) = ([0.09, 0.22, 0.26].map(|w| (w * len).round()), 0.03 * len);
+    let (long, gap) = ([0.07, 0.2, 0.34].map(|w| (w * len).round()), 0.03 * len);
     let all = long.iter().sum::<f32>() + 2.0 * gap;
     let mut at = match a {
         Along::Dock => (len - long[1]) / 2.0 - gap - long[0],
@@ -1240,7 +1245,7 @@ fn rows(l: &mut List, p: Page, part: Facet) {
                 l.toggle(tr("On every screen"), "", cfg.bar.all_screens, |c| c.bar.all_screens ^= true);
                 let (space, corner) = (tr("Keep space for the bar"), tr("Show the desktop from the corner"));
                 match st.unreserved() {
-                    Some(why) => l.barred(space, why),
+                    Some(why) => l.barred(space, tr(why)),
                     None => l.toggle(space, tr("Maximised windows end above it"), cfg.bar.reserve_space, |c| c.bar.reserve_space ^= true),
                 }
                 if st.unreserved().is_some() || !cfg.bar.reserve_space {
@@ -1695,4 +1700,28 @@ fn swatches(l: &mut List, (title, sub): (&str, &str), cur: &str, all: &[&str], a
 fn short_url(u: &str) -> String {
     let host = u.split("//").nth(1).unwrap_or(u).split('/').next().unwrap_or(u);
     format!("{host}/…")
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn the_small_screens_show_the_alignment() {
+        for edge in Edge::ALL.iter().copied() {
+            let r = rect(10.0, 20.0, 120.0, 34.0);
+            let along = |q: Rect| if edge.upright() { (q.y, q.bottom()) } else { (q.x, q.right()) };
+            let (from, to) = along(r);
+            let ends = |a| {
+                let v = gathered(r, a, edge);
+                assert!(v.iter().all(|(q, _)| along(*q).0 >= from - 0.5 && along(*q).1 <= to + 0.5), "{edge:?} {a:?}");
+                (along(v[0].0).0, along(v[1].0), along(v[2].0).1)
+            };
+            let near = |a: f32, b: f32| (a - b).abs() < 0.6;
+            assert!(near(ends(Along::Left).0, from) && near(ends(Along::Right).2, to));
+            let (a, _, b) = ends(Along::Middle);
+            assert!(near(a + b, from + to));
+            let (_, (a, b), _) = ends(Along::Dock);
+            assert!(near(a + b, from + to));
+        }
+    }
 }
