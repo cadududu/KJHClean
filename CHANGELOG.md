@@ -10,6 +10,13 @@
 - Para isso, o KJH Clean cria uma tarefa no Agendador de Tarefas, só para o seu usuário e sem direitos de administrador. Desligar a opção, aqui ou no Gerenciador de Tarefas, continua
   valendo, e desinstalar apaga a tarefa.
 
+## KJH Clean 0.5.78
+
+### Corrigido
+
+- **O cartão da música não fecha mais quando você arrasta o volume do Spotify.** A cada mudança, o Windows trazia a janela do Spotify para a frente, e o cartão fechava no meio.
+- **O volume responde mais rápido**, porque o Windows não troca mais de janela a cada mudança.
+
 ## KJH Clean 0.5.77
 
 ### Novo

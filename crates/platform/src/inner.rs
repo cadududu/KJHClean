@@ -91,6 +91,14 @@ fn pages(top: HWND) -> Vec<HWND> {
 fn drawn(page: HWND) -> bool {
     unsafe { IsWindowVisible(page) }.as_bool()
 }
+/// Left alone, it brings the window to the front with every change, and the card closes under the mouse.
+fn client() -> Result<IUIAutomation> {
+    unsafe {
+        let ui: IUIAutomation2 = CoCreateInstance(&CUIAutomation8, None, CLSCTX_INPROC_SERVER)?;
+        ui.SetAutoSetFocus(false)?;
+        ui.cast()
+    }
+}
 /// The volume is the only slider that goes from 0 to 1, in whatever language.
 fn slider(ui: &IUIAutomation, page: HWND) -> Result<Option<IUIAutomationRangeValuePattern>> {
     unsafe {
@@ -148,7 +156,7 @@ pub fn start(exe: &'static str, post: Post<Option<f32>>) -> Sender<Cmd> {
                     wanted = false;
                 }
                 if ui.is_none() {
-                    ui = unsafe { CoCreateInstance(&CUIAutomation, None, CLSCTX_INPROC_SERVER) }.ok();
+                    ui = client().ok();
                 }
                 if let Some(ui) = &ui {
                     // The first question only wakes the page up; the answer comes to the next one.
