@@ -24,12 +24,14 @@ use smooth_core::usage::{self, Turn};
 use smooth_core::{rect, Rect};
 use smooth_motion::{Motion, Speed, Style};
 use smooth_platform as os;
+use smooth_platform::image::Pixels;
 use smooth_platform::{audio, inner, keys, mail, media, net, notify, power, taskbar, tray, util, vault, voice, wins};
 use std::collections::HashMap;
 use std::path::PathBuf;
 use std::rc::Rc;
 use std::sync::atomic::Ordering::Relaxed;
 use std::sync::mpsc::{Receiver, Sender};
+use std::sync::Arc;
 use std::time::{Duration, Instant};
 use windows::core::Result;
 use windows::Win32::System::WinRT::*;
@@ -524,8 +526,16 @@ impl App {
         self.timers.iter().map(|t| t.1).chain(next).min()
     }
 
-    fn refresh(&mut self, dirty: u32) {
+    fn refresh(&mut self, mut dirty: u32) {
         let mut failed = false;
+        if self.shown.panel.is_none() && self.st.icons.borrow().full() {
+            // What was open had many pictures. One look at which of them are still needed.
+            dirty |= topic::ICONS;
+        }
+        let pictures = dirty & topic::ICONS != 0;
+        if pictures {
+            self.st.icons.borrow_mut().begin();
+        }
         for s in &mut self.screens {
             failed |= s.refresh(&self.st, self.motion, &self.shown, dirty).is_err();
         }
@@ -535,6 +545,9 @@ impl App {
             for s in &mut self.screens {
                 let _ = s.refresh(&self.st, self.motion, &self.shown, topic::ALL);
             }
+        }
+        if pictures && !failed {
+            self.st.icons.borrow_mut().end();
         }
         let wanted: Vec<String> = self.st.wanted.borrow_mut().drain().collect();
         self.take_off();
@@ -551,7 +564,7 @@ impl App {
         }
         for k in wanted {
             // Remember that it is on its way, or it would be asked for with every repaint.
-            if self.st.icons.borrow_mut().insert(k.clone(), None).is_none() {
+            if !self.st.icons.borrow_mut().insert(k.clone(), None) {
                 self.to.loader.load(k);
             }
         }
@@ -591,7 +604,7 @@ impl App {
             _ => None,
         };
         let measured = |i: &Island| matches!(i, Island::Memory | Island::Cpu | Island::Disk | Island::Network | Island::Rings);
-        let stats = widget.is_some_and(|i| measured(&i)) || Island::ALL.iter().any(|i| measured(i) && self.seen(*i));
+        let stats = widget.is_some_and(|i| measured(&i)) || Island::ALL.iter().any(|i| measured(i) && self.seen(*i) && !self.screens.iter().all(|s| s.left_out(&self.st, *i)));
         if stats && !self.waiting(Tick::Stats) {
             // Real numbers as soon as possible: the processor's load needs two looks.
             self.after(
@@ -1116,7 +1129,7 @@ impl App {
                 let new = t.as_ref().and_then(|t| t.cover.clone());
                 match new {
                     Some(p) => {
-                        if !st.cover.as_ref().is_some_and(|c| std::sync::Arc::ptr_eq(&c.0, &p)) {
+                        if !st.cover.as_ref().is_some_and(|c| Arc::ptr_eq(&c.0, &p)) {
                             let tint = smooth_core::color::accent(&p.rgba());
                             st.cover = Some((p.clone(), Bitmap::new(p.w, p.h, p.bgra.clone()), tint));
                         }
@@ -1296,10 +1309,6 @@ impl App {
             Msg::Dragged => self.drag_on(),
             Msg::Taken(yes) => self.taken(yes),
             Msg::Icon(k, p) => {
-                // Whatever is still in use will be asked for again.
-                if st.icons.borrow().len() > 500 {
-                    st.icons.borrow_mut().retain(|k, _| k.starts_with("tray:"));
-                }
                 st.icons.borrow_mut().insert(k, p.map(|p| Bitmap::new(p.w, p.h, p.bgra)));
                 self.dirty |= topic::ICONS;
             }
@@ -1553,7 +1562,7 @@ impl App {
         self.st.monitor = self.screens.first().map_or(0, |s| s.m.id);
         let px = if self.screens.iter().any(|s| s.scale > 1.55) { 96 } else { 64 };
         if crate::icons::SIZE.swap(px, Relaxed) != px {
-            self.st.icons.borrow_mut().retain(|k, _| k.starts_with("tray:"));
+            self.st.icons.borrow_mut().retain(|k| k.starts_with("tray:"));
         }
         self.restyle();
         self.reserve();
@@ -2323,7 +2332,7 @@ impl App {
                 self.st.notes = v;
                 // Pictures of people go when their messages do.
                 let notes = &self.st.notes;
-                self.st.icons.borrow_mut().retain(|k, _| k.strip_prefix(FACE).is_none_or(|p| notes.iter().any(|n| n.face.as_ref().is_some_and(|f| f.path == p))));
+                self.st.icons.borrow_mut().retain(|k| k.strip_prefix(FACE).is_none_or(|p| notes.iter().any(|n| n.face.as_ref().is_some_and(|f| f.path == p))));
                 let fresh: Vec<_> = self.st.notes.iter().filter(|n| new.contains(&n.id) && !self.st.cfg.alerts.muted.contains(&n.aumid)).cloned().collect();
                 for n in fresh.into_iter().rev() {
                     self.toast(n);
@@ -2470,9 +2479,12 @@ impl App {
         match e {
             tray::Event::Icons(v) => {
                 let mut icons = self.st.icons.borrow_mut();
-                icons.retain(|k, _| !k.starts_with("tray:"));
+                // Mostly it is one that has changed. The others keep the picture they have.
+                let had: Vec<_> = (0..self.st.tray.len()).map(|i| icons.get(&format!("tray:{i}")).flatten()).collect();
+                let same = |p: &Arc<Pixels>| self.st.tray.iter().position(|o| o.image.as_ref().is_some_and(|o| Arc::ptr_eq(o, p)));
+                icons.retain(|k| !k.starts_with("tray:"));
                 for (i, t) in v.iter().enumerate() {
-                    let b = t.image.as_ref().map(|p| Bitmap::new(p.w, p.h, p.bgra.clone()));
+                    let b = t.image.as_ref().map(|p| same(p).and_then(|o| had[o].clone()).unwrap_or_else(|| Bitmap::new(p.w, p.h, p.bgra.clone())));
                     icons.insert(format!("tray:{i}"), b);
                 }
                 drop(icons);

@@ -917,6 +917,8 @@ pub struct Surface {
     key: views::Key,
     /// The list under the chrome changed since anyone asked: places have new numbers.
     pub swapped: bool,
+    /// What has changed while it was out of sight.
+    pub owed: u32,
     pub glass: Glass,
     pub page: Page,
     old: Vec<(Page, Instant)>,
@@ -941,7 +943,7 @@ impl Surface {
         glass.style(style, &cx.st.pal)?;
         glass.set_anchor(anchor.0, anchor.1)?;
         let zoom = crate::layout::zoom(cx.st, what);
-        let mut s = Surface { what: what.clone(), key: views::key(cx.st, what), swapped: false, page: Page::new(cx, &glass)?, glass, old: vec![], rect: r, zoom };
+        let mut s = Surface { what: what.clone(), key: views::key(cx.st, what), swapped: false, owed: 0, page: Page::new(cx, &glass)?, glass, old: vec![], rect: r, zoom };
         s.glass.move_to(s.shape(cx, r), None)?;
         s.page.paint(&cx.zoomed(zoom), &s.glass, what, inner(r, zoom), false)?;
         Ok(s)
