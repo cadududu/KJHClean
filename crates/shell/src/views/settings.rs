@@ -1313,6 +1313,12 @@ fn rows(l: &mut List, p: Page, part: Facet) {
                 picks!(cfg.bar.edge, bar.edge; tr("Bottom") => Edge::Bottom, tr("Top") => Edge::Top, tr("Left") => Edge::Left, tr("Right") => Edge::Right),
             );
             l.alignments(cfg.bar.along, cfg.bar.edge, |a| Rc::new(move |c: &mut Config| c.bar.along = a));
+            let far = tr("Distance from the edge");
+            if cfg.bar.style == Style::Classic {
+                l.barred(far, tr("The classic style always touches the edge"));
+            } else if let Some(q) = l.row(far, &tr("{} pixels, originally 8").replace("{}", &cfg.bar.air.to_string()), 230.0) {
+                l.ui.slider(rect(q.right() - 220.0, q.cy() - 15.0, 220.0, 30.0), (cfg.bar.air - AIR.0) / (AIR.2 - AIR.0), None, far, Slide::Air);
+            }
             l.toggle(tr("Lock the layout"), tr("Dragging changes nothing on the bar until you allow it in its menu"), cfg.bar.locked, |c| c.bar.locked ^= true);
             l.toggle(tr("Islands anywhere along the bar"), tr("Drag each one to where you want it, away from the others. Pull the side of a widget to change its size"), cfg.bar.apart, |c| {
                 c.bar.apart ^= true
@@ -1365,8 +1371,20 @@ fn rows(l: &mut List, p: Page, part: Facet) {
             );
             l.choice(tr("Mark of open apps"), tr("When off, only an app that calls for you is marked"), mark_name(cfg.bar.mark), Menu::Mark);
             l.toggle(tr("Magnify icons"), "", cfg.bar.magnify, |c| c.bar.magnify ^= true);
+            if cfg.bar.magnify {
+                l.pick(tr("How much they grow"), "", picks!(cfg.bar.growth, bar.growth; tr("A little") => Growth::Soft, tr("Normal") => Growth::Normal, tr("A lot") => Growth::Strong));
+                l.pick(
+                    tr("How fast they grow"),
+                    "",
+                    picks!(cfg.bar.magnify_speed, bar.magnify_speed; tr("Relaxed") => MotionSpeed::Relaxed, tr("Normal") => MotionSpeed::Normal, tr("Snappy") => MotionSpeed::Snappy),
+                );
+            }
             l.toggle(tr("Open folders inside the bar"), tr("The apps appear next to the folder. Without room for them, the panel opens"), cfg.bar.unfold, |c| c.bar.unfold ^= true);
-            l.toggle(tr("Reflection of the icons"), tr("Each icon mirrored under itself, on a bar at the top or bottom"), cfg.bar.reflect, |c| c.bar.reflect ^= true);
+            if cfg.bar.edge.upright() {
+                l.barred(tr("Reflection of the icons"), tr("Only with the bar at the top or bottom: at the side one icon would cover the reflection of the other"));
+            } else {
+                l.toggle(tr("Reflection of the icons"), tr("Each icon mirrored under itself, on a bar at the top or bottom"), cfg.bar.reflect, |c| c.bar.reflect ^= true);
+            }
             l.toggle(tr("Volume of one app with the wheel"), tr("Turn the wheel over an app that is playing"), cfg.bar.wheel, |c| c.bar.wheel ^= true);
             for id in &cfg.bar.hidden_apps {
                 let k = id.clone();

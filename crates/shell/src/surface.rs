@@ -42,8 +42,6 @@ const TILE: f32 = 480.0;
 fn tile(k: f32) -> f32 {
     (TILE * k).round() / k
 }
-/// How much an icon grows right under the pointer.
-const GROWTH: f32 = 1.4;
 
 pub fn px(r: Rect, k: f32) -> Rect {
     let (x, y) = ((r.x * k).round(), (r.y * k).round());
@@ -607,7 +605,7 @@ impl Page {
                         holder.SetCenterPoint(Vector3 { X: x, Y: y, Z: 0.0 })?;
                         // It answers the pointer and has a switch of its own, so it also works without animations.
                         if cx.st.bar().magnify {
-                            cx.lens.attach(&holder.cast()?, 92.0 * k, GROWTH, cx.st.bar().edge.upright())?;
+                            cx.lens.attach(&holder.cast()?, 92.0 * k, cx.st.bar().growth.factor(), cx.st.bar().edge.upright())?;
                         }
                     }
                     if self.held.as_deref() != Some(&s.key) {

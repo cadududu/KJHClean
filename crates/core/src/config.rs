@@ -130,6 +130,10 @@ choice!(
 );
 choice!(Theme { Dark, Light, Auto });
 choice!(MotionStyle { Springy, Calm });
+choice!(
+    /// How much the icons grow under the pointer.
+    Growth { Normal, Soft, Strong }
+);
 choice!(MotionSpeed { Normal, Relaxed, Snappy });
 choice!(Clock { Auto, H24, H12 });
 choice!(Units { Celsius, Fahrenheit });
@@ -143,6 +147,16 @@ impl Size {
             Size::Normal => 1.0,
             Size::Large => 1.14,
             Size::Larger => 1.3,
+        }
+    }
+}
+
+impl Growth {
+    pub fn factor(self) -> f32 {
+        match self {
+            Growth::Soft => 1.2,
+            Growth::Normal => 1.4,
+            Growth::Strong => 1.6,
         }
     }
 }
@@ -487,6 +501,8 @@ pub struct Bar {
     pub style: Style,
     /// How high the pill is, and with it the whole bar.
     pub thick: f32,
+    /// Between the bar and the edge of the screen. The styles that belong to the edge have their own.
+    pub air: f32,
     pub spacing: Spacing,
     pub order: Vec<Island>,
     pub all_screens: bool,
@@ -514,6 +530,9 @@ pub struct Bar {
     /// Only while the bar never hides.
     pub reserve_space: bool,
     pub magnify: bool,
+    pub growth: Growth,
+    /// How soon they have grown.
+    pub magnify_speed: MotionSpeed,
     /// How large the pictures of the apps are.
     pub picture: Size,
     /// Between two apps; `None`: as between the islands.
@@ -806,6 +825,7 @@ impl Default for Bar {
             along: Along::Middle,
             style: Style::Islands,
             thick: THICK.1,
+            air: AIR.1,
             spacing: Spacing::Normal,
             order: vec![Disk, Memory, Cpu, Status, Pill, Apps, Tray],
             all_screens: true,
@@ -823,6 +843,8 @@ impl Default for Bar {
             hide: Hide::Never,
             reserve_space: true,
             magnify: true,
+            growth: Growth::Normal,
+            magnify_speed: MotionSpeed::Normal,
             picture: Size::Normal,
             app_spacing: None,
             mark: Mark::Grow,
@@ -911,6 +933,8 @@ impl Ai {
 /// The narrowest and the widest the pill can be made.
 pub const PILL: (f32, f32) = (170.0, 640.0);
 /// The thinnest the bar can be, how it comes, and the thickest.
+/// How far the bar can be from the edge of the screen: from, usually, to.
+pub const AIR: (f32, f32, f32) = (0.0, 8.0, 32.0);
 pub const THICK: (f32, f32, f32) = (40.0, 46.0, 64.0);
 /// How small and how large an island can be made away from the bar.
 pub const ZOOM: (f32, f32) = (0.7, 3.0);
@@ -1214,6 +1238,8 @@ impl Config {
         placed(&mut self.bar.afloat, &mut self.bar.spots, &mut self.bar.joins);
         let t = self.bar.thick;
         self.bar.thick = if t.is_finite() { t.round().clamp(THICK.0, THICK.2) } else { THICK.1 };
+        let a = self.bar.air;
+        self.bar.air = if a.is_finite() { a.round().clamp(AIR.0, AIR.2) } else { AIR.1 };
         tidy(&mut self.bar.folders, FOLDER);
         tidy(&mut self.bar.start_folders, START_FOLDER);
         crate::hub::tidy(&mut self.hub.tiles);
@@ -1343,7 +1369,7 @@ mod tests {
         c.bar.icons.insert("app".into(), "C:\\x.png".into());
         c.weather.town = Some(Town { name: "Łódź".into(), region: "PL".into(), lat: 51.7, lon: 19.4 });
         c.bar.pins = Some(vec!["a".into()]);
-        (c.bar.app_spacing, c.bar.mark) = (Some(Spacing::Wide), Mark::Ground);
+        (c.bar.app_spacing, c.bar.mark, c.bar.air) = (Some(Spacing::Wide), Mark::Ground, 0.0);
         c.themes = crate::themes::ready();
         assert_eq!(Config::parse(&toml::to_string_pretty(&c).unwrap()), c);
     }

@@ -2655,12 +2655,12 @@ impl App {
                 self.again(p);
             }
         }
-        if (was.bar.style, was.bar.thick, &was.bar.screens) != (now.bar.style, now.bar.thick, &now.bar.screens) {
+        if (was.bar.style, was.bar.thick, was.bar.air, &was.bar.screens) != (now.bar.style, now.bar.thick, now.bar.air, &now.bar.screens) {
             self.dirty = topic::ALL;
         }
         // While something is being pulled, other windows wait for the end.
         use crate::input::Grab;
-        if !matches!(self.grab, Grab::Slide(Slide::Thick, ..) | Grab::Island(..) | Grab::Width(..)) {
+        if !matches!(self.grab, Grab::Slide(Slide::Thick | Slide::Air, ..) | Grab::Island(..) | Grab::Width(..)) {
             self.reserve_again();
         }
         let g = |c: &Config| {
@@ -2742,7 +2742,7 @@ impl App {
         if was.bar.pins != now.bar.pins || was.bar.start_pins != now.bar.start_pins {
             crate::search::pins_changed(&mut self.st);
         }
-        if was.bar.icons != now.bar.icons || was.bar.magnify != now.bar.magnify || was.bar.reflect != now.bar.reflect || was.bar.picture != now.bar.picture {
+        if was.bar.icons != now.bar.icons || was.bar.magnify != now.bar.magnify || was.bar.reflect != now.bar.reflect || was.bar.picture != now.bar.picture || was.bar.growth != now.bar.growth {
             self.after(Tick::Restyle, 0);
         }
         if matches!(self.panel(), Some(What::Folder(id)) if self.st.folder(id).is_none() && self.st.picks.is_none()) {

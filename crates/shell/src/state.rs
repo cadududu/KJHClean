@@ -209,6 +209,8 @@ pub enum Slide {
     Tint,
     /// Of the bar.
     Thick,
+    /// Between the bar and the edge of the screen.
+    Air,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

@@ -8,7 +8,7 @@ use crate::ui::{Ctx, Role, Way};
 use crate::uia::Ask;
 use crate::views::topic;
 use crate::win::{self, Button, Ev};
-use smooth_core::config::{Afloat, Along, Island, Spacing, Spot, Style, FOLDER, PILL, SPOT_ZOOM, THICK, ZOOM};
+use smooth_core::config::{Afloat, Along, Island, Spacing, Spot, Style, AIR, FOLDER, PILL, SPOT_ZOOM, THICK, ZOOM};
 use smooth_core::dress;
 use smooth_core::edit::{Move, TextBox};
 use smooth_core::i18n::tr;
@@ -388,7 +388,7 @@ impl App {
                     self.screens[k].lift(&self.st, i, false, self.motion);
                 }
                 if slot == Slot::Bar(Island::Apps) {
-                    self.screens[k].magnify(edge, None, self.motion);
+                    self.screens[k].magnify(edge, None, self.st.cfg.bar.magnify_speed, self.motion);
                 }
             }
         }
@@ -398,7 +398,7 @@ impl App {
                 self.screens[n].lift(&self.st, i, true, self.motion);
             }
             if over_apps && !matches!(was, Some((w, Slot::Bar(Island::Apps), _)) if w == win) {
-                self.screens[n].magnify(edge, at.map(|(x, y)| edge.along(x, y)), self.motion);
+                self.screens[n].magnify(edge, at.map(|(x, y)| edge.along(x, y)), self.st.cfg.bar.magnify_speed, self.motion);
             }
         }
         let on_pill = |h: Option<(isize, Slot, Option<Place>)>| h.filter(|h| h.1 == Slot::Bar(Island::Pill)).map(|h| h.0);
@@ -917,6 +917,7 @@ impl App {
             }
             Slide::Tint => self.set(|c| c.look.tint = 0.3 + 0.65 * v),
             Slide::Thick => self.set(|c| c.bar.thick = THICK.0 + (THICK.2 - THICK.0) * v),
+            Slide::Air => self.set(|c| c.bar.air = AIR.0 + (AIR.2 - AIR.0) * v),
         }
         self.st.looks.by = None;
     }
@@ -926,7 +927,7 @@ impl App {
             let _ = self.to.media.send(smooth_platform::media::Cmd::Seek(t.position));
         }
         // So do the maximised windows.
-        if *s == Slide::Thick {
+        if matches!(s, Slide::Thick | Slide::Air) {
             self.reserve_again();
         }
     }

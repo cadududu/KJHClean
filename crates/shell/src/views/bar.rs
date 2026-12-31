@@ -29,7 +29,7 @@ pub fn thick(st: &State) -> f32 {
     st.bar().thick + if st.bar().edge.upright() { 10.0 } else { 0.0 }
 }
 /// The pictures of the apps, and the place one of them takes.
-fn icon(st: &State) -> f32 {
+pub fn icon(st: &State) -> f32 {
     (height(st) * 0.65 * st.bar().picture.factor()).round()
 }
 /// How far the pictures move up to make room for their mirror image, and how much of it is seen.
