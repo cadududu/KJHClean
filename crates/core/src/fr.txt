@@ -929,3 +929,5 @@ Each screen = Chaque écran
 Screen {} = Écran {}
 This screen is different = Réglages propres à cet écran
 Do the same on every screen = Faire pareil sur tous les écrans
+Its own islands = Ses propres îlots
+Choose them on the Islands page, or drag them there = Choisissez-les dans la page Îlots ou glissez-les là-bas

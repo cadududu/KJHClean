@@ -194,18 +194,20 @@ impl App {
             }
 
             Act::TakeOff(i) => {
-                let other = self.screens.iter().any(|s| s.m.id == at.monitor && s.ctx.other);
+                let Some((other, key)) = self.screens.iter().find(|s| s.m.id == at.monitor).map(|s| (s.ctx.other, s.m.key.clone())) else { return };
                 self.set(|c| {
-                    c.bar.islands_mut(other).retain(|x| *x != i);
-                    if !c.bar.has(i) {
-                        c.bar.afloat.remove(&i);
-                        c.bar.spots.remove(&i);
-                    }
+                    c.bar.change(&key, |b| {
+                        b.islands_mut(other).retain(|x| *x != i);
+                        if !b.has(i) {
+                            b.afloat.remove(&i);
+                            b.spots.remove(&i);
+                        }
+                    })
                 });
             }
             Act::Piece(i) => {
-                let other = self.st.arranging_other();
-                if !self.st.cfg.bar.islands(other).contains(&i) {
+                let (bar, other, _) = self.st.arranged();
+                if !bar.islands(other).contains(&i) {
                     self.arrange(i, Some(usize::MAX));
                 }
                 self.st.pieces.chosen = Some(i);
@@ -213,9 +215,10 @@ impl App {
             }
             Act::Arrange(i, to) => self.arrange(i, to),
             Act::ArrangeUndo => {
-                let other = self.st.arranging_other();
+                let (_, other, key) = self.st.arranged();
+                let key = key.to_string();
                 if let Some([was, _]) = self.st.pieces.undo.pop() {
-                    self.set(|c| *c.bar.islands_mut(other) = was);
+                    self.set(|c| c.bar.change(&key, |b| *b.islands_mut(other) = was));
                 }
                 self.dirty |= topic::VIEW;
             }
@@ -229,8 +232,8 @@ impl App {
                 }
             }
             Act::Restyle(back) => self.look_back(back),
-            Act::ArrangeOther(other) => {
-                self.st.pieces = Pieces { other, ..Default::default() };
+            Act::ArrangeOther(other, screen) => {
+                self.st.pieces = Pieces { other, screen, ..Default::default() };
                 self.dirty |= topic::VIEW;
             }
             Act::Display(n) => {
@@ -900,8 +903,9 @@ impl App {
                 self.st.letters.retain(|m| !m.0.eq_ignore_ascii_case(&address));
                 self.to.mail.add(&address, password);
                 // Who connects an account wants to see it.
-                if !self.st.cfg.bar.has(smooth_core::config::Island::Mail) {
-                    self.set(|c| c.bar.order.push(smooth_core::config::Island::Mail));
+                if !self.st.has(smooth_core::config::Island::Mail) {
+                    let main = self.st.main_screen();
+                    self.set(|c| c.bar.change(&main, |b| b.order.push(smooth_core::config::Island::Mail)));
                 }
                 self.dirty |= topic::VIEW | topic::MAIL;
             }

@@ -929,3 +929,5 @@ Each screen = 画面ごと
 Screen {} = 画面 {}
 This screen is different = この画面だけ別の設定にする
 Do the same on every screen = すべての画面で同じにする
+Its own islands = 専用のアイランド
+Choose them on the Islands page, or drag them there = 「アイランド」ページで選ぶか、その画面でドラッグします

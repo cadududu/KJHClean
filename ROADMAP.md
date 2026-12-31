@@ -5,7 +5,7 @@ O que já foi feito e o que vem depois, um bloco de cada vez. O detalhe de cada 
 | Bloco | Assunto | Situação |
 | --- | --- | --- |
 | 1 | Correções críticas e estabilidade | 0.5.81 |
-| 2 | Posição e comportamento da barra | em andamento, desde a 0.5.82 |
+| 2 | Posição e comportamento da barra | 0.5.82 a 0.5.86 |
 | 3 | Desempenho | |
 | 4 | Controle e personalização | |
 | 5 | Perfis e cópia das preferências | |
@@ -28,7 +28,8 @@ O que já foi feito e o que vem depois, um bloco de cada vez. O detalhe de cada 
 - [x] Vários monitores: menu de juntar ilhas no monitor certo (0.5.84)
 - [x] Vários monitores: identificação que continua igual, e esconder e reservar espaço por monitor (0.5.84)
 - [x] Vários monitores: posição, espessura e alinhamento por monitor (0.5.85)
-- [ ] Vários monitores: ilhas, widgets, segunda fileira e tamanho por monitor
+- [x] Vários monitores: ilhas, widgets, segunda fileira e tamanho por monitor (0.5.86)
+- [ ] Confirmar as configurações por monitor em um PC com duas telas de verdade
 
 ## Para avaliar depois
 

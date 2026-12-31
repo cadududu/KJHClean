@@ -534,6 +534,17 @@ pub struct Own {
     pub edge: Option<Edge>,
     pub along: Option<Along>,
     pub thick: Option<f32>,
+    pub size: Option<Size>,
+    pub row: Option<Row>,
+}
+/// The islands of a single screen, and where they are.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Row {
+    pub islands: Vec<Island>,
+    pub joins: Vec<(Island, Island)>,
+    pub afloat: BTreeMap<Island, Afloat>,
+    pub spots: BTreeMap<Island, Spot>,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -883,7 +894,7 @@ impl Bar {
     pub fn own(&mut self, screen: &str, on: bool) {
         if on {
             let b = self.on(screen);
-            let own = Own { hide: Some(b.hide), reserve_space: Some(b.reserve_space), edge: Some(b.edge), along: Some(b.along), thick: Some(b.thick) };
+            let own = Own { hide: Some(b.hide), reserve_space: Some(b.reserve_space), edge: Some(b.edge), along: Some(b.along), thick: Some(b.thick), ..Default::default() };
             self.screens.insert(screen.into(), own);
         } else {
             self.screens.remove(screen);
@@ -903,8 +914,31 @@ impl Bar {
             b.edge = o.edge.unwrap_or(b.edge);
             b.along = o.along.unwrap_or(b.along);
             b.thick = o.thick.unwrap_or(b.thick);
+            if let Some(r) = o.row.clone() {
+                b.stand(r);
+            }
         }
         b
+    }
+    fn stand(&mut self, r: Row) {
+        (self.order, self.others, self.joins, self.afloat, self.spots) = (r.islands, None, r.joins, r.afloat, r.spots);
+    }
+    /// Let a screen that has its own settings have its own islands too, which are the same at first, or take them away.
+    pub fn own_row(&mut self, screen: &str, other: bool, on: bool) {
+        let b = self.on(screen);
+        let row = on.then(|| Row { islands: b.islands(other).to_vec(), joins: b.joins, afloat: b.afloat, spots: b.spots });
+        self.screens.entry(screen.into()).or_default().row = row;
+    }
+    /// Change the islands as they are on that screen: only there if it has its own, and otherwise wherever they are the same.
+    pub fn change(&mut self, screen: &str, f: impl FnOnce(&mut Bar)) {
+        let Some(row) = self.screens.get(screen).and_then(|s| s.row.clone()) else { return f(self) };
+        let mut b = self.clone();
+        b.stand(row);
+        f(&mut b);
+        let row = Row { islands: b.order, joins: b.joins, afloat: b.afloat, spots: b.spots };
+        (b.order, b.others, b.joins, b.afloat, b.spots) = (self.order.clone(), self.others.clone(), self.joins.clone(), self.afloat.clone(), self.spots.clone());
+        b.screens.entry(screen.into()).or_default().row = Some(row);
+        *self = b;
     }
     pub fn edge_on(&self, screen: &str) -> Edge {
         self.screens.get(screen).and_then(|s| s.edge).unwrap_or(self.edge)
@@ -1016,7 +1050,39 @@ pub(crate) fn lenient<T: for<'a> Deserialize<'a> + Default>(v: &toml::Value) -> 
     toml::Value::Table(good).try_into().unwrap_or_default()
 }
 
+/// The islands of a screen that is not the main one. It may do without the apps, but panels grow out of the other two.
+fn complete(v: &mut Vec<Island>) {
+    let mut seen = std::collections::HashSet::new();
+    v.retain(|i| seen.insert(*i));
+    for (must, at) in [(Island::Pill, v.len() / 2), (Island::Status, 0)] {
+        if !v.contains(&must) {
+            v.insert(at.min(v.len()), must);
+        }
+    }
+}
+fn placed(afloat: &mut BTreeMap<Island, Afloat>, spots: &mut BTreeMap<Island, Spot>, joins: &mut Vec<(Island, Island)>) {
+    afloat.retain(|i, a| i.floats() && [a.x, a.y, a.zoom].iter().all(|v| v.is_finite()));
+    for a in afloat.values_mut() {
+        *a = Afloat { x: a.x.clamp(0.0, 1.0), y: a.y.clamp(0.0, 1.0), zoom: a.zoom.clamp(ZOOM.0, ZOOM.1), ..*a };
+    }
+    spots.retain(|_, s| s.at.is_finite() && s.zoom.is_finite());
+    for (i, s) in spots {
+        *s = Spot { at: s.at.clamp(0.0, 1.0), zoom: if i.fixed() { 1.0 } else { s.zoom.clamp(SPOT_ZOOM.0, SPOT_ZOOM.1) } };
+    }
+    let mut pairs = std::collections::HashSet::new();
+    joins.retain(|(a, b)| a != b && pairs.insert((*a.min(b), *a.max(b))));
+}
+
 impl Config {
+    /// How large everything is on that screen.
+    pub fn size_on(&self, screen: &str) -> Size {
+        self.bar.screens.get(screen).and_then(|s| s.size).unwrap_or(self.general.size)
+    }
+    /// Do on every screen what is done on this one.
+    pub fn spread(&mut self, screen: &str) {
+        self.general.size = self.size_on(screen);
+        self.bar.spread(screen);
+    }
     /// One bad value must not throw away the whole file, so each section is read on its own.
     pub fn parse(text: &str) -> Config {
         let Ok(t) = text.parse::<toml::Table>() else { return Config::default() };
@@ -1060,31 +1126,19 @@ impl Config {
             }
         }
         if let Some(v) = &mut self.bar.others {
-            // These may do without the apps, but panels grow out of the other two.
-            let mut seen = std::collections::HashSet::new();
-            v.retain(|i| seen.insert(*i));
-            for (must, at) in [(Island::Pill, v.len() / 2), (Island::Status, 0)] {
-                if !v.contains(&must) {
-                    v.insert(at.min(v.len()), must);
-                }
-            }
+            complete(v);
         }
         for s in self.bar.screens.values_mut() {
             s.thick = s.thick.filter(|t| t.is_finite()).map(|t| t.round().clamp(THICK.0, THICK.2));
+            if let Some(r) = &mut s.row {
+                complete(&mut r.islands);
+                placed(&mut r.afloat, &mut r.spots, &mut r.joins);
+            }
         }
         self.bar.screens.retain(|k, s| !k.is_empty() && *s != Own::default());
         let w = self.bar.pill_width;
         self.bar.pill_width = if w.is_finite() && w > 0.0 { w.clamp(PILL.0, PILL.1) } else { 0.0 };
-        self.bar.afloat.retain(|i, a| i.floats() && [a.x, a.y, a.zoom].iter().all(|v| v.is_finite()));
-        for a in self.bar.afloat.values_mut() {
-            *a = Afloat { x: a.x.clamp(0.0, 1.0), y: a.y.clamp(0.0, 1.0), zoom: a.zoom.clamp(ZOOM.0, ZOOM.1), ..*a };
-        }
-        self.bar.spots.retain(|_, s| s.at.is_finite() && s.zoom.is_finite());
-        for (i, s) in &mut self.bar.spots {
-            *s = Spot { at: s.at.clamp(0.0, 1.0), zoom: if i.fixed() { 1.0 } else { s.zoom.clamp(SPOT_ZOOM.0, SPOT_ZOOM.1) } };
-        }
-        let mut pairs = std::collections::HashSet::new();
-        self.bar.joins.retain(|(a, b)| a != b && pairs.insert((*a.min(b), *a.max(b))));
+        placed(&mut self.bar.afloat, &mut self.bar.spots, &mut self.bar.joins);
         let t = self.bar.thick;
         self.bar.thick = if t.is_finite() { t.round().clamp(THICK.0, THICK.2) } else { THICK.1 };
         tidy(&mut self.bar.folders, FOLDER);
@@ -1128,6 +1182,44 @@ impl Config {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn a_screen_can_have_its_own_islands() {
+        let mut c = Config::default();
+        c.bar.free = true;
+        c.bar.others = Some(vec![Island::Status, Island::Pill, Island::Clocks]);
+        let base = c.bar.clone();
+        c.bar.own("two", true);
+        c.bar.own_row("two", true, true);
+        assert_eq!(c.bar.on("two").islands(true), base.islands(true));
+        // What is changed there stays there, and what all of them share goes to all.
+        c.bar.change("two", |b| {
+            b.islands_mut(true).push(Island::Memory);
+            b.afloat.insert(Island::Memory, Afloat { zoom: 99.0, across: true, ..Default::default() });
+            b.beside(Island::Status, Island::Pill);
+            b.pill_width = 300.0;
+        });
+        c.repair();
+        let two = c.bar.on("two");
+        assert!(two.has(Island::Memory) && two.across(Island::Memory) && two.joined(Island::Status, Island::Pill));
+        assert_eq!(two.afloat(Island::Memory).unwrap().zoom, ZOOM.1);
+        assert_eq!((&c.bar.order, &c.bar.others, &c.bar.afloat, &c.bar.joins), (&base.order, &base.others, &base.afloat, &base.joins));
+        assert_eq!(c.bar.pill_width, 300.0);
+        let back = Config::parse(&toml::to_string(&c).unwrap());
+        assert_eq!(back.bar, c.bar);
+        // One without its own changes the islands of all.
+        c.bar.change("one", |b| b.order.push(Island::Cpu));
+        assert!(c.bar.on("one").order.contains(&Island::Cpu) && !c.bar.on("two").order.contains(&Island::Cpu));
+        c.bar.screens.get_mut("two").unwrap().size = Some(Size::Large);
+        assert_eq!((c.size_on("two"), c.size_on("one")), (Size::Large, Size::Normal));
+        let mut all = c.clone();
+        all.spread("two");
+        all.repair();
+        assert!(all.general.size == Size::Large && all.bar.screens.is_empty() && all.bar.across(Island::Memory));
+        // The apps are always on the main one.
+        assert!(all.bar.order.contains(&Island::Apps));
+        c.bar.own_row("two", true, false);
+        assert_eq!(c.bar.on("two").islands(true), base.islands(true));
+    }
     #[test]
     fn a_screen_can_do_it_its_own_way() {
         let (one, two) = ("GSM5B09#5&1a2b&0&UID4353", r"\\.\DISPLAY2");

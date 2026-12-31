@@ -46,7 +46,8 @@ pub enum Grab {
     /// An app being moved along the bar.
     App(String, isize),
     /// And the islands as they were, here and on the other screens.
-    Island(Island, Order),
+    /// With the lasting name of its screen.
+    Island(Island, Order, String),
     /// An island in the editor of the settings.
     Piece(Island),
     /// A pin of Start.
@@ -265,7 +266,7 @@ impl App {
                 self.place_caret(n, slot, f, x, true);
             }
             Grab::App(..) => self.drag_app(n, along),
-            Grab::Island(i, _) => {
+            Grab::Island(i, ..) => {
                 let i = *i;
                 self.drag_island(n, i, (x, y));
             }
@@ -667,7 +668,7 @@ impl App {
                 self.st.looks.rest();
             }
             Grab::App(id, _) => self.drop_app(n, &id),
-            Grab::Island(i, was) => {
+            Grab::Island(i, was, _) => {
                 (self.shown.held, self.st.held) = (None, None);
                 self.dirty |= topic::VIEW;
                 let onto = self.st.fuse;
@@ -679,11 +680,11 @@ impl App {
                     let key = self.screens[n].m.key.clone();
                     self.set(|c| {
                         c.bar.move_to(&key, e);
-                        c.bar.joins = was.3;
+                        c.bar.change(&key, |b| b.joins = was.3);
                     });
                 } else if let Some(onto) = onto {
                     let other = self.screens[n].ctx.other;
-                    self.set(|c| c.bar.join(i, onto, other));
+                    self.set_on(n, |b| b.join(i, onto, other));
                 }
             }
             Grab::Piece(i) => {
@@ -724,12 +725,12 @@ impl App {
                     self.drop_app(n, &id);
                 }
             }
-            Grab::Island(_, was) => {
+            Grab::Island(_, was, key) => {
                 (self.shown.held, self.st.held) = (None, None);
                 self.screens.iter_mut().for_each(|s| s.toward = None);
                 self.dirty |= topic::VIEW;
                 self.beside(None);
-                self.put_back(was);
+                self.put_back(&key, was);
             }
             Grab::Pin(_) => {
                 self.st.carry = None;
@@ -792,22 +793,27 @@ impl App {
         let (along, edge) = (self.st.bar().along, self.st.bar().edge);
         let both = if along == Along::Middle || p.spot.is_some() { 2.0 } else { 1.0 };
         let more = (x - p.x) * p.side;
+        let key = self.st.screen();
         if let (Some(was), Some((middle, ctx))) = (p.zoom, p.spot) {
             let zoom = (was * (p.width + more * 2.0) / p.width).clamp(SPOT_ZOOM.0, SPOT_ZOOM.1);
             // At the sides of the screen its place goes by how high it is, which is not what is pulled.
             let at = (!edge.upright()).then(|| crate::layout::share(ctx, edge, middle, p.width * zoom / was));
             return self.set(|c| {
-                let s = c.bar.spots.entry(p.what).or_default();
-                *s = Spot { at: at.unwrap_or(s.at), zoom };
+                c.bar.change(&key, |b| {
+                    let s = b.spots.entry(p.what).or_default();
+                    *s = Spot { at: at.unwrap_or(s.at), zoom };
+                })
             });
         }
         if let Some(was) = p.zoom {
             // Its middle stays where it is, so both sides move.
             let zoom = (was * (p.width + more * 2.0) / p.width).clamp(ZOOM.0, ZOOM.1);
             return self.set(|c| {
-                if let Some(a) = c.bar.afloat.get_mut(&p.what) {
-                    a.zoom = zoom;
-                }
+                c.bar.change(&key, |b| {
+                    if let Some(a) = b.afloat.get_mut(&p.what) {
+                        a.zoom = zoom;
+                    }
+                })
             });
         }
         if p.what == Island::Apps {
@@ -832,7 +838,7 @@ impl App {
                 self.set(|c| {
                     c.bar.pill_width = w;
                     if let Some((middle, ctx)) = p.spot {
-                        c.bar.spots.entry(p.what).or_default().at = crate::layout::share(ctx, edge, middle, w);
+                        c.bar.change(&key, |b| b.spots.entry(p.what).or_default().at = crate::layout::share(ctx, edge, middle, w));
                     }
                 });
             }
@@ -995,11 +1001,13 @@ impl App {
     fn lift_island(&mut self, n: usize, i: Island, at: (f32, f32)) {
         self.hide_tip();
         self.give_way();
-        let bar = &self.st.cfg.bar;
-        self.grab = Grab::Island(i, (bar.order.clone(), bar.others.clone(), bar.afloat.clone(), bar.joins.clone(), bar.spots.clone()));
+        let bar = self.bar_on(&self.screens[n]);
+        let was = (bar.order.clone(), bar.others.clone(), bar.afloat.clone(), bar.joins.clone(), bar.spots.clone());
+        let joined = !bar.apart && bar.joins.iter().any(|j| j.0 == i || j.1 == i);
+        self.grab = Grab::Island(i, was, self.screens[n].m.key.clone());
         // Pulled off the others, it is on its own again.
-        if !bar.apart && bar.joins.iter().any(|j| j.0 == i || j.1 == i) {
-            self.set(|c| c.bar.part(i));
+        if joined {
+            self.set_on(n, |b| b.part(i));
         }
         self.stay(n);
         self.drag_island(n, i, at);
@@ -1009,20 +1017,27 @@ impl App {
         if !self.st.cfg.bar.apart {
             return;
         }
-        let (edge, s) = (self.bar_on(&self.screens[n]).edge, &self.screens[n]);
+        let s = &self.screens[n];
+        let bar = self.bar_on(s);
+        let edge = bar.edge;
         let now: Vec<_> = s
             .bar
             .iter()
-            .filter(|b| self.st.cfg.bar.afloat(b.0).is_none() && self.st.cfg.bar.spot(b.0).is_none())
+            .filter(|b| bar.afloat(b.0).is_none() && bar.spot(b.0).is_none())
             .map(|b| (b.0, crate::layout::share(s.ctx, edge, edge.along(b.1.rect.cx(), b.1.rect.cy()), edge.along(b.1.rect.w, b.1.rect.h))))
             .collect();
         if !now.is_empty() {
-            self.set(|c| c.bar.spots.extend(now.iter().map(|(i, at)| (*i, Spot { at: *at, zoom: 1.0 }))));
+            self.set_on(n, |b| b.spots.extend(now.iter().map(|(i, at)| (*i, Spot { at: *at, zoom: 1.0 }))));
         }
     }
     /// The islands stand as they did before one was picked up.
-    fn put_back(&mut self, was: Order) {
-        self.set(|c| (c.bar.order, c.bar.others, c.bar.afloat, c.bar.joins, c.bar.spots) = was);
+    fn put_back(&mut self, screen: &str, was: Order) {
+        self.set(|c| c.bar.change(screen, |b| (b.order, b.others, b.afloat, b.joins, b.spots) = was));
+    }
+    /// Change the islands as they are on that screen.
+    fn set_on(&mut self, n: usize, f: impl FnOnce(&mut smooth_core::config::Bar)) {
+        let key = self.screens[n].m.key.clone();
+        self.set(|c| c.bar.change(&key, f));
     }
     /// A dragged island is over the middle of that one, or of none. It takes a moment until they would be joined.
     fn beside(&mut self, i: Option<Island>) {
@@ -1051,53 +1066,55 @@ impl App {
         if crate::layout::away(&self.st, ctx, edge, at.0, at.1) {
             self.beside(None);
             // It is about the whole bar now. Whatever it passed on its way out keeps its place.
-            if let Grab::Island(_, was) = &self.grab {
-                let mut was = was.clone();
-                was.3 = self.st.cfg.bar.joins.clone();
+            if let Grab::Island(_, was, key) = &self.grab {
+                let (mut was, key) = (was.clone(), key.clone());
+                was.3 = self.bar_on(&self.screens[n]).joins.clone();
                 if free {
                     // This one alone: it stays where it is let go, or in the row across from the bar.
                     let across = crate::layout::across(&self.st, ctx, at.1);
                     let a = was.2.entry(i).or_default();
                     *a = Afloat { x: at.0 / ctx.w, y: at.1 / ctx.h, zoom: a.zoom, across };
                 }
-                self.put_back(was);
+                self.put_back(&key, was);
             }
             return;
         }
-        if self.st.cfg.bar.afloat(i).is_some() {
-            self.set(|c| _ = c.bar.afloat.remove(&i));
+        if self.bar_on(&self.screens[n]).afloat(i).is_some() {
+            self.set_on(n, |b| _ = b.afloat.remove(&i));
         }
         if self.st.cfg.bar.apart {
             // It stays right there, and takes no place in the order.
             self.beside(None);
             let w = self.screens[n].island(i).map_or(0.0, |r| edge.along(r.w, r.h));
             let at = crate::layout::share(ctx, edge, x, w);
-            return self.set(|c| c.bar.spots.entry(i).or_default().at = at);
+            return self.set_on(n, |b| b.spots.entry(i).or_default().at = at);
         }
         let other = self.screens[n].ctx.other;
-        let now = self.st.cfg.bar.islands(other).to_vec();
+        let bar = self.bar_on(&self.screens[n]);
+        let now = bar.islands(other).to_vec();
         let place = |k: Island| now.iter().position(|o| *o == k);
         // Over the middle of another one it may be joined with it; only past that they change places.
-        let joins = self.st.cfg.bar.style == Style::Islands;
+        let joins = bar.style == Style::Islands;
         let reach = |r: Rect| if joins { (edge.along(r.w, r.h) * 0.25).min(36.0) } else { 0.0 };
         let middle = |r: Rect| edge.along(r.cx(), r.cy());
-        let row = || self.screens[n].bar.iter().filter(|b| b.0 != i && self.st.cfg.bar.afloat(b.0).is_none()).map(|b| (b.0, b.1.rect));
+        let row = || self.screens[n].bar.iter().filter(|b| b.0 != i && bar.afloat(b.0).is_none()).map(|b| (b.0, b.1.rect));
         let over = row().find(|b| (middle(b.1) - x).abs() < reach(b.1)).map(|b| b.0);
         // The first island past the pointer comes after it.
         let next = self.screens[n]
             .bar
             .iter()
-            .filter(|b| b.0 != i && self.st.cfg.bar.afloat(b.0).is_none())
+            .filter(|b| b.0 != i && bar.afloat(b.0).is_none())
             .filter(|b| middle(b.1.rect) + if place(b.0) > place(i) { reach(b.1.rect) } else { -reach(b.1.rect) } > x)
             .min_by(|a, b| edge.along(a.1.rect.x, a.1.rect.y).total_cmp(&edge.along(b.1.rect.x, b.1.rect.y)))
             .map(|b| b.0);
         self.beside(over);
+        let was = now.clone();
         let mut order = now;
         order.retain(|o| *o != i);
         let at = next.and_then(|k| order.iter().position(|o| *o == k)).unwrap_or(order.len());
         order.insert(at, i);
-        if order != self.st.cfg.bar.islands(other) {
-            self.set(|c| *c.bar.islands_mut(other) = order);
+        if order != was {
+            self.set_on(n, |b| *b.islands_mut(other) = order);
         }
     }
 
@@ -1174,8 +1191,8 @@ impl App {
     }
     /// Put an island before the one with that number on the bar that is being edited, or take it off.
     pub fn arrange(&mut self, i: Island, to: Option<usize>) {
-        let other = self.st.arranging_other();
-        let bar = &self.st.cfg.bar;
+        let (bar, other, key) = self.st.arranged();
+        let key = key.to_string();
         if to.is_none() && !bar.loose(i, other) {
             return;
         }
@@ -1190,10 +1207,12 @@ impl App {
             }
             undo.push([was, now.clone()]);
             self.set(|c| {
-                *c.bar.islands_mut(other) = now;
-                if !c.bar.has(i) {
-                    c.bar.afloat.remove(&i);
-                }
+                c.bar.change(&key, |b| {
+                    *b.islands_mut(other) = now;
+                    if !b.has(i) {
+                        b.afloat.remove(&i);
+                    }
+                })
             });
         }
     }
