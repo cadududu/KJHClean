@@ -26,7 +26,32 @@ pub fn depth(st: &State, edge: Edge) -> f32 {
     let thick = st.cfg.bar.thick + if edge.upright() { 10.0 } else { 0.0 };
     thick + if st.cfg.bar.style == Style::Classic { air(st) * 2.0 } else { MARGIN * 2.0 - 4.0 }
 }
+/// How far into the screen the islands of a row reach that were made larger, or `None` if there are none. One that only
+/// comes at times counts always, so that the maximised windows stay as they are.
+fn enlarged(st: &State, other: bool, second: bool) -> Option<f32> {
+    let b = &st.cfg.bar;
+    let thick = bar::thick(st);
+    let of = |i: &Island| {
+        let zoom = if b.across(*i) == second && (second || b.afloat(*i).is_none()) { zoom(st, &What::Island(*i)) } else { 1.0 };
+        let own = if b.edge.upright() { bar::width(st) } else { bar::height(st) };
+        // In the bar all of them stand on one line; across from it, each has the same air at the edge.
+        let off = if second || b.edge.upright() { (thick - own * zoom).max(0.0) } else { thick - own };
+        (zoom > 1.0).then_some(air(st) + off / 2.0 + own * zoom)
+    };
+    b.islands(other).iter().filter_map(of).reduce(f32::max)
+}
+/// How much of a screen each row needs, from its edge: the bar, and the one across from it, if there is one. `other`:
+/// not the main screen.
+pub fn rows(st: &State, other: bool) -> (f32, Option<f32>) {
+    let deep = |second| depth(st, st.cfg.bar.edge).max(enlarged(st, other, second).map_or(0.0, |d| d + MARGIN / 2.0));
+    (deep(false), st.cfg.bar.islands(other).iter().any(|i| st.cfg.bar.across(*i)).then(|| deep(true)))
+}
 /// The part of that in which there is something to see.
+pub fn seen(st: &State, other: bool) -> (f32, Option<f32>) {
+    let deep = |second| reach(st).max(enlarged(st, other, second).unwrap_or(0.0));
+    (deep(false), rows(st, other).1.map(|_| deep(true)))
+}
+/// The same without what was made larger.
 pub fn reach(st: &State) -> f32 {
     air(st) + bar::thick(st) + if st.cfg.bar.style == Style::Classic { air(st) } else { 0.0 }
 }
@@ -178,10 +203,6 @@ pub fn across(st: &State, ctx: Ctx, y: f32) -> bool {
         _ => false,
     }
 }
-/// Whether there is a second row on that screen. One that only comes at times keeps its room there, so that windows stay as they are.
-pub fn has_across(st: &State, ctx: Ctx) -> bool {
-    st.cfg.bar.islands(ctx.other).iter().any(|i| st.cfg.bar.across(*i))
-}
 /// The second row: each island as near to its own place as the others allow, and all of them on one line.
 /// `held` is on the pointer, so the others make way for it.
 fn second(st: &State, sh: &Shared, ctx: Ctx, held: Option<Island>) -> Vec<(Island, Rect)> {
@@ -191,7 +212,14 @@ fn second(st: &State, sh: &Shared, ctx: Ctx, held: Option<Island>) -> Vec<(Islan
     };
     let all = st.cfg.bar.islands(ctx.other).iter().filter(|i| st.cfg.bar.across(**i) && bar::present(st, **i));
     let all: Vec<_> = all.filter_map(|i| Some((*i, size(*i, st.cfg.bar.afloat(*i)?), st.cfg.bar.afloat(*i)?.x * ctx.w))).collect();
-    let row = apart(all.iter().map(|(i, s, x)| Placed { kind: *i, x: x - s.0 / 2.0, w: s.0 }).collect(), held, ctx.w, st.cfg.bar.spacing.gap(), MARGIN);
+    let mut all = all;
+    // Too many for this screen: the last ones go, but never what is always there.
+    let gap = st.cfg.bar.spacing.gap();
+    while all.iter().map(|a| a.1 .0 + gap).sum::<f32>() - gap > ctx.w - MARGIN * 2.0 {
+        let Some(n) = all.iter().rposition(|a| !a.0.fixed() && Some(a.0) != held).filter(|_| all.len() > 1) else { break };
+        all.remove(n);
+    }
+    let row = apart(all.iter().map(|(i, s, x)| Placed { kind: *i, x: x - s.0 / 2.0, w: s.0 }).collect(), held, ctx.w, gap, MARGIN);
     let (thick, air) = (bar::thick(st), air(st));
     let place = |p: Placed<Island>| {
         let h = all.iter().find(|a| a.0 == p.kind).map_or(thick, |a| a.1 .1);
@@ -220,8 +248,12 @@ pub fn share(ctx: Ctx, edge: Edge, middle: f32, w: f32) -> f32 {
 fn adrift(st: &State, sh: &Shared, ctx: Ctx, i: Island, a: Afloat) -> Rect {
     let (w, h) = bar::size(st, sh, ctx, i);
     let (w, h) = (w * a.zoom, h * a.zoom);
-    let far = !st.cfg.bar.edge.upright() && has_across(st, ctx);
-    let deep = |e: Edge| if st.cfg.bar.edge == e || far && !e.upright() { depth(st, e) } else { MARGIN };
+    let (bar, second) = rows(st, ctx.other);
+    let deep = |e: Edge| match second {
+        _ if st.cfg.bar.edge == e => bar,
+        Some(d) if !e.upright() => d,
+        _ => MARGIN,
+    };
     let on = |at: f32, long: f32, all: f32, from: f32, to: f32| (at * all - long / 2.0).min(all - to - long).floor().max(from);
     rect(on(a.x, w, ctx.w, deep(Edge::Left), deep(Edge::Right)), on(a.y, h, ctx.h, deep(Edge::Top), deep(Edge::Bottom)), w, h)
 }
@@ -409,7 +441,7 @@ fn beside(st: &State, ctx: Ctx, from: Rect, s: (f32, f32), gap: f32) -> Rect {
 }
 /// Where something of size `s` goes in a part of the screen, clear of the bar and, if there is room, of what is in `taken`.
 fn perched(st: &State, ctx: Ctx, (column, upper): (u8, bool), s: (f32, f32), taken: &[Rect]) -> Rect {
-    let deep = |e: Edge| if st.cfg.bar.edge == e { depth(st, e) } else { MARGIN };
+    let deep = |e: Edge| if st.cfg.bar.edge == e { rows(st, ctx.other).0 } else { MARGIN };
     let (left, right) = (deep(Edge::Left), (ctx.w - deep(Edge::Right) - s.0).max(MARGIN));
     let (high, low) = (deep(Edge::Top), (ctx.h - deep(Edge::Bottom) - s.1).max(MARGIN));
     let try_at = |column: u8, upper: bool| {
@@ -1065,12 +1097,12 @@ mod tests {
             let (mut ctx, mut st) = screen(1920.0, 1080.0);
             (st.cfg.bar.edge, st.cfg.bar.free) = (edge, true);
             st.cfg.bar.order = vec![Island::Memory, Island::Cpu, Island::Status, Island::Pill, Island::Apps];
-            assert!(!has_across(&st, ctx));
+            assert_eq!(rows(&st, false), (depth(&st, edge), None));
             // All of them would like to be in the same corner.
             for i in [Island::Memory, Island::Cpu, Island::Status] {
                 st.cfg.bar.afloat.insert(i, Afloat { x: 1.0, y: 0.5, zoom: 1.0, across: true });
             }
-            assert!(has_across(&st, ctx));
+            assert_eq!(rows(&st, false), (depth(&st, edge), Some(depth(&st, edge))));
             let top = edge == Edge::Bottom;
             let v = islands(&st, &sh, &mut ctx, None);
             let mut row: Vec<_> = v.iter().filter(|i| st.cfg.bar.across(i.0)).map(|i| i.1).collect();
@@ -1089,8 +1121,68 @@ mod tests {
             assert!(across(&st, ctx, if top { 5.0 } else { 1075.0 }) && !across(&st, ctx, 540.0) && !across(&st, ctx, if top { 1075.0 } else { 5.0 }));
             // At the side there is only one row.
             st.cfg.bar.edge = Edge::Left;
-            assert!(!has_across(&st, ctx) && islands(&st, &sh, &mut ctx, None).len() == 5);
+            assert!(rows(&st, false).1.is_none() && islands(&st, &sh, &mut ctx, None).len() == 5);
         }
+    }
+    #[test]
+    fn each_row_keeps_as_much_room_as_its_largest_island() {
+        let sh = shared();
+        for edge in Edge::ALL.iter().copied() {
+            for (w, h) in [(1366.0, 768.0), (1920.0, 1080.0), (3440.0, 1440.0), (1536.0, 864.0)] {
+                let (mut ctx, mut st) = screen(w, h);
+                (st.cfg.bar.edge, st.cfg.bar.free, st.cfg.bar.apart) = (edge, true, true);
+                st.cfg.bar.order = vec![Island::Memory, Island::Cpu, Island::Status, Island::Pill, Island::Apps];
+                let usual = depth(&st, edge);
+                for zoom in [0.7, 1.0, 1.5, 2.0, 3.0] {
+                    st.cfg.bar.afloat = [(Island::Memory, Afloat { x: 0.3, y: 0.5, zoom, across: true })].into();
+                    st.cfg.bar.spots = [(Island::Cpu, smooth_core::config::Spot { at: 0.1, zoom: 1.0 })].into();
+                    let (bar, second) = rows(&st, false);
+                    assert_eq!((bar, second.is_some()), (usual, !edge.upright()));
+                    let v = islands(&st, &sh, &mut ctx, None);
+                    let r = v.iter().find(|i| i.0 == Island::Memory).unwrap().1;
+                    let end = match edge {
+                        Edge::Bottom => r.bottom(),
+                        Edge::Top => h - r.y,
+                        _ => continue,
+                    };
+                    let second = second.unwrap();
+                    assert!(end < second && second >= usual && (zoom > 1.0 || second == usual), "{edge:?} {zoom}: {end} {second}");
+                    // What was made larger needs no more than that.
+                    assert!(second <= usual || second - end <= MARGIN, "{edge:?} {zoom}: {end} {second}");
+                    assert!(seen(&st, false).1.unwrap() >= end - 0.5);
+                }
+                // One in the bar that was made larger only counts there.
+                st.cfg.bar.afloat = [(Island::Memory, Afloat { x: 0.3, y: 0.5, zoom: 1.0, across: true })].into();
+                st.cfg.bar.spots = [(Island::Cpu, smooth_core::config::Spot { at: 0.1, zoom: 1.6 })].into();
+                let (bar, second) = rows(&st, false);
+                assert!(bar > usual && second.is_none_or(|d| d == usual));
+                let r = islands(&st, &sh, &mut ctx, None).iter().find(|i| i.0 == Island::Cpu).unwrap().1;
+                let end = match edge {
+                    Edge::Bottom => h - r.y,
+                    Edge::Top => r.bottom(),
+                    Edge::Left => r.right(),
+                    Edge::Right => w - r.x,
+                };
+                assert!(end < bar && bar - end <= MARGIN, "{edge:?}: {end} {bar}");
+            }
+        }
+    }
+    #[test]
+    fn too_many_in_the_second_row_do_not_leave_the_screen() {
+        let sh = shared();
+        let (mut ctx, mut st) = screen(1366.0, 768.0);
+        st.cfg.bar.free = true;
+        st.cfg.bar.order = vec![Island::Status, Island::Memory, Island::Cpu, Island::Disk, Island::Network, Island::Pill, Island::Apps];
+        for i in [Island::Status, Island::Memory, Island::Cpu, Island::Disk, Island::Network] {
+            st.cfg.bar.afloat.insert(i, Afloat { x: 0.9, y: 0.5, zoom: 3.0, across: true });
+        }
+        let row = |st: &State, ctx: &mut Ctx| islands(st, &sh, ctx, None).into_iter().filter(|i| st.cfg.bar.across(i.0)).collect::<Vec<_>>();
+        let few = row(&st, &mut ctx);
+        assert!(few.len() < 5 && few.iter().any(|i| i.0 == Island::Status), "{few:?}");
+        assert!(few.iter().all(|(_, r)| few.len() == 1 || r.x >= MARGIN - 1.0 && r.right() <= ctx.w - MARGIN + 1.0), "{few:?}");
+        // They come back as soon as there is room.
+        let (mut wide, _) = screen(7680.0, 2160.0);
+        assert_eq!(row(&st, &mut wide).len(), 5);
     }
     #[test]
     fn an_open_folder_has_its_apps_behind_it() {

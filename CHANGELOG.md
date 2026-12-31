@@ -1,5 +1,19 @@
 # Mudanças
 
+## KJH Clean 0.5.83
+
+### Melhorado
+
+- **Cada fileira de ilhas reserva o espaço de que precisa.** Antes, a segunda fileira reservava sempre o mesmo que a barra, e uma ilha aumentada ficava por cima das janelas maximizadas.
+  Agora vale a maior ilha de cada fileira, e o espaço muda quando você solta a ilha, não durante o ajuste. Ilhas que só aparecem às vezes contam sempre, para as janelas não ficarem mudando
+  de tamanho.
+- **A segunda fileira também conta para esconder a barra.** Em *Se atrapalhar*, uma janela encostada em qualquer uma das duas fileiras esconde a barra. Para chamar de volta, leve o
+  mouse até a borda da barra ou até a borda onde a ilha estava. O resto da borda continua livre para os botões das janelas.
+
+### Corrigido
+
+- **Ilhas demais na segunda fileira não saem mais da tela.** Se não couberem, as últimas ficam escondidas e voltam quando houver espaço, por exemplo em uma resolução maior.
+
 ## KJH Clean 0.5.82
 
 ### Melhorado
