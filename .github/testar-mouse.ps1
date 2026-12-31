@@ -267,6 +267,13 @@ foreach ($c in 'alt+tab'.ToCharArray()) { [Mouse]::LetraNaBarra($c); Start-Sleep
 Conferir 'a pesquisa acha uma opção de outra página' { Achar '^Alt\+Tab' } { (Partes).Nome -join '; ' }
 Clicar '^(Minimize|Minimizar)$'
 Conferir 'as configurações são minimizadas' { -not (Achar '^(General|Geral)$') } { (Partes).Nome -join '; ' }
+# Abertas ou minimizadas, elas são um aplicativo da barra: um clique traz de volta e outro minimiza.
+$minhas = '^KJH Clean: (Settings|Configurações)'
+Conferir 'as configurações ficam na dock' { Achar $minhas } { (Partes).Nome -join '; ' }
+ClicarEm $minhas
+Conferir 'o ícone da dock traz as configurações de volta' { Achar '^(General|Geral)$' } { (Partes).Nome -join '; ' }
+ClicarEm $minhas
+Conferir 'e outro clique nele minimiza' { -not (Achar '^(General|Geral)$') -and (Achar $minhas) } { (Partes).Nome -join '; ' }
 $r = (Achar '^Mem').R
 [Mouse]::Ir([int]($r.X + $r.Width / 2), [int]($r.Y + $r.Height / 2)); [Mouse]::Direito()
 Conferir 'o menu abre com elas minimizadas' { Achar '^(Settings|Configurações)$' } { (Partes).Nome -join '; ' }
@@ -278,7 +285,7 @@ Conferir 'limpar a pesquisa volta para a página' { (Achar '^(General|Geral)$') 
 # Em teste a barra nunca pega o teclado, então o Esc não chegaria até ela.
 $r = (Achar '^(Close|Fechar)$').R
 [Mouse]::Ir([int]($r.X + $r.Width / 2), [int]($r.Y + $r.Height / 2)); [Mouse]::Apertar($true); [Mouse]::Apertar($false)
-Conferir 'as configurações fecham no X' { -not (Achar '^(General|Geral)$') } { (Partes).Nome -join '; ' }
+Conferir 'as configurações fecham no X' { -not (Achar '^(General|Geral)$') -and -not (Achar $minhas) } { (Partes).Nome -join '; ' }
 Start-Sleep 1
 
 Conferir 'a janela de teste está aberta' { -not [Mouse]::Minimizada('Teste Mouse') }
@@ -598,13 +605,12 @@ foreach ($v in @{ Nome = 'flat'; Escuro = $true }, @{ Nome = 'clear'; Escuro = $
     Ver "$($v.Nome): a barra volta a ser como era" { (Brilho $topo) -gt 180 -and ((Brilho $ilha) -lt 160) -eq $v.Escuro } { "brilho $(Brilho $topo) e $(Brilho $ilha)" }
     Start-Process $Programa '--quit' -Wait
 }
-# O menu da hora traz os dois lados juntos; sem nada para juntar, a pílula abre só o painel dela.
-foreach ($junto in $true, $false) {
-    Abrir $(if ($junto) { '' } else { "[home]`n$sozinho" })
-    ClicarEm '^(Home|Painel principal)$'
-    Ver "menu junto ${junto}: tem as tarefas" { [bool](Achar '^(To do|Tarefas)') -eq $junto } { (Partes).Nome -join '; ' }
-    Ver "menu junto ${junto}: o Bluetooth" { [bool](Achar '^Bluetooth: ') -eq $junto } { (Partes).Nome -join '; ' }
-    Ver "menu junto ${junto}: a linha do tempo" { [bool](Achar '5 min$') -ne $junto } { (Partes).Nome -join '; ' }
+# São dois menus: a hora abre as notificações, as tarefas e o calendário, e a rede abre só o painel rápido.
+foreach ($menu in @{ Nome = 'hora'; Botao = '^(Home|Painel principal), '; Tarefas = $true }, @{ Nome = 'rede'; Botao = '^(Quick settings|Configurações rápidas), '; Tarefas = $false }) {
+    Abrir ''
+    ClicarEm $menu.Botao
+    Ver "menu $($menu.Nome): as tarefas" { [bool](Achar '^(To do|Tarefas)') -eq $menu.Tarefas } { (Partes).Nome -join '; ' }
+    Ver "menu $($menu.Nome): o Bluetooth" { [bool](Achar '^Bluetooth: ') -ne $menu.Tarefas } { (Partes).Nome -join '; ' }
     [Mouse]::TeclaNaBarra(0x1B); Start-Process $Programa '--quit' -Wait
 }
 # Juntar: uma ilha solta em cima do meio da outra fica no mesmo vidro, e puxada para o lado volta a ficar sozinha.
@@ -658,7 +664,7 @@ function Vermelho($x) {
 }
 Abrir "style = `"line`"`n[home]`nfocus_minutes = 1`n" "theme = `"dark`"`naccent = `"#ff2020`""
 Ver 'a linha começa vazia' { (Vermelho 60) -lt 60 } { "vermelho $(Vermelho 60)" }
-$p = Pilula; [Mouse]::Ir([int]($p.X + 14), [int]($p.Y + $p.Height / 2)); [Mouse]::Apertar($true); [Mouse]::Apertar($false); Start-Sleep 1
+ClicarEm '^(Quick settings|Configurações rápidas), '
 ClicarEm '^(Focus|Foco|Start focus|Iniciar foco)'
 [Mouse]::Ir(300, 200); [Mouse]::TeclaNaBarra(0x1B); Start-Sleep 18
 Ver 'a linha se enche com o foco' { (Vermelho 60) -gt 120 } { "vermelho $(Vermelho 60); $((Partes).Nome -join '; ')" }
@@ -796,6 +802,19 @@ Ver 'o menu do widget devolve ele para a barra' { Achar '^(Put back on the bar|D
 LevarMemoria @([int]($tela.Width * 0.2), ($tela.Height - 20))
 Ver 'arrastar de volta prende o widget na barra' { $r = (Achar '^Mem').R; $r.Y -gt $tela.Height - 80 -and [math]::Abs($r.Width - $m.Width) -le 2 } { "$((Achar '^Mem').R)" }
 Start-Process $Programa '--quit' -Wait
+# Solta na própria barra: cada ilha fica onde é deixada, longe das outras, e o widget muda de tamanho.
+Abrir "apart = true`n"
+$fila = (Pilula); $chao = [int]($m.Y + $m.Height / 2)
+LevarMemoria @([int]($tela.Width * 0.12), $chao)
+Ver 'uma ilha fica no ponto da barra onde é solta' { $c = Meio; [math]::Abs($c[0] - $tela.Width * 0.12) -le 3 -and [math]::Abs($c[1] - $chao) -le 2 } { "$(Meio)" }
+Ver 'as outras ficam onde estavam' { [math]::Abs((Pilula).X - $fila.X) -le 2 } { "$fila para $(Pilula)" }
+$antes = (Achar '^Mem').R
+[Mouse]::Ir([int]$antes.Right - 2, $chao); Start-Sleep -Milliseconds 300
+[Mouse]::Apertar($true); [Mouse]::Ir([int]$antes.Right + 10, $chao); Start-Sleep -Milliseconds 300; [Mouse]::Apertar($false); Start-Sleep 1
+Ver 'puxar a lateral aumenta o widget na barra' { $r = (Achar '^Mem').R; [math]::Abs($r.Width - $antes.Width - 24) -le 6 -and $r.Height -gt $antes.Height } { "$antes para $((Achar '^Mem').R)" }
+$c = Meio; [Mouse]::Ir($c[0], $c[1]); [Mouse]::Direito()
+Ver 'o menu devolve a ilha para a fila' { Achar '^(Put back in the row|Devolver para a fila)$' } { (Partes).Nome -join '; ' }
+[Mouse]::TeclaNaBarra(0x1B); Start-Process $Programa '--quit' -Wait
 # A dock no centro: o meio entre o Iniciar e o último aplicativo é o meio da tela, com tudo de um lado só.
 Abrir "along = `"dock`"`n"
 Ver 'a barra abre com a dock no centro' { Achar '^(Start|Iniciar)$' } { (Partes).Nome -join '; ' }

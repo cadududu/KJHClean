@@ -44,6 +44,7 @@ Tudo nesta lista foi feito aqui e não existia na versão do Smooth de onde part
 - **Juntar e separar ilhas**: solte uma ilha no meio de outra e as duas ficam no mesmo vidro. Puxe para separar, ou use o botão direito.
 - **Widgets onde você quiser**: arraste um para fora da barra, solte em qualquer lugar da tela e puxe a lateral para mudar o tamanho.
   Vem desligado; ligue em *Configurações → Barra*.
+- **Ilhas em qualquer ponto da barra**: arraste cada uma para onde quiser, longe das outras, e puxe a lateral de um widget para mudar o tamanho. Vem desligado, no mesmo lugar.
 - **Dock sempre no centro**: as outras ilhas não empurram os aplicativos. Também vem desligado, no mesmo lugar.
 - **Bandeja do sistema na barra**: os ícones dos programas em segundo plano. O botão direito abre, encerra, mostra a pasta ou esconde da lista sem fechar.
 - **Idioma do teclado**: para quem usa mais de um, um clique troca.
@@ -72,7 +73,7 @@ Tudo nesta lista foi feito aqui e não existia na versão do Smooth de onde part
 
 **O dia a dia**
 
-- **Um menu só**: clique na hora para ver Wi-Fi, som, brilho, itens copiados, tarefas, notificações e calendário no mesmo lugar.
+- **Dois menus separados**: o sino junto das horas abre notificações, itens copiados, tarefas e calendário. A rede e o volume abrem o painel rápido, com Wi-Fi, som e brilho.
 - **Quatro estilos de painel rápido**, com miniatura para escolher: *Linhas*, *Blocos*, *Formas* e o *Antigo*.
 - **Sete idiomas novos**, além do inglês: português do Brasil, espanhol, francês, japonês, chinês simplificado, chinês tradicional e russo.
   No automático, segue o Windows. As traduções foram feitas com ajuda de IA: se algo soar estranho, avise.

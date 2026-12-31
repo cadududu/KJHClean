@@ -500,6 +500,7 @@ impl App {
         }
         self.count();
         if self.dirty != 0 {
+            self.own_app();
             self.aside();
             let dirty = std::mem::take(&mut self.dirty);
             self.refresh(dirty);
@@ -1722,7 +1723,8 @@ impl App {
             });
             owner.insert(w.hwnd, id);
         }
-        let pairs: Vec<(isize, String)> = list.iter().map(|w| (w.hwnd, owner[&w.hwnd].clone())).collect();
+        let own = st.gear.map(|_| (smooth_core::tasks::OWN_WINDOW, smooth_core::tasks::OWN.to_string()));
+        let pairs: Vec<(isize, String)> = own.into_iter().chain(list.iter().map(|w| (w.hwnd, owner[&w.hwnd].clone()))).collect();
         let pins = st.pins().to_vec();
         if st.cfg.bar.pins.is_none() && self.pins_were != pins {
             // The taskbar's pins arrive after the first look at the windows, and again with better ids. An arrangement
@@ -1976,6 +1978,23 @@ impl App {
         self.close(true);
         self.tucked = Some(p);
     }
+    /// They are not minimised any more, and do not wait behind another panel either.
+    pub fn forget_settings(&mut self) {
+        (self.tucked, self.waiting) = (None, None);
+        self.dirty |= topic::VIEW;
+    }
+    /// The settings are an app on the bar while they are open or minimised.
+    fn own_app(&mut self) {
+        let there = self.stays() || self.waiting.is_some() || self.tucked.is_some();
+        let own = there.then(|| self.stays());
+        let was = std::mem::replace(&mut self.st.gear, own);
+        if was.is_some() != own.is_some() {
+            self.windows();
+        }
+        if was != own {
+            self.dirty |= topic::APPS;
+        }
+    }
     /// Open the settings where they were left, or at the beginning.
     pub fn settings(&mut self, monitor: Option<isize>) {
         if matches!(self.panel(), Some(What::Settings(_))) {
@@ -2006,16 +2025,9 @@ impl App {
         }
     }
 
-    /// Home may be a part of the menu of the clock.
-    fn really(&self, what: What, monitor: isize) -> What {
-        match what {
-            What::Home if self.screen(monitor).is_some_and(|s| self.st.joined(s.ctx.w)) => What::Quick(Quick::Main),
-            w => w,
-        }
-    }
     /// Whether the panel that is open shows what Home shows, or the song by itself.
     fn at_home(&self) -> bool {
-        self.shown.panel.as_ref().is_some_and(|p| matches!(p.what, What::Home | What::Music) || p.what == self.really(What::Home, p.monitor) || p.what == What::Start && self.st.cfg.hub.on)
+        self.shown.panel.as_ref().is_some_and(|p| matches!(p.what, What::Home | What::Music) || p.what == What::Start && self.st.cfg.hub.on)
     }
     /// Open a panel. `from`: what it belongs to; found out when not given.
     pub fn open(&mut self, what: What, monitor: Option<isize>, from: Option<Rect>) {
@@ -2026,11 +2038,10 @@ impl App {
             Some(p) => p.monitor,
             None => self.here(),
         });
-        let what = self.really(what, monitor);
         let island = match &what {
             What::Widget(i) => *i,
             What::Weather if self.screen(monitor).is_some_and(|s| s.island(Island::Weather).is_some()) => Island::Weather,
-            What::Weather | What::Quick(_) => Island::Status,
+            What::Weather | What::Quick(_) | What::Home => Island::Status,
             What::Windows(_) | What::Folder(_) => Island::Apps,
             _ => Island::Pill,
         };
@@ -2128,10 +2139,8 @@ impl App {
                 }
             }
             What::Clips => self.open_clips(),
-            What::Home => {
-                self.st.day = self.st.today();
-                self.st.now = util::local_now();
-            }
+            // It opens on this week; the whole month is one click away.
+            What::Home => (self.st.day, self.st.now, self.st.month) = (self.st.today(), util::local_now(), false),
             What::Quick(q) => {
                 self.st.mode = power::mode();
                 self.st.plans = power::plans();
@@ -2142,8 +2151,7 @@ impl App {
                         self.after(Tick::Rescan, 0);
                     }
                     Quick::Main => {
-                        // It opens on this week; the whole month is one click away.
-                        (self.st.day, self.st.now, self.st.month, self.st.tray_open) = (self.st.today(), util::local_now(), false, false);
+                        self.st.tray_open = false;
                         let _ = self.to.net.send(net::Cmd::Refresh);
                     }
                     _ => {}
@@ -2239,7 +2247,6 @@ impl App {
     }
     /// Whether this is already open, in any of its variants.
     pub fn is_open(&self, w: &What, monitor: isize) -> bool {
-        let w = &self.really(w.clone(), monitor);
         self.shown.panel.as_ref().is_some_and(|p| p.monitor == monitor && (p.what == *w || matches!((&p.what, w), (What::Quick(_), What::Quick(_)))))
     }
 

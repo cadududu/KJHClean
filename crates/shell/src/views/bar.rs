@@ -12,7 +12,7 @@ use smooth_core::downloads::Download;
 use smooth_core::gadgets::{Charge, Gadget};
 use smooth_core::heat::Sensor;
 use smooth_core::i18n::{plural, tr, weekday_short};
-use smooth_core::tasks::Entry;
+use smooth_core::tasks::{Entry, OWN};
 use smooth_core::{rect, Rect};
 use smooth_platform::media::Cmd;
 
@@ -677,12 +677,29 @@ fn island(f: &mut Flow, st: &State, ctx: Ctx, i: Island) {
                 }
             });
             let now = smooth_core::i18n::long_date(day) + ", " + &st.clock(minutes(st.now));
-            chunk(f, tr("Home"), now, Act::Toggle(What::Home), &mut |f| {
+            // Nobody else is to see how many there are.
+            let n = if st.presenting() { 0 } else { st.unread() };
+            let bell = st.cfg.home.notifications;
+            let act = if bell && n > 0 { Act::Notes } else { Act::Toggle(What::Home) };
+            chunk(f, tr("Home"), now, act, &mut |f| {
                 if small == 0 {
                     f.text(&format!("{} {}", weekday_short(day.weekday()), day.d), 13.0, 400, c.dim);
                     f.gap(if f.down { 1.0 } else { 7.0 });
                 }
                 f.sized(&st.time(st.now), &st.time(20 * 3600), 13.5, 600, c.text);
+                if bell && small < 2 {
+                    f.gap(if f.down { 3.0 } else { 8.0 });
+                    // The number lies over the bell, so that the bar stays as it is when something comes.
+                    f.add(20.0, |ui, r| {
+                        ui.p.icon(g::BELL, rect(r.x, r.y, 16.0, r.h), 14.0, if n > 0 { c.text } else { c.dim });
+                        if n > 0 {
+                            let b = rect(r.x + 7.0, r.cy() - 11.0, 13.0, 13.0);
+                            ui.p.circle(b.cx(), b.cy(), 6.5, c.accent);
+                            let ink = if c.dark { smooth_core::color::rgb(0x111114) } else { Color::WHITE };
+                            ui.center(&if n > 9 { "9+".into() } else { n.to_string() }, b, 9.0, 700, ink);
+                        }
+                    });
+                }
             });
             f.gap(6.0);
             return;
@@ -1111,6 +1128,9 @@ pub fn level_color(c: &Palette, level: u8) -> Color {
 
 /// The picture of an app, or its letter until that arrives.
 pub fn portrait(st: &State, id: &str) -> Drawn {
+    if id == OWN {
+        return Drawn::Gear;
+    }
     match st.icon(st.cfg.bar.icons.get(id).map_or(id, |s| s)) {
         Some(b) => Drawn::Icon(b, 1.0),
         None => Drawn::Letter(st.app_name(id)),
@@ -1137,13 +1157,18 @@ pub fn named(st: &State, e: &Entry) -> (String, Act, Act) {
     let id = e.id().to_string();
     match e.folder {
         Some(f) => (f.name.clone(), Act::Toggle(What::Folder(id.clone())), Act::Open(What::Menu(Menu::Folder(id)))),
+        None if id == OWN => (st.app_name(&id), Act::Own, Act::Open(What::Menu(Menu::App(id)))),
         None => (st.app_name(&id), Act::App(id.clone()), Act::Open(What::Menu(Menu::App(id)))),
     }
 }
 
 /// Whether the window in front belongs to it.
 fn in_front(st: &State, e: &Entry) -> bool {
-    e.tasks.iter().any(|t| t.windows.contains(&st.active))
+    // While they are in front, the keyboard is with us and not with any app.
+    match st.gear {
+        Some(true) => e.id() == OWN,
+        _ => e.tasks.iter().any(|t| t.windows.contains(&st.active)),
+    }
 }
 /// Before the first and after the last app.
 const END: f32 = 5.0;

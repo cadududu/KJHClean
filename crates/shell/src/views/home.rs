@@ -1,4 +1,4 @@
-//! The pill's main panel: music, timer, things kept, the day.
+//! What the clock opens: notifications, things kept, to-dos, the day.
 use super::bar::{greeting, music_color};
 use crate::state::*;
 use crate::ui::*;
@@ -40,57 +40,51 @@ fn agenda_height(st: &State) -> f32 {
     }
 }
 
-/// Whether the song is part of it. Next to Quick settings it is not: it has a card of its own.
-fn song(st: &State, beside: bool) -> bool {
-    st.track.is_some() && !beside
+/// Everything that can be chosen for it is switched off.
+fn bare(st: &State) -> bool {
+    tabs(st).is_empty() && !st.cfg.home.calendar
 }
-/// Next to Quick settings the timer only shows while one is running, unless it is asked for.
-fn timed(st: &State, beside: bool) -> bool {
-    !beside || st.cfg.home.joined_timer || st.timer.is_some()
+/// The song has a card of its own, so it is only here when there is nothing else.
+fn song(st: &State) -> bool {
+    st.track.is_some() && bare(st)
+}
+/// The timer only shows while one is running, unless it is asked for.
+fn timed(st: &State) -> bool {
+    st.cfg.home.joined_timer || st.timer.is_some() || bare(st)
 }
 
-/// How tall everything is, without the edges of the panel. `beside`: next to Quick settings.
-fn height(st: &State, beside: bool) -> f32 {
+/// How tall everything is, with the edges of the panel.
+fn height(st: &State) -> f32 {
     let h = &st.cfg.home;
-    let mut y = HEAD;
-    if song(st, beside) {
+    let mut y = PAD + HEAD;
+    if song(st) {
         y += if st.lyric().is_some() { 140.0 } else { 116.0 } + 10.0;
     }
-    if timed(st, beside) {
+    if timed(st) {
         y += 52.0 + 10.0;
     }
     if tab(st).is_some() {
         y += 36.0 + 10.0 + LIST + 10.0;
     }
     if h.calendar {
-        y += 34.0 + 22.0 + weeks(st) as f32 * 40.0 + 8.0 + agenda_height(st) + 8.0 + 40.0;
+        y += 34.0 + 22.0 + weeks(st) as f32 * 40.0 + 8.0 + agenda_height(st) + 8.0 + 40.0 + PAD - 4.0;
     }
     y
 }
 pub fn size(st: &State, ctx: Ctx) -> (f32, f32) {
-    let y = PAD + height(st, false) + if st.cfg.home.calendar { PAD - 4.0 } else { 0.0 };
-    (W, y.min(ctx.h - 24.0))
-}
-/// How tall it would like to be next to Quick settings.
-pub fn column(st: &State) -> f32 {
-    height(st, true)
+    (W, height(st).min(ctx.h - 24.0))
 }
 
 pub fn draw(ui: &mut Ui) {
+    // On a low screen the list gives way.
+    let list = (LIST + ui.p.area().h - height(ui.st)).clamp(96.0, LIST);
     let mut a = ui.p.area().inset(PAD, PAD);
     let mut head = a.cut_top(50.0);
     a.cut_top(HEAD - 50.0);
     let set = head.cut_right(36.0);
     ui.icon_button(set.center(34.0, 34.0), g::SETTINGS, tr("Settings"), Act::Settings);
     greet(ui, head);
-    rest(ui, a, false, LIST);
-}
-/// The same next to Quick settings, which has the way to the settings already. The list takes up what is left over.
-pub fn beside(ui: &mut Ui, mut a: Rect) {
-    let list = (LIST + a.h - column(ui.st)).max(96.0);
-    greet(ui, a.cut_top(50.0));
-    a.cut_top(HEAD - 50.0);
-    rest(ui, a, true, list);
+    rest(ui, a, list);
 }
 
 fn greet(ui: &mut Ui, mut head: Rect) {
@@ -105,14 +99,14 @@ fn greet(ui: &mut Ui, mut head: Rect) {
 }
 
 /// Everything below the greeting.
-fn rest(ui: &mut Ui, mut a: Rect, beside: bool, high: f32) {
+fn rest(ui: &mut Ui, mut a: Rect, high: f32) {
     let st = ui.st;
     let h = &st.cfg.home;
-    if song(st, beside) {
+    if song(st) {
         media(ui, a.cut_top(if st.lyric().is_some() { 140.0 } else { 116.0 }), st.lyric());
         a.cut_top(10.0);
     }
-    if timed(st, beside) {
+    if timed(st) {
         timer(ui, a.cut_top(52.0));
         a.cut_top(10.0);
     }

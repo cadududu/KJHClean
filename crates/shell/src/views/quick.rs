@@ -10,9 +10,6 @@ use smooth_platform::power::Mode;
 use std::rc::Rc;
 
 pub const W: f32 = 384.0;
-/// With Home next to it.
-pub const BOTH: f32 = W + SIDE + PAD * 2.0;
-const SIDE: f32 = 400.0;
 const PAD: f32 = 16.0;
 const TRAY_COLS: usize = 5;
 /// How tall the parts of the first page are.
@@ -45,28 +42,18 @@ pub fn brightness(st: &State, ctx: Ctx) -> Option<&smooth_platform::power::Scree
 }
 
 pub fn size(st: &State, ctx: Ctx, q: Quick) -> (f32, f32) {
-    let joined = q == Quick::Main && st.joined(ctx.w);
     let h = match q {
         Quick::Main => PAD * 2.0 + height(st, ctx, st.cfg.home.quick),
         Quick::Wifi | Quick::Bluetooth => 440.0,
         Quick::Sound => (PAD * 2.0 + 48.0 + 28.0 + st.sound.devices.len() as f32 * 44.0 + 44.0 + st.sound.sessions.len().max(1) as f32 * 56.0).min(620.0),
         Quick::Power => PAD * 2.0 + 48.0 + if st.battery.is_some() { 76.0 } else { 0.0 } + if st.mode.is_some() { 28.0 + 40.0 + 12.0 } else { 0.0 } + 28.0 + st.plans.len() as f32 * 42.0 + 44.0,
     };
-    let h = if joined { h.max(super::home::column(st) + PAD * 2.0) } else { h };
-    (if joined { BOTH } else { W }, h.min(ctx.h - 24.0))
+    (W, h.min(ctx.h - 24.0))
 }
 
 pub fn draw(ui: &mut Ui, q: Quick) {
     let a = ui.p.area().inset(PAD, PAD);
     match q {
-        Quick::Main if ui.st.joined(ui.ctx.w) => {
-            let mut left = a;
-            let right = left.cut_right(SIDE);
-            let line = left.cut_right(PAD * 2.0);
-            ui.p.fill(rect(line.cx(), a.y, 1.0, a.h), 0.0, ui.c.line);
-            super::home::beside(ui, right);
-            main(ui, left);
-        }
         Quick::Main => main(ui, a),
         Quick::Wifi => wifi(ui, a),
         Quick::Bluetooth => bluetooth(ui, a),
@@ -280,7 +267,7 @@ pub fn end(ui: &mut Ui, mut a: Rect) {
         programs(ui, &mut a);
     }
 
-    // At the very bottom, also when Home next to it is taller.
+    // At the very bottom.
     let mut foot = a.cut_bottom(FOOT);
     ui.p.fill(rect(foot.x + 4.0, foot.y - 9.0, foot.w - 8.0, 1.0), 0.0, c.line);
     foot.cut_left(6.0);
@@ -535,7 +522,6 @@ pub fn body(ui: &mut Ui, q: Quick) {
                 player(ui, a.cut_top(56.0), s);
             }
         }
-        Quick::Main => super::home::body(ui),
         _ => {}
     }
 }

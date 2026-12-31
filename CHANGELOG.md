@@ -1,5 +1,18 @@
 # Mudanças
 
+## KJH Clean 0.5.77
+
+### Novo
+
+- **Ilhas em qualquer ponto da barra.** Arraste cada ilha para onde quiser, sem ficar agrupada com as outras. As demais não saem do lugar. Puxe a lateral de um widget
+  para deixá-lo maior ou menor. O botão direito devolve a ilha para a fila. Vem desligado; ligue em *Configurações → Barra*.
+- **As Configurações aparecem na dock.** Enquanto estão abertas ou minimizadas, elas têm um ícone próprio. Um clique abre ou minimiza, e o botão direito fecha.
+
+### Mudou
+
+- **Dois menus no lugar de um grande.** Um sino junto das horas mostra quantas notificações há e abre notificações, itens copiados, tarefas e calendário. A rede e o volume
+  abrem só o painel rápido.
+
 ## KJH Clean 0.5.76
 
 ### Corrigido

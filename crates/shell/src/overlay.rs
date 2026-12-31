@@ -52,8 +52,9 @@ const CORNER: f32 = 14.0;
 /// Which island a panel grows out of, if it does.
 pub fn grows_from(w: &What) -> Option<Island> {
     match w {
-        What::Home | What::Music | What::Code | What::Clips | What::Shot => Some(Island::Pill),
-        What::Quick(_) => Some(Island::Status),
+        What::Music | What::Code | What::Clips | What::Shot => Some(Island::Pill),
+        // The clock is there.
+        What::Home | What::Quick(_) => Some(Island::Status),
         _ => None,
     }
 }
@@ -369,7 +370,7 @@ impl Overlay {
         }
         let row: Vec<_> = places.iter().filter(|p| st.cfg.bar.afloat(p.0).is_none()).copied().collect();
         let under = layout::plates(st, self.ctx, &row);
-        if self.alone {
+        if self.alone && st.cfg.bar.spot(Island::Pill).is_none() {
             if let Some(p) = places.iter_mut().find(|p| p.0 == Island::Pill) {
                 if st.cfg.bar.edge.upright() {
                     p.1.y = (layout::MARGIN + (self.ctx.h - layout::MARGIN * 2.0 - p.1.h) * st.cfg.bar.along.share()).round();

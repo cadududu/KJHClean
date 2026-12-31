@@ -426,6 +426,23 @@ impl Default for Afloat {
     }
 }
 
+/// An island that has a place of its own along the bar.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Spot {
+    /// How much of the free room of the bar is before it, so that it stays at an end and in the middle on any screen.
+    pub at: f32,
+    /// How large it is; 1 is as the others.
+    pub zoom: f32,
+}
+impl Default for Spot {
+    fn default() -> Self {
+        Self { at: 0.5, zoom: 1.0 }
+    }
+}
+/// On the bar there is less room to grow than on the screen.
+pub const SPOT_ZOOM: (f32, f32) = (0.7, 1.6);
+
 /// When the quick settings offer the brightness.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "kebab-case")]
@@ -476,6 +493,10 @@ pub struct Bar {
     pub free: bool,
     /// Those that were. They count only while `free` is on.
     pub afloat: BTreeMap<Island, Afloat>,
+    /// Every island can be left at any point along the bar, away from the others.
+    pub apart: bool,
+    /// Those that were. They count only while `apart` is on.
+    pub spots: BTreeMap<Island, Spot>,
     /// Islands on one piece of glass, two by two. They count only while the two are next to each other.
     pub joins: Vec<(Island, Island)>,
     /// The wheel over an app changes how loud that app is.
@@ -713,6 +734,8 @@ impl Default for Bar {
             teamspeak: false,
             free: false,
             afloat: BTreeMap::new(),
+            apart: false,
+            spots: BTreeMap::new(),
             joins: vec![],
             wheel: false,
             labels: true,
@@ -836,8 +859,12 @@ impl Bar {
     pub fn afloat(&self, i: Island) -> Option<Afloat> {
         self.afloat.get(&i).copied().filter(|_| self.free && !i.fixed())
     }
+    /// Its own place along the bar, if it has one.
+    pub fn spot(&self, i: Island) -> Option<Spot> {
+        self.spots.get(&i).copied().filter(|_| self.apart)
+    }
     pub fn joined(&self, a: Island, b: Island) -> bool {
-        self.joins.iter().any(|j| *j == (a, b) || *j == (b, a))
+        !self.apart && self.joins.iter().any(|j| *j == (a, b) || *j == (b, a))
     }
     /// Put an island on the glass of another one, on the side of it where it is.
     pub fn join(&mut self, i: Island, onto: Island, other: bool) {
@@ -979,6 +1006,10 @@ impl Config {
         for a in self.bar.afloat.values_mut() {
             *a = Afloat { x: a.x.clamp(0.0, 1.0), y: a.y.clamp(0.0, 1.0), zoom: a.zoom.clamp(ZOOM.0, ZOOM.1) };
         }
+        self.bar.spots.retain(|_, s| s.at.is_finite() && s.zoom.is_finite());
+        for (i, s) in &mut self.bar.spots {
+            *s = Spot { at: s.at.clamp(0.0, 1.0), zoom: if i.fixed() { 1.0 } else { s.zoom.clamp(SPOT_ZOOM.0, SPOT_ZOOM.1) } };
+        }
         let mut pairs = std::collections::HashSet::new();
         self.bar.joins.retain(|(a, b)| a != b && pairs.insert((*a.min(b), *a.max(b))));
         let t = self.bar.thick;
@@ -1077,6 +1108,13 @@ mod tests {
         c.bar.free = true;
         assert_eq!(c.bar.afloat(Island::Memory), Some(Afloat { x: 1.0, y: 0.25, zoom: ZOOM.1 }));
         assert_eq!((c.bar.afloat(Island::Pill), c.bar.afloat(Island::Cpu)), (None, None));
+        // Along the bar every island may have a place of its own, but only the widgets change their size there.
+        let mut c = Config::parse("[bar]\n[bar.spots.memory]\nat = -2.0\nzoom = 9.0\n[bar.spots.pill]\nat = 0.1\nzoom = 1.5\n");
+        assert!(!c.bar.apart && c.bar.spot(Island::Memory).is_none(), "as it comes");
+        c.bar.apart = true;
+        assert_eq!(c.bar.spot(Island::Memory), Some(Spot { at: 0.0, zoom: SPOT_ZOOM.1 }));
+        assert_eq!(c.bar.spot(Island::Pill), Some(Spot { at: 0.1, zoom: 1.0 }));
+        assert_eq!(Config::parse(&toml::to_string(&c).unwrap()).bar, c.bar);
         assert_eq!(Config::parse(&toml::to_string_pretty(&c).unwrap()), c);
     }
     #[test]

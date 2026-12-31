@@ -63,6 +63,14 @@ impl App {
             Act::Close => self.close(true),
             Act::Settings => self.settings(Some(at.monitor)),
             Act::Tuck => self.tuck(),
+            Act::Own if self.stays() => self.tuck(),
+            Act::Own => self.settings(Some(at.monitor)),
+            Act::OwnClose => {
+                if self.stays() {
+                    self.close(true);
+                }
+                self.forget_settings();
+            }
 
             Act::App(id) => self.app(&id),
             Act::Windows(id) => self.open(What::Windows(id), Some(at.monitor), Some(at.from)),
@@ -156,6 +164,7 @@ impl App {
                     c.bar.islands_mut(other).retain(|x| *x != i);
                     if !c.bar.has(i) {
                         c.bar.afloat.remove(&i);
+                        c.bar.spots.remove(&i);
                     }
                 });
             }
