@@ -1190,7 +1190,7 @@ fn rows(l: &mut List, p: Page, part: Facet) {
                     l.toggle(tr("Windows key in games"), tr("Opens this Start menu over the game. Off, the whole keyboard is left to the game"), cfg.games.win_key, |c| c.games.win_key ^= true);
                 }
                 l.toggle(tr("Keep the bar on the other monitors"), tr("It only hides on the screen the game is on"), cfg.games.elsewhere, |c| c.games.elsewhere ^= true);
-                if !st.wins.is_empty() {
+                if st.wins.iter().any(|w| !w.exe.is_empty()) {
                     l.choice(tr("A game that was not recognised"), tr("Open it first, then pick it here"), tr("Choose…"), Menu::Games);
                 }
                 let mut said: Vec<_> = cfg.games.exes.iter().map(|e| (e, true)).chain(cfg.games.not.iter().map(|e| (e, false))).collect();
