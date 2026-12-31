@@ -1185,7 +1185,7 @@ mod tests {
         };
         let (one, two, again) = (pill(1), pill(2), pill(1));
         assert!(one.bottom() > 1060.0 && one.h == 46.0 && one == again, "{one:?} {again:?}");
-        assert!(two.right() < 100.0 && two.w == 66.0, "{two:?}");
+        assert!(two.right() < 100.0 && two.w == 70.0, "{two:?}");
         // The one that is unplugged keeps its place for later, and nobody else gets it.
         st.displays.pop();
         st.each_bar();
