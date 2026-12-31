@@ -62,7 +62,8 @@ Falta medir em um PC de verdade:
 - [x] Bloquear layout, com mudança por um momento (0.5.90)
 - [x] Prioridade das ilhas quando falta espaço, e ilhas que diminuem antes de sair (0.5.91 e 0.5.92)
 - [x] Ilha só durante atividade, e menu com as que não couberam (0.5.93)
-- [ ] Ícones e aplicativos: tamanhos, espaços, ampliação e indicadores
+- [x] Ícones e aplicativos: indicadores, tamanho e espaço (0.5.94)
+- [ ] Ícones e aplicativos: força e velocidade da ampliação, distância da borda e reflexo na barra em pé
 - [ ] Bandeja: fixar, ordenar e limitar
 - [ ] Esconder sozinha: tempos e sensibilidade da borda
 

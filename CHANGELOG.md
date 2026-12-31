@@ -1,5 +1,14 @@
 # Mudanças
 
+## KJH Clean 0.5.94
+
+### Novo
+
+- **Indicador de aplicativo aberto.** Em *Configurações → Barra → Aplicativos* dá para escolher entre linha expandida (como era), ponto, linha curta, fundo destacado e desativado. Todos diferenciam
+  o aplicativo em uso e o que tem várias janelas. Desativado, só aparece quando um aplicativo chama você.
+- **Tamanho dos ícones.** Pequeno, normal ou grande, sem mudar a altura da barra.
+- **Espaço entre aplicativos.** Agora separado do espaço entre as ilhas. Puxar o lado da ilha dos aplicativos muda só ela.
+
 ## KJH Clean 0.5.93
 
 ### Novo

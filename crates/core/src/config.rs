@@ -96,6 +96,11 @@ choice!(
     Spacing { Normal, Compact, Wide }
 );
 choice!(
+    /// How an app on the bar shows that it is open, in front, or has several windows. `Grow`: a line that is longer
+    /// for the one in front. `Off`: only when it asks for attention.
+    Mark { Grow, Dot, Short, Ground, Off }
+);
+choice!(
     /// What the islands lie on: each on its own glass, all on one piece of it, nothing at all,
     /// one from one end of the screen to the other, like the taskbar of Windows, or a shade with a
     /// glowing line along the edge that fills up while a timer runs.
@@ -509,6 +514,11 @@ pub struct Bar {
     /// Only while the bar never hides.
     pub reserve_space: bool,
     pub magnify: bool,
+    /// How large the pictures of the apps are.
+    pub picture: Size,
+    /// Between two apps; `None`: as between the islands.
+    pub app_spacing: Option<Spacing>,
+    pub mark: Mark,
     /// A folder shows its apps next to itself, and not in a panel.
     pub unfold: bool,
     /// The icons are mirrored under themselves, on a bar that lies.
@@ -813,6 +823,9 @@ impl Default for Bar {
             hide: Hide::Never,
             reserve_space: true,
             magnify: true,
+            picture: Size::Normal,
+            app_spacing: None,
+            mark: Mark::Grow,
             unfold: false,
             reflect: false,
             teamspeak: false,
@@ -942,6 +955,10 @@ impl Bar {
     }
     pub fn reserve_on(&self, screen: &str) -> bool {
         self.screens.get(screen).and_then(|s| s.reserve_space).unwrap_or(self.reserve_space)
+    }
+    /// How far apart the apps are.
+    pub fn between_apps(&self) -> Spacing {
+        self.app_spacing.unwrap_or(self.spacing)
     }
     /// Let a screen have settings of its own, which are the same at first, or take them away.
     pub fn own(&mut self, screen: &str, on: bool) {
@@ -1326,6 +1343,7 @@ mod tests {
         c.bar.icons.insert("app".into(), "C:\\x.png".into());
         c.weather.town = Some(Town { name: "Łódź".into(), region: "PL".into(), lat: 51.7, lon: 19.4 });
         c.bar.pins = Some(vec!["a".into()]);
+        (c.bar.app_spacing, c.bar.mark) = (Some(Spacing::Wide), Mark::Ground);
         c.themes = crate::themes::ready();
         assert_eq!(Config::parse(&toml::to_string_pretty(&c).unwrap()), c);
     }

@@ -87,6 +87,8 @@ pub enum Menu {
     /// What the bar looks like.
     Style,
     Glass,
+    /// How open apps are marked.
+    Mark,
     /// Open programs, to say which of them are games.
     Games,
     /// The islands there was no room for, one bit for each.
