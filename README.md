@@ -36,7 +36,7 @@ Tudo nesta lista foi feito aqui e não existia na versão do Smooth de onde part
 **A barra**
 
 - **Pastas**: arraste um aplicativo sobre outro e segure um instante, como no celular. Clique para abrir, digite para renomear e arraste
-  para fora para tirar.
+  para fora para tirar. O botão direito deixa escolher o que entra nela, e uma opção abre a pasta dentro da própria barra.
 - **Em qualquer lado da tela**: além de embaixo e em cima, também na esquerda e na direita.
 - **Seis formatos**: ilhas soltas, faixa única, sem fundo, clássica, de ponta a ponta, ou uma linha brilhante que se enche com o timer.
   Os cantos, a espessura, as sombras, o espaçamento e o alinhamento também são seus.
