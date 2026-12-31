@@ -10,6 +10,15 @@
   → Barra → Abrir pastas dentro da barra*.
 - **Ilhas em cima e embaixo ao mesmo tempo.** Com *Widgets em qualquer lugar da tela* ligado, solte uma ilha na borda oposta à barra e ela entra em uma segunda fileira alinhada. Vale
   também para a ilha do relógio. As janelas maximizadas param antes dela. O botão direito na ilha também leva para lá e traz de volta.
+- **A bateria de muito mais aparelhos aparece.** Agora entram mouses e teclados da Razer, fones e mouses da SteelSeries, aparelhos sem fio da Corsair, controles de PlayStation 4 e 5,
+  mais modelos da HyperX, Glorious Model O, VAXEE e várias marcas com chips CompX e SONiX, como DAREU, Hator, Redragon, AJAZZ, AULA e EPOMAKER.
+- O KJH Clean só pergunta o nível da bateria e não muda nada no aparelho. A maioria desses modelos ainda não foi testada com o aparelho de verdade: se o seu não aparecer, use *Falta um
+  aparelho? Copiar detalhes* e abra um problema no GitHub.
+
+### Corrigido
+
+- **A barra antiga do Windows não deve mais aparecer ao entrar.** Com *Iniciar sem a barra antiga* ligado, reiniciar pelo botão do KJH Clean podia trazê-la de volta no início seguinte.
+  Agora cada barra do Windows também é escondida assim que surge, em todas as telas.
 
 ## KJH Clean 0.5.79
 

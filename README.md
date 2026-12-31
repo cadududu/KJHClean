@@ -36,7 +36,7 @@ Tudo nesta lista foi feito aqui e não existia na versão do Smooth de onde part
 **A barra**
 
 - **Pastas**: arraste um aplicativo sobre outro e segure um instante, como no celular. Clique para abrir, digite para renomear e arraste
-  para fora para tirar.
+  para fora para tirar. O botão direito deixa escolher o que entra nela, e uma opção abre a pasta dentro da própria barra.
 - **Em qualquer lado da tela**: além de embaixo e em cima, também na esquerda e na direita.
 - **Seis formatos**: ilhas soltas, faixa única, sem fundo, clássica, de ponta a ponta, ou uma linha brilhante que se enche com o timer.
   Os cantos, a espessura, as sombras, o espaçamento e o alinhamento também são seus.
@@ -48,7 +48,7 @@ Tudo nesta lista foi feito aqui e não existia na versão do Smooth de onde part
 - **Dock sempre no centro**: as outras ilhas não empurram os aplicativos. Também vem desligado, no mesmo lugar.
 - **Bandeja do sistema na barra**: os ícones dos programas em segundo plano. O botão direito abre, encerra, mostra a pasta ou esconde da lista sem fechar.
 - **Idioma do teclado**: para quem usa mais de um, um clique troca.
-- **Mais ilhas**: próximo compromisso, tarefas, timer, relógio mundial, volume, bateria, processador, placa de vídeo, memória e disco em anéis, temperatura do PC e de cada disco, bateria do notebook, dos aparelhos Bluetooth, dos controles de Xbox e de receptores USB da Logitech, da HyperX, da MCHOSE e da CompX, e números de um endereço ou arquivo seu.
+- **Mais ilhas**: próximo compromisso, tarefas, timer, relógio mundial, volume, bateria, processador, placa de vídeo, memória e disco em anéis, temperatura do PC e de cada disco, bateria do notebook, dos aparelhos Bluetooth, dos controles de Xbox e dos controles de PlayStation e de receptores USB da Logitech, HyperX, MCHOSE, Razer, SteelSeries, Corsair, Glorious, VAXEE e das muitas marcas que usam os chips CompX e SONiX, e números de um endereço ou arquivo seu.
 - **Downloads em um anel**: o que está chegando pelo navegador ou pela Steam, com nome, tamanho e velocidade. A ilha vem fora da barra;
   coloque-a em *Configurações → Ilhas*.
 

@@ -120,6 +120,8 @@ fn run(trial: bool, logon: bool) {
         }
     }
     if logon {
+        // From the first moment on, where the last session left it hidden for this one.
+        taskbar::keep_down(Duration::from_secs(30));
         // It may be here before Explorer, but without a taskbar there is nothing to take the place of.
         while !taskbar::there() && since.elapsed() < Duration::from_secs(60) {
             std::thread::sleep(Duration::from_millis(20));
@@ -136,8 +138,8 @@ fn run(trial: bool, logon: bool) {
     let screens = var("KJH_SCREEN").map_or(0, |s| s.split(',').filter_map(|n| n.trim().parse::<u32>().ok()).filter(|n| *n < 32).fold(0, |bits, n| bits | 1 << n));
     let how = app::Run { trial, hands_off: var("KJH_TEST").is_some(), screens };
     if !trial {
-        if taskbar::left_hidden() {
-            // On purpose, when Windows ended last time.
+        if taskbar::left_hidden() || logon && taskbar::hidden() {
+            // On purpose, when Windows ended last time. Or it had no time to be given back, and would only flash by now.
             taskbar::carry_on();
         } else {
             // A copy that did not end properly may have left the taskbar hidden.

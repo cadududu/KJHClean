@@ -218,9 +218,30 @@ pub fn cover() {
 pub fn cover_again() {
     cover();
     ask(|| {
-        if !RETURNED.load(SeqCst) && hidden() {
+        // Told once more, it would come into view to show that it hides.
+        let knows = || unsafe { SHAppBarMessage(ABM_GETSTATE, &mut data(HWND::default())) } as u32 & ABS_AUTOHIDE != 0;
+        if !RETURNED.load(SeqCst) && hidden() && !knows() {
             set_state(ABS_AUTOHIDE);
             cover();
+        }
+    });
+}
+/// While Windows starts, Explorer makes its taskbars one after the other, those of other screens last, and shows each of
+/// them more than once. Whoever only hears of it afterwards is too late for the eye, and `ask` may still be waiting for
+/// a busy Explorer. So for this long somebody looks all the time. Without a note there is nothing to do yet.
+pub fn keep_down(time: Duration) {
+    crate::util::thread("curtain", move || {
+        let since = Instant::now();
+        while since.elapsed() < time && !RETURNED.load(SeqCst) {
+            if hidden() {
+                for h in explorer_bars() {
+                    if unsafe { IsWindowVisible(h).as_bool() } {
+                        let _ = unsafe { ShowWindowAsync(h, SW_HIDE) };
+                    }
+                }
+                veil();
+            }
+            std::thread::sleep(Duration::from_millis(8));
         }
     });
 }
