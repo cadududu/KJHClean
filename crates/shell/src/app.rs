@@ -72,6 +72,8 @@ pub enum Tick {
     Land,
     /// What is being dragged hangs straight again.
     Level,
+    /// Spotify has taken over the volume; its place in the mixer of Windows no longer holds it down.
+    Mixer,
     Reveal,
     /// No new keys were pressed.
     Record,
@@ -895,6 +897,11 @@ impl App {
                 self.dirty |= topic::APPS | topic::PILL;
             }
             Tick::Save => self.save(),
+            Tick::Mixer => {
+                if let Some(s) = self.st.player_sound().filter(|s| s.volume < 1.0 && self.st.on_spotify()) {
+                    let _ = self.to.audio.send(audio::Cmd::Session(s.exe.clone(), 1.0));
+                }
+            }
             Tick::Restyle => self.restyle(),
             Tick::Display => self.rebuild(),
             Tick::Trim => {
@@ -1162,6 +1169,9 @@ impl App {
             }
             Msg::Inner(v) => {
                 let mine = matches!(&self.grab, crate::input::Grab::Slide(Slide::Inner(_), ..));
+                if std::mem::take(&mut st.inner_sought) {
+                    self.dirty |= topic::SOUND;
+                }
                 if !mine && st.inner != v {
                     st.inner = v;
                     self.dirty |= topic::SOUND;
@@ -2120,7 +2130,9 @@ impl App {
     fn prepare(&mut self, w: &What) {
         let watch = matches!(w, What::Quick(Quick::Sound) | What::Music);
         let _ = self.to.audio.send(audio::Cmd::Watch(watch));
-        let _ = self.to.inner.send(inner::Cmd::Watch(*w == What::Music && self.st.on_spotify()));
+        let inner = *w == What::Music && self.st.on_spotify();
+        self.st.inner_sought = inner && self.st.inner.is_none();
+        let _ = self.to.inner.send(inner::Cmd::Watch(inner));
         match w {
             What::Start => {
                 self.st.drafts.insert(Field::Search, TextBox::default());

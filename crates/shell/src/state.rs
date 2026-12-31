@@ -604,6 +604,8 @@ pub struct State {
     pub sound: os::audio::Sound,
     /// What Spotify's own slider says, while that is known.
     pub inner: Option<f32>,
+    /// It is being looked for.
+    pub inner_sought: bool,
     pub net: os::net::Net,
     pub battery: Option<os::power::Battery>,
     pub screens: Vec<os::power::Screen>,
@@ -762,6 +764,7 @@ impl State {
             levels: Default::default(),
             sound: Default::default(),
             inner: None,
+            inner_sought: false,
             net: Default::default(),
             battery: None,
             screens: vec![],
