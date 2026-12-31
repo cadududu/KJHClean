@@ -15,6 +15,11 @@
 - O KJH Clean só pergunta o nível da bateria e não muda nada no aparelho. A maioria desses modelos ainda não foi testada com o aparelho de verdade: se o seu não aparecer, use *Falta um
   aparelho? Copiar detalhes* e abra um problema no GitHub.
 
+### Corrigido
+
+- **A barra antiga do Windows não deve mais aparecer ao entrar.** Com *Iniciar sem a barra antiga* ligado, reiniciar pelo botão do KJH Clean podia trazê-la de volta no início seguinte.
+  Agora cada barra do Windows também é escondida assim que surge, em todas as telas.
+
 ## KJH Clean 0.5.79
 
 ### Melhorado
