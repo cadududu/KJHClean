@@ -192,6 +192,16 @@ aplicativos abertos e fixados em lugares, e a pasta fica onde estaria o primeiro
 - Se o Windows interromper o arraste, nada é agrupado.
 - Uma pasta com um aplicativo só volta a ser esse aplicativo (`Config::repair`).
 
+## Junto com o Windows
+
+O Explorer abre um por um os programas da chave `Run`, e quem está no fim da lista espera pelos outros. Por isso, *Iniciar com o Windows* também cria uma tarefa
+da própria pessoa no Agendador de Tarefas (`platform/logon.rs`), que não passa por essa fila.
+
+- A entrada em `Run` continua decidindo se o programa abre. Sem ela, ou desligada no Gerenciador de Tarefas, a tarefa não faz nada.
+- Se a tarefa não puder ser criada, a entrada em `Run` ainda abre o programa, só que mais tarde. Quem chega em segundo sai sem abrir nada (`--logon`).
+- A tarefa roda com os direitos normais da pessoa, nunca como administrador. Se o Explorer ainda não tem uma barra, o programa espera por ela.
+- Desligar a opção ou desinstalar apaga a tarefa.
+
 ## Iniciar
 
 O Iniciar flutua sobre o meio da ilha dos aplicativos (`layout::start_anchor`), e o botão dele fica sempre embaixo.

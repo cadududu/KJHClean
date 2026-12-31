@@ -240,7 +240,7 @@ pub fn start(mut players: Players, post: Post<Option<Track>>) -> Sender<Cmd> {
     let (tx, rx) = channel();
     let own = tx.clone();
     crate::util::thread("media", move || {
-        let Ok(m) = Manager::RequestAsync().and_then(|a| a.join()) else { return };
+        let Ok(m) = crate::util::patiently(|| Manager::RequestAsync().and_then(|a| a.join())) else { return };
         let send = own.clone();
         let _ = m.CurrentSessionChanged(&TypedEventHandler::new(move |_, _| {
             let _ = send.send(Cmd::Sessions);
