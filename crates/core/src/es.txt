@@ -929,3 +929,5 @@ Each screen = Cada pantalla
 Screen {} = Pantalla {}
 This screen is different = Esta pantalla es diferente
 Do the same on every screen = Hacer lo mismo en todas las pantallas
+Its own islands = Islas propias
+Choose them on the Islands page, or drag them there = Elígelas en la página Islas o arrástralas allí

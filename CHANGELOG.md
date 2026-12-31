@@ -1,5 +1,17 @@
 # Mudanças
 
+## KJH Clean 0.5.86
+
+### Novo
+
+- **Ilhas próprias em cada monitor.** Em *Configurações → Barra → Cada monitor*, ligue *Ilhas próprias*. A ordem, os widgets soltos, a segunda fileira, os lugares e as ilhas juntas
+  passam a valer só naquela tela. Comece com as mesmas de antes e mude na página *Ilhas* ou arrastando na própria barra. Vem desligado.
+- **Tamanho por monitor.** Cada tela com configurações próprias pode ter a barra e os painéis menores ou maiores que as outras.
+
+### Melhorado
+
+- **Um widget que só existe em um monitor desconectado não é mais medido.** Ele volta a funcionar quando o monitor é ligado de novo.
+
 ## KJH Clean 0.5.85
 
 ### Novo

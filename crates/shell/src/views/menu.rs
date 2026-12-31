@@ -118,6 +118,11 @@ fn items(st: &State, m: &Menu) -> Vec<Option<Item>> {
             vec![i(g::WINDOW, tr("Open"), Act::Url(path.clone())), i(g::FOLDER, tr("Show in folder"), Act::Reveal(path.clone())), i(g::COPY, tr("Copy the path"), Act::Copy(path.clone()))]
         }
         Menu::Bar(of, other) => {
+            // What is done here is done on this screen.
+            let here = |f: fn(&mut smooth_core::config::Bar, Island, Island), x, o| {
+                let key = st.screen();
+                Act::Set(Rc::new(move |c| c.bar.change(&key, |b| f(b, x, o))))
+            };
             let mut v = vec![];
             if !st.notes.is_empty() {
                 v.extend([i(g::BELL, tr("Clear all notifications"), Act::NotesClear), None]);
@@ -129,27 +134,27 @@ fn items(st: &State, m: &Menu) -> Vec<Option<Item>> {
                 let near = at.into_iter().flat_map(|n| [n.checked_sub(1), Some(n + 1)]).flatten().filter_map(|n| row.get(n).copied());
                 let (with, apart): (Vec<_>, Vec<_>) = near.partition(|o| st.bar().joined(x, *o));
                 for o in apart {
-                    v.push(i(g::ADD, &tr("Join with {}").replace("{}", super::settings::island_name(o)), Act::Set(Rc::new(move |c| c.bar.beside(x, o)))));
+                    v.push(i(g::ADD, &tr("Join with {}").replace("{}", super::settings::island_name(o)), here(|b, x, o| b.beside(x, o), x, o)));
                 }
                 if !with.is_empty() {
-                    v.push(i(g::UNDO, tr("Separate from the others"), Act::Set(Rc::new(move |c| c.bar.part(x)))));
+                    v.push(i(g::UNDO, tr("Separate from the others"), here(|b, x, _| b.part(x), x, x)));
                 }
                 if at.is_some() {
                     v.push(None);
                 }
             }
             if let Some(x) = of.filter(|x| st.bar().spot(*x).is_some() && st.bar().afloat(*x).is_none()) {
-                v.push(i(g::UNDO, tr("Put back in the row"), Act::Set(Rc::new(move |c| _ = c.bar.spots.remove(&x)))));
+                v.push(i(g::UNDO, tr("Put back in the row"), here(|b, x, _| _ = b.spots.remove(&x), x, x)));
             }
             if let Some(x) = of.filter(|x| x.floats()) {
                 if st.bar().afloat(x).is_some() {
-                    v.push(i(g::PIN, tr("Put back on the bar"), Act::Set(Rc::new(move |c| _ = c.bar.afloat.remove(&x)))));
+                    v.push(i(g::PIN, tr("Put back on the bar"), here(|b, x, _| _ = b.afloat.remove(&x), x, x)));
                 }
                 // What dragging it there does.
                 if st.bar().free && !st.bar().edge.upright() && !st.bar().across(x) {
                     let top = st.bar().edge == Edge::Bottom;
                     let (glyph, label) = if top { (g::UP, tr("Move to the top of the screen")) } else { (g::LOWER, tr("Move to the bottom of the screen")) };
-                    v.push(i(glyph, label, Act::Set(Rc::new(move |c| c.bar.afloat.entry(x).or_default().across = true))));
+                    v.push(i(glyph, label, here(|b, x, _| b.afloat.entry(x).or_default().across = true, x, x)));
                 }
                 if x == Island::Status && !v.is_empty() && v.last().is_some_and(|l| l.is_some()) {
                     v.push(None);

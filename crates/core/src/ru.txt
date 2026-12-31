@@ -929,3 +929,5 @@ Each screen = Каждый экран
 Screen {} = Экран {}
 This screen is different = Другие настройки на этом экране
 Do the same on every screen = Так же на всех экранах
+Its own islands = Свои острова
+Choose them on the Islands page, or drag them there = Выберите их на странице «Острова» или перетащите там

@@ -381,7 +381,7 @@ impl List<'_, '_, '_> {
     fn islands(&mut self) {
         const H: f32 = 34.0;
         let (st, c) = (self.ui.st, self.ui.c);
-        let (bar, held, other) = (&st.cfg.bar, st.pieces.held, st.arranging_other());
+        let ((bar, other, _), held) = (st.arranged(), st.pieces.held);
         let on = bar.islands(other);
         let off: Vec<Island> = Island::ALL.iter().copied().filter(|i| !on.contains(i)).collect();
         let mut bins = Bins::default();
@@ -465,7 +465,7 @@ impl List<'_, '_, '_> {
             return;
         }
         let st = self.ui.st;
-        let (bar, other) = (&st.cfg.bar, st.arranging_other());
+        let (bar, other, _) = st.arranged();
         let on = bar.islands(other);
         let Some((i, at)) = st.pieces.chosen.and_then(|i| Some((i, on.iter().position(|x| *x == i)?))) else {
             return self.note(tr("Drag them where you want them, here or on the bar itself. Click one for more."));
@@ -888,6 +888,11 @@ impl List<'_, '_, '_> {
         self.alignments(here.along, here.edge, |a| on(Rc::new(move |s| s.along = Some(a))));
         let thick = |label, t: f32| (label, here.thick == t, on(Rc::new(move |s| s.thick = Some(t))));
         self.pick(tr("Thickness"), "", &[thick(tr("Small"), THICK.0), thick(tr("Normal"), THICK.1), thick(tr("Large"), 56.0)]);
+        let now = st.cfg.size_on(key);
+        let size = |label, z: Size| (label, now == z, on(Rc::new(move |s| s.size = Some(z))));
+        self.pick(tr("Size"), "", &[size(tr("Small"), Size::Small), size(tr("Normal"), Size::Normal), size(tr("Large"), Size::Large), size(tr("Larger"), Size::Larger)]);
+        let (row, k, other) = (bar.screens.get(key).is_some_and(|s| s.row.is_some()), key.clone(), !m.primary);
+        self.toggle(tr("Its own islands"), tr("Choose them on the Islands page, or drag them there"), row, move |c| c.bar.own_row(&k, other, !row));
         let hide = |label, h: Hide| (label, here.hide == h, on(Rc::new(move |s| s.hide = Some(h))));
         self.pick(tr("Hide by itself"), "", &[hide(tr("Never"), Hide::Never), hide(tr("When in the way"), Hide::Covered), hide(tr("Always"), Hide::Always)]);
         let space = tr("Keep space for the bar");
@@ -903,7 +908,10 @@ impl List<'_, '_, '_> {
                 }),
             ),
         }
-        self.button(tr("Do the same on every screen"), "", tr("Copy"), Act::Set(Rc::new(set(|b, k| b.spread(k)))));
+        self.button(tr("Do the same on every screen"), "", tr("Copy"), {
+            let k = key.clone();
+            Act::Set(Rc::new(move |c| c.spread(&k)))
+        });
     }
     fn note(&mut self, s: &str) {
         if self.find.is_some() {
@@ -1259,8 +1267,16 @@ fn rows(l: &mut List, p: Page, part: Facet) {
             l.toggle(tr("Islands anywhere along the bar"), tr("Drag each one to where you want it, away from the others. Pull the side of a widget to change its size"), cfg.bar.apart, |c| {
                 c.bar.apart ^= true
             });
-            if cfg.bar.apart && !cfg.bar.spots.is_empty() {
-                l.button(tr("Islands with a place of their own"), tr("They do not follow the alignment"), tr("Put back"), Act::Set(Rc::new(|c| c.bar.spots.clear())));
+            if cfg.bar.apart && (!cfg.bar.spots.is_empty() || cfg.bar.screens.values().any(|s| s.row.as_ref().is_some_and(|r| !r.spots.is_empty()))) {
+                l.button(
+                    tr("Islands with a place of their own"),
+                    tr("They do not follow the alignment"),
+                    tr("Put back"),
+                    Act::Set(Rc::new(|c| {
+                        c.bar.spots.clear();
+                        c.bar.screens.values_mut().flat_map(|s| &mut s.row).for_each(|r| r.spots.clear());
+                    })),
+                );
             }
             l.toggle(
                 tr("Widgets anywhere on the screen"),
@@ -1268,8 +1284,16 @@ fn rows(l: &mut List, p: Page, part: Facet) {
                 cfg.bar.free,
                 |c| c.bar.free ^= true,
             );
-            if cfg.bar.free && !cfg.bar.afloat.is_empty() {
-                l.button(tr("Widgets away from the bar"), "", tr("Put back"), Act::Set(Rc::new(|c| c.bar.afloat.clear())));
+            if cfg.bar.free && (!cfg.bar.afloat.is_empty() || cfg.bar.screens.values().any(|s| s.row.as_ref().is_some_and(|r| !r.afloat.is_empty()))) {
+                l.button(
+                    tr("Widgets away from the bar"),
+                    "",
+                    tr("Put back"),
+                    Act::Set(Rc::new(|c| {
+                        c.bar.afloat.clear();
+                        c.bar.screens.values_mut().flat_map(|s| &mut s.row).for_each(|r| r.afloat.clear());
+                    })),
+                );
             }
             l.pick(
                 tr("Hide by itself"),
@@ -1310,17 +1334,24 @@ fn rows(l: &mut List, p: Page, part: Facet) {
             });
         }
         Page::Islands => {
-            if cfg.bar.all_screens && cfg.bar.others.is_some() {
-                let other = st.arranging_other();
+            let (arranged, other, screen) = st.arranged();
+            let rows = st.rows();
+            if rows.len() > 1 {
                 let r = l.a.cut_top(42.0).inset(0.0, 3.0);
                 if !l.dry {
-                    l.ui.segments(r, &[(tr("Main screen").into(), !other, Act::ArrangeOther(false)), (tr("Other screens").into(), other, Act::ArrangeOther(true))]);
+                    let name = |m: Option<&smooth_platform::util::Monitor>, o: bool| match m {
+                        _ if !o => tr("Main screen").into(),
+                        None => tr("Other screens").into(),
+                        Some(m) => tr("Screen {}").replace("{}", &(st.displays.iter().position(|d| d.id == m.id).unwrap_or(0) + 1).to_string()),
+                    };
+                    let v: Vec<_> = rows.iter().map(|(m, o, key)| (name(*m, *o), (*o, *key) == (other, screen), Act::ArrangeOther(*o, key.to_string()))).collect();
+                    l.ui.segments(r, &v);
                 }
             }
             l.islands();
             l.a.cut_top(6.0);
             l.chosen();
-            if cfg.bar.has(Island::Call) || l.find.is_some() {
+            if st.has(Island::Call) || l.find.is_some() {
                 l.toggle(tr("Mute inside TeamSpeak"), tr("The microphone of the Call island also shows as muted there. TeamSpeak 5 or newer"), cfg.bar.teamspeak, |c| c.bar.teamspeak ^= true);
                 if cfg.bar.teamspeak {
                     use smooth_platform::teamspeak::Step;
@@ -1338,7 +1369,7 @@ fn rows(l: &mut List, p: Page, part: Facet) {
                 }
             }
             // Only while nothing else has changed them since.
-            if st.pieces.undo.last().is_some_and(|u| u[1] == cfg.bar.islands(st.arranging_other())) {
+            if st.pieces.undo.last().is_some_and(|u| u[1] == arranged.islands(other)) {
                 l.button(tr("Last change"), "", tr("Undo"), Act::ArrangeUndo);
             }
             if cfg.bar.all_screens {
@@ -1348,10 +1379,10 @@ fn rows(l: &mut List, p: Page, part: Facet) {
             }
             if let (Some((i, x, y)), false) = (st.pieces.held, l.dry) {
                 // On top of everything, but the line that shows where it goes stays in sight.
-                let w = l.ui.p.measure(island_name(i), 13.0, 600) + if cfg.bar.loose(i, st.arranging_other()) { 28.0 } else { 46.0 };
+                let w = l.ui.p.measure(island_name(i), 13.0, 600) + if arranged.loose(i, other) { 28.0 } else { 46.0 };
                 let r = rect(x - w / 2.0, y + 8.0, w, 34.0);
                 l.ui.p.fill(rect(r.x - 2.0, r.y + 2.0, r.w + 4.0, r.h + 2.0), 19.0, smooth_core::color::Color::BLACK.alpha(0.3));
-                l.block(i, r, true, st.arranging_other());
+                l.block(i, r, true, other);
             }
         }
         Page::Home => {
@@ -1537,8 +1568,8 @@ fn rows(l: &mut List, p: Page, part: Facet) {
                 }
             }
             l.section(tr("On the bar"));
-            let on = cfg.bar.order.contains(&Island::Ai);
-            l.switch(tr("Show this island"), "", on, Act::Set(Rc::new(move |c| if on { c.bar.order.retain(|x| *x != Island::Ai) } else { c.bar.order.push(Island::Ai) })));
+            let (on, main) = (st.on_main(Island::Ai), st.main_screen());
+            l.switch(tr("Show this island"), "", on, Act::Set(Rc::new(move |c| c.bar.change(&main, |b| if on { b.order.retain(|x| *x != Island::Ai) } else { b.order.push(Island::Ai) }))));
             l.pick(
                 tr("How much to show"),
                 tr("A click always shows everything"),
@@ -1568,8 +1599,13 @@ fn rows(l: &mut List, p: Page, part: Facet) {
                     }
                 }
             }
-            let on = cfg.bar.order.contains(&Island::Weather);
-            l.switch(tr("Show on the bar"), "", on, Act::Set(Rc::new(move |c| if on { c.bar.order.retain(|x| *x != Island::Weather) } else { c.bar.order.insert(0, Island::Weather) })));
+            let (on, main) = (st.on_main(Island::Weather), st.main_screen());
+            l.switch(
+                tr("Show on the bar"),
+                "",
+                on,
+                Act::Set(Rc::new(move |c| c.bar.change(&main, |b| if on { b.order.retain(|x| *x != Island::Weather) } else { b.order.insert(0, Island::Weather) }))),
+            );
             l.pick(tr("What it shows"), "", picks!(cfg.weather.detail, weather.detail; tr("Minimal") => Detailed::Simple, tr("Detailed") => Detailed::Full, tr("My choice") => Detailed::Own));
             if cfg.weather.detail == Detailed::Own {
                 let all = Part::ALL.iter().copied().map(|p| {
@@ -1612,8 +1648,8 @@ fn rows(l: &mut List, p: Page, part: Facet) {
                     l.row(&w.name, &w.source, 0.0);
                 }
             }
-            let on = cfg.bar.order.contains(&Island::Custom);
-            l.switch(tr("Show this island"), "", on, Act::Set(Rc::new(move |c| if on { c.bar.order.retain(|x| *x != Island::Custom) } else { c.bar.order.push(Island::Custom) })));
+            let (on, main) = (st.on_main(Island::Custom), st.main_screen());
+            l.switch(tr("Show this island"), "", on, Act::Set(Rc::new(move |c| c.bar.change(&main, |b| if on { b.order.retain(|x| *x != Island::Custom) } else { b.order.push(Island::Custom) }))));
             l.section(tr("Accounts"));
             l.field("GitHub", tr("Shows public contributions of this user"), Field::Github, tr("User name"));
         }
@@ -1630,8 +1666,8 @@ fn rows(l: &mut List, p: Page, part: Facet) {
                 l.button(name, how, tr("Remove"), Act::MailRemove(address.clone()));
             }
             if !st.mail.is_empty() {
-                let on = cfg.bar.order.contains(&Island::Mail);
-                let show = move |c: &mut Config| if on { c.bar.order.retain(|x| *x != Island::Mail) } else { c.bar.order.push(Island::Mail) };
+                let (on, main) = (st.on_main(Island::Mail), st.main_screen());
+                let show = move |c: &mut Config| c.bar.change(&main, |b| if on { b.order.retain(|x| *x != Island::Mail) } else { b.order.push(Island::Mail) });
                 l.switch(tr("Show on the bar"), tr("The newest messages of the inbox, and how many are unread"), on, Act::Set(Rc::new(show)));
             }
             if !st.mail.is_empty() {

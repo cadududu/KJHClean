@@ -273,7 +273,8 @@ pub enum Act {
     /// Take back a change of the look, or do it again.
     Restyle(bool),
     /// Arrange the bar of the other screens.
-    ArrangeOther(bool),
+    /// With the name of the screen that has its own, or without one.
+    ArrangeOther(bool, String),
     /// Choose the screen whose own settings are shown.
     Display(usize),
     /// Look for a newer version, or install the one that was found.
@@ -1236,6 +1237,8 @@ impl State {
 pub struct Pieces {
     /// It is about the other screens.
     pub other: bool,
+    /// Or about this one alone.
+    pub screen: String,
     pub chosen: Option<smooth_core::config::Island>,
     /// What is being dragged, and where the pointer is on the page.
     pub held: Option<(smooth_core::config::Island, f32, f32)>,
@@ -1250,9 +1253,52 @@ impl State {
         smooth_core::gadgets::sort(&mut all);
         all
     }
-    /// Whether the islands of the other screens are being arranged.
-    pub fn arranging_other(&self) -> bool {
-        self.pieces.other && self.cfg.bar.all_screens && self.cfg.bar.others.is_some()
+    /// The bar whose islands are being arranged, whether it is not that of the main screen, and the name of its screen if
+    /// it is about that one alone.
+    pub fn arranged(&self) -> (&smooth_core::config::Bar, bool, &str) {
+        let rows = self.rows();
+        let p = &self.pieces;
+        match rows.iter().find(|r| r.1 == p.other && r.2 == p.screen).or(rows.first()) {
+            Some((m, other, _)) => match m {
+                Some(m) => (self.bar_of(m), *other, &m.key),
+                None => (&self.cfg.bar, *other, ""),
+            },
+            None => (&self.cfg.bar, false, ""),
+        }
+    }
+    /// All that can be arranged: the main screen, the others together, and those that have their own islands.
+    pub fn rows(&self) -> Vec<(Option<&os::util::Monitor>, bool, &str)> {
+        let own = |m: &&os::util::Monitor| self.cfg.bar.screens.get(&m.key).is_some_and(|s| s.row.is_some());
+        let main = self.displays.iter().find(|m| m.primary).filter(own);
+        let mut v = vec![(main, false, main.map_or("", |m| m.key.as_str()))];
+        let rest = || self.displays.iter().filter(|m| !m.primary);
+        let same = self.displays.is_empty() || rest().any(|m| !own(&m));
+        if self.cfg.bar.all_screens && same && (self.cfg.bar.others.is_some() || main.is_some()) {
+            v.push((None, true, ""));
+        }
+        v.extend(rest().filter(own).map(|m| (Some(m), true, m.key.as_str())));
+        v
+    }
+    fn bar_of(&self, m: &os::util::Monitor) -> &smooth_core::config::Bar {
+        self.bars.iter().find(|b| b.0 == m.id).map_or(&self.cfg.bar, |b| &b.1)
+    }
+    /// Whether an island is on any screen that is there.
+    pub fn has(&self, i: smooth_core::config::Island) -> bool {
+        if self.displays.is_empty() {
+            self.cfg.bar.has(i)
+        } else {
+            self.displays.iter().any(|m| self.bar_of(m).islands(!m.primary).contains(&i))
+        }
+    }
+    /// The lasting name of the screen this is about, and of the main one.
+    pub fn screen(&self) -> String {
+        self.displays.iter().find(|m| m.id == self.at.get()).map_or(String::new(), |m| m.key.clone())
+    }
+    pub fn main_screen(&self) -> String {
+        self.displays.iter().find(|m| m.primary).map_or(String::new(), |m| m.key.clone())
+    }
+    pub fn on_main(&self, i: smooth_core::config::Island) -> bool {
+        self.displays.iter().find(|m| m.primary).map_or(&self.cfg.bar, |m| self.bar_of(m)).order.contains(&i)
     }
 }
 
@@ -1382,6 +1428,30 @@ mod tests {
         assert_eq!(found(&st), None);
         st.wins = vec![os::wins::Win { hwnd: 7, exe: r"C:\Apps\chrome.exe".into(), title: String::new(), aumid: "Chrome".into(), pid: 1, minimized: false, monitor: 0 }];
         assert_eq!(found(&st).as_deref(), Some(r"C:\Apps\chrome.exe"));
+    }
+    #[test]
+    fn the_islands_of_each_screen_can_be_arranged() {
+        use smooth_core::config::Island;
+        let mut st = State::new(Config::default(), os::util::SystemLook { dark: true, transparency: true, animations: true, h24: true });
+        let m = |id, key: &str| os::util::Monitor { id, name: String::new(), key: key.into(), x: 0, y: 0, w: 1920, h: 1080, scale: 1.0, primary: id == 1 };
+        st.displays = vec![m(1, "one"), m(2, "two"), m(3, "three")];
+        let names = |st: &State| st.rows().iter().map(|r| (r.1, r.2.to_string())).collect::<Vec<_>>();
+        assert_eq!(names(&st), [(false, String::new())]);
+        st.cfg.bar.own_row("two", true, true);
+        st.cfg.bar.change("two", |b| b.order.push(Island::Github));
+        st.each_bar();
+        assert_eq!(names(&st), [(false, String::new()), (true, "two".into())]);
+        assert!(st.has(Island::Github) && !st.on_main(Island::Github) && !st.arranged().0.order.contains(&Island::Github));
+        (st.pieces.other, st.pieces.screen) = (true, "two".into());
+        assert!(st.arranged().0.order.contains(&Island::Github));
+        // With one of its own on the main screen, the others are still there to be arranged.
+        st.cfg.bar.own_row("one", false, true);
+        st.each_bar();
+        assert_eq!(names(&st), [(false, "one".into()), (true, String::new()), (true, "two".into())]);
+        // Unplugged, nothing is measured for it, and the editor goes back to the main screen.
+        st.displays.remove(1);
+        st.each_bar();
+        assert!(!st.has(Island::Github) && st.arranged().2 == "one");
     }
     #[test]
     fn it_says_why_no_space_is_kept() {

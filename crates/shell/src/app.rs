@@ -561,7 +561,7 @@ impl App {
     /// What comes down is news every second; whether anything does can wait a little.
     fn watch_downloads(&mut self) {
         let open = matches!(self.panel(), Some(What::Widget(Island::Downloads)));
-        if !open && !self.st.cfg.bar.has(Island::Downloads) {
+        if !open && !self.st.has(Island::Downloads) {
             // Nobody asked for it, so it costs nothing.
             self.cancel(Tick::Downloads);
             self.to.downloads = None;
@@ -587,7 +587,7 @@ impl App {
             _ => None,
         };
         let measured = |i: &Island| matches!(i, Island::Memory | Island::Cpu | Island::Disk | Island::Network | Island::Rings);
-        let stats = widget.is_some_and(|i| measured(&i)) || bar && Island::ALL.iter().any(|i| measured(i) && self.st.cfg.bar.has(*i));
+        let stats = widget.is_some_and(|i| measured(&i)) || bar && Island::ALL.iter().any(|i| measured(i) && self.st.has(*i));
         if stats && !self.waiting(Tick::Stats) {
             // Real numbers as soon as possible: the processor's load needs two looks.
             self.after(
@@ -607,7 +607,7 @@ impl App {
         }
         self.watch_downloads();
         // Without it on show, only new messages are looked at, for their codes.
-        let mail = widget == Some(Island::Mail) || self.st.cfg.bar.has(Island::Mail);
+        let mail = widget == Some(Island::Mail) || self.st.has(Island::Mail);
         self.to.mail.list(mail);
         self.to.mail.news(self.st.cfg.alerts.mail);
         if !mail {
@@ -617,9 +617,9 @@ impl App {
             self.stop_reading();
         }
         // The rings only need to know how warm it is when they say so, or when they are looked at.
-        let warm = widget == Some(Island::Rings) || bar && self.st.cfg.bar.has(Island::Rings) && self.st.cfg.bar.rings == Gauges::Heat;
+        let warm = widget == Some(Island::Rings) || bar && self.st.has(Island::Rings) && self.st.cfg.bar.rings == Gauges::Heat;
         for (i, t, also) in [(Island::Temperature, Tick::Heat, warm), (Island::Devices, Tick::Gadgets, false)] {
-            if !also && widget != Some(i) && !(bar && self.st.cfg.bar.has(i)) {
+            if !also && widget != Some(i) && !(bar && self.st.has(i)) {
                 self.cancel(t);
             } else if !self.waiting(t) {
                 self.after(t, 0);
@@ -635,7 +635,7 @@ impl App {
         } else if playing && home {
             self.after(Tick::Second, 1000);
         }
-        let calls = self.st.cfg.bar.has(Island::Call);
+        let calls = self.st.has(Island::Call);
         if calls != self.calls {
             self.calls = calls;
             let _ = self.to.voice.send(voice::Cmd::On(calls));
@@ -722,7 +722,7 @@ impl App {
                     Some(What::Widget(Island::Cpu)) => Some(false),
                     _ => None,
                 };
-                let gpu = self.st.cfg.bar.has(Island::Rings) || self.panel() == Some(&What::Widget(Island::Rings));
+                let gpu = self.st.has(Island::Rings) || self.panel() == Some(&What::Widget(Island::Rings));
                 let _ = self.to.stats.send(jobs::Measure { top, gpu });
             }
             // Both go on by themselves until `demand` says that nobody looks any more.
@@ -872,14 +872,14 @@ impl App {
             }
             Tick::Limits => {
                 jobs::limits(&self.link, &self.st.cfg.ai);
-                self.after(Tick::Limits, if self.st.cfg.bar.has(Island::Ai) { 60_000 } else { 600_000 });
+                self.after(Tick::Limits, if self.st.has(Island::Ai) { 60_000 } else { 600_000 });
             }
             Tick::Downloads => {
                 let link = &self.link;
                 let _ = self.to.downloads.get_or_insert_with(|| jobs::downloads(link)).send(());
             }
             Tick::Widgets => {
-                let wanted = self.st.cfg.bar.has(Island::Custom) || matches!(self.panel(), Some(What::Widget(Island::Custom)));
+                let wanted = self.st.has(Island::Custom) || matches!(self.panel(), Some(What::Widget(Island::Custom)));
                 if wanted && !self.st.cfg.widgets.is_empty() {
                     jobs::widgets(&self.link, self.st.cfg.widgets.clone());
                     let mins = self.st.cfg.widgets.iter().map(|w| w.refresh_minutes).min().unwrap_or(15).max(5);
@@ -2573,6 +2573,7 @@ impl App {
     /// Change the settings and do whatever follows from the change.
     pub fn set(&mut self, f: impl FnOnce(&mut Config)) {
         let was = self.st.cfg.clone();
+        let custom = self.st.has(Island::Custom);
         f(&mut self.st.cfg);
         self.st.cfg.repair();
         let now = self.st.cfg.clone();
@@ -2603,7 +2604,7 @@ impl App {
             i18n::speak(now.general.language, &util::language());
             self.gfx.shared.set_locale(i18n::locale());
         }
-        let moved = was.bar.edge != now.bar.edge || self.st.displays.iter().any(|m| was.bar.edge_on(&m.key) != now.bar.edge_on(&m.key));
+        let moved = was.bar.edge != now.bar.edge || self.st.displays.iter().any(|m| (was.bar.edge_on(&m.key), was.size_on(&m.key)) != (now.bar.edge_on(&m.key), now.size_on(&m.key)));
         if was.general.language != now.general.language || was.general.size != now.general.size || moved || was.bar.all_screens != now.bar.all_screens {
             let open = self.shown.panel.clone();
             self.start_over();
@@ -2627,7 +2628,7 @@ impl App {
         if g(&was) != g(&now) {
             self.take_over();
             self.look_around();
-        } else if was.bar.screens != now.bar.screens {
+        } else if self.st.displays.iter().any(|m| (was.bar.hide_on(&m.key), was.bar.reserve_on(&m.key)) != (now.bar.hide_on(&m.key), now.bar.reserve_on(&m.key))) {
             self.reserve();
             self.look_around();
         }
@@ -2672,7 +2673,7 @@ impl App {
         if was.ai != now.ai {
             self.after(Tick::Limits, 0);
         }
-        if was.widgets != now.widgets || was.bar.has(Island::Custom) != now.bar.has(Island::Custom) {
+        if was.widgets != now.widgets || custom != self.st.has(Island::Custom) {
             self.st.readings.clear();
             self.later(Tick::Widgets, 0);
         }

@@ -929,3 +929,5 @@ Each screen = 每个屏幕
 Screen {} = 屏幕 {}
 This screen is different = 此屏幕单独设置
 Do the same on every screen = 在所有屏幕上相同
+Its own islands = 使用自己的岛
+Choose them on the Islands page, or drag them there = 在“岛”页面选择，或直接在那里拖动
