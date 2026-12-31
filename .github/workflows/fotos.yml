@@ -5,14 +5,17 @@ jobs:
   prova:
     runs-on: windows-latest
     timeout-minutes: 8
-    strategy: { fail-fast: false, matrix: { alpha: [0, 1] } }
+    strategy: { fail-fast: false, matrix: { estado: [minimizada, coberta, maximizada, bandeja] } }
     steps:
       - uses: actions/checkout@v4
       - shell: powershell
         run: |
+          cargo test -p smooth-platform --test prova --no-run --locked
           $page = "$env:RUNNER_TEMP\p.html"
           '<title>inicio</title><input type=range max=300 value=50><input type=range aria-label="Ajustar o volume" min=0 max=1 step=0.01 value=0.2 oninput="document.title=`in ${this.value}`">' | Set-Content $page
-          Start-Process notepad; Start-Process chrome -WindowStyle Minimized -ArgumentList "--user-data-dir=$env:RUNNER_TEMP\u","--no-first-run","--no-default-browser-check","--app=file:///$($page -replace '\\','/')"
-          foreach ($i in 1..30) { Start-Sleep 1; if (Get-Process chrome | ? MainWindowHandle -ne 0) { break } }; Start-Sleep 2
-          .github/provisorio2.ps1 -Alpha ${{ matrix.alpha }}
-          .github/provisorio.ps1 -Exe chrome
+          Start-Process notepad; Start-Process chrome -ArgumentList "--user-data-dir=$env:RUNNER_TEMP\u","--no-first-run","--no-default-browser-check","--app=file:///$($page -replace '\\','/')"
+          foreach ($i in 1..30) { Start-Sleep 1; if ((Get-Process chrome | ? MainWindowHandle -ne 0) -and (Get-Process notepad | ? MainWindowHandle -ne 0)) { break } }; Start-Sleep 2
+          $env:OUTRA = (Get-Process notepad | ? MainWindowHandle -ne 0 | select -First 1).MainWindowHandle
+          $env:JANELA = (Get-Process chrome | ? MainWindowHandle -ne 0 | select -First 1).MainWindowHandle
+          $env:ESTADO = '${{ matrix.estado }}'
+          cargo test -p smooth-platform --test prova --locked -- --nocapture

@@ -4,9 +4,9 @@
 use crate::util::process_path;
 use crate::Post;
 use std::sync::mpsc::{channel, RecvTimeoutError, Sender};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 use windows::core::*;
-use windows::Win32::Foundation::{HWND, LPARAM};
+use windows::Win32::Foundation::{COLORREF, HWND, LPARAM};
 use windows::Win32::System::Com::*;
 use windows::Win32::System::Variant::VARIANT;
 use windows::Win32::UI::Accessibility::*;
@@ -21,7 +21,7 @@ pub enum Cmd {
 
 pub const SPOTIFY: &str = "Spotify.exe";
 const EVERY: Duration = Duration::from_millis(900);
-/// While it has not been found and nobody is looking: it can only be found while the window is on the screen.
+/// While it has not been found and nobody is looking.
 const SEEK: Duration = Duration::from_secs(3);
 
 /// Covered or minimized, the window does what it is asked but keeps telling an older value, so that what was asked
@@ -50,6 +50,11 @@ impl Told {
     }
 }
 
+/// How long a window that is not on the screen may take to draw its page.
+const DRAWING: Duration = Duration::from_millis(2500);
+/// How often that is tried each time the card opens.
+const TRIES: u32 = 2;
+
 struct Found {
     page: HWND,
     slider: IUIAutomationRangeValuePattern,
@@ -75,13 +80,15 @@ fn windows_of(parent: Option<HWND>) -> Vec<HWND> {
     }
     all
 }
+/// Its windows, also those that are hidden by the clock.
 fn tops(exe: &str) -> Vec<HWND> {
     let mine = |h: &HWND| {
         let mut pid = 0;
         unsafe { GetWindowThreadProcessId(*h, Some(&mut pid)) };
         process_path(pid).is_some_and(|p| p.rsplit('\\').next().is_some_and(|n| n.eq_ignore_ascii_case(exe)))
     };
-    windows_of(None).into_iter().filter(|h| unsafe { IsWindowVisible(*h) }.as_bool() && class(*h).starts_with("Chrome_WidgetWin_")).filter(mine).collect()
+    let real = |h: &HWND| unsafe { IsWindowVisible(*h).as_bool() || (GetWindowTextLengthW(*h) > 0 && GetWindowLongPtrW(*h, GWL_STYLE) as u32 & WS_THICKFRAME.0 != 0) };
+    windows_of(None).into_iter().filter(|h| class(*h).starts_with("Chrome_WidgetWin_") && real(h)).filter(mine).collect()
 }
 /// What a window draws its page in. It may have none before it was ever on the screen.
 fn pages(top: HWND) -> Vec<HWND> {
@@ -90,6 +97,70 @@ fn pages(top: HWND) -> Vec<HWND> {
 /// Covered or minimized, the page is not drawn, and what it tells is old.
 fn drawn(page: HWND) -> bool {
     unsafe { IsWindowVisible(page) }.as_bool()
+}
+/// A window that is drawn without being seen: fully transparent, without the keyboard, and back as it was in the end.
+struct Unseen {
+    top: HWND,
+    style: isize,
+    place: WINDOWPLACEMENT,
+    visible: bool,
+    above: Option<HWND>,
+}
+const STILL: SET_WINDOW_POS_FLAGS = SET_WINDOW_POS_FLAGS(SWP_NOMOVE.0 | SWP_NOSIZE.0 | SWP_NOACTIVATE.0);
+impl Unseen {
+    fn new(top: HWND) -> Option<Unseen> {
+        unsafe {
+            let style = GetWindowLongPtrW(top, GWL_EXSTYLE);
+            let mut place = WINDOWPLACEMENT { length: size_of::<WINDOWPLACEMENT>() as u32, ..Default::default() };
+            // One that is always on top or transparent already has a mind of its own.
+            if style as u32 & (WS_EX_LAYERED.0 | WS_EX_TOPMOST.0) != 0 || GetWindowPlacement(top, &mut place).is_err() {
+                return None;
+            }
+            let me = Unseen { top, style, place, visible: IsWindowVisible(top).as_bool(), above: GetWindow(top, GW_HWNDPREV).ok() };
+            SetWindowLongPtrW(top, GWL_EXSTYLE, style | WS_EX_LAYERED.0 as isize);
+            // Never without this: it would be in plain sight.
+            SetLayeredWindowAttributes(top, COLORREF(0), 0, LWA_ALPHA).ok()?;
+            if !me.visible || IsIconic(top).as_bool() {
+                let _ = ShowWindow(top, SW_SHOWNOACTIVATE);
+            }
+            let _ = SetWindowPos(top, Some(HWND_TOPMOST), 0, 0, 0, 0, STILL);
+            Some(me)
+        }
+    }
+}
+impl Drop for Unseen {
+    fn drop(&mut self) {
+        unsafe {
+            let _ = SetWindowPos(self.top, Some(HWND_NOTOPMOST), 0, 0, 0, 0, STILL);
+            if !self.visible {
+                let _ = ShowWindow(self.top, SW_HIDE);
+            } else if self.place.showCmd == SW_SHOWMINIMIZED.0 as u32 {
+                let place = WINDOWPLACEMENT { showCmd: SW_SHOWMINNOACTIVE.0 as u32, ..self.place };
+                let _ = SetWindowPlacement(self.top, &place);
+            } else {
+                let _ = SetWindowPos(self.top, self.above, 0, 0, 0, 0, STILL);
+            }
+            // Windows takes a moment to shrink it away.
+            std::thread::sleep(Duration::from_millis(350));
+            SetWindowLongPtrW(self.top, GWL_EXSTYLE, self.style);
+        }
+    }
+}
+/// Look in a window that is minimized, covered or hidden.
+fn peek(ui: &IUIAutomation, top: HWND) -> Option<Found> {
+    let _unseen = Unseen::new(top)?;
+    let begun = Instant::now();
+    while begun.elapsed() < DRAWING {
+        std::thread::sleep(Duration::from_millis(50));
+        if let Some(f) = look(ui, top) {
+            return Some(f);
+        }
+    }
+    None
+}
+fn look(ui: &IUIAutomation, top: HWND) -> Option<Found> {
+    // The first question only wakes the page up; the answer comes to the next one.
+    pages(top).into_iter().filter(|p| drawn(*p)).find_map(|page| slider(ui, page).ok().flatten().map(|slider| Found { page, slider }))
 }
 /// Left alone, it brings the window to the front with every change, and the card closes under the mouse.
 fn client() -> Result<IUIAutomation> {
@@ -124,6 +195,7 @@ pub fn start(exe: &'static str, post: Post<Option<f32>>) -> Sender<Cmd> {
         let mut found: Option<Found> = None;
         let mut told = Told::default();
         let (mut watch, mut wanted) = (false, false);
+        let mut tries = 0;
         loop {
             let next = if watch {
                 rx.recv_timeout(EVERY)
@@ -134,7 +206,12 @@ pub fn start(exe: &'static str, post: Post<Option<f32>>) -> Sender<Cmd> {
             };
             let mut set = None;
             let mut take = |c: Cmd| match c {
-                Cmd::Watch(w) => (watch, wanted) = (w, wanted || w),
+                Cmd::Watch(w) => {
+                    if w && !watch {
+                        tries = TRIES;
+                    }
+                    (watch, wanted) = (w, wanted || w);
+                }
                 // A dragged slider sends many values; only the latest matters.
                 Cmd::Set(v) => set = Some(v.clamp(0.0, 1.0)),
             };
@@ -159,8 +236,12 @@ pub fn start(exe: &'static str, post: Post<Option<f32>>) -> Sender<Cmd> {
                     ui = client().ok();
                 }
                 if let Some(ui) = &ui {
-                    // The first question only wakes the page up; the answer comes to the next one.
-                    found = all.into_iter().flat_map(pages).filter(|p| drawn(*p)).find_map(|page| slider(ui, page).ok().flatten().map(|slider| Found { page, slider }));
+                    found = all.iter().find_map(|top| look(ui, *top));
+                    // Only when there is nothing on the screen to wait for, and somebody wants to know.
+                    if found.is_none() && watch && tries > 0 && !all.iter().any(|top| pages(*top).into_iter().any(drawn)) {
+                        tries -= 1;
+                        found = all.iter().find_map(|top| peek(ui, *top));
+                    }
                 }
             }
             let before = told.value;
