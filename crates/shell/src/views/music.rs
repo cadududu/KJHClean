@@ -182,14 +182,21 @@ pub fn draw(ui: &mut Ui) {
     // Only the player gets louder or quieter; the rest of the PC stays as it is.
     if let Some(s) = st.player_sound().filter(|_| !(st.inner_sought && st.on_spotify())) {
         // Spotify's own slider when it is known, so that both show the same.
-        let (volume, slide) = match st.player_inner() {
-            Some(v) => (v, Slide::Inner(s.exe.clone())),
-            None => (s.volume, Slide::App(s.exe.clone())),
+        let (volume, slide, sure) = match st.player_inner() {
+            Some(v) => (v.value, Slide::Inner(s.exe.clone()), v.sure),
+            None => (s.volume, Slide::App(s.exe.clone()), true),
         };
         ui.p.icon(super::bar::loud_glyph(volume, s.muted), r, 15.0, Color::WHITE.alpha(0.8));
         let label = format!("{} {name}", if s.muted { tr("Unmute") } else { tr("Mute") });
         ui.spot(r, label.trim_end(), 14.0, Act::MuteApp(s.exe.clone(), !s.muted)).role = Role::Toggle(s.muted);
         line(ui, sound, if s.muted { 0.0 } else { volume }, tr("Volume"), Some(slide));
+        if !sure {
+            // Paler until Spotify shows the same.
+            ui.p.fill(sound.center(sound.w, 5.0), 2.5, base.alpha(0.4));
+            if let Some(s) = ui.out.spots.last_mut() {
+                s.tip = Some(tr("Sent to Spotify, which has not shown it yet").into());
+            }
+        }
     } else {
         ui.p.icon(g::VOLUME[0], r, 15.0, Color::WHITE.alpha(0.3));
         line(ui, sound, 0.0, "", None);

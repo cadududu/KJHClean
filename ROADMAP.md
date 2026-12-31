@@ -1,0 +1,34 @@
+# Andamento
+
+O que já foi feito e o que vem depois, um bloco de cada vez. O detalhe de cada versão está no [CHANGELOG](CHANGELOG.md).
+
+| Bloco | Assunto | Situação |
+| --- | --- | --- |
+| 1 | Correções críticas e estabilidade | 0.5.81 |
+| 2 | Posição e comportamento da barra | a seguir |
+| 3 | Desempenho | |
+| 4 | Controle e personalização | |
+| 5 | Perfis e cópia das preferências | |
+| 6 | Configurações reorganizadas | |
+| 7 | Editor visual de ilhas (0.6.0) | |
+| 8 | Documentação e validação final | |
+
+## Bloco 1
+
+- [x] Teste do TeamSpeak que falhou na verificação 215
+- [x] Volume do Spotify: o volume do Windows não sobe sem confirmação, e nada é procurado com o cartão fechado
+- [x] Pílula da música sempre com a mesma largura
+- [ ] Confirmar no Spotify de verdade que o som muda na hora com ele minimizado
+
+## Bloco 2
+
+Uma versão para cada item.
+
+- [ ] Alinhamento com quatro opções claras, sem perder a escolha anterior
+- [ ] Reserva de espaço: opção visível e explicada quando não pode ser usada
+- [ ] Segunda fileira: espaço pelo tamanho real dos widgets, e aviso de janelas nas duas bordas
+- [ ] Vários monitores: menu de juntar ilhas no monitor certo e, aos poucos, configurações por monitor
+
+## Para avaliar depois
+
+- A roda do mouse sobre a pílula muda o volume do Spotify no Windows, e não o de dentro dele.

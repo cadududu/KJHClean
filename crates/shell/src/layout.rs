@@ -488,6 +488,7 @@ pub fn moved(ctx: Ctx, s: (f32, f32), by: (f32, f32)) -> Rect {
 mod tests {
     use super::*;
     use smooth_compose::Gfx;
+    use smooth_core::config::{Dance, PILL};
     fn screen(w: f32, h: f32) -> (Ctx, State) {
         let look = smooth_platform::util::SystemLook { dark: true, transparency: true, animations: true, h24: true };
         (Ctx { apps: 0, monitor: 0, other: false, w, h }, State::new(Default::default(), look))
@@ -650,11 +651,14 @@ mod tests {
         st.cfg.home.words = true;
         assert!(st.words().is_none() && wide(&st) == name);
         st.cfg.home.lyrics = true;
-        assert!(st.words().is_none() && wide(&st) == name);
+        // While they are on their way, and for a song that has none, the room is already theirs.
+        let room = wide(&st);
+        assert!(st.words().is_none() && room > name);
         let long = "so many words that they would never fit on a single line of the pill, however hard one tries";
         st.lyrics = Some(smooth_core::lyrics::Lyrics { lines: vec![(10.0, long.into()), (150.0, "short".into())] });
         assert_eq!(st.words(), Some((long, Some("short"))));
         let most = wide(&st);
+        assert_eq!(most, room);
         st.lyrics = Some(smooth_core::lyrics::Lyrics { lines: vec![(10.0, "short".into())] });
         assert_eq!(st.words(), Some(("short", None)));
         // Between two lines as well.
@@ -670,6 +674,21 @@ mod tests {
         let own = wide(&st);
         st.cfg.home.words = false;
         assert_eq!(wide(&st), own);
+        // Whatever happens to the song, the pill stays as it is.
+        for (words, width) in [(false, 0.0), (true, 0.0), (true, PILL.0), (false, 240.0), (true, 420.0)] {
+            (st.cfg.home.words, st.cfg.bar.pill_width) = (words, width);
+            let mut all = vec![];
+            for dance in Dance::ALL {
+                st.cfg.home.dance = *dance;
+                for (controls, playing, next) in [(false, true, true), (true, true, true), (true, false, true), (false, false, false), (true, true, false)] {
+                    st.controls = controls;
+                    let t = st.track.as_mut().unwrap();
+                    (t.playing, t.can_next) = (playing, next);
+                    all.push(wide(&st));
+                }
+            }
+            assert!(all.iter().all(|w| (w - all[0]).abs() < 0.01), "{words} {width}: {all:?}");
+        }
     }
     #[test]
     fn the_bar_goes_where_an_island_is_pulled() {
