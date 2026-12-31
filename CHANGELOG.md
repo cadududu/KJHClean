@@ -1,5 +1,12 @@
 # Mudanças
 
+## KJH Clean 0.5.78
+
+### Corrigido
+
+- **O cartão da música não fecha mais quando você arrasta o volume do Spotify.** A cada mudança, o Windows trazia a janela do Spotify para a frente, e o cartão fechava no meio.
+- **O volume responde mais rápido**, porque o Windows não troca mais de janela a cada mudança.
+
 ## KJH Clean 0.5.77
 
 ### Novo
