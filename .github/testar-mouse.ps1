@@ -606,7 +606,7 @@ foreach ($v in @{ Nome = 'flat'; Escuro = $true }, @{ Nome = 'clear'; Escuro = $
     Start-Process $Programa '--quit' -Wait
 }
 # São dois menus: a hora abre as notificações, as tarefas e o calendário, e a rede abre só o painel rápido.
-foreach ($menu in @{ Nome = 'hora'; Botao = '^(Home|Painel principal)$'; Tarefas = $true }, @{ Nome = 'rede'; Botao = '^(Quick settings|Configurações rápidas|Painel rápido)$'; Tarefas = $false }) {
+foreach ($menu in @{ Nome = 'hora'; Botao = '^(Home|Painel principal), '; Tarefas = $true }, @{ Nome = 'rede'; Botao = '^(Quick settings|Configurações rápidas), '; Tarefas = $false }) {
     Abrir ''
     ClicarEm $menu.Botao
     Ver "menu $($menu.Nome): as tarefas" { [bool](Achar '^(To do|Tarefas)') -eq $menu.Tarefas } { (Partes).Nome -join '; ' }
@@ -664,7 +664,7 @@ function Vermelho($x) {
 }
 Abrir "style = `"line`"`n[home]`nfocus_minutes = 1`n" "theme = `"dark`"`naccent = `"#ff2020`""
 Ver 'a linha começa vazia' { (Vermelho 60) -lt 60 } { "vermelho $(Vermelho 60)" }
-$p = Pilula; [Mouse]::Ir([int]($p.X + 14), [int]($p.Y + $p.Height / 2)); [Mouse]::Apertar($true); [Mouse]::Apertar($false); Start-Sleep 1
+ClicarEm '^(Quick settings|Configurações rápidas), '
 ClicarEm '^(Focus|Foco|Start focus|Iniciar foco)'
 [Mouse]::Ir(300, 200); [Mouse]::TeclaNaBarra(0x1B); Start-Sleep 18
 Ver 'a linha se enche com o foco' { (Vermelho 60) -gt 120 } { "vermelho $(Vermelho 60); $((Partes).Nome -join '; ')" }
