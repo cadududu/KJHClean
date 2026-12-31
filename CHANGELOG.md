@@ -1,5 +1,20 @@
 # Mudanças
 
+## KJH Clean 0.5.93
+
+### Novo
+
+- **Ilha só quando houver algo para mostrar.** Timer, tarefas, e-mail, próximo compromisso, bateria dos aparelhos e senhas podem aparecer só durante a atividade. Clique na ilha em
+  *Configurações → Ilhas* para ligar. Vem desligado. Downloads, chamada e bateria já funcionam assim sozinhas.
+- **Ilhas que não couberam.** Quando falta espaço e alguma ilha sai da barra, um *+1* discreto aparece no fim dos aplicativos. Um clique mostra quais são e abre qualquer uma delas.
+
+## KJH Clean 0.5.92
+
+### Corrigido
+
+- **Ilhas compactas que ficavam trocando de tamanho.** Na 0.5.91, com pouco espaço na barra, uma ilha que tinha diminuído podia voltar ao tamanho cheio sem caber e ser cortada, e diminuir de
+  novo na atualização seguinte. Agora o tamanho fica estável.
+
 ## KJH Clean 0.5.91
 
 ### Novo

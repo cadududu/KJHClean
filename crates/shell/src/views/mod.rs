@@ -338,7 +338,7 @@ mod tests {
     fn the_clock_and_quick_settings_fit_on_a_laptop() {
         let look = smooth_platform::util::SystemLook { dark: true, transparency: true, animations: true, h24: true };
         let mut st = State::new(Default::default(), look);
-        let ctx = |w| Ctx { apps: 10, monitor: 1, other: false, tight: 0, w, h: 1080.0 };
+        let ctx = |w| Ctx { apps: 10, monitor: 1, other: false, tight: 0, left: 0, w, h: 1080.0 };
         // Every look has a height of its own and fits on a laptop.
         for look in smooth_core::config::QuickLook::ALL {
             st.cfg.home.quick = *look;

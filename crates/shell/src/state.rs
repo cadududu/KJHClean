@@ -89,6 +89,8 @@ pub enum Menu {
     Glass,
     /// Open programs, to say which of them are games.
     Games,
+    /// The islands there was no room for, one bit for each.
+    Crowd(u32),
     Stash(u64),
     /// A program that may have nothing but its icon in the notification area.
     Tray(TrayKey),

@@ -507,6 +507,23 @@ impl List<'_, '_, '_> {
                 .collect();
             self.pick(tr("Size"), "", &all);
         }
+        if i.timely() {
+            let when = match i {
+                Island::Timer => tr("It comes while a timer is running"),
+                Island::Todo => tr("It comes while there is something to do"),
+                Island::Mail => tr("It comes while there are unread messages"),
+                Island::Agenda => tr("It comes while something is ahead today"),
+                Island::Devices => tr("It comes while a device is connected"),
+                _ => tr("It comes while the safe is open"),
+            };
+            self.toggle(tr("Only when there is something to show"), when, self.ui.st.cfg.bar.timely.contains(&i), move |c| {
+                if c.bar.timely.contains(&i) {
+                    c.bar.timely.retain(|x| *x != i);
+                } else {
+                    c.bar.timely.push(i);
+                }
+            });
+        }
         if loose {
             let now = self.ui.st.cfg.bar.rank(i);
             let to = |label, r: Rank| (label, r == now, Rc::new(move |c: &mut Config| _ = c.bar.ranks.insert(i, r)) as Change);

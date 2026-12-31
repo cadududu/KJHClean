@@ -107,7 +107,7 @@ mod tests {
     #[test]
     fn any_number_of_windows_fits_the_screen() {
         for (w, h) in [(1920.0, 1080.0), (1366.0, 768.0), (1080.0, 1920.0), (2560.0, 1440.0)] {
-            let ctx = Ctx { apps: 0, monitor: 0, other: false, tight: 0, w, h };
+            let ctx = Ctx { apps: 0, monitor: 0, other: false, tight: 0, left: 0, w, h };
             for n in 1..60 {
                 let (cols, tw, th) = grid(n, ctx);
                 assert!(cols as f32 * tw + 2.0 * PAD <= w && n.div_ceil(cols) as f32 * th + 2.0 * PAD <= h * 0.8, "{n} on {w}x{h}");
@@ -120,7 +120,7 @@ mod tests {
     fn pictures_stay_big_enough_to_tell_apart() {
         // The last ones are 1366x768 at 150% and 175%.
         for (w, h) in [(1920.0, 1080.0), (1366.0, 768.0), (1080.0, 1920.0), (911.0, 512.0), (781.0, 439.0)] {
-            let ctx = Ctx { apps: 0, monitor: 0, other: false, tight: 0, w, h };
+            let ctx = Ctx { apps: 0, monitor: 0, other: false, tight: 0, left: 0, w, h };
             for n in (1..=100).chain([500]) {
                 let per = per_page(n, ctx);
                 let (cols, tw, th) = grid(per, ctx);
@@ -128,13 +128,13 @@ mod tests {
                 assert!(cols as f32 * tw + 2.0 * PAD <= w && per.div_ceil(cols) as f32 * th + 2.0 * PAD + FOOT + 40.0 <= h, "{n} on {w}x{h}");
             }
         }
-        let ctx = Ctx { apps: 0, monitor: 0, other: false, tight: 0, w: 1920.0, h: 1080.0 };
+        let ctx = Ctx { apps: 0, monitor: 0, other: false, tight: 0, left: 0, w: 1920.0, h: 1080.0 };
         assert_eq!(per_page(40, ctx), 40, "no pages while everything fits");
     }
 
     #[test]
     fn wide_rather_than_tall() {
-        let ctx = Ctx { apps: 10, monitor: 1, other: false, tight: 0, w: 1920.0, h: 1080.0 };
+        let ctx = Ctx { apps: 10, monitor: 1, other: false, tight: 0, left: 0, w: 1920.0, h: 1080.0 };
         let cols = |n| grid(n, ctx).0;
         assert_eq!((cols(1), cols(2), cols(3), cols(4)), (1, 2, 3, 2));
         assert_eq!((cols(5), cols(6), cols(7), cols(8), cols(9)), (3, 3, 4, 4, 3));

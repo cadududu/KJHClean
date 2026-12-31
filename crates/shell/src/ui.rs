@@ -288,6 +288,8 @@ pub struct Ctx {
     pub other: bool,
     /// How many steps smaller than chosen each island is, for lack of room: two bits for each.
     pub tight: u64,
+    /// The islands there was no room for at all, one bit for each.
+    pub left: u32,
     pub w: f32,
     pub h: f32,
 }
