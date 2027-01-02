@@ -1,5 +1,13 @@
 # Mudanças
 
+## KJH Clean 0.5.97
+
+### Corrigido
+
+- **Letra que não aparecia em algumas músicas.** O Spotify às vezes informa uma duração menor que a da música, e a letra não era encontrada. Agora o KJH Clean procura de novo pelo nome e pelo
+  artista e escolhe a mesma gravação. Também encontra músicas com "feat.", "Remastered" ou vários artistas no nome.
+- **Letra depois de uma falha de conexão.** Se o LRCLIB não responder, o KJH Clean tenta outra vez durante a música, em vez de desistir.
+
 ## KJH Clean 0.5.96
 
 ### Corrigido

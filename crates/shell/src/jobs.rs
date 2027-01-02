@@ -76,7 +76,8 @@ pub enum Msg {
     Github(Vec<(Date, u8, u32)>),
     /// What came of looking for a newer version, and whether the user had asked for it.
     Update(crate::update::Update, bool),
-    Lyrics(String, Option<Lyrics>),
+    /// An error when LRCLIB did not answer, which says nothing about the song.
+    Lyrics(String, Result<Option<Lyrics>, ()>),
     Readings(Vec<Reading>),
     Limits(Vec<Plan>, Found),
     /// The threads of T3 Code, if they could be read.
@@ -611,12 +612,20 @@ fn keep_start(from: &str) -> Option<String> {
     Some(to.to_string_lossy().into_owned())
 }
 
-/// Synced lyrics for one song. Fetched once per song change, only when the
-/// user switched lyrics on; the answer is size-capped before parsing.
-pub fn lyrics(link: &Link, key: String, url: String) {
+/// Synced lyrics for one song. Only when the user switched lyrics on, and only until
+/// there is an answer; that one is size-capped before parsing.
+pub fn lyrics(link: &Link, key: String, title: String, artist: String, duration: f64) {
     let link = link.clone();
     thread("lyrics", move || {
-        let found = os::web::get_limited(&url, 512 << 10).ok().and_then(|j| lyrics::from_lrclib(&j));
+        let ask = |url: Option<String>, limit: usize| match url.map(|u| os::web::get_limited(&u, limit)) {
+            Some(Ok(j)) => Ok(Some(j)),
+            Some(Err(e)) if !os::web::missing(&e) => Err(()),
+            _ => Ok(None),
+        };
+        let found = ask(lyrics::query_url(&title, &artist, duration), 512 << 10).and_then(|j| match j.and_then(|j| lyrics::from_lrclib(&j)) {
+            Some(l) => Ok(Some(l)),
+            None => Ok(ask(lyrics::search_url(&title, &artist), 2 << 20)?.and_then(|j| lyrics::from_search(&j, &title, &artist, duration))),
+        });
         link.send(Msg::Lyrics(key, found));
     });
 }

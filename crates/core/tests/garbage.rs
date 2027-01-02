@@ -59,6 +59,9 @@ fn calendars() {
 #[test]
 fn network_answers() {
     feed(&[r#"{"syncedLyrics":"[00:01.50] Um\n[00:03.00][01:10.2] Dois\n[ar:x]","plainLyrics":"Um"}"#], |t| _ = lyrics::from_lrclib(t).map(|l| l.at(2.0).map(str::len)));
+    feed(&[r#"[{"trackName":"Um (ao vivo)","artistName":"A & B","duration":100.5,"syncedLyrics":"[00:01.50] Um"}]"#, "Um (ao vivo) - x [y]"], |t| {
+        _ = (lyrics::from_search(t, "Um (ao vivo)", "B", 100.0), lyrics::from_search("[]", t, t, 100.0), lyrics::search_url(t, t));
+    });
     feed(&["[00:01.50] Um\n[00:03.00][01:10.2] Dois"], |t| assert!(lyrics::parse_lrc(t).iter().all(|l| l.0.is_finite())));
     feed(&[r#"{"a":{"b":[1,{"c":"R$ 12,50"}]}}"#], |t| drop(widgets::extract(t, "a.b.1.c")));
     feed(&["a.b.1.c"], |t| drop(widgets::extract(r#"{"a":{"b":[1,{"c":2}]}}"#, t)));

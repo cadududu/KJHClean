@@ -97,6 +97,8 @@ pub enum Tick {
     Weather,
     Calendars,
     Github,
+    /// LRCLIB did not answer the last time.
+    Lyrics,
     /// Is there a newer version?
     Update,
     /// It is here; is this a good moment?
@@ -119,6 +121,8 @@ pub enum Tick {
 
 /// After this many failures the taskbar comes back while we keep trying.
 const GIVE_BACK: u32 = 3;
+/// Seconds until LRCLIB is asked again when it does not answer. A song does not last much longer.
+const ASK_AGAIN: [u64; 4] = [3, 10, 30, 60];
 /// How long a login code is offered.
 const CODE: Duration = Duration::from_secs(45);
 
@@ -198,6 +202,8 @@ pub struct App {
     pub pointer: Option<(isize, f32, f32)>,
     /// Where the last event had it, on the desktop.
     pub last: (i32, i32),
+    /// How often LRCLIB did not answer for the song that is playing.
+    unheard: usize,
     /// Where the pointer was when the switcher last looked. Until it moves, it chooses nothing.
     pub rest: (i32, i32),
     /// Parts of a wheel step not used yet.
@@ -338,6 +344,7 @@ impl App {
             hover: None,
             pointer: None,
             last: (0, 0),
+            unheard: 0,
             rest: (0, 0),
             turned: 0,
             offered: None,
@@ -743,6 +750,7 @@ impl App {
             }
             Tick::Talk => self.dirty |= topic::CALL,
             Tick::Line => self.dirty |= topic::MEDIA,
+            Tick::Lyrics => self.ask_lyrics(),
             Tick::Stats => {
                 let top = match self.shown.panel.as_ref().map(|p| &p.what) {
                     Some(What::Widget(Island::Memory)) => Some(true),
@@ -999,6 +1007,10 @@ impl App {
                 for t in [Tick::Weather, Tick::Calendars, Tick::Github] {
                     self.later(t, 8000);
                 }
+                if self.unheard > 0 {
+                    self.unheard = 0;
+                    self.later(Tick::Lyrics, 8000);
+                }
                 let _ = self.to.net.send(net::Cmd::Refresh);
             }
             Ev::Visible(on) => {
@@ -1137,6 +1149,14 @@ impl App {
         self.used.0 = self.st.owner.get(&h).cloned().unwrap_or_default();
     }
 
+    /// Look for the words of the song that is playing.
+    fn ask_lyrics(&mut self) {
+        self.cancel(Tick::Lyrics);
+        let st = &self.st;
+        let Some(t) = st.track.as_ref().filter(|t| st.cfg.home.lyrics && smooth_core::lyrics::query_url(&t.title, &t.artist, t.duration).is_some()) else { return };
+        jobs::lyrics(&self.link, st.lyrics_for.clone(), t.title.clone(), t.artist.clone(), t.duration);
+    }
+
     pub fn message(&mut self, m: Msg) {
         let st = &mut self.st;
         match m {
@@ -1156,20 +1176,12 @@ impl App {
                 let changed = key != st.lyrics_for;
                 if changed {
                     st.lyrics = None;
-                    st.lyrics_for = key.clone();
+                    st.lyrics_for = key;
                 }
-                let fetch = changed
-                    .then(|| {
-                        let t = t.as_ref()?;
-                        if !st.cfg.home.lyrics {
-                            return None;
-                        }
-                        smooth_core::lyrics::query_url(&t.title, &t.artist, t.duration)
-                    })
-                    .flatten();
                 st.track = t;
-                if let Some(url) = fetch {
-                    jobs::lyrics(&self.link, key, url);
+                if changed {
+                    self.unheard = 0;
+                    self.ask_lyrics();
                 }
                 self.dirty |= topic::MEDIA;
                 // The player is gone, and with it all there was to show.
@@ -1239,8 +1251,20 @@ impl App {
             }
             Msg::Lyrics(key, found) => {
                 if key == st.lyrics_for {
-                    st.lyrics = found;
-                    self.dirty |= topic::MEDIA;
+                    match found {
+                        Ok(l) => {
+                            st.lyrics = l;
+                            self.unheard = 0;
+                            self.dirty |= topic::MEDIA;
+                        }
+                        // No answer is not the same as no words.
+                        Err(()) => {
+                            self.unheard += 1;
+                            if let Some(s) = ASK_AGAIN.get(self.unheard - 1) {
+                                self.later(Tick::Lyrics, s * 1000);
+                            }
+                        }
+                    }
                 }
             }
             Msg::Readings(v) => {

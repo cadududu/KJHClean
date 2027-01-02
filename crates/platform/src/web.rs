@@ -65,6 +65,10 @@ pub fn leads_to(url: &str) -> Result<String> {
         Answer::Found(_) => Err(Error::new(E_INVALIDARG, "leads nowhere")),
     }
 }
+/// The server answered, and has nothing there.
+pub fn missing(e: &Error) -> bool {
+    e.code() == status(404).code()
+}
 fn status(code: u32) -> Error {
     Error::new(HRESULT(0x8019_0000u32 as i32 | code as i32), format!("HTTP {code}"))
 }
