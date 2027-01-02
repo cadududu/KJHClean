@@ -177,6 +177,8 @@ jobs:
       - name: Testar a escolha no Alt+Tab
         if: ${{ !cancelled() && steps.baixa.outcome == 'success' && matrix.grupo == 'barra' }}
         timeout-minutes: 5
+        # O novo PowerShell não compila o C# deste teste.
+        shell: powershell
         run: ./.github/medir-alternador.ps1 programa/kjh-clean.exe alternador -So '^KJH, mouse' -Exigir
       - name: Testar a instalação
         if: ${{ !cancelled() && steps.baixa.outcome == 'success' && matrix.grupo == 'barra' }}
