@@ -1,0 +1,204 @@
+widgets = []
+themes = []
+
+[general]
+language = "portuguese"
+name = ""
+size = "normal"
+replace_taskbar = true
+win_key = true
+alt_tab = false
+media_keys = true
+clips_key = true
+clock = "auto"
+seconds = false
+week_starts_monday = true
+updates = "install"
+clean_start = false
+welcomed = true
+
+[look]
+light = false
+theme = "auto"
+glass = "live"
+shine = false
+tint = 0.62
+accent = ""
+ground = ""
+shadow = "soft"
+corners = "round"
+font = ""
+style = "springy"
+speed = "normal"
+album_colour = true
+
+[bar]
+edge = "left"
+along = "middle"
+style = "islands"
+thick = 52.0
+spacing = "normal"
+order = [
+    "status",
+    "cpu",
+    "pill",
+    "memory",
+    "apps",
+]
+all_screens = true
+over_full = false
+corner = true
+typing = true
+brightness = "laptop"
+pill_width = 0.0
+music_keys = 2
+rings = "load"
+hide = "covered"
+reserve_space = true
+magnify = false
+unfold = false
+reflect = false
+teamspeak = false
+locked = false
+free = true
+apart = false
+joins = []
+wheel = false
+labels = true
+pins = [
+    "Explorer",
+    "Spotify",
+    "folder:1",
+]
+hidden_apps = ["Mail"]
+hidden_tray = []
+start_folders = []
+clocks = [
+    "lisbon",
+    "new-york",
+]
+
+[bar.small]
+cpu = 1
+
+[bar.afloat.memory]
+x = 0.25
+y = 0.5
+zoom = 1.5
+across = false
+
+[bar.spots]
+
+[bar.icons]
+
+[[bar.folders]]
+id = "folder:1"
+name = "Trabalho"
+apps = [
+    "Code",
+    "Postman",
+]
+
+[bar.screens]
+
+[home]
+joined_timer = false
+quick = "lines"
+backdrop = false
+drift = false
+dance = "bars"
+playing = "music"
+stash = true
+todo = true
+notifications = true
+calendar = true
+lyrics = false
+words = false
+focus_minutes = 25
+
+[weather]
+detail = "simple"
+parts = [
+    "range",
+    "rain",
+]
+units = "celsius"
+
+[search]
+engine = "google"
+files = true
+recent = true
+
+[hub]
+on = false
+
+[[hub.tiles]]
+block = "pinned"
+w = 2
+h = 2
+
+[[hub.tiles]]
+block = "calendar"
+w = 2
+h = 2
+
+[[hub.tiles]]
+block = "music"
+w = 2
+h = 1
+
+[[hub.tiles]]
+block = "todo"
+w = 2
+h = 2
+
+[[hub.tiles]]
+block = "recent"
+w = 2
+h = 1
+
+[alerts]
+do_not_disturb = false
+presenting = false
+codes = true
+seconds = 6
+perch = "clock"
+glow = false
+agents = "off"
+shots = true
+mail = false
+muted = []
+
+[games]
+step_aside = true
+win_key = true
+exes = []
+not = []
+elsewhere = false
+
+[keys]
+search = "Win+S"
+quick = "Win+A"
+tray = "Win+B"
+clips = "Win+V"
+home = ""
+todo = ""
+settings = ""
+
+[feeds]
+github = ""
+calendars = []
+clipboard = true
+clipboard_days = 7
+
+[ai]
+t3 = false
+codex = false
+sources = []
+number = "fullest"
+count = "left"
+detail = "rings"
+warn = true
+
+[ai.accounts]
+

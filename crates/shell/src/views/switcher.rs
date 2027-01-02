@@ -132,6 +132,50 @@ mod tests {
         assert_eq!(per_page(40, ctx), 40, "no pages while everything fits");
     }
 
+    /// Every window is on exactly one page, also at 125%, 150% and 200%, and on a screen that stands.
+    #[test]
+    fn every_window_has_one_place() {
+        for (w, h) in [(1920.0, 1080.0), (1366.0, 768.0), (2560.0, 1440.0), (3840.0, 2160.0), (1080.0, 1920.0)] {
+            for scale in [1.0, 1.25, 1.5, 2.0] {
+                let ctx = Ctx { apps: 0, monitor: 0, other: false, tight: 0, left: 0, w: w / scale, h: h / scale };
+                for n in [0usize, 1, 2, 3, 5, 12, 30, 50] {
+                    let here = format!("{n} on {w}x{h} at {scale}");
+                    let per = per_page(n, ctx);
+                    let (cols, tw, th) = grid(per, ctx);
+                    let (left, mut seen) = ((ctx.w - cols as f32 * tw) / 2.0, vec![]);
+                    for page in 0..n.div_ceil(per) {
+                        let mut places = vec![];
+                        for i in (0..n).skip(page * per).take(per) {
+                            assert_eq!(i / per, page, "the chosen one is on the page that is shown: {here}");
+                            let at = i - page * per;
+                            let p = (left + (at % cols) as f32 * tw, (at / cols) as f32 * th);
+                            assert!(p.0 >= 0.0 && p.0 + tw <= ctx.w + 0.1 && p.1 + th <= ctx.h, "{here}");
+                            assert!(!places.contains(&p), "two in one place: {here}");
+                            places.push(p);
+                            seen.push(i);
+                        }
+                    }
+                    assert_eq!(seen, (0..n).collect::<Vec<_>>(), "{here}");
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn the_panel_is_never_empty_or_too_large() {
+        let look = smooth_platform::util::SystemLook { dark: true, transparency: true, animations: true, h24: true };
+        let ctx = Ctx { apps: 0, monitor: 0, other: false, tight: 0, left: 0, w: 1366.0, h: 768.0 };
+        let mut st = State::new(Default::default(), look);
+        for n in [0, 1, 2, 3, 5, 12, 30, 50] {
+            st.switch = (1..=n).collect();
+            for filter in ["", "nota"] {
+                st.drafts.insert(Field::Filter, smooth_core::edit::TextBox::new(filter));
+                let (w, h) = size(&st, ctx);
+                assert!(w >= 260.0 && h >= 100.0 && w <= ctx.w && h <= ctx.h, "{n} {filter:?}: {w}x{h}");
+            }
+        }
+    }
+
     #[test]
     fn wide_rather_than_tall() {
         let ctx = Ctx { apps: 10, monitor: 1, other: false, tight: 0, left: 0, w: 1920.0, h: 1080.0 };
