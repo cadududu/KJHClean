@@ -1,5 +1,11 @@
 # Mudanças
 
+## KJH Clean 0.5.96
+
+### Corrigido
+
+- **Alt+Tab e mouse parado.** Com o mouse parado no meio da tela, o Alt+Tab escolhia a janela que aparecia embaixo dele, em vez da anterior. Agora o mouse só escolhe depois que se move.
+
 ## KJH Clean 0.5.95
 
 ### Novo

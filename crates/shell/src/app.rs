@@ -198,6 +198,8 @@ pub struct App {
     pub pointer: Option<(isize, f32, f32)>,
     /// Where the last event had it, on the desktop.
     pub last: (i32, i32),
+    /// Where the pointer was when the switcher last looked. Until it moves, it chooses nothing.
+    pub rest: (i32, i32),
     /// Parts of a wheel step not used yet.
     pub turned: i32,
     /// The last code that was offered, and when.
@@ -336,6 +338,7 @@ impl App {
             hover: None,
             pointer: None,
             last: (0, 0),
+            rest: (0, 0),
             turned: 0,
             offered: None,
             wheeled: None,

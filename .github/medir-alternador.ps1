@@ -1,9 +1,11 @@
-﻿# Exercita o Alt+Tab com teclas de verdade e anota o que acontece. Não aprova nem reprova: serve de referência.
+﻿# Exercita o Alt+Tab com teclas de verdade e anota o que acontece. Sem -Exigir, não aprova nem reprova: serve de referência.
+# -So escolhe as etapas pelo nome. -DeVerdade roda sem o modo de teste, com a barra no lugar da do Windows.
 # Mexe no teclado, no mouse e na resolução. Rode somente nas máquinas descartáveis do GitHub.
-param([Parameter(Mandatory)][string]$Programa, [Parameter(Mandatory)][string]$Pasta)
+param([Parameter(Mandatory)][string]$Programa, [Parameter(Mandatory)][string]$Pasta, [string]$So = '.', [switch]$Exigir, [switch]$DeVerdade)
 $ErrorActionPreference = 'Stop'
 if (-not $env:GITHUB_ACTIONS) { throw 'Este teste mexe na tela e no teclado. Rode somente no GitHub.' }
-$env:KJH_TEST = '1'
+$env:KJH_TEST = if ($DeVerdade) { $null } else { '1' }
+$script:diferentes = 0
 $env:KJH_HOME = "$env:RUNNER_TEMP\kjh-alternador"
 New-Item $env:KJH_HOME, $Pasta -ItemType Directory -Force | Out-Null
 $Programa = (Resolve-Path $Programa).Path
@@ -125,7 +127,7 @@ public static class T {
 }
 '@
 function Anotar($t) { Write-Host $t; Add-Content $saida $t -Encoding utf8 }
-function Caso($nome, $esperado, $observado) { Anotar ("{0} | {1} | esperado: {2} | observado: {3}" -f $(if ("$esperado" -eq "$observado") { 'igual    ' } else { 'DIFERENTE' }), $nome, $esperado, $observado) }
+function Caso($nome, $esperado, $observado) { if ("$esperado" -ne "$observado") { $script:diferentes++ }; Anotar ("{0} | {1} | esperado: {2} | observado: {3}" -f $(if ("$esperado" -eq "$observado") { 'igual    ' } else { 'DIFERENTE' }), $nome, $esperado, $observado) }
 function Foto($nome) {
     $r = [Windows.Forms.Screen]::PrimaryScreen.Bounds
     $b = New-Object Drawing.Bitmap $r.Width, $r.Height
@@ -149,7 +151,7 @@ function Abrir([string[]]$nomes) {
 function Ordem([string[]]$nomes) { for ($i = $nomes.Count - 1; $i -ge 0; $i--) { if (-not [T]::Frente(([T]::Janelas($nomes[$i]))[0])) { Anotar "aviso: $($nomes[$i]) não veio para a frente" } }; Start-Sleep -Milliseconds 500 }
 function Fechar-Tudo { if ($script:grupo -and -not $script:grupo.HasExited) { $script:grupo | Stop-Process -Force; $script:grupo.WaitForExit() }; Start-Sleep -Milliseconds 500 }
 function Resumo($v) { $s = @($v | Sort-Object); "mediana {0:F0} ms, p95 {1:F0}, maior {2:F0}, {3} amostras" -f $s[[int][Math]::Floor($s.Count / 2)], $s[[int][Math]::Floor(($s.Count - 1) * 0.95)], $s[-1], $s.Count }
-$passo = { param($nome, $f) try { & $f } catch { Anotar "ERRO     | $nome | $($_.Exception.Message)" }; Solta 0x09, 0x1B, 0x10, 0xA5, 0x11, 0x12; Start-Sleep -Milliseconds 700 }
+$passo = { param($nome, $f) if ($nome -notmatch $So) { return }; try { & $f } catch { $script:diferentes++; Anotar "ERRO     | $nome | $($_.Exception.Message)" }; Solta 0x09, 0x1B, 0x10, 0xA5, 0x11, 0x12; Start-Sleep -Milliseconds 700 }
 
 $tela = [Windows.Forms.Screen]::PrimaryScreen.Bounds
 $cx = [int]($tela.Width / 2); $cy = [int]($tela.Height / 2)
@@ -205,6 +207,12 @@ function Comuns($quem) {
         Ordem 'Um', 'Dois', 'Tres'
         Aperta 0x12; Toca 0x09; Start-Sleep -Milliseconds 1200; $lugar = [T]::Ponteiro(); Foto "$quem-mouse-saiu"; Solta 0x12; Start-Sleep -Milliseconds 700
         Caso "$quem | o mouse já saiu de lá (está em $lugar): a escolha não muda" 'Dois' (Frente)
+        Ordem 'Um', 'Dois', 'Tres'
+        # Um mouse que se move continua escolhendo.
+        [T]::Mouse($cx - 280, $cy + 96); Start-Sleep -Milliseconds 400
+        Aperta 0x12; Toca 0x09; Start-Sleep -Milliseconds 1200; [T]::Mouse($cx - 270, $cy + 90); Start-Sleep -Milliseconds 400; Solta 0x12; Start-Sleep -Milliseconds 700
+        Caso "$quem | o mouse se move na grade: escolhe a que está embaixo dele" $(if ($quem -eq 'KJH') { 'Tres' } else { 'Dois' }) (Frente)
+        [T]::Mouse(5, 5)
     }
 }
 Comuns 'Windows'
@@ -329,7 +337,7 @@ foreach ($q in 0, 1, 2, 3, 5, 12, 30, 50) {
 }
 Comuns 'KJH'
 & $passo 'clique' {
-    Ordem 'Um', 'Dois', 'Tres'
+    Abrir 'Um', 'Dois', 'Tres'
     Aperta 0x12; Toca 0x09; Start-Sleep -Milliseconds 700
     [T]::Mouse($cx - 280, $cy + 96); Start-Sleep -Milliseconds 300; [T]::Clique(); Start-Sleep -Milliseconds 700
     Caso 'clique na terceira' 'Tres' (Frente)
@@ -344,4 +352,5 @@ Comuns 'KJH'
 Anotar "fim: o programa $(if ($p.HasExited) { 'FECHOU SOZINHO' } else { 'continua aberto' }), crash.txt: $(Test-Path "$env:KJH_HOME\crash.txt"), presas: $([T]::Presas())"
 Fechar-Tudo
 Start-Process $Programa '--quit' -Wait
+if ($Exigir -and $script:diferentes) { Write-Host "::error::Alt+Tab: $script:diferentes casos diferentes do esperado"; exit 1 }
 $global:LASTEXITCODE = 0
