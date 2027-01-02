@@ -154,6 +154,7 @@ impl App {
                 win::size_cursor(pull.is_some());
                 self.point(n, Some((x, y)));
                 self.point_clip();
+                self.point_window();
             }
             Grab::Press { slot, place, x: px, y: py, take: Some(id), button: Button::Left, .. } => {
                 if (x - px).hypot(y - py) > TAKE_DRAG {
@@ -412,14 +413,22 @@ impl App {
         }
         let spot = hit.and_then(|(_, s, p)| self.screens[n].spot(s, p?)).map(|(s, _)| s.clone());
         win::text_cursor(spot.as_ref().is_some_and(|s| s.role == Role::Field));
-        // Pointing chooses in the switcher.
-        if let (Some(What::Switcher), Some(Act::Window(w))) = (self.panel(), spot.as_ref().map(|s| &s.act)) {
-            if let Some(i) = self.st.switch.iter().position(|x| x == w).filter(|i| *i != self.st.selected) {
-                self.st.selected = i;
-                self.dirty |= topic::VIEW;
-            }
-        }
         self.previews(hit, spot.map(|s| (s.act, s.tip)));
+    }
+
+    /// Pointing chooses in the switcher, but only with a pointer that moves: it opens where the pointer
+    /// happens to be, and Windows then also says that it moved.
+    fn point_window(&mut self) {
+        if self.panel() != Some(&What::Switcher) || self.last == self.rest {
+            return;
+        }
+        self.rest = self.last;
+        let Some((h, slot, Some(place))) = self.hover else { return };
+        let Some(&Act::Window(w)) = self.index(h).and_then(|n| self.screens[n].spot(slot, place)).map(|(s, _)| &s.act) else { return };
+        if let Some(i) = self.st.switch.iter().position(|x| *x == w).filter(|i| *i != self.st.selected) {
+            self.st.selected = i;
+            self.dirty |= topic::VIEW;
+        }
     }
 
     /// The buttons for the song come and go with the pointer.
@@ -1694,6 +1703,7 @@ impl App {
                     self.switch_all = self.st.wins.iter().map(|w| w.hwnd).collect();
                     self.st.switch = self.switch_all.clone();
                     self.st.selected = 0;
+                    self.rest = util::cursor();
                     self.st.drafts.remove(&Field::Filter);
                     // A quick press switches at once, without showing anything.
                     self.after(Tick::Switcher, 90);
