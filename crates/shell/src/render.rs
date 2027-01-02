@@ -103,43 +103,6 @@ pub fn run(args: &[String]) -> Result<()> {
         if let Some(m) = val("focus").and_then(|m| m.parse::<u64>().ok()) {
             st.timer = Some(Timer { total: 1500, ends: Instant::now() + Duration::from_secs(1500 - (m * 60).min(1500)), paused: None, focus: true });
         }
-        match val("along") {
-            Some("dock") => st.cfg.bar.along = smooth_core::config::Along::Dock,
-            Some("left") => st.cfg.bar.along = smooth_core::config::Along::Left,
-            _ => {}
-        }
-        if has("two") {
-            let m = |n: i32, w, h| smooth_platform::util::Monitor { id: n as isize, name: String::new(), key: format!("s{n}"), x: 0, y: 0, w, h, scale: 1.0, primary: n == 0 };
-            st.displays = vec![m(0, 2560, 1440), m(1, 1920, 1080)];
-            st.display = 1;
-            st.cfg.bar.own("s1", has("own"));
-            if has("own") {
-                st.cfg.bar.move_to("s1", Edge::Left);
-                st.cfg.bar.own_row("s1", true, true);
-                st.cfg.bar.change("s1", |b| b.order.retain(|i| *i != smooth_core::config::Island::Apps));
-                st.each_bar();
-                (st.pieces.other, st.pieces.screen) = (true, "s1".into());
-            }
-        }
-        st.cfg.bar.locked = has("locked");
-        if let Some(m) = val("air").and_then(|m| m.parse::<f32>().ok()) {
-            st.cfg.bar.air = m;
-        }
-        if let Some(m) = val("mark").and_then(|m| m.parse::<usize>().ok()) {
-            st.cfg.bar.mark = smooth_core::config::Mark::ALL[m];
-        }
-        match val("picture") {
-            Some("small") => st.cfg.bar.picture = smooth_core::config::Size::Small,
-            Some("large") => st.cfg.bar.picture = smooth_core::config::Size::Large,
-            _ => {}
-        }
-        if has("chosen") {
-            st.cfg.bar.order.push(Island::Timer);
-            st.pieces.chosen = Some(Island::Timer);
-        }
-        if has("hides") {
-            st.cfg.bar.hide = smooth_core::config::Hide::Always;
-        }
         if has("controls") {
             st.controls = true;
             (st.code, st.timer) = (None, None);
@@ -339,11 +302,6 @@ fn pick(st: &mut State, name: &str) -> Option<Vec<What>> {
             // The player is quieter than the PC.
             let exe = st.track.as_ref().map(|t| t.app.clone()).unwrap_or_default();
             st.sound.sessions.push(smooth_platform::audio::Session { exe, volume: 0.35, muted: false, playing: true });
-            if name != "music-drift" {
-                st.track.as_mut()?.app = "Spotify.exe".into();
-                st.sound.sessions.last_mut()?.exe = "Spotify.exe".into();
-                st.inner = Some(smooth_platform::inner::Level { value: 0.6, sure: name == "music" });
-            }
             What::Music
         }
         "music-plain" => {
@@ -472,7 +430,6 @@ fn pick(st: &mut State, name: &str) -> Option<Vec<What>> {
             st.folder.clone_from(&id);
             What::Folder(id)
         }
-        "menu-bar" => What::Menu(Menu::Bar(Some(smooth_core::config::Island::Status), false)),
         "menu-folder" => What::Menu(Menu::Folder("folder:1".into())),
         "windows" => What::Windows("Notes".into()),
         "carried" => What::Carried(61),
@@ -506,9 +463,7 @@ fn pick(st: &mut State, name: &str) -> Option<Vec<What>> {
         "menu" => What::Menu(Menu::App("Notes".into())),
         "menu-language" => What::Menu(Menu::Language),
         "menu-style" => What::Menu(Menu::Style),
-        "menu-crowd" => What::Menu(Menu::Crowd(1 << Island::Memory as u32 | 1 << Island::Github as u32 | 1 << Island::Tray as u32)),
         "menu-games" => What::Menu(Menu::Games),
-        "menu-mark" => What::Menu(Menu::Mark),
         "menu-glass" => What::Menu(Menu::Glass),
         "menu-start" => What::Menu(Menu::StartApp("Notes".into())),
         "menu-uninstall" => What::Menu(Menu::Uninstall("Notes".into())),
@@ -540,16 +495,12 @@ fn pick(st: &mut State, name: &str) -> Option<Vec<What>> {
             }
             What::Settings(Page::Islands)
         }
-        "settings-find" | "settings-find-none" | "settings-find-music" | "settings-find-games" => {
-            st.cfg.games.exes = vec!["cs2.exe".into()];
-            st.cfg.games.not = vec!["photos.exe".into()];
+        "settings-find" | "settings-find-none" | "settings-find-music" => {
             st.drafts.insert(
                 Field::Find,
                 TextBox::new(match name {
                     "settings-find-none" => "zzz",
                     "settings-find-music" => "música",
-                    "settings-find-games" if smooth_core::i18n::tr("Games") == "Jeux" => "jeu",
-                    "settings-find-games" => "jogo",
                     _ => "barra",
                 }),
             );
@@ -802,7 +753,7 @@ fn line(p: &mut Painter, st: &State, ctx: Ctx, all: &[(Island, Rect)], off: (f32
 }
 fn paint(gfx: &Rc<Gfx>, st: &State, list: &[What], scale: f32) -> Result<(u32, u32, Vec<u8>)> {
     let sh = &gfx.shared;
-    let mut ctx = Ctx { apps: 10, monitor: 1, other: false, tight: 0, left: 0, w: std::env::args().find_map(|a| a.strip_prefix("narrow=")?.parse().ok()).unwrap_or(1920.0), h: 1080.0 };
+    let mut ctx = Ctx { apps: 10, monitor: 1, other: false, tight: 0, left: 0, w: 1920.0, h: 1080.0 };
     const GAP: f32 = 28.0;
     let many = list.len() > 1;
     let sizes: Vec<(f32, f32)> = list.iter().map(|x| views::size(st, sh, ctx, x)).collect();
@@ -812,7 +763,7 @@ fn paint(gfx: &Rc<Gfx>, st: &State, list: &[What], scale: f32) -> Result<(u32, u
             (w.max(1600.0), sizes.iter().fold(0.0, |a: f32, s| a.max(s.1)) + 160.0)
         }
         None if st.cfg.bar.edge.upright() => (190.0, ctx.h),
-        None => (ctx.w, 130.0),
+        None => (1920.0, 130.0),
         Some(x) => {
             let s = views::size(st, sh, ctx, x);
             (s.0 + 80.0, s.1 + 80.0)
