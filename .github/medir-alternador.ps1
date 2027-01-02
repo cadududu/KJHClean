@@ -88,11 +88,15 @@ public static class T {
     Thread.Sleep(60); return GetForegroundWindow() == h;
   }
   public static void Topo(IntPtr h, bool sim) { SetWindowPos(h, new IntPtr(sim ? -1 : -2), 0, 0, 0, 0, 0x13); }
+  public static void Esconder(IntPtr h) { ShowWindow(h, 0); }
   public static void Minimizar(IntPtr h) { ShowWindow(h, 6); }
   public static bool Minimizada(IntPtr h) { return IsIconic(h); }
   public static void Fechar(IntPtr h) { PostMessageW(h, 0x10, IntPtr.Zero, IntPtr.Zero); }
   public static void T0(byte v, bool solta) { keybd_event(v, 0, (solta ? 2u : 0u) | (v == 0xA5 || v >= 0x25 && v <= 0x2E ? 1u : 0u), UIntPtr.Zero); }
   public static void Mouse(int x, int y) { SetCursorPos(x, y); mouse_event(1, 1, 0, 0, UIntPtr.Zero); mouse_event(1, -1, 0, 0, UIntPtr.Zero); }
+  public static string Ponteiro() { P p; GetCursorPos(out p); return p.x + "," + p.y; }
+  [StructLayout(LayoutKind.Sequential)] struct P { public int x, y; }
+  [DllImport("user32.dll")] static extern bool GetCursorPos(out P p);
   public static void Clique() { mouse_event(2, 0, 0, 0, UIntPtr.Zero); Thread.Sleep(40); mouse_event(4, 0, 0, 0, UIntPtr.Zero); }
   public static string Presas() { string s = ""; foreach (int v in new[] { 9, 13, 16, 17, 18, 27, 0x5B, 0x5C }) if (GetAsyncKeyState(v) < 0) s += " " + v.ToString("X2"); return s == "" ? "nenhuma" : s.Trim(); }
   // Milissegundos entre soltar o Alt e a janela ter o foco; -1 se não teve.
@@ -105,7 +109,7 @@ public static class T {
   public static double Desenho(int x, int y) {
     IntPtr d = GetDC(IntPtr.Zero); uint antes = GetPixel(d, x, y);
     T0(0x12, false); var t = Stopwatch.StartNew(); T0(9, false); T0(9, true); double r = -1;
-    while (t.ElapsedMilliseconds < 2000) if (GetPixel(d, x, y) != antes) { r = t.Elapsed.TotalMilliseconds; break; }
+    while (t.ElapsedMilliseconds < 8000) if (GetPixel(d, x, y) != antes) { r = t.Elapsed.TotalMilliseconds; break; }
     ReleaseDC(IntPtr.Zero, d); return r;
   }
   public static string Recursos(int pid) {
@@ -150,6 +154,60 @@ $passo = { param($nome, $f) try { & $f } catch { Anotar "ERRO     | $nome | $($_
 $tela = [Windows.Forms.Screen]::PrimaryScreen.Bounds
 $cx = [int]($tela.Width / 2); $cy = [int]($tela.Height / 2)
 Get-Process | Where-Object { $_.MainWindowHandle -ne 0 -and $_.Id -ne $PID } | ForEach-Object { Anotar "janela que já estava aberta: $($_.ProcessName) '$($_.MainWindowTitle)'" }
+# O terminal do GitHub também é uma janela, e entraria na conta.
+[T]::Janelas('C:\ProgramData\GitHub') | ForEach-Object { [T]::Esconder($_) }
+function Digitado($desde) { @(Get-Content $registro | Select-Object -Skip $desde | Where-Object { $_ -match '\|digitou\|' } | ForEach-Object { $_.Split('|')[2] }) -join '' }
+# O mesmo com o Alt+Tab do Windows e com o do programa. O do Windows mostra o que era de esperar.
+function Comuns($quem) {
+    & $passo "$quem, rápido" {
+        Abrir 'Um', 'Dois', 'Tres'
+        [void][T]::Rapido([T]::Janelas('Dois')[0]); Start-Sleep -Milliseconds 700
+        Caso "$quem | Alt+Tab rápido" 'Dois' (Frente)
+    }
+    & $passo "$quem, sempre visível" {
+        Ordem 'Um', 'Dois', 'Tres'
+        [T]::Topo(([T]::Janelas('Tres'))[0], $true); Start-Sleep -Milliseconds 500; $antes = Frente
+        [void][T]::Rapido([T]::Janelas('Dois')[0]); Start-Sleep -Milliseconds 700
+        Caso "$quem | em $antes, com Tres sempre visível: volta para a anterior" 'Dois' (Frente)
+        [T]::Topo(([T]::Janelas('Tres'))[0], $false)
+    }
+    & $passo "$quem, área de trabalho" {
+        Ordem 'Um', 'Dois', 'Tres'
+        $ok = [T]::Frente([T]::Desktop()); [void][T]::Rapido([T]::Janelas('Um')[0]); Start-Sleep -Milliseconds 700
+        Caso "$quem | a partir da área de trabalho (foco nela: $ok): volta para a última janela" 'Um' (Frente)
+    }
+    & $passo "$quem, AltGr" {
+        Ordem 'Um', 'Dois', 'Tres'; $n = Linhas
+        foreach ($k in 0x51, 0x57, 0x45) { Aperta 0xA2, 0xA5, $k; Solta $k, 0xA5, 0xA2 }; Toca 0xC1; Start-Sleep -Milliseconds 400
+        Anotar "nota     | $quem | AltGr com Q, W, E, e depois a tecla / do ABNT2 | digitou: '$(Digitado $n)'"
+        Ordem 'Um', 'Dois', 'Tres'
+        Aperta 0x11, 0x12; Toca 0x09; Solta 0x12, 0x11; Start-Sleep -Milliseconds 900; Foto "$quem-ctrl-alt-tab"
+        Anotar "nota     | $quem | Ctrl+Alt+Tab e soltar tudo | na frente: $(Frente)"
+        Toca 0x1B; Start-Sleep -Milliseconds 500
+        Ordem 'Um', 'Dois', 'Tres'
+        Aperta 0xA2, 0xA5; Toca 0x09; Solta 0xA5, 0xA2; Start-Sleep -Milliseconds 900
+        Anotar "nota     | $quem | AltGr+Tab e soltar tudo | na frente: $(Frente)"
+        Toca 0x1B; Start-Sleep -Milliseconds 500
+    }
+    & $passo "$quem, primeiro desenho" {
+        foreach ($q in 3, 12, 30, 50) {
+            Abrir (1..$q | ForEach-Object { 'J{0:D2}' -f $_ })
+            $v = foreach ($i in 1..3) { [T]::Desenho($cx, $cy); Start-Sleep -Milliseconds 300; Toca 0x1B; Solta 0x12; Start-Sleep -Milliseconds 800 }
+            Anotar "medida   | $quem, $q janelas | do Tab ao primeiro desenho no meio da tela: $(($v | ForEach-Object { '{0:F0}' -f $_ }) -join ', ') ms (-1: nada em 8 s)"
+        }
+    }
+    & $passo "$quem, mouse parado" {
+        Abrir 'Um', 'Dois', 'Tres'
+        [T]::Mouse($cx - 280, $cy + 96); Start-Sleep -Milliseconds 400
+        Aperta 0x12; Toca 0x09; Start-Sleep -Milliseconds 1200; Foto "$quem-mouse-parado"; Solta 0x12; Start-Sleep -Milliseconds 700
+        Caso "$quem | mouse parado onde a grade abre: a escolha não muda" 'Dois' (Frente)
+        [T]::Mouse(5, 5); Start-Sleep -Milliseconds 400
+        Ordem 'Um', 'Dois', 'Tres'
+        Aperta 0x12; Toca 0x09; Start-Sleep -Milliseconds 1200; $lugar = [T]::Ponteiro(); Foto "$quem-mouse-saiu"; Solta 0x12; Start-Sleep -Milliseconds 700
+        Caso "$quem | o mouse já saiu de lá (está em $lugar): a escolha não muda" 'Dois' (Frente)
+    }
+}
+Comuns 'Windows'
 $p = Start-Process $Programa -PassThru
 Start-Sleep 8
 if ($p.HasExited) { throw 'o programa não abriu' }
@@ -185,38 +243,6 @@ Anotar "programa $((& $Programa --version) -join ' ') em $([Environment]::OSVers
     $n = Linhas; Toca 0x41; Start-Sleep -Milliseconds 300
     Caso 'depois do Esc a digitação chega' 'a' (@(Get-Content $registro | Select-Object -Skip $n | Where-Object { $_ -match '\|digitou\|' } | ForEach-Object { $_.Split('|')[2] }) -join '')
 }
-& $passo 'clique' {
-    Ordem 'Um', 'Dois', 'Tres'; $n = Linhas
-    Aperta 0x12; Toca 0x09; Toca 0x09; Start-Sleep -Milliseconds 700
-    [T]::Mouse($cx, $cy); Start-Sleep -Milliseconds 300; [T]::Clique(); Start-Sleep -Milliseconds 500; $depois = Frente; [T]::Mouse(5, 5)
-    # Outra janela vem para a frente antes de soltar o Alt: a escolha já foi feita, e soltar não pode desfazer isso.
-    [void][T]::Frente(([T]::Janelas('Tres'))[0]); Solta 0x12; Start-Sleep -Milliseconds 500
-    Caso 'clique no meio escolhe a do meio' 'Dois' $depois
-    Caso 'soltar o Alt depois do clique não ativa de novo' 'Tres' (Frente)
-    Ordem 'Um', 'Dois', 'Tres'
-    Aperta 0x12; Toca 0x09; Start-Sleep -Milliseconds 700
-    [T]::Mouse($cx, $cy); Start-Sleep -Milliseconds 300; [T]::Clique(); Start-Sleep -Milliseconds 500; [T]::Mouse(5, 5); Toca 0x09; Start-Sleep -Milliseconds 700; Foto 'tab-depois-do-clique'; Solta 0x12; Start-Sleep -Milliseconds 400
-    Anotar "nota     | clique, e Tab de novo sem soltar o Alt | ficou na frente: $(Frente) (ver tab-depois-do-clique.png: o alternador tem de estar à vista)"
-}
-& $passo 'mouse parado' {
-    Ordem 'Um', 'Dois', 'Tres'
-    [T]::Mouse($cx - 280, $cy); Start-Sleep -Milliseconds 400
-    Aperta 0x12; Toca 0x09; Start-Sleep -Milliseconds 900; Foto 'mouse-parado'; Solta 0x12; Start-Sleep -Milliseconds 400
-    Caso 'mouse parado onde o alternador abre não muda a escolha' 'Dois' (Frente)
-    [T]::Mouse(5, 5)
-}
-& $passo 'sempre visível' {
-    Ordem 'Um', 'Dois', 'Tres'
-    [T]::Topo(([T]::Janelas('Tres'))[0], $true); Start-Sleep -Milliseconds 500
-    [void][T]::Rapido([T]::Janelas('Dois')[0]); Start-Sleep -Milliseconds 300
-    Caso 'com outra janela sempre visível aberta, volta para a anterior' 'Dois' (Frente)
-    [T]::Topo(([T]::Janelas('Tres'))[0], $false)
-}
-& $passo 'área de trabalho' {
-    Ordem 'Um', 'Dois', 'Tres'
-    $ok = [T]::Frente([T]::Desktop()); [void][T]::Rapido([T]::Janelas('Um')[0]); Start-Sleep -Milliseconds 300
-    Caso "a partir da área de trabalho (foco nela: $ok), volta para a última janela" 'Um' (Frente)
-}
 & $passo 'minimizada' {
     Ordem 'Um', 'Dois', 'Tres'
     $d = ([T]::Janelas('Dois'))[0]; $t = ([T]::Janelas('Tres'))[0]; [T]::Minimizar($d); Start-Sleep -Milliseconds 400; [void][T]::Frente(([T]::Janelas('Um'))[0])
@@ -246,18 +272,6 @@ Anotar "programa $((& $Programa --version) -join ' ') em $([Environment]::OSVers
     Ordem 'Um', 'Dois', 'Tres'
     Aperta 0x12; Toca 0x09; Start-Sleep -Milliseconds 500; foreach ($k in 0x58, 0x58, 0x58) { Toca $k }; Start-Sleep -Milliseconds 400; Foto 'busca-vazia'; Toca 0x09; Start-Sleep -Milliseconds 400; Foto 'busca-vazia-tab'; Solta 0x12; Start-Sleep -Milliseconds 400
     Caso 'busca sem resultado e Tab: não troca de janela' 'Um' (Frente)
-}
-& $passo 'AltGr' {
-    Ordem 'Um', 'Dois', 'Tres'; $n = Linhas
-    foreach ($k in 0x51, 0x57) { Aperta 0xA2, 0xA5, $k; Solta $k, 0xA5, 0xA2 }; Start-Sleep -Milliseconds 400
-    Caso 'AltGr+Q e AltGr+W no ABNT2' '/?' (@(Get-Content $registro | Select-Object -Skip $n | Where-Object { $_ -match '\|digitou\|' } | ForEach-Object { $_.Split('|')[2] }) -join '')
-    Aperta 0xA2, 0xA5; Toca 0x09; Start-Sleep -Milliseconds 700; Foto 'altgr-tab'; Solta 0xA5, 0xA2; Start-Sleep -Milliseconds 400
-    Anotar "nota     | AltGr+Tab (no Windows, abre o alternador e ele fica aberto ao soltar) | ficou na frente: $(Frente)"
-    Toca 0x1B; Start-Sleep -Milliseconds 300
-    Ordem 'Um', 'Dois', 'Tres'
-    Aperta 0x11, 0x12; Toca 0x09; Solta 0x12, 0x11; Start-Sleep -Milliseconds 700; Foto 'ctrl-alt-tab'
-    Caso 'Ctrl+Alt+Tab fica aberto ao soltar, como no Windows' 'Um' (Frente)
-    Toca 0x1B
 }
 foreach ($q in 0, 1, 2, 3, 5, 12, 30, 50) {
     & $passo "$q janelas" {
@@ -312,6 +326,20 @@ foreach ($q in 0, 1, 2, 3, 5, 12, 30, 50) {
     Toca 0x09; Start-Sleep -Milliseconds 500; Foto 'tela-mudou-tab'; Solta 0x12; Start-Sleep -Milliseconds 500
     Anotar "nota     | a tela muda com o alternador aberto (resultado $r) | na frente: $(Frente); o alternador tem de continuar à vista em tela-mudou.png"
     [void][T]::Tela($tela.Width, $tela.Height); Start-Sleep 3
+}
+Comuns 'KJH'
+& $passo 'clique' {
+    Ordem 'Um', 'Dois', 'Tres'
+    Aperta 0x12; Toca 0x09; Start-Sleep -Milliseconds 700
+    [T]::Mouse($cx - 280, $cy + 96); Start-Sleep -Milliseconds 300; [T]::Clique(); Start-Sleep -Milliseconds 700
+    Caso 'clique na terceira' 'Tres' (Frente)
+    # Outra vem para a frente antes de soltar o Alt: a escolha já foi feita, e soltar não pode desfazer isso.
+    [void][T]::Frente(([T]::Janelas('Um'))[0]); Solta 0x12; Start-Sleep -Milliseconds 700
+    Caso 'soltar o Alt depois do clique não ativa de novo' 'Um' (Frente)
+    Ordem 'Um', 'Dois', 'Tres'
+    Aperta 0x12; Toca 0x09; Start-Sleep -Milliseconds 700
+    [T]::Mouse($cx - 280, $cy + 96); Start-Sleep -Milliseconds 300; [T]::Clique(); Start-Sleep -Milliseconds 700; $n = Frente; Toca 0x09; Start-Sleep -Milliseconds 1000; Foto 'tab-depois-do-clique'; Solta 0x12; Start-Sleep -Milliseconds 700
+    Anotar "nota     | clique ($n) e Tab de novo sem soltar o Alt | na frente: $(Frente); a grade tem de estar à vista na foto"
 }
 Anotar "fim: o programa $(if ($p.HasExited) { 'FECHOU SOZINHO' } else { 'continua aberto' }), crash.txt: $(Test-Path "$env:KJH_HOME\crash.txt"), presas: $([T]::Presas())"
 Fechar-Tudo
