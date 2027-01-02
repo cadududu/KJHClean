@@ -21,8 +21,7 @@ Feito em 2 de janeiro de 2027. A barra não mudou: só entraram testes, uma ferr
 
 | Nº | Gravidade | Como reproduzir | Esperado | Observado |
 |---|---|---|---|---|
-| 1 | Alta, foco errado | Use o mouse na grade uma vez, leve o mouse para outro lugar e abra o Alt+Tab de novo | Escolhe a janela anterior | Escolhe a que está no lugar antigo do mouse, mesmo com ele no canto da tela |
-| 2 | Alta, foco errado | Deixe o mouse parado no meio da tela e segure Alt+Tab | Escolhe a janela anterior | A grade abre embaixo do mouse e escolhe a que estiver ali |
+| 2 (corrigido na 0.5.96) | Alta, foco errado | Deixe o mouse parado no meio da tela e segure Alt+Tab | Escolhe a janela anterior | A grade abre embaixo do mouse e escolhe a que estiver ali |
 | 3 | Alta, foco errado | Deixe uma janela "sempre visível" aberta, use outra e toque Alt+Tab | Vai para a janela anterior | Fica na mesma janela |
 | 4 | Média, foco errado | Clique em uma janela da grade sem soltar o Alt; outra vem para a frente; solte o Alt | Nada muda | Ativa de novo a que foi clicada |
 | 5 | Média | Clique na grade e toque Tab de novo sem soltar o Alt | A grade reaparece | Ela não aparece, e a troca continua às cegas |
@@ -32,7 +31,7 @@ Feito em 2 de janeiro de 2027. A barra não mudou: só entraram testes, uma ferr
 | 9 | Baixa | Ctrl+Alt+Tab ou AltGr+Tab | Fica aberto ao soltar, como no Windows | Age como Alt+Tab e troca ao soltar |
 | 10 | Baixa | Procure algo que não existe e toque Tab | A busca continua, sem trocar de janela | A busca é apagada e a lista inteira volta |
 
-Evidência: os casos de 1 a 4, 6 e 9 estão na execução 2, e o Windows fez o esperado em 1, 2, 3, 6 e 9 na mesma máquina. Os casos 7 e 10 apareceram na execução 2, com a foto do quadro vazio na execução 1. Os casos 5 e 8 são vistos nas fotos.
+Evidência: os casos 2, 3, 4, 6 e 9 estão na execução 2, e o Windows fez o esperado em 2, 3, 6 e 9 na mesma máquina. Os casos 7 e 10 apareceram na execução 2, com a foto do quadro vazio na execução 1. Os casos 5 e 8 são vistos nas fotos.
 
 ### Suspeitos: vistos no código, ainda não reproduzidos
 
@@ -42,6 +41,7 @@ Evidência: os casos de 1 a 4, 6 e 9 estão na execução 2, e o Windows fez o e
 
 ### Não reproduzidos
 
+- Nº 1, lugar antigo do mouse: **era efeito do modo de teste**, que ignora de propósito a saída do mouse. Sem esse modo, a 0.5.95 acertou a janela. Foi dado como confirmado por engano em 2 de janeiro e retirado no mesmo dia, ao comparar a 0.5.95 e a 0.5.96 nos dois modos.
 - Teclas presas: nenhuma em todos os casos.
 - Travamento ou fechamento da barra: nenhum.
 - Alternador preso ou com lista velha depois de um jogo tomar a tela: não aconteceu. O jogo era uma janela de teste.
@@ -78,7 +78,7 @@ Parada por 10 s, a barra usou 78 ms de processador antes das aberturas e 16 ms d
 | Atualização | Configurações de versões antigas: testadas. Instalação por cima: passou na verificação da 0.5.95 |
 | Barra nativa | Passou na verificação da 0.5.95, sem repetir aqui |
 | Alt+Tab rápido | Passou: A, B, A, B. Falha com janela sempre visível (3) e a partir da área de trabalho (6) |
-| Alt+Tab mantido | Avançar, voltar, seta, Enter, Esc, soltar depois do Esc e clique: passaram. Falhas 1, 2, 4 e 5 |
+| Alt+Tab mantido | Avançar, voltar, seta, Enter, Esc, soltar depois do Esc e clique: passaram. Falhas 2, 4 e 5 |
 | Quantidade | 0, 1, 2, 3, 5, 12, 30 e 50 janelas, títulos iguais e compridos: passou |
 | Mudanças durante a troca | Abrir outra e fechar outra: passou. Fechar a escolhida: falha 7. Minimizar e mover durante a troca: não testado |
 | Teclado | Shift e Esc: passaram. AltGr do ABNT2 só na lógica. Falhas 9 e 10 |
@@ -97,7 +97,7 @@ Parada por 10 s, a barra usou 78 ms de processador antes das aberturas e 16 ms d
 
 ## Para retomar
 
-- Próximo passo: bloco 1, um defeito por versão, começando por 1 e 2 (o mouse) e depois 3 (sempre visível).
+- Próximo passo: bloco 1, um defeito por versão, agora pelo 3 (sempre visível).
 - Arquivos: `crates/shell/src/input.rs`, `crates/platform/src/wins.rs`, `crates/platform/src/keys.rs` e `crates/shell/src/views/switcher.rs`.
 - Riscos: corrigir o 3 mexe na ordem da lista, que também é usada pela barra. Corrigir o 9 mexe no gancho de teclado, onde um erro prende teclas.
 - Parado de lado: a bandeja da 0.5.96, no branch local `bandeja-0.5.96` e em `bandeja-0.5.96.patch`.
