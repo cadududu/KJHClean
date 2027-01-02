@@ -7,29 +7,17 @@ permissions:
 jobs:
   fotos:
     runs-on: windows-latest
-    timeout-minutes: 30
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
         with:
           persist-credentials: false
       - run: rustup update stable --no-self-update && rustup default stable
       - run: cargo build --profile fast --locked -p smooth-shell
-      - run: |
-          New-Item fotos -ItemType Directory -Force | Out-Null
-          $e = 'target\fast\kjh-clean.exe'
-          & $e --render settings-bar fotos\topo.png lang=pt-BR scale=1.5 | Out-Host
-          $env:KJH_SCROLL = '640'
-          & $e --render settings-bar fotos\pt.png lang=pt-BR scale=1.5 | Out-Host
-          & $e --render settings-bar fotos\lado.png lang=pt-BR scale=1.5 edge=left | Out-Host
-          & $e --render settings-bar fotos\ru.png lang=ru-RU scale=1.5 light edge=left | Out-Host
-          $env:KJH_SCROLL = '0'
-          & $e --render settings-bar fotos\classica.png lang=pt-BR scale=1.5 style=classic light | Out-Host
-          & $e --render bar fotos\a0.png scale=1 air=0 style=strip | Out-Host
-          & $e --render bar fotos\a8.png scale=1 | Out-Host
-          & $e --render bar fotos\a32.png scale=1 air=32 style=strip | Out-Host
-          & $e --render bar fotos\linha.png scale=1 air=0 style=line focus=16 | Out-Host
-          exit 0
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+      - shell: powershell
+        run: .\.github\medir-alternador.ps1 target\fast\kjh-clean.exe fotos
+      - if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: fotos
           path: fotos
