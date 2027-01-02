@@ -1,0 +1,39 @@
+name: fotos do site (provisório)
+on:
+  push:
+    branches: [claude/project-thread-u60fxa]
+permissions:
+  contents: read
+jobs:
+  fotos:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+        with:
+          persist-credentials: false
+      - run: rustup update stable --no-self-update && rustup default stable
+      - run: cargo build --profile fast --locked -p smooth-shell
+      # Cada cena sai sobre preto e sobre branco: da diferença entre as duas sai o recorte transparente exato.
+      - run: |
+          New-Item fotos -ItemType Directory -Force | Out-Null
+          Add-Type -AssemblyName System.Drawing
+          foreach ($c in 'Black', 'White') {
+            $b = New-Object System.Drawing.Bitmap 64, 64
+            $g = [System.Drawing.Graphics]::FromImage($b); $g.Clear([System.Drawing.Color]::$c); $g.Dispose()
+            $b.Save("$pwd\$c.png"); $b.Dispose()
+          }
+          $e = 'target\fast\kjh-clean.exe'
+          function Foto($cena, $nome, $mais) {
+            foreach ($c in 'Black', 'White') { & $e --render $cena "fotos\$nome-$c.png" lang=pt-BR 'accent=#b9a7ff' "wall=$pwd\$c.png" @mais | Out-Host }
+          }
+          $formatos = @{ ilhas = @(); faixa = @('style=strip'); semfundo = @('style=bare'); classica = @('style=classic'); grossa = @('style=strip', 'thick=56', 'corners=soft'); linha = @('style=line', 'focus=16') }
+          foreach ($cena in 'bar-rings', 'bar-mail', 'call') {
+            foreach ($f in $formatos.Keys) { Foto $cena "$cena-$f" (@('scale=2') + $formatos[$f]) }
+          }
+          foreach ($p in 'music', 'home', 'notes', 'quick', 'quick-desktop', 'weather', 'islands', 'islands-other', 'themes', 'folder', 'bar-words', 'bar-more') { Foto $p $p @('scale=2') }
+          exit 0
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: fotos
+          path: fotos
