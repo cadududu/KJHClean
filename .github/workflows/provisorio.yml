@@ -1,0 +1,46 @@
+name: provisorio
+on:
+  push:
+    branches: [claude/project-thread-ht7a06]
+permissions:
+  contents: read
+jobs:
+  testes:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+        with:
+          persist-credentials: false
+      - run: rustup update stable --no-self-update && rustup default stable
+      - run: cargo test --workspace --locked
+  fotos:
+    runs-on: windows-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - run: rustup update stable --no-self-update && rustup default stable
+      - run: |
+          cargo build --profile fast --locked -p smooth-shell
+          copy target\fast\kjh-clean.exe novo.exe
+          git checkout -q v0.5.95 -- crates Cargo.toml Cargo.lock
+          cargo build --profile fast --locked -p smooth-shell
+          copy target\fast\kjh-clean.exe velho.exe
+      - shell: powershell
+        run: |
+          $so = '^KJH, mouse|^clique'
+          New-Item junto -ItemType Directory -Force | Out-Null
+          foreach ($e in 'velho', 'novo') {
+            .\.github\medir-alternador.ps1 "$e.exe" "fotos-$e-teste" -So $so
+            .\.github\medir-alternador.ps1 "$e.exe" "fotos-$e-verdade" -So $so -DeVerdade
+          }
+          .\.github\medir-alternador.ps1 novo.exe fotos-geral -So '^(rápido|mantido|confirmar|busca|fecha durante|12 janelas)$'
+          .\.github\medir-alternador.ps1 novo.exe fotos-exigir -So '^KJH, mouse' -Exigir
+      - if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: fotos
+          path: fotos-*
