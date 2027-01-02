@@ -491,6 +491,49 @@ mod tests {
         assert_eq!(v[1], Verdict { swallow: true, mask: false, key: Some(Key::SwitchKey(0x31)) });
         assert_eq!(v[2], Verdict { swallow: false, mask: true, key: Some(Key::SwitchDone) });
     }
+    /// What the shell is told while the switcher is open, and what never gets to the program behind it.
+    #[test]
+    fn keys_of_the_switcher() {
+        const SHIFT: u16 = VK_LSHIFT.0;
+        let on = On { switching: true, ..ALL };
+        let open = || {
+            let mut m = Machine::default();
+            run(&mut m, &ALL, &[(ALT, true), (TAB, true), (TAB, false)]);
+            m
+        };
+        // Forwards, backwards, and holding the key goes on.
+        let v = run(&mut open(), &on, &[(TAB, true), (TAB, true), (TAB, false), (SHIFT, true), (TAB, true), (TAB, false), (SHIFT, false), (ALT, false)]);
+        assert_eq!([v[0].key, v[1].key, v[4].key, v[7].key], [Some(Key::Switch(false)), Some(Key::Switch(false)), Some(Key::Switch(true)), Some(Key::SwitchDone)]);
+        for k in [VK_LEFT, VK_RIGHT, VK_UP, VK_DOWN, VK_RETURN, VK_ESCAPE, VK_DELETE, VK_BACK] {
+            let v = run(&mut open(), &on, &[(k.0, true), (k.0, false)]);
+            assert_eq!(v[0], Verdict { swallow: true, mask: false, key: Some(Key::SwitchKey(k.0)) });
+            assert!(v[1].swallow && v[1].key.is_none(), "{k:?}");
+        }
+        // After Esc or Enter the shell has left: letting go of Alt tells nobody, and no menu opens because of it.
+        let mut m = open();
+        run(&mut m, &on, &[(VK_ESCAPE.0, true)]);
+        let v = run(&mut m, &ALL, &[(VK_ESCAPE.0, false), (ALT, false), (0x41, true), (0x41, false)]);
+        assert!(v[0].swallow, "its press was kept");
+        assert_eq!(v[1], Verdict { swallow: false, mask: true, key: None });
+        assert_eq!((&v[2], &v[3]), (&Verdict::default(), &Verdict::default()), "typing goes on as always");
+        assert!(m.down.iter().all(|d| !d) && m.eaten.iter().all(|e| !e) && !m.alt && !m.shift && !m.win, "nothing is left held");
+    }
+    /// With the switcher of Windows, every key of it belongs to Windows.
+    #[test]
+    fn the_switcher_of_windows_gets_its_keys() {
+        let on = On { alt_tab: false, ..ALL };
+        let v = run(&mut Machine::default(), &on, &[(ALT, true), (TAB, true), (TAB, false), (VK_RIGHT.0, true), (VK_RIGHT.0, false), (VK_ESCAPE.0, true), (VK_ESCAPE.0, false), (ALT, false)]);
+        assert!(v.iter().all(|v| *v == Verdict::default()));
+    }
+    /// AltGr writes characters. Outside of the switcher none of them is kept.
+    #[test]
+    fn altgr_types_on_a_brazilian_keyboard() {
+        // Q, W, E, 1, 2, 3 and the key next to the left Shift.
+        for k in [0x51, 0x57, 0x45, 0x31, 0x32, 0x33, VK_OEM_102.0] {
+            let v = run(&mut Machine::default(), &ALL, &[(VK_LCONTROL.0, true), (VK_RMENU.0, true), (k, true), (k, false), (VK_RMENU.0, false), (VK_LCONTROL.0, false)]);
+            assert!(v.iter().all(|v| *v == Verdict::default()), "{k:#x}");
+        }
+    }
     #[test]
     fn releases_follow_their_presses() {
         const CTRL: u16 = VK_LCONTROL.0;
